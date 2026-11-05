@@ -1,0 +1,12 @@
+{
+  "name": "uth-media-system",
+  "version": "1.0.0",
+  "description": "Hệ thống chấm công theo Job và quản lý thiết bị UTH-TV",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "prisma:setup": "npm --prefix server run prisma:generate && npm --prefix server run prisma:push && npm --prefix server run prisma:seed",
+    "start:server": "npm --prefix server run start:dev",
+    "start:client": "npm --prefix client run dev",
+    "dev": "node start-dev.js"
+  }
+}

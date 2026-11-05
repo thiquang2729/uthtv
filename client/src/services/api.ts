@@ -1,0 +1,172 @@
+import axios from 'axios';
+import { MatrixResponse, Job, Device, SalaryPeriod, User, AuditLog, PayoutRouting } from '../types';
+
+const api = axios.create({
+  baseURL: '/api',
+});
+
+export const payrollApi = {
+  getMatrix: async (month: number = 9, year: number = 2026): Promise<MatrixResponse> => {
+    const res = await api.get(`/payroll/matrix?month=${month}&year=${year}`);
+    return res.data;
+  },
+
+  getPeriods: async (): Promise<SalaryPeriod[]> => {
+    const res = await api.get('/payroll/periods');
+    return res.data;
+  },
+
+  createPeriod: async (month: number, year: number, title?: string) => {
+    const res = await api.post('/payroll/periods', { month, year, title });
+    return res.data;
+  },
+
+  approvePeriod: async (id: string, approvedBy?: string) => {
+    const res = await api.put(`/payroll/periods/${id}/approve`, { approvedBy });
+    return res.data;
+  },
+
+  lockPeriod: async (id: string, isLocked: boolean) => {
+    const res = await api.put(`/payroll/periods/${id}/lock`, { isLocked });
+    return res.data;
+  },
+
+  updateFixedSalary: async (periodId: string, userId: string, fixedSalary: number, payoutSource?: string, delegateNote?: string) => {
+    const res = await api.put(`/payroll/periods/${periodId}/fixed-salary`, {
+      userId,
+      fixedSalary,
+      payoutSource,
+      delegateNote,
+    });
+    return res.data;
+  },
+
+  addDirectPayout: async (periodId: string, userId: string, amount: number, reason: string, date?: string) => {
+    const res = await api.post('/payroll/direct-payout', { periodId, userId, amount, reason, date });
+    return res.data;
+  },
+
+  deleteDirectPayout: async (id: string) => {
+    const res = await api.delete(`/payroll/direct-payout/${id}`);
+    return res.data;
+  },
+
+  createPayoutRouting: async (periodId: string, sourceName: string, totalAmount: number, delegateRecipient: string, note?: string) => {
+    const res = await api.post('/payroll/payout-routing', { periodId, sourceName, totalAmount, delegateRecipient, note });
+    return res.data;
+  },
+
+  updatePayoutRouting: async (id: string, data: Partial<PayoutRouting>) => {
+    const res = await api.put(`/payroll/payout-routing/${id}`, data);
+    return res.data;
+  },
+
+  deletePayoutRouting: async (id: string) => {
+    const res = await api.delete(`/payroll/payout-routing/${id}`);
+    return res.data;
+  },
+
+  exportExcelUrl: (month: number = 9, year: number = 2026) => {
+    return `/api/payroll/export-excel?month=${month}&year=${year}`;
+  },
+};
+
+export const jobsApi = {
+  getJobs: async (params?: { month?: number; year?: number; date?: string; campaignId?: string }): Promise<Job[]> => {
+    const res = await api.get('/jobs', { params });
+    return res.data;
+  },
+
+  getCampaigns: async () => {
+    const res = await api.get('/jobs/campaigns');
+    return res.data;
+  },
+
+  createJob: async (data: any): Promise<Job> => {
+    const res = await api.post('/jobs', data);
+    return res.data;
+  },
+
+  updateJob: async (id: string, data: any): Promise<Job> => {
+    const res = await api.put(`/jobs/${id}`, data);
+    return res.data;
+  },
+
+  deleteJob: async (id: string) => {
+    const res = await api.delete(`/jobs/${id}`);
+    return res.data;
+  },
+
+  assignUser: async (jobId: string, data: any) => {
+    const res = await api.post(`/jobs/${jobId}/assignments`, data);
+    return res.data;
+  },
+
+  updateAssignment: async (id: string, data: any) => {
+    const res = await api.put(`/jobs/assignments/${id}`, data);
+    return res.data;
+  },
+
+  removeAssignment: async (id: string) => {
+    const res = await api.delete(`/jobs/assignments/${id}`);
+    return res.data;
+  },
+};
+
+export const devicesApi = {
+  getAll: async (): Promise<Device[]> => {
+    const res = await api.get('/devices');
+    return res.data;
+  },
+
+  create: async (data: any): Promise<Device> => {
+    const res = await api.post('/devices', data);
+    return res.data;
+  },
+
+  update: async (id: string, data: any): Promise<Device> => {
+    const res = await api.put(`/devices/${id}`, data);
+    return res.data;
+  },
+
+  delete: async (id: string) => {
+    const res = await api.delete(`/devices/${id}`);
+    return res.data;
+  },
+
+  getAssignments: async (): Promise<any[]> => {
+    const res = await api.get('/devices/assignments');
+    return res.data;
+  },
+
+  assignDevice: async (data: any) => {
+    const res = await api.post('/devices/assign', data);
+    return res.data;
+  },
+
+  returnDevice: async (assignmentId: string, data: { returnNote?: string; deviceCondition?: string }) => {
+    const res = await api.put(`/devices/assignments/${assignmentId}/return`, data);
+    return res.data;
+  },
+};
+
+export const authApi = {
+  getUsers: async (): Promise<User[]> => {
+    const res = await api.get('/auth/users');
+    return res.data;
+  },
+
+  loginDemo: async (email: string) => {
+    const res = await api.post('/auth/login', { email });
+    return res.data;
+  },
+};
+
+export const auditApi = {
+  getLogs: async (limit: number = 50): Promise<AuditLog[]> => {
+    const res = await api.get('/audit', { params: { limit } });
+    return res.data;
+  },
+};
+
+export default api;

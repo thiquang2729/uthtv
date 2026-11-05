@@ -1,0 +1,84 @@
+P: TÀI LIỆU YÊU CẦU KỸ THUẬT (SRS)
+P: HỆ THỐNG CHẤM CÔNG THEO JOB VÀ QUẢN LÝ THIẾT BỊ UTH-TV
+P: Phiên bản: 2.1
+P: Ngày cập nhật: Tháng 09/2026
+P: Trạng thái: Đã hiệu chỉnh theo đúng nghiệp vụ ghi nhận Job theo ngày
+P: 1. TỔNG QUAN DỰ ÁN
+P: 1.1. Mục đích
+P: Xây dựng hệ thống quản lý chấm công, tính lương và phân công thiết bị dựa trên các Job/Sự kiện thực tế của kênh UTH-TV, thay thế hoàn toàn phương pháp theo dõi thủ công bằng Excel. Hệ thống tập trung vào các bài toán cốt lõi:
+P: Quản lý thông tin nhân sự và cơ cấu thu nhập 2 thành phần (Lương cứng + Tiền công phát sinh cộng dồn từ các Job theo ngày trong tháng).
+P: Quản lý danh mục Chiến dịch/Sự kiện lớn và các Job/Task thành phần theo mốc thời gian/ngày thực hiện.
+P: Ghi nhận công việc theo từng ngày (Daily Job Entry), phân công vai trò chuyên môn (Biên tập, MC, Quay phim, Hậu cần, Dựng phim, Thiết kế ấn phẩm...).
+P: Quản lý quy trình duyệt lương, gắn nhãn nguồn chi trả (Tâm chuyển, Nc, Ngọc chuyển...) và chuyển khoản ủy quyền.
+P: Quản lý danh mục thiết bị, mượn/trả và phân công nhân sự phụ trách máy móc trong từng Job.
+P: Tổng hợp bảng lương kỳ (tháng), xuất báo cáo chi tiết và lưu lịch sử chỉnh sửa (Audit Log).
+P: 1.2. Quy mô và Đối tượng sử dụng
+P: Quy mô nhân sự: Trên 100 thành viên / cộng tác viên.
+P: Phân loại người dùng: Ban Quản lý (Admin), Trưởng ban/Trưởng nhóm sản xuất (Team Lead), Thành viên/Cộng tác viên (Employee).
+P: Nền tảng sử dụng:
+P: Admin/Quản lý: Web App Responsive hoặc Desktop Windows App (Tauri).
+P: Nhân viên: Web App trên máy tính và thiết bị di động.
+P: 1.3. Nguyên tắc Hoạt động Cốt lõi (Daily Job-based Compensation & Dual-Salary)
+P: Hệ thống ghi nhận thù lao phát sinh của nhân sự theo từng ngày cụ thể trong tháng. Trong một tháng, mỗi ngày diễn ra các Job/Sự kiện khác nhau. Nhân sự tham gia Job nào vào ngày nào thì hệ thống sẽ ghi nhận thù lao phát sinh riêng của Job đó cho ngày tương ứng, sau đó tự động cộng dồn vào Tổng phát sinh trong tháng.
+P: Cấu trúc thu nhập hàng tháng của một nhân sự:
+P: TỔNG THU NHẬP THÁNG = LƯƠNG CỨNG + ∑ (PHÁT SINH JOB NGÀY 1 + PHÁT SINH JOB NGÀY 2 + ... + PHÁT SINH JOB NGÀY N) + THƯỞNG/CHI KHÁC
+P: Ví dụ mô hình hóa thực tế (Theo đúng logic chấm công theo từng ngày):
+--- TABLE START ---
+Nhân sự | Lương cứng | Ngày làm việc | Nội dung Job / Sự kiện trong ngày | Phát sinh trong ngày | Tổng phát sinh tháng | TỔNG LƯƠNG THÁNG | Ghi chú chi trả
+Trịnh Đình Tuyến | 1.500.000 VNĐ | 04/09/2026 | Họp nghiệm thu cấp bộ | 200.000 VNĐ | 200.000 VNĐ | 1.700.000 VNĐ | Tâm chuyển 19.920.000 VNĐ
+ |  | (Ví dụ bổ sung) | Lễ phát động / Sự kiện B | 400.000 VNĐ |  |  | 
+Trần Đăng Khoa | 1.000.000 VNĐ | 04/09/2026 | Không khí đầu buổi Honda | 200.000 VNĐ | 2.200.000 VNĐ (Cộng dồn 13 ngày làm) | 3.200.000 VNĐ | Tâm chuyển
+ |  | 05/09/2026 | Recap ngang IEC - Sân bay | 100.000 VNĐ |  |  | 
+ |  | 17/09/2026 | Hopecore 4 năm đại học | 300.000 VNĐ |  |  | 
+Hồng Phan Gia Bảo | 0 VNĐ | 04/09/2026 | Báo cáo viên trình bày chuyên đề SHCD | 500.000 VNĐ | 2.170.000 VNĐ (Cộng dồn 9 ngày làm) | 2.170.000 VNĐ | Tâm chuyển
+ |  | 17/09/2026 | Họp mặt lớp 8411 | 250.000 VNĐ |  |  | 
+--- TABLE END ---
+P: 2. QUY TẮC NGHIỆP VỤ VÀ TÍNH TOÁN LƯƠNG
+P: 2.1. Quản lý Danh mục Chuyên môn & Mức thù lao chuẩn
+P: Hệ thống phân chia danh mục công việc sản xuất truyền thông theo các khối chuyên môn chính:
+P: Biên tập / Content: Kịch bản phỏng vấn, kịch bản recap, bài đăng Fanpage, nội dung daily.
+P: Dẫn chương trình (MC): MC phỏng vấn, MC sự kiện, quay Teaser MC.
+P: Kỹ thuật / Quay dựng: Quay clip ngắn/ngang, dựng video recap, dựng hopecore, quay xưởng, quay flycam.
+P: Hậu cần / Sản xuất: Chuẩn bị đạo cụ, hỗ trợ sân khấu, dán poster, hỗ trợ kỹ thuật sự kiện.
+P: Thiết kế ấn phẩm: Banner, poster, thumbnail, infographic.
+P: 2.2. Quản lý Job Theo Ngày (Daily Work Event Management)
+P: Mỗi cột/mốc ngày trên bảng chấm công tương ứng với một hoặc nhiều Job thực tế diễn ra trong ngày đó. Bản ghi Job theo ngày bao gồm:
+P: Ngày thực hiện: Mốc ngày cụ thể trong tháng (VD: 04/09, 05/09, 08/09, 17/09, 21/09...).
+P: Tên Job / Sự kiện trong ngày: Tên hoạt động cụ thể diễn ra vào ngày đó (VD: 04/09 - Họp nghiệm thu cấp bộ; 05/09 - Recap ngang IEC; 17/09 - Hopecore 4 năm đại học...).
+P: Nhiệm vụ / Vai trò: Nội dung công việc thành viên đảm nhận trong ngày.
+P: Thù lao phát sinh trong ngày: Số tiền công ghi nhận trực tiếp cho nhân sự làm Job trong ngày đó.
+P: 2.3. Bảng Chấm công Tổng hợp & Luồng Chi trả (Payout Routing)
+P: Hệ thống tự động tổng hợp dữ liệu từ các ngày trong tháng để tạo thành Bảng lương kỳ tháng:
+P: Cơ cấu Lương cứng (Fixed Salary): Ghi nhận khoản lương cố định hàng tháng cho các nhân sự nòng cốt (Quản lý / Trưởng ban).
+P: Tổng số phát sinh (Variable Pay): Tự động tính tổng tiền công phát sinh của tất cả các ngày làm việc trong tháng: Tổng phát sinh = ∑ (Phát sinh ngày 1 + Phát sinh ngày 2 + ... + Phát sinh ngày N).
+P: Khoản chi trực tiếp / Thưởng sự kiện (Direct/Extra Payout): Ghi nhận các khoản chi ngoài bảng lương chính (VD: Thù lao Khai giảng Hải Yến 500k, Tiền phong Bảo Trân 500k, Gia Tiên 300k, Thiện Nhân 300k).
+P: Luồng chuyển tiền ủy quyền (Payout Routing): Hỗ trợ ghi nhận gom tiền thanh toán qua đại diện (VD: "Tâm chuyển 15.920.000 VNĐ cho Thiện Nhân" hoặc "Ngọc chuyển 4.000.000 VNĐ cho Lê Minh Thuận").
+P: 2.4. Công thức Tính toán
+P: Thành tiền Phát sinh trong tháng của Nhân sự = ∑ (Thù lao phát sinh của từng Job theo từng ngày đã duyệt)TỔNG LƯƠNG NHÂN SỰ = Lương cứng + Tổng tiền phát sinh trong thángTỔNG CHI BẢNG LƯƠNG KỲ = ∑ (Tổng lương tất cả nhân sự) + ∑ (Các khoản chi trực tiếp/Thưởng sự kiện)
+P: 3. QUẢN LÝ THIẾT BỊ SẢN XUẤT
+P: 3.1. Danh mục & Phân loại Nguồn gốc Thiết bị
+P: Mã & Tên thiết bị: Camera (Sony A7R3, A6300, Canon 80D), Flycam, Micro không dây, Đèn quay, Thẻ nhớ, Chân máy...
+P: Phân loại Nguồn gốc (Ownership Category):
+P: CÁ NHÂN: Thiết bị cá nhân của thành viên mang đi hỗ trợ dự án.
+P: CÔNG TY / MEDIA UTH: Thiết bị thuộc sở hữu của phòng Media / UTH-TV.
+P: Trạng thái thiết bị: Sẵn sàng, Đang làm Job, Bảo trì / Hỏng, Đã hoàn trả.
+P: 3.2. Phân công Phụ trách Thiết bị theo Job (Device Operator Assignment)
+P: Khi tạo Job theo ngày, Admin/Team Lead gán đích danh thiết bị và Nhân sự chịu trách nhiệm bảo quản/vận hành thiết bị đó trong suốt thời gian diễn ra sự kiện.
+P: Hệ thống lưu trữ nhật ký mượn - trả và tự động cảnh báo trùng lịch nếu 1 thiết bị Media được xếp cho 2 Job cùng khung giờ trong ngày.
+P: 4. PHÂN QUYỀN HỆ THỐNG (RBAC)
+--- TABLE START ---
+Vai trò (Role) | Phạm vi Quyền hạn
+Admin (Kế toán / Chủ nhiệm UTH-TV) | - Toàn quyền hệ thống, quản lý cấu hình kỳ lương. - Nhập Lương cứng cố định hàng tháng, quản lý Nguồn chi trả (Tâm chuyển, Nc...). - Duyệt bảng tổng hợp lương tháng, thực hiện ủy quyền chuyển tiền. - Xuất báo cáo tài chính, file Excel chuyển khoản ngân hàng và lưu Audit Log.
+Trưởng nhóm / Biên tập chính (Team Lead) | - Tạo Job theo ngày thực tế, phân công nhân sự tham gia từng ngày (MC, Quay, Dựng, Content, Hậu cần). - Nhập thù lao phát sinh từng ngày cho từng thành viên. - Phân công và bàn giao thiết bị Media cho nhân sự phụ trách theo từng ngày làm việc.
+Thành viên / Cộng tác viên (Employee) | - Xem lịch làm việc và danh sách Job được phân công theo từng ngày. - Theo dõi chi tiết thù lao phát sinh theo ngày và tổng thu nhập dự kiến trong tháng. - Xác nhận mượn/trả và báo cáo tình trạng thiết bị được giao phụ trách.
+--- TABLE END ---
+P: 5. KIẾN TRÚC HỆ THỐNG VÀ CÔNG NGHỆ
+--- TABLE START ---
+Thành phần | Công nghệ Lựa chọn | Mục đích Sử dụng
+Frontend Web | ReactJS + TypeScript + Ant Design | Giao diện chấm công dạng Ma trận (Nhân sự x Các ngày trong tháng), quản lý Job, thiết bị và bảng lương.
+Desktop App | Tauri | Đóng gói phần mềm Admin chạy mượt mà trên Windows cho Kế toán/Quản lý.
+Backend API | NestJS (Modular Monolith) | Xử lý logic chấm công theo ngày, tính toán thu nhập cộng dồn, phân quyền RESTful API.
+ORM & Database | Prisma ORM + PostgreSQL | Lưu trữ quan hệ giữa Nhân sự - Ngày làm việc - Job/Sự kiện - Thù lao theo ngày - Thiết bị - Nguồn chi trả.
+Authentication | JWT + Refresh Token | Xác thực đăng nhập và bảo mật phân quyền đa vai trò.
+Export & Report | ExcelJS / PDFKit | Xuất file Excel bảng lương chi tiết theo ma trận ngày làm việc chuẩn định dạng UTH-TV.
+--- TABLE END ---

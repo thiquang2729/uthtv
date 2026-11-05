@@ -1,0 +1,70 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --uth-blue: #00529b;
+  --uth-navy: #002B49;
+  --uth-orange: #f37021;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #f8fafc;
+  color: #1e293b;
+}
+
+/* Custom scrollbars for the wide matrix table */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Ant design table adjustments */
+.matrix-table .ant-table-thead > tr > th {
+  background: #00529b !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  text-align: center;
+  padding: 8px 6px !important;
+  font-size: 12px;
+}
+
+.matrix-table .ant-table-tbody > tr > td {
+  padding: 6px 6px !important;
+  font-size: 12px;
+}
+
+.matrix-table .ant-table-tbody > tr:hover > td {
+  background-color: #f0f7ff !important;
+}
+
+.matrix-cell-active {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  font-weight: 600;
+  border-radius: 4px;
+  padding: 2px 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.matrix-cell-active:hover {
+  background-color: #0284c7;
+  color: #ffffff;
+  transform: scale(1.05);
+}
