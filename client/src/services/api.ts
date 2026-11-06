@@ -72,7 +72,7 @@ export const payrollApi = {
 };
 
 export const jobsApi = {
-  getJobs: async (params?: { month?: number; year?: number; date?: string; campaignId?: string }): Promise<Job[]> => {
+  getJobs: async (params?: { month?: number; year?: number; date?: string; campaignId?: string; userId?: string }): Promise<Job[]> => {
     const res = await api.get('/jobs', { params });
     return res.data;
   },

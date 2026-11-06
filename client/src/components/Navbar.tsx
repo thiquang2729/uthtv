@@ -9,6 +9,7 @@ import {
   UserOutlined,
   HistoryOutlined,
   SafetyCertificateOutlined,
+  TeamOutlined,
 } from '@ant-design/icons';
 
 interface NavbarProps {
@@ -39,6 +40,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const navItems = [
     { key: 'matrix', label: 'Bảng Chấm Công Ma Trận', icon: <TableOutlined /> },
+    { key: 'personnel', label: 'Hồ Sơ Nhân Sự & Job', icon: <TeamOutlined /> },
     { key: 'jobs', label: 'Quản Lý Job Theo Ngày', icon: <CalendarOutlined /> },
     { key: 'devices', label: 'Quản Lý Thiết Bị', icon: <VideoCameraOutlined /> },
     { key: 'payout', label: 'Luồng Chi Trả (Routing)', icon: <DollarOutlined /> },

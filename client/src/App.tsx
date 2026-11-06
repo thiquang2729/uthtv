@@ -3,6 +3,7 @@ import { ConfigProvider, message, Spin } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import { Navbar } from './components/Navbar';
 import { MatrixPayroll } from './components/MatrixPayroll';
+import { PersonnelDirectory } from './components/PersonnelDirectory';
 import { DailyJobs } from './components/DailyJobs';
 import { EquipmentManagement } from './components/EquipmentManagement';
 import { PayoutRoutingView } from './components/PayoutRoutingView';
@@ -94,6 +95,14 @@ export const App: React.FC = () => {
               currentUser={currentUser}
               onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
               onSelectPeriod={handlePeriodChange}
+            />
+          )}
+
+          {activeTab === 'personnel' && (
+            <PersonnelDirectory
+              users={users}
+              matrixData={matrixData}
+              onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
             />
           )}
 

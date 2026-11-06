@@ -18,7 +18,7 @@ export class JobsService {
     return this.prisma.campaign.create({ data });
   }
 
-  async getJobs(params: { month?: number; year?: number; date?: string; campaignId?: string }) {
+  async getJobs(params: { month?: number; year?: number; date?: string; campaignId?: string; userId?: string }) {
     const where: any = {};
     if (params.date) {
       where.date = params.date;
@@ -28,6 +28,13 @@ export class JobsService {
     }
     if (params.campaignId) {
       where.campaignId = params.campaignId;
+    }
+    if (params.userId) {
+      where.assignments = {
+        some: {
+          userId: params.userId,
+        },
+      };
     }
 
     return this.prisma.job.findMany({

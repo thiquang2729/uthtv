@@ -21,12 +21,14 @@ export class JobsController {
     @Query('year') year?: string,
     @Query('date') date?: string,
     @Query('campaignId') campaignId?: string,
+    @Query('userId') userId?: string,
   ) {
     return this.jobsService.getJobs({
       month: month ? parseInt(month, 10) : undefined,
       year: year ? parseInt(year, 10) : undefined,
       date,
       campaignId,
+      userId,
     });
   }
 
