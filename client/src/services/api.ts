@@ -1,8 +1,17 @@
 import axios from 'axios';
 import { MatrixResponse, Job, Device, SalaryPeriod, User, AuditLog, PayoutRouting } from '../types';
 
+// Tự động chuẩn hóa URL: Đảm bảo luôn kết thúc bằng '/api' và không dính double slash '//'
+const getBaseUrl = () => {
+  const envUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+  const cleanUrl = envUrl.replace(/\/+$/, ''); // Xóa dấu / ở cuối nếu có
+  return cleanUrl.endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;
+};
+
+const API_BASE_URL = getBaseUrl();
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: API_BASE_URL,
 });
 
 export const payrollApi = {
@@ -67,7 +76,7 @@ export const payrollApi = {
   },
 
   exportExcelUrl: (month: number = 9, year: number = 2026) => {
-    return `/api/payroll/export-excel?month=${month}&year=${year}`;
+    return `${API_BASE_URL}/payroll/export-excel?month=${month}&year=${year}`;
   },
 };
 
