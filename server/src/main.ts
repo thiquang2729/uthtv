@@ -9,14 +9,24 @@ async function bootstrap() {
   app.use(bodyParser.json({ limit: '50mb' }));
   app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
 
+  // Enable CORS - Allow all Vercel domains and localhost
   app.enableCors({
-    origin: [
-      'http://localhost:5173',
-      'http://localhost:3000',
-      'https://client-g3te-git-master-phuocanh.vercel.app',
-      'https://client-g3te-phuocanh.vercel.app',
-      /^https:\/\/client-g3te-.*\.vercel\.app$/,  // Match all Vercel preview URLs
-    ],
+    origin: (origin, callback) => {
+      // Allow requests with no origin (mobile apps, Postman, etc)
+      if (!origin) return callback(null, true);
+      
+      // Allow localhost for development
+      if (origin.includes('localhost')) return callback(null, true);
+      
+      // Allow all Vercel domains
+      if (origin.includes('vercel.app')) return callback(null, true);
+      
+      // Allow Railway domains
+      if (origin.includes('railway.app')) return callback(null, true);
+      
+      // Reject others
+      callback(new Error('Not allowed by CORS'));
+    },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
