@@ -15,6 +15,7 @@ async function bootstrap() {
       if (!origin) return callback(null, true);
 
       const allowedOrigins = [
+        'https://client-site-bit-master-phuocanh.vercel.app',
         'https://client-g3te.vercel.app',
         'http://localhost:5173',
         'http://localhost:3000',
