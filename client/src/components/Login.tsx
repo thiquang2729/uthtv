@@ -16,11 +16,19 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
   const handleLogin = async (values: { email: string; password: string }) => {
     setLoading(true);
+    console.log('🔵 [LOGIN] Attempting login for:', values.email);
     try {
       const response = await authApi.login(values.email, values.password);
+      console.log('✅ [LOGIN] Login successful:', response);
       message.success(`Chào mừng ${response.user.name}!`);
       onLoginSuccess(response.user);
     } catch (error: any) {
+      console.error('❌ [LOGIN] Login failed:', {
+        error,
+        message: error?.message,
+        response: error?.response?.data,
+        status: error?.response?.status,
+      });
       message.error('Đăng nhập thất bại! ' + (error?.response?.data?.message || 'Email hoặc mật khẩu không đúng'));
     } finally {
       setLoading(false);

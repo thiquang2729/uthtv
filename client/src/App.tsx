@@ -27,26 +27,43 @@ export const App: React.FC = () => {
   // Check for stored session on mount and load users list
   useEffect(() => {
     const initAuth = async () => {
+      console.log('🔵 [APP] Initializing auth...');
+      console.log('🔵 [APP] API Base URL:', import.meta.env.VITE_API_BASE_URL);
+      
       // Load users list first
       try {
+        console.log('🔵 [APP] Fetching users list...');
         const userList = await authApi.getUsers();
+        console.log('✅ [APP] Users loaded:', userList.length, 'users');
         setUsers(userList);
-      } catch {
-        // Will show error if trying to login
+      } catch (error) {
+        console.error('❌ [APP] Failed to load users:', error);
+        console.error('❌ [APP] Error details:', {
+          message: error?.message,
+          response: error?.response?.data,
+          status: error?.response?.status,
+        });
+        message.error('Không thể kết nối backend! Kiểm tra console để xem lỗi chi tiết.');
       }
 
       // Check stored session
       const storedUser = localStorage.getItem('uth_current_user');
       if (storedUser) {
         try {
+          console.log('🔵 [APP] Found stored user session');
           const user = JSON.parse(storedUser);
           setCurrentUser(user);
           setIsAuthenticated(true);
-        } catch {
+          console.log('✅ [APP] Auto-login successful:', user.email);
+        } catch (error) {
+          console.error('❌ [APP] Invalid stored user data:', error);
           localStorage.removeItem('uth_current_user');
         }
+      } else {
+        console.log('🔵 [APP] No stored user session found');
       }
       setIsLoadingAuth(false);
+      console.log('✅ [APP] Auth initialization complete');
     };
 
     initAuth();
@@ -54,8 +71,10 @@ export const App: React.FC = () => {
 
   const loadUsers = async () => {
     try {
+      console.log('🔵 [APP] Reloading users...');
       const userList = await authApi.getUsers();
       setUsers(userList);
+      console.log('✅ [APP] Users reloaded:', userList.length);
       
       // Update currentUser if it exists and needs refresh
       if (currentUser) {
@@ -63,9 +82,11 @@ export const App: React.FC = () => {
         if (updatedCurrentUser) {
           setCurrentUser(updatedCurrentUser);
           localStorage.setItem('uth_current_user', JSON.stringify(updatedCurrentUser));
+          console.log('✅ [APP] Current user refreshed');
         }
       }
-    } catch {
+    } catch (error) {
+      console.error('❌ [APP] Failed to reload users:', error);
       message.error('Không thể kết nối đến máy chủ API!');
     }
   };
@@ -87,9 +108,12 @@ export const App: React.FC = () => {
   const loadMatrix = async (m: number = selectedMonth, y: number = selectedYear) => {
     setLoadingMatrix(true);
     try {
+      console.log('🔵 [APP] Loading matrix for:', { month: m, year: y });
       const data = await payrollApi.getMatrix(m, y);
+      console.log('✅ [APP] Matrix loaded:', data);
       setMatrixData(data);
-    } catch {
+    } catch (error) {
+      console.error('❌ [APP] Failed to load matrix:', error);
       message.error('Không thể tải bảng tổng hợp ma trận kỳ lương!');
     } finally {
       setLoadingMatrix(false);

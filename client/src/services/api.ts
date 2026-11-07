@@ -4,9 +4,59 @@ import { MatrixResponse, Job, Device, SalaryPeriod, User, AuditLog, PayoutRoutin
 // Tự động chuẩn hóa URL: Đảm bảo luôn kết thúc bằng '/api' và không dính double slash '//'
 const getBaseUrl = () => {
   const envUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+  console.log('🔵 [API] Environment VITE_API_BASE_URL:', import.meta.env.VITE_API_BASE_URL);
+  console.log('🔵 [API] Raw envUrl:', envUrl);
   const cleanUrl = envUrl.replace(/\/+$/, ''); // Xóa dấu / ở cuối nếu có
-  return cleanUrl.endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;
+  const finalUrl = cleanUrl.endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;
+  console.log('🔵 [API] Final base URL:', finalUrl);
+  return finalUrl;
 };
+
+const api = axios.create({
+  baseURL: getBaseUrl(),
+});
+
+// Request interceptor for logging
+api.interceptors.request.use(
+  (config) => {
+    console.log('🔵 [API REQUEST]:', {
+      method: config.method?.toUpperCase(),
+      url: config.url,
+      baseURL: config.baseURL,
+      fullURL: `${config.baseURL}${config.url}`,
+      params: config.params,
+    });
+    return config;
+  },
+  (error) => {
+    console.error('❌ [API REQUEST ERROR]:', error);
+    return Promise.reject(error);
+  }
+);
+
+// Response interceptor for logging
+api.interceptors.response.use(
+  (response) => {
+    console.log('✅ [API RESPONSE]:', {
+      status: response.status,
+      url: response.config.url,
+      dataSize: JSON.stringify(response.data).length,
+    });
+    return response;
+  },
+  (error) => {
+    console.error('❌ [API RESPONSE ERROR]:', {
+      message: error.message,
+      status: error.response?.status,
+      statusText: error.response?.statusText,
+      url: error.config?.url,
+      baseURL: error.config?.baseURL,
+      fullURL: error.config ? `${error.config.baseURL}${error.config.url}` : 'unknown',
+      responseData: error.response?.data,
+    });
+    return Promise.reject(error);
+  }
+);
 
 const API_BASE_URL = getBaseUrl();
 
