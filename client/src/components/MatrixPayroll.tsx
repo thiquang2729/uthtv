@@ -11,8 +11,8 @@ import {
   message,
   Popover,
   Tooltip,
-  Card,
   Popconfirm,
+  Spin,
 } from 'antd';
 import {
   FileExcelOutlined,
@@ -22,14 +22,16 @@ import {
   EditOutlined,
   PlusOutlined,
   SearchOutlined,
-  InfoCircleOutlined,
-  DollarOutlined,
-  TeamOutlined,
-  CalendarOutlined,
   DeleteOutlined,
+  FilterOutlined,
+  DownloadOutlined,
+  SafetyOutlined,
 } from '@ant-design/icons';
 import { MatrixResponse, MatrixRow, User } from '../types';
+import dayjs from 'dayjs';
 import { payrollApi } from '../services/api';
+import './MatrixHeader.css';
+import './MatrixTable.css';
 
 interface MatrixPayrollProps {
   data: MatrixResponse | null;
@@ -51,29 +53,24 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const [isDirectPayoutModalVisible, setIsDirectPayoutModalVisible] = useState(false);
   const [filterDepartment, setFilterDepartment] = useState<string>('ALL');
   const [searchText, setSearchText] = useState<string>('');
+  const [filterActiveDaysOnly, setFilterActiveDaysOnly] = useState<boolean>(true);
   const [formSalary] = Form.useForm();
   const [formDirectPayout] = Form.useForm();
 
   const isAdmin = currentUser?.role === 'ADMIN';
 
-  const formatVND = (num: number = 0) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
-  };
+  const formatVND = (num: number = 0) =>
+    new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
 
-  const formatNumberShort = (num: number = 0) => {
-    if (num >= 1000000) {
-      return `${(num / 1000000).toFixed(num % 1000000 === 0 ? 0 : 1)}tr`;
-    }
-    if (num >= 1000) {
-      return `${Math.round(num / 1000)}k`;
-    }
+  const formatShort = (num: number = 0) => {
+    if (num >= 1000000) return `${(num / 1000000).toFixed(num % 1000000 === 0 ? 0 : 1)}tr`;
+    if (num >= 1000) return `${Math.round(num / 1000)}k`;
     return `${num}`;
   };
 
   const handleExportExcel = () => {
     if (!data) return;
-    const url = payrollApi.exportExcelUrl(data.month, data.year);
-    window.open(url, '_blank');
+    window.open(payrollApi.exportExcelUrl(data.month, data.year), '_blank');
     message.success('Đang tạo và tải file Excel bảng lương UTH-TV...');
   };
 
@@ -150,14 +147,20 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
   if (!data) {
     return (
-      <div className="p-8 text-center text-slate-500">
-        Đang tải dữ liệu ma trận chấm công...
+      <div className="flex items-center justify-center h-64">
+        <Spin tip="Đang tải dữ liệu bảng lương..." />
       </div>
     );
   }
 
-  // Filter rows
+  const isApproved = data.period.status === 'APPROVED';
+
   const filteredRows = data.rows.filter((row) => {
+    // If EMPLOYEE role, only show their own row
+    if (currentUser?.role === 'EMPLOYEE' && row.userId !== currentUser.id) {
+      return false;
+    }
+    
     const matchesDept = filterDepartment === 'ALL' || row.department === filterDepartment;
     const matchesSearch =
       row.name.toLowerCase().includes(searchText.toLowerCase()) ||
@@ -166,184 +169,319 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     return matchesDept && matchesSearch;
   });
 
-  // Build Table Columns for Ant Design
+  // Dept dot color
+  const deptColor: Record<string, string> = {
+    CONTENT: '#f59e0b',
+    MC: '#ec4899',
+    TECHNICAL: '#3b82f6',
+    LOGISTICS: '#10b981',
+    DESIGN: '#8b5cf6',
+  };
+
+  // ── Columns ──
   const columns: any[] = [
     {
-      title: 'STT',
-      dataIndex: 'index',
+      title: <span className="text-xs text-slate-600 font-bold">#</span>,
       key: 'index',
-      width: 50,
+      width: 46,
       fixed: 'left',
-      align: 'center',
-      render: (_: any, __: any, index: number) => (
-        <span className="text-slate-500 font-medium">{index + 1}</span>
+      align: 'center' as const,
+      render: (_: any, __: any, i: number) => (
+        <span className="text-slate-500 font-bold text-xs">{i + 1}</span>
       ),
     },
     {
-      title: 'Nhân Sự',
+      title: <span className="text-sm font-bold text-slate-800">Họ và Tên</span>,
       dataIndex: 'name',
       key: 'name',
-      width: 170,
+      width: 210,
       fixed: 'left',
       render: (name: string, record: MatrixRow) => (
-        <div>
-          <div className="font-semibold text-slate-800 text-xs flex items-center gap-1.5">
-            {name}
+        <div className="py-1">
+          <div className="flex items-center gap-2">
+            <span
+              className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+              style={{ background: deptColor[record.department] || '#94a3b8' }}
+            />
+            <span className="font-bold text-slate-800 text-sm">{name}</span>
             {record.role === 'ADMIN' && (
-              <span className="text-[10px] text-red-500 bg-red-50 px-1 py-0.2 rounded font-normal">Admin</span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-50 text-red-600 leading-none">Admin</span>
             )}
             {record.role === 'TEAM_LEAD' && (
-              <span className="text-[10px] text-blue-500 bg-blue-50 px-1 py-0.2 rounded font-normal">Lead</span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 leading-none">Lead</span>
             )}
           </div>
-          <div className="text-[10px] text-slate-400">
-            {record.department} • {record.bankNumber ? `${record.bankName} (${record.bankNumber})` : 'Chưa nhập TK'}
+          <div className="text-xs text-slate-500 mt-1 ml-4 truncate">
+            {record.bankNumber
+              ? `${record.bankName} · ${record.bankNumber}`
+              : <span className="italic text-slate-400">Chưa nhập tài khoản</span>}
           </div>
         </div>
       ),
     },
     {
       title: (
-        <div className="text-center">
-          <div>Lương Cứng</div>
-          <div className="text-[10px] font-normal text-sky-200">(Fixed)</div>
+        <div className="text-center leading-tight">
+          <div className="text-xs font-bold text-slate-800">Lương Cứng</div>
+          <div className="text-[10px] text-slate-500 font-normal">Fixed</div>
         </div>
       ),
       dataIndex: 'fixedSalary',
       key: 'fixedSalary',
       width: 110,
       fixed: 'left',
-      align: 'right',
+      align: 'right' as const,
       render: (val: number, record: MatrixRow) => (
-        <div className="flex items-center justify-end space-x-1">
-          <span className={`font-semibold ${val > 0 ? 'text-indigo-700' : 'text-slate-400'}`}>
-            {formatNumberShort(val)}
+        <div className="flex items-center justify-end gap-1.5">
+          <span className={`font-bold text-sm ${val > 0 ? 'text-indigo-700' : 'text-slate-300'}`}>
+            {val > 0 ? formatShort(val) : '—'}
           </span>
           {isAdmin && (
-            <Button
-              type="text"
-              size="small"
-              icon={<EditOutlined className="text-slate-400 hover:text-blue-600 text-xs" />}
-              onClick={() => {
-                setSelectedUserForSalary(record);
-                formSalary.setFieldsValue({
-                  fixedSalary: record.fixedSalary,
-                  payoutSource: record.payoutSource,
-                  delegateNote: record.delegateNote,
-                });
-                setIsSalaryModalVisible(true);
-              }}
-            />
+            <Tooltip title="Chỉnh lương cứng">
+              <button
+                onClick={() => {
+                  setSelectedUserForSalary(record);
+                  formSalary.setFieldsValue({
+                    fixedSalary: record.fixedSalary,
+                    payoutSource: record.payoutSource,
+                    delegateNote: record.delegateNote,
+                  });
+                  setIsSalaryModalVisible(true);
+                }}
+                className="w-6 h-6 rounded flex items-center justify-center hover:bg-blue-100 transition-all cursor-pointer"
+              >
+                <EditOutlined style={{ fontSize: 12, color: '#3b82f6' }} />
+              </button>
+            </Tooltip>
           )}
         </div>
       ),
     },
   ];
 
-  // Dynamically add all days of the month
-  data.days.forEach((dayNum) => {
-    // Check if any user had work on this day
-    const hasJobOnDay = data.rows.some((r) => r.dailyData[dayNum]?.amount > 0);
-
-    columns.push({
-      title: (
-        <div className={`text-center ${hasJobOnDay ? 'text-amber-300 font-bold' : 'text-sky-100'}`}>
-          <div>N{dayNum}</div>
-        </div>
-      ),
-      dataIndex: ['dailyData', dayNum],
-      key: `day_${dayNum}`,
-      width: 60,
-      align: 'center',
-      render: (dailyInfo: { amount: number; jobs: any[] }) => {
-        if (!dailyInfo || dailyInfo.amount === 0) {
-          return <span className="text-slate-300 text-[11px]">-</span>;
-        }
-
-        const popoverContent = (
-          <div className="max-w-xs p-1">
-            <div className="font-semibold text-slate-800 text-xs border-b pb-1 mb-1.5 flex justify-between items-center">
-              <span>Job Ngày {dayNum}/{data.month}</span>
-              <Tag color="green" className="text-[10px] m-0">+{formatVND(dailyInfo.amount)}</Tag>
-            </div>
-            <div className="space-y-1.5">
-              {dailyInfo.jobs.map((j: any, i: number) => (
-                <div key={i} className="text-xs bg-slate-50 p-1.5 rounded border border-slate-200">
-                  <div className="font-medium text-slate-700">{j.jobTitle}</div>
-                  <div className="text-[11px] text-slate-500 flex justify-between mt-0.5">
-                    <span>Vai trò: <span className="text-blue-600">{j.roleTitle || j.role}</span></span>
-                    <span className="font-semibold text-slate-700">{formatVND(j.dailyPay)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-
-        return (
-          <Popover content={popoverContent} trigger="hover" title={null}>
-            <div className="matrix-cell-active text-[11px]">
-              {formatNumberShort(dailyInfo.amount)}
-            </div>
-          </Popover>
-        );
-      },
+  // Helper: map dayNum to list of distinct job titles happening on that day
+  const getJobsOnDay = (dayNum: number): string[] => {
+    const titlesSet = new Set<string>();
+    data.rows.forEach((r) => {
+      const cell = r.dailyData[dayNum];
+      if (cell && cell.jobs) {
+        cell.jobs.forEach((j: any) => {
+          if (j.jobTitle) titlesSet.add(j.jobTitle);
+        });
+      }
     });
-  });
+    return Array.from(titlesSet);
+  };
 
-  // Summary Columns
+  // Group columns by Date with individual Jobs underneath (Excel SRS format)
+  if (data.jobs && data.jobs.length > 0) {
+    // Group jobs by date
+    const jobsByDate = new Map<string, typeof data.jobs>();
+    data.jobs.forEach((j) => {
+      if (!jobsByDate.has(j.date)) jobsByDate.set(j.date, []);
+      jobsByDate.get(j.date)!.push(j);
+    });
+
+    // Sort dates
+    const sortedDates = Array.from(jobsByDate.keys()).sort();
+
+    sortedDates.forEach((dateStr) => {
+      const dayJobs = jobsByDate.get(dateStr)!;
+      const parsedDate = dayjs(dateStr);
+      const formattedDate = parsedDate.isValid() ? parsedDate.format('DD/MM/YYYY') : dateStr;
+
+      columns.push({
+        title: (
+          <div className="text-center font-bold text-xs py-1 text-slate-700 tracking-wide">
+            {formattedDate}
+          </div>
+        ),
+        key: `group_${dateStr}`,
+        children: dayJobs.map((job) => ({
+          title: (
+            <Tooltip title={job.title} placement="top">
+              <div
+                className="text-center text-xs font-semibold text-slate-700 py-1 px-1 leading-snug line-clamp-2 max-h-[38px] overflow-hidden select-none hover:text-[#00529b]"
+                title={job.title}
+              >
+                {job.title}
+              </div>
+            </Tooltip>
+          ),
+          key: `job_${job.id}`,
+          width: 140,
+          align: 'center' as const,
+          render: (_: any, record: MatrixRow) => {
+            const dayNum = parsedDate.date();
+            const cell = record.dailyData[dayNum];
+            if (!cell || !cell.jobs) return <span className="text-slate-300 text-sm select-none">·</span>;
+
+            // Find matching assignment in this specific job
+            const myAssignment = cell.jobs.find((j: any) => j.jobId === job.id);
+            if (!myAssignment || myAssignment.dailyPay === 0) {
+              return <span className="text-slate-300 text-sm select-none">·</span>;
+            }
+
+            const popContent = (
+              <div className="w-56 p-1">
+                <div className="text-xs font-bold text-slate-800 pb-1.5 mb-1.5 border-b border-slate-100 flex justify-between items-center">
+                  <span>{job.title}</span>
+                  <span className="text-emerald-600 font-black">+{formatVND(myAssignment.dailyPay)}</span>
+                </div>
+                <div className="text-xs text-slate-500 space-y-1">
+                  <div>Ngày: <strong className="text-slate-700">{formattedDate}</strong></div>
+                  <div>Vai trò: <span className="font-semibold text-blue-600">{myAssignment.roleTitle || myAssignment.role}</span></div>
+                  {job.location && <div>Địa điểm: <span className="text-slate-600">{job.location}</span></div>}
+                  {job.shiftTime && <div>Thời gian: <span className="text-slate-600">{job.shiftTime}</span></div>}
+                </div>
+              </div>
+            );
+
+            return (
+              <Popover content={popContent} trigger="hover" placement="top" title={null}>
+                <div
+                  className="text-xs font-bold cursor-pointer rounded-md px-2 py-0.5 mx-auto w-fit leading-5 hover:scale-105 transition-transform"
+                  style={{ background: '#ecfdf5', color: '#065f46' }}
+                >
+                  {formatShort(myAssignment.dailyPay)}
+                </div>
+              </Popover>
+            );
+          },
+        })),
+      });
+    });
+  } else {
+    // Fallback: Day columns
+    const daysToRender = filterActiveDaysOnly
+      ? data.days.filter((dayNum) => data.rows.some((r) => r.dailyData[dayNum]?.amount > 0))
+      : data.days;
+
+    daysToRender.forEach((dayNum) => {
+      const jobsOnThisDay = getJobsOnDay(dayNum);
+      const hasJob = jobsOnThisDay.length > 0;
+      const primaryJobTitle = jobsOnThisDay[0] || '';
+      const extraJobsCount = jobsOnThisDay.length - 1;
+
+      columns.push({
+        title: (
+          <Tooltip
+            title={
+              hasJob ? (
+                <div className="text-xs">
+                  <div className="font-bold border-b border-white/20 pb-1 mb-1">
+                    Ngày {dayNum}/{data.month} — {jobsOnThisDay.length} Job:
+                  </div>
+                  {jobsOnThisDay.map((t, idx) => (
+                    <div key={idx} className="py-0.5">• {t}</div>
+                  ))}
+                </div>
+              ) : undefined
+            }
+          >
+            <div className="flex flex-col items-center justify-center py-0.5 leading-tight select-none">
+              <span
+                className={`text-[12px] font-black ${
+                  hasJob ? 'text-[#f97316]' : 'text-slate-400'
+                }`}
+              >
+                N{dayNum}
+              </span>
+              {hasJob ? (
+                <div className="mt-0.5 max-w-[85px] w-full text-center">
+                  <span
+                    className="inline-block text-[10px] font-semibold text-slate-700 bg-amber-50 border border-amber-200/80 px-1 py-0.2 rounded truncate w-full"
+                    title={primaryJobTitle}
+                  >
+                    {primaryJobTitle}
+                  </span>
+                  {extraJobsCount > 0 && (
+                    <span className="text-[9px] font-bold text-amber-600 block -mt-0.5">
+                      +{extraJobsCount} job khác
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <span className="text-[9px] text-slate-300 font-normal mt-0.5">—</span>
+              )}
+            </div>
+          </Tooltip>
+        ),
+        dataIndex: ['dailyData', dayNum],
+        key: `day_${dayNum}`,
+        width: hasJob ? 95 : 44,
+        align: 'center' as const,
+        render: (dailyInfo: { amount: number; jobs: any[] }) => {
+          if (!dailyInfo || dailyInfo.amount === 0) {
+            return <span className="text-slate-200 text-xs select-none">·</span>;
+          }
+          return (
+            <div
+              className="text-[11px] font-bold cursor-pointer rounded-md px-1.5 py-0.5 mx-auto w-fit leading-5 hover:scale-105 transition-transform"
+              style={{ background: '#ecfdf5', color: '#065f46' }}
+            >
+              {formatShort(dailyInfo.amount)}
+            </div>
+          );
+        },
+      });
+    });
+  }
+
+  // Summary columns
   columns.push(
     {
       title: (
-        <div className="text-center">
-          <div>Tổng Phát Sinh</div>
-          <div className="text-[10px] font-normal text-sky-200">(∑ Variable)</div>
+        <div className="text-center leading-tight">
+          <div className="text-xs font-bold text-slate-800">Tổng Phát Sinh</div>
+          <div className="text-[10px] text-slate-500 font-normal">∑ Variable</div>
         </div>
       ),
       dataIndex: 'totalVariablePay',
       key: 'totalVariablePay',
-      width: 125,
-      align: 'right',
+      width: 130,
+      align: 'right' as const,
       render: (val: number, record: MatrixRow) => (
         <div className="text-right">
-          <div className="font-bold text-emerald-700 text-xs">{formatVND(val)}</div>
-          <div className="text-[10px] text-slate-400">({record.totalWorkDays} ngày làm)</div>
+          <div className={`font-bold text-sm ${val > 0 ? 'text-emerald-700' : 'text-slate-300'}`}>
+            {val > 0 ? `+${formatVND(val)}` : '—'}
+          </div>
+          {record.totalWorkDays > 0 && (
+            <div className="text-xs text-slate-400">{record.totalWorkDays} ngày</div>
+          )}
         </div>
       ),
     },
     {
       title: (
-        <div className="text-center">
-          <div>Chi Trực Tiếp / Thưởng</div>
-          <div className="text-[10px] font-normal text-sky-200">(Extra)</div>
+        <div className="text-center leading-tight">
+          <div className="text-xs font-bold text-slate-800">Chi Trực Tiếp</div>
+          <div className="text-[10px] text-slate-500 font-normal">Extra / Thưởng</div>
         </div>
       ),
       dataIndex: 'totalDirectPayout',
       key: 'totalDirectPayout',
       width: 130,
-      align: 'right',
+      align: 'right' as const,
       render: (val: number, record: MatrixRow) => {
-        if (val === 0) return <span className="text-slate-300">-</span>;
-
-        const detailPopover = (
-          <div className="max-w-xs p-1">
-            <div className="font-semibold text-slate-800 text-xs border-b pb-1 mb-1">
-              Khoản chi trực tiếp / Thưởng sự kiện:
+        if (val === 0) return <span className="text-slate-300 text-sm">—</span>;
+        const detailPop = (
+          <div className="w-56">
+            <div className="text-xs font-bold text-slate-700 pb-2 mb-2 border-b border-slate-100">
+              Khoản chi trực tiếp / Thưởng
             </div>
             {record.directPayouts.map((dp: any) => (
-              <div key={dp.id} className="text-xs py-1 border-b border-slate-100 flex justify-between items-center">
+              <div key={dp.id} className="flex justify-between items-start py-1.5 border-b border-slate-100 text-xs last:border-0">
                 <div>
-                  <div className="font-medium text-slate-700">{dp.reason}</div>
-                  <div className="text-[10px] text-slate-400">{dp.date}</div>
+                  <div className="font-medium text-slate-700 leading-snug">{dp.reason}</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">{dp.date}</div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-semibold text-orange-600">{formatVND(dp.amount)}</span>
+                <div className="flex items-center gap-1 ml-2 flex-shrink-0">
+                  <span className="font-bold text-orange-600">{formatVND(dp.amount)}</span>
                   {isAdmin && (
                     <Button
-                      type="text"
-                      danger
-                      size="small"
-                      icon={<DeleteOutlined className="text-[10px]" />}
+                      type="text" danger size="small"
+                      icon={<DeleteOutlined style={{ fontSize: 10 }} />}
                       onClick={() => handleDeleteDirectPayout(dp.id)}
                     />
                   )}
@@ -352,11 +490,10 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             ))}
           </div>
         );
-
         return (
-          <Popover content={detailPopover} trigger="hover">
-            <span className="font-semibold text-orange-600 cursor-pointer underline decoration-dotted text-xs">
-              {formatVND(val)}
+          <Popover content={detailPop} trigger="hover" placement="topRight">
+            <span className="font-bold text-sm text-orange-600 cursor-pointer underline decoration-dotted decoration-orange-300">
+              +{formatVND(val)}
             </span>
           </Popover>
         );
@@ -364,33 +501,33 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     },
     {
       title: (
-        <div className="text-center">
-          <div>TỔNG LƯƠNG THÁNG</div>
-          <div className="text-[10px] font-normal text-yellow-300">(Fixed + Variable + Extra)</div>
+        <div className="text-center leading-tight">
+          <div className="text-xs font-black text-[#00529b]">TỔNG LƯƠNG</div>
+          <div className="text-[10px] text-slate-500 font-normal">Fixed + Var + Extra</div>
         </div>
       ),
       dataIndex: 'totalSalary',
       key: 'totalSalary',
       width: 150,
-      align: 'right',
+      align: 'right' as const,
       render: (val: number) => (
-        <div className="font-black text-blue-900 bg-sky-50 py-1 px-2 rounded border border-blue-200 text-xs">
+        <span className="font-black text-sm text-[#00529b] bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 inline-block">
           {formatVND(val)}
-        </div>
+        </span>
       ),
     },
     {
-      title: 'Nguồn Chi & Ủy Quyền',
+      title: <span className="text-xs font-bold text-slate-800">Nguồn Chi</span>,
       dataIndex: 'payoutSource',
       key: 'payoutSource',
-      width: 180,
+      width: 170,
       render: (src: string, record: MatrixRow) => (
         <div>
-          <Tag color="geekblue" className="font-semibold text-xs">
+          <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full inline-block">
             {src || 'Tâm chuyển'}
-          </Tag>
+          </span>
           {record.delegateNote && (
-            <div className="text-[11px] text-slate-500 mt-0.5 italic">
+            <div className="text-[11px] text-slate-500 italic mt-1 leading-snug">
               {record.delegateNote}
             </div>
           )}
@@ -400,182 +537,276 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   );
 
   return (
-    <div className="space-y-4">
-      {/* Top Banner & Controls */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold text-slate-800 m-0">
-                {data.period.title}
-              </h2>
-              {data.period.status === 'APPROVED' ? (
-                <Tag color="success" icon={<CheckCircleOutlined />}>Đã duyệt</Tag>
-              ) : (
-                <Tag color="warning">Chờ duyệt</Tag>
-              )}
-              {data.period.isLocked && (
-                <Tag color="error" icon={<LockOutlined />}>Đã khóa kỳ</Tag>
-              )}
+    <div className="matrix-payroll-page space-y-3 w-full">
+
+      {/* ── Top Controls Bar (Sử dụng MatrixHeader.css) ── */}
+      <div className="matrix-top-panel">
+        {/* Row 1: Title, Period Selector & Actions */}
+        <div className="matrix-top-row1">
+          {/* Left: Title + status */}
+          <div className="matrix-title-badge">
+            <div className="matrix-title-icon">
+              <SafetyOutlined />
             </div>
-            <p className="text-xs text-slate-500 m-0 mt-1">
-              Nguyên tắc Dual-Salary: Lương Cứng + ∑ Phát sinh các Job theo ngày + Khoản chi trực tiếp
-            </p>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="matrix-title-text">{data.period.title}</h2>
+                {isApproved ? (
+                  <span className="matrix-status-pill matrix-status-approved">
+                    <CheckCircleOutlined /> Đã duyệt
+                  </span>
+                ) : (
+                  <span className="matrix-status-pill matrix-status-pending">
+                    ⏳ Chờ duyệt
+                  </span>
+                )}
+                {data.period.isLocked && (
+                  <span className="matrix-status-pill matrix-status-locked">
+                    <LockOutlined /> Đã khóa
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Right: Actions */}
+          <div className="matrix-actions-group">
             <Select
               value={`${data.month}-${data.year}`}
               onChange={(val) => {
                 const [m, y] = val.split('-').map(Number);
                 onSelectPeriod(m, y);
               }}
-              className="w-40"
+              size="small"
+              className="w-32"
               options={[
+                { value: '1-2024', label: 'Tháng 01/2024' },
+                { value: '2-2024', label: 'Tháng 02/2024' },
+                { value: '3-2024', label: 'Tháng 03/2024' },
+                { value: '4-2024', label: 'Tháng 04/2024' },
+                { value: '5-2024', label: 'Tháng 05/2024' },
+                { value: '6-2024', label: 'Tháng 06/2024' },
+                { value: '7-2024', label: 'Tháng 07/2024' },
+                { value: '8-2024', label: 'Tháng 08/2024' },
+                { value: '9-2024', label: 'Tháng 09/2024' },
+                { value: '10-2024', label: 'Tháng 10/2024' },
+                { value: '11-2024', label: 'Tháng 11/2024' },
+                { value: '12-2024', label: 'Tháng 12/2024' },
+                { value: '1-2025', label: 'Tháng 01/2025' },
+                { value: '2-2025', label: 'Tháng 02/2025' },
+                { value: '3-2025', label: 'Tháng 03/2025' },
+                { value: '4-2025', label: 'Tháng 04/2025' },
+                { value: '5-2025', label: 'Tháng 05/2025' },
+                { value: '6-2025', label: 'Tháng 06/2025' },
+                { value: '7-2025', label: 'Tháng 07/2025' },
+                { value: '8-2025', label: 'Tháng 08/2025' },
+                { value: '9-2025', label: 'Tháng 09/2025' },
+                { value: '10-2025', label: 'Tháng 10/2025' },
+                { value: '11-2025', label: 'Tháng 11/2025' },
+                { value: '12-2025', label: 'Tháng 12/2025' },
+                { value: '1-2026', label: 'Tháng 01/2026' },
+                { value: '2-2026', label: 'Tháng 02/2026' },
+                { value: '3-2026', label: 'Tháng 03/2026' },
+                { value: '4-2026', label: 'Tháng 04/2026' },
+                { value: '5-2026', label: 'Tháng 05/2026' },
+                { value: '6-2026', label: 'Tháng 06/2026' },
+                { value: '7-2026', label: 'Tháng 07/2026' },
+                { value: '8-2026', label: 'Tháng 08/2026' },
                 { value: '9-2026', label: 'Tháng 09/2026' },
                 { value: '10-2026', label: 'Tháng 10/2026' },
-                { value: '8-2026', label: 'Tháng 08/2026' },
+                { value: '11-2026', label: 'Tháng 11/2026' },
+                { value: '12-2026', label: 'Tháng 12/2026' },
+                { value: '1-2027', label: 'Tháng 01/2027' },
+                { value: '2-2027', label: 'Tháng 02/2027' },
+                { value: '3-2027', label: 'Tháng 03/2027' },
+                { value: '4-2027', label: 'Tháng 04/2027' },
+                { value: '5-2027', label: 'Tháng 05/2027' },
+                { value: '6-2027', label: 'Tháng 06/2027' },
+                { value: '7-2027', label: 'Tháng 07/2027' },
+                { value: '8-2027', label: 'Tháng 08/2027' },
+                { value: '9-2027', label: 'Tháng 09/2027' },
+                { value: '10-2027', label: 'Tháng 10/2027' },
+                { value: '11-2027', label: 'Tháng 11/2027' },
+                { value: '12-2027', label: 'Tháng 12/2027' },
               ]}
             />
 
             <Button
-              type="primary"
+              size="small"
               icon={<FileExcelOutlined />}
               onClick={handleExportExcel}
-              className="bg-emerald-600 hover:bg-emerald-500 font-semibold"
+              style={{ color: '#059669', borderColor: '#a7f3d0', background: '#f0fdf4', fontWeight: 600, fontSize: 11 }}
             >
-              Xuất Excel UTH-TV
+              Xuất Excel
             </Button>
 
             {isAdmin && (
               <>
                 <Button
+                  size="small"
                   icon={<PlusOutlined />}
                   onClick={() => setIsDirectPayoutModalVisible(true)}
-                  className="border-orange-400 text-orange-600 hover:text-orange-500"
+                  style={{ color: '#d97706', borderColor: '#fde68a', background: '#fffbeb', fontWeight: 600, fontSize: 11 }}
                 >
-                  Thêm Thưởng / Chi Ngoài
+                  Thêm Thưởng
                 </Button>
 
-                {data.period.status !== 'APPROVED' && (
+                {!isApproved && (
                   <Popconfirm
                     title="Xác nhận duyệt toàn bộ bảng lương?"
                     description="Hành động này sẽ chốt công và tiền thù lao cho tất cả nhân sự."
                     onConfirm={handleApprovePeriod}
-                    okText="Duyệt"
-                    cancelText="Hủy"
+                    okText="Duyệt" cancelText="Hủy"
                   >
-                    <Button type="primary" icon={<CheckCircleOutlined />} className="bg-blue-600">
-                      Duyệt Toàn Bộ
+                    <Button
+                      size="small"
+                      type="primary"
+                      icon={<CheckCircleOutlined />}
+                      style={{ background: '#00529b', borderColor: '#00529b', fontWeight: 600, fontSize: 11 }}
+                    >
+                      Duyệt
                     </Button>
                   </Popconfirm>
                 )}
 
                 <Button
+                  size="small"
                   icon={data.period.isLocked ? <UnlockOutlined /> : <LockOutlined />}
                   onClick={handleToggleLock}
                   danger={!data.period.isLocked}
+                  style={{ fontWeight: 600, fontSize: 11 }}
                 >
-                  {data.period.isLocked ? 'Mở Khóa Kỳ' : 'Khóa Kỳ Lương'}
+                  {data.period.isLocked ? 'Mở Khóa' : 'Khóa'}
                 </Button>
               </>
             )}
           </div>
         </div>
 
-        {/* KPI Summary Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100">
-          <Card size="small" className="bg-blue-50/60 border-blue-100">
-            <div className="text-[11px] text-blue-600 font-medium">TỔNG CHI BẢNG LƯƠNG KỲ</div>
-            <div className="text-lg font-black text-[#002B49] mt-0.5">
-              {formatVND(data.summary.grandTotal)}
+        {/* Row 2: 4 KPI Summary Badges */}
+        <div className="matrix-kpi-grid">
+          {[
+            {
+              label: 'Tổng chi bảng lương',
+              value: formatVND(data.summary.grandTotal),
+              color: '#00529b',
+            },
+            {
+              label: 'Tổng lương cứng',
+              value: formatVND(data.summary.totalFixedSalary),
+              color: '#6d28d9',
+            },
+            {
+              label: `Phát sinh Job (${data.summary.totalActiveJobs} sự kiện)`,
+              value: formatVND(data.summary.totalVariableSalary),
+              color: '#065f46',
+            },
+            {
+              label: 'Chi trực tiếp / Thưởng',
+              value: formatVND(data.summary.totalDirectSalary),
+              color: '#92400e',
+            },
+          ].map((item, i) => (
+            <div key={i} className="matrix-kpi-badge">
+              <span className="matrix-kpi-label">{item.label}:</span>
+              <span className="matrix-kpi-value" style={{ color: item.color }}>
+                {item.value}
+              </span>
             </div>
-            <div className="text-[10px] text-slate-500 mt-1">Toàn bộ nhân sự & cộng tác viên</div>
-          </Card>
-
-          <Card size="small" className="bg-indigo-50/60 border-indigo-100">
-            <div className="text-[11px] text-indigo-600 font-medium">TỔNG LƯƠNG CỨNG (FIXED)</div>
-            <div className="text-lg font-bold text-indigo-900 mt-0.5">
-              {formatVND(data.summary.totalFixedSalary)}
-            </div>
-            <div className="text-[10px] text-slate-500 mt-1">Nhân sự nòng cốt & quản lý</div>
-          </Card>
-
-          <Card size="small" className="bg-emerald-50/60 border-emerald-100">
-            <div className="text-[11px] text-emerald-600 font-medium">TỔNG PHÁT SINH JOB (VARIABLE)</div>
-            <div className="text-lg font-bold text-emerald-900 mt-0.5">
-              {formatVND(data.summary.totalVariableSalary)}
-            </div>
-            <div className="text-[10px] text-slate-500 mt-1">Cộng dồn từ {data.summary.totalActiveJobs} Job theo ngày</div>
-          </Card>
-
-          <Card size="small" className="bg-amber-50/60 border-amber-100">
-            <div className="text-[11px] text-amber-700 font-medium">CHI TRỰC TIẾP / THƯỞNG</div>
-            <div className="text-lg font-bold text-amber-900 mt-0.5">
-              {formatVND(data.summary.totalDirectSalary)}
-            </div>
-            <div className="text-[10px] text-slate-500 mt-1">Thù lao khai giảng, tiền phòng, v.v.</div>
-          </Card>
+          ))}
         </div>
 
-        {/* Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-100">
-          <div className="flex items-center space-x-2">
-            <span className="text-xs text-slate-500">Khối chuyên môn:</span>
-            <Select
-              value={filterDepartment}
-              onChange={setFilterDepartment}
-              className="w-48"
-              size="small"
-              options={[
-                { value: 'ALL', label: 'Tất cả khối chuyên môn' },
-                { value: 'CONTENT', label: 'Biên tập / Content' },
-                { value: 'MC', label: 'Dẫn chương trình (MC)' },
-                { value: 'TECHNICAL', label: 'Kỹ thuật / Quay dựng' },
-                { value: 'LOGISTICS', label: 'Hậu cần / Sản xuất' },
-                { value: 'DESIGN', label: 'Thiết kế ấn phẩm' },
-              ]}
-            />
-          </div>
+        {/* Row 3: Filter Bar - Hide for employees since they only see their own row */}
+        {currentUser?.role !== 'EMPLOYEE' && (
+          <div className="matrix-filter-row">
+            <div className="matrix-filter-left">
+              <FilterOutlined className="text-slate-400 text-xs" />
+              <Select
+                value={filterDepartment}
+                onChange={setFilterDepartment}
+                size="small"
+                className="w-44"
+                options={[
+                  { value: 'ALL', label: 'Tất cả khối chuyên môn' },
+                  { value: 'CONTENT', label: 'Biên tập / Content' },
+                  { value: 'MC', label: 'Dẫn chương trình (MC)' },
+                  { value: 'TECHNICAL', label: 'Kỹ thuật / Quay dựng' },
+                  { value: 'LOGISTICS', label: 'Hậu cần / Sản xuất' },
+                  { value: 'DESIGN', label: 'Thiết kế ấn phẩm' },
+                ]}
+              />
+              <span className="text-slate-400 text-[11px]">
+                {filteredRows.length}/{data.rows.length} người
+              </span>
 
-          <div className="w-64">
+              {/* Toggle compact days vs full month */}
+              <div className="matrix-toggle-days">
+                <button
+                  type="button"
+                  onClick={() => setFilterActiveDaysOnly(true)}
+                  className={`matrix-toggle-btn ${filterActiveDaysOnly ? 'active' : ''}`}
+                >
+                  Gọn ({data.days.filter((d) => data.rows.some((r) => r.dailyData[d]?.amount > 0)).length} ngày)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterActiveDaysOnly(false)}
+                  className={`matrix-toggle-btn ${!filterActiveDaysOnly ? 'active' : ''}`}
+                >
+                  Đầy đủ (30 ngày)
+                </button>
+              </div>
+            </div>
+
+            <div className="matrix-filter-right">
+              <div className="hidden sm:flex items-center gap-2.5 text-[10px] text-slate-500">
+                {Object.entries(deptColor).map(([dept, color]) => (
+                  <span key={dept} className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full" style={{ background: color }} />
+                    {dept}
+                </span>
+              ))}
+            </div>
             <Input
-              placeholder="Tìm theo tên nhân sự, nguồn chi..."
-              prefix={<SearchOutlined className="text-slate-400 text-xs" />}
+              placeholder="Tìm tên, nguồn chi..."
+              prefix={<SearchOutlined className="text-slate-400 text-[10px]" />}
               size="small"
+              className="w-44"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               allowClear
             />
           </div>
         </div>
+        )}
       </div>
 
-      {/* Interactive Matrix Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-3 overflow-hidden">
+      {/* ── Section 2: Matrix Table (Sử dụng MatrixTable.css) ── */}
+      <div className="matrix-table-card">
         <Table
+          bordered
           dataSource={filteredRows}
           columns={columns}
           rowKey="userId"
           loading={loading}
           pagination={false}
-          scroll={{ x: 1800, y: 550 }}
+          scroll={{ x: filterActiveDaysOnly ? 1450 : 2200, y: 530 }}
           size="small"
-          className="matrix-table"
+          className="matrix-data-table"
         />
       </div>
 
-      {/* Modal Điều Chỉnh Lương Cứng & Nguồn Chi (Admin) */}
+      {/* ── Modal: Lương cứng ── */}
       <Modal
-        title={`Điều chỉnh lương cứng: ${selectedUserForSalary?.name}`}
+        title={`✏️ Điều chỉnh lương cứng — ${selectedUserForSalary?.name}`}
         open={isSalaryModalVisible}
         onOk={handleSaveFixedSalary}
         onCancel={() => setIsSalaryModalVisible(false)}
         okText="Lưu Thay Đổi"
         cancelText="Đóng"
+        okButtonProps={{ style: { background: '#00529b', borderColor: '#00529b' } }}
       >
-        <Form form={formSalary} layout="vertical">
+        <Form form={formSalary} layout="vertical" className="mt-2">
           <Form.Item
             name="fixedSalary"
             label="Lương cứng kỳ này (VNĐ)"
@@ -589,7 +820,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               step={100000}
             />
           </Form.Item>
-
           <Form.Item name="payoutSource" label="Nguồn chi trả">
             <Select
               options={[
@@ -600,23 +830,23 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               ]}
             />
           </Form.Item>
-
           <Form.Item name="delegateNote" label="Ghi chú ủy quyền chi trả">
             <Input placeholder="VD: Tâm chuyển 19.920.000 VNĐ cho Thiện Nhân..." />
           </Form.Item>
         </Form>
       </Modal>
 
-      {/* Modal Thêm Khoản Chi Trực Tiếp / Thưởng Sự Kiện */}
+      {/* ── Modal: Chi trực tiếp ── */}
       <Modal
-        title="Thêm khoản chi trực tiếp / Thưởng sự kiện (SRS mục 2.3)"
+        title="🎁 Thêm khoản chi trực tiếp / Thưởng sự kiện"
         open={isDirectPayoutModalVisible}
         onOk={handleAddDirectPayout}
         onCancel={() => setIsDirectPayoutModalVisible(false)}
         okText="Thêm Khoản Chi"
         cancelText="Hủy"
+        okButtonProps={{ style: { background: '#d97706', borderColor: '#b45309' } }}
       >
-        <Form form={formDirectPayout} layout="vertical">
+        <Form form={formDirectPayout} layout="vertical" className="mt-2">
           <Form.Item
             name="userId"
             label="Nhân sự nhận chi trả"
@@ -624,13 +854,14 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           >
             <Select
               placeholder="Chọn nhân sự"
+              showSearch
+              optionFilterProp="label"
               options={data.rows.map((r) => ({
                 value: r.userId,
                 label: `${r.name} (${r.department})`,
               }))}
             />
           </Form.Item>
-
           <Form.Item
             name="amount"
             label="Số tiền chi (VNĐ)"
@@ -638,14 +869,12 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           >
             <InputNumber
               className="w-full"
-              placeholder="VD: 500000"
               formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
               parser={(val) => (val ? val.replace(/\$\s?|(,*)/g, '') : '') as any}
               min={0}
               step={50000}
             />
           </Form.Item>
-
           <Form.Item
             name="reason"
             label="Nội dung / Lý do chi"
@@ -653,7 +882,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           >
             <Input placeholder="VD: Thù lao Khai giảng Hải Yến, Tiền phòng Bảo Trân..." />
           </Form.Item>
-
           <Form.Item name="date" label="Ngày chi (YYYY-MM-DD)">
             <Input placeholder="2026-09-08" defaultValue="2026-09-08" />
           </Form.Item>

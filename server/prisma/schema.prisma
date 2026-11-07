@@ -15,9 +15,11 @@ model User {
   role              String             @default("EMPLOYEE") // ADMIN, TEAM_LEAD, EMPLOYEE
   department        String             @default("TECHNICAL") // CONTENT, MC, TECHNICAL, LOGISTICS, DESIGN
   phone             String?
+  avatarUrl         String?            // Base64 encoded avatar image
   bankNumber        String?
   bankName          String?
   bankHolder        String?
+  bankQRCode        String?            // Base64 encoded QR code image
   baseSalary        Float              @default(0) // Lương cứng cố định hàng tháng
   active            Boolean            @default(true)
   createdAt         DateTime           @default(now())

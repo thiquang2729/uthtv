@@ -31,6 +31,7 @@ import {
 import dayjs from 'dayjs';
 import { Job, User, Device } from '../types';
 import { jobsApi, devicesApi } from '../services/api';
+import './DailyJobs.css';
 
 interface DailyJobsProps {
   currentUser: User | null;
@@ -52,6 +53,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [isDeviceModalVisible, setIsDeviceModalVisible] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [selectedDateFilter, setSelectedDateFilter] = useState<string>('');
+  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [form] = Form.useForm();
   const [formAssign] = Form.useForm();
   const [formDevice] = Form.useForm();
@@ -63,7 +66,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     setLoading(true);
     try {
       const [jobsData, devicesData, campaignsData] = await Promise.all([
-        jobsApi.getJobs({ month: 9, year: 2026, date: selectedDateFilter || undefined }),
+        jobsApi.getJobs({ 
+          month: selectedMonth, 
+          year: selectedYear, 
+          date: selectedDateFilter || undefined 
+        }),
         devicesApi.getAll(),
         jobsApi.getCampaigns(),
       ]);
@@ -79,7 +86,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   useEffect(() => {
     loadData();
-  }, [selectedDateFilter]);
+  }, [selectedDateFilter, selectedMonth, selectedYear]);
 
   const formatVND = (num: number = 0) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
@@ -258,15 +265,83 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-emerald-600">+{formatVND(a.dailyPay)}</span>
+                    <Tag color={a.status === 'APPROVED' ? 'green' : a.status === 'REJECTED' ? 'red' : 'orange'}>
+                      {a.status === 'APPROVED' ? 'Đã duyệt' : a.status === 'REJECTED' ? 'Từ chối' : 'Chờ duyệt'}
+                    </Tag>
                     {isLeadOrAdmin && (
-                      <Popconfirm
-                        title="Xóa phân công này?"
-                        onConfirm={() => handleDeleteAssignment(a.id)}
-                        okText="Xóa"
-                        cancelText="Hủy"
-                      >
-                        <DeleteOutlined className="text-slate-400 hover:text-red-500 cursor-pointer text-[11px]" />
-                      </Popconfirm>
+                      <>
+                        {a.status !== 'APPROVED' && (
+                          <CheckCircleOutlined
+                            className="text-green-500 hover:text-green-600 cursor-pointer"
+                            title="Phê duyệt"
+                            onClick={async () => {
+                              try {
+                                await jobsApi.updateAssignment(a.id, { status: 'APPROVED' });
+                                message.success('Đã phê duyệt chấm công!');
+                                loadData();
+                                onDataChanged();
+                              } catch {
+                                message.error('Phê duyệt thất bại!');
+                              }
+                            }}
+                          />
+                        )}
+                        {a.status !== 'REJECTED' && (
+                          <WarningOutlined
+                            className="text-orange-500 hover:text-orange-600 cursor-pointer"
+                            title="Từ chối"
+                            onClick={async () => {
+                              try {
+                                await jobsApi.updateAssignment(a.id, { status: 'REJECTED' });
+                                message.warning('Đã từ chối chấm công!');
+                                loadData();
+                                onDataChanged();
+                              } catch {
+                                message.error('Từ chối thất bại!');
+                              }
+                            }}
+                          />
+                        )}
+                        <EditOutlined
+                          className="text-blue-500 hover:text-blue-600 cursor-pointer"
+                          title="Chỉnh sửa đơn giá"
+                          onClick={() => {
+                            Modal.confirm({
+                              title: 'Chỉnh sửa đơn giá',
+                              content: (
+                                <Input
+                                  id="editDailyPay"
+                                  type="number"
+                                  defaultValue={a.dailyPay}
+                                  placeholder="Nhập đơn giá mới"
+                                />
+                              ),
+                              onOk: async () => {
+                                const input = document.getElementById('editDailyPay') as HTMLInputElement;
+                                const newPay = parseFloat(input.value);
+                                if (newPay && newPay >= 0) {
+                                  try {
+                                    await jobsApi.updateAssignment(a.id, { dailyPay: newPay });
+                                    message.success('Đã cập nhật đơn giá!');
+                                    loadData();
+                                    onDataChanged();
+                                  } catch {
+                                    message.error('Cập nhật thất bại!');
+                                  }
+                                }
+                              },
+                            });
+                          }}
+                        />
+                        <Popconfirm
+                          title="Xóa phân công này?"
+                          onConfirm={() => handleDeleteAssignment(a.id)}
+                          okText="Xóa"
+                          cancelText="Hủy"
+                        >
+                          <DeleteOutlined className="text-slate-400 hover:text-red-500 cursor-pointer text-[11px]" />
+                        </Popconfirm>
+                      </>
                     )}
                   </div>
                 </div>
@@ -383,6 +458,66 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            <Select
+              value={`${selectedMonth}/${selectedYear}`}
+              onChange={(value) => {
+                const [month, year] = value.split('/');
+                setSelectedMonth(parseInt(month));
+                setSelectedYear(parseInt(year));
+              }}
+              className="w-36"
+              options={[
+                { value: '1/2024', label: 'Tháng 01/2024' },
+                { value: '2/2024', label: 'Tháng 02/2024' },
+                { value: '3/2024', label: 'Tháng 03/2024' },
+                { value: '4/2024', label: 'Tháng 04/2024' },
+                { value: '5/2024', label: 'Tháng 05/2024' },
+                { value: '6/2024', label: 'Tháng 06/2024' },
+                { value: '7/2024', label: 'Tháng 07/2024' },
+                { value: '8/2024', label: 'Tháng 08/2024' },
+                { value: '9/2024', label: 'Tháng 09/2024' },
+                { value: '10/2024', label: 'Tháng 10/2024' },
+                { value: '11/2024', label: 'Tháng 11/2024' },
+                { value: '12/2024', label: 'Tháng 12/2024' },
+                { value: '1/2025', label: 'Tháng 01/2025' },
+                { value: '2/2025', label: 'Tháng 02/2025' },
+                { value: '3/2025', label: 'Tháng 03/2025' },
+                { value: '4/2025', label: 'Tháng 04/2025' },
+                { value: '5/2025', label: 'Tháng 05/2025' },
+                { value: '6/2025', label: 'Tháng 06/2025' },
+                { value: '7/2025', label: 'Tháng 07/2025' },
+                { value: '8/2025', label: 'Tháng 08/2025' },
+                { value: '9/2025', label: 'Tháng 09/2025' },
+                { value: '10/2025', label: 'Tháng 10/2025' },
+                { value: '11/2025', label: 'Tháng 11/2025' },
+                { value: '12/2025', label: 'Tháng 12/2025' },
+                { value: '1/2026', label: 'Tháng 01/2026' },
+                { value: '2/2026', label: 'Tháng 02/2026' },
+                { value: '3/2026', label: 'Tháng 03/2026' },
+                { value: '4/2026', label: 'Tháng 04/2026' },
+                { value: '5/2026', label: 'Tháng 05/2026' },
+                { value: '6/2026', label: 'Tháng 06/2026' },
+                { value: '7/2026', label: 'Tháng 07/2026' },
+                { value: '8/2026', label: 'Tháng 08/2026' },
+                { value: '9/2026', label: 'Tháng 09/2026' },
+                { value: '10/2026', label: 'Tháng 10/2026' },
+                { value: '11/2026', label: 'Tháng 11/2026' },
+                { value: '12/2026', label: 'Tháng 12/2026' },
+                { value: '1/2027', label: 'Tháng 01/2027' },
+                { value: '2/2027', label: 'Tháng 02/2027' },
+                { value: '3/2027', label: 'Tháng 03/2027' },
+                { value: '4/2027', label: 'Tháng 04/2027' },
+                { value: '5/2027', label: 'Tháng 05/2027' },
+                { value: '6/2027', label: 'Tháng 06/2027' },
+                { value: '7/2027', label: 'Tháng 07/2027' },
+                { value: '8/2027', label: 'Tháng 08/2027' },
+                { value: '9/2027', label: 'Tháng 09/2027' },
+                { value: '10/2027', label: 'Tháng 10/2027' },
+                { value: '11/2027', label: 'Tháng 11/2027' },
+                { value: '12/2027', label: 'Tháng 12/2027' },
+              ]}
+            />
+            
             <DatePicker
               placeholder="Lọc theo ngày cụ thể"
               onChange={(date) => setSelectedDateFilter(date ? date.format('YYYY-MM-DD') : '')}

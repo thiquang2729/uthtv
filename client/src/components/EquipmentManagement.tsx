@@ -27,6 +27,7 @@ import {
 } from '@ant-design/icons';
 import { Device, User } from '../types';
 import { devicesApi } from '../services/api';
+import './EquipmentManagement.css';
 
 interface EquipmentManagementProps {
   currentUser: User | null;

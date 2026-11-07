@@ -1,0 +1,191 @@
+/* ═══════════════════════════════════════════════════════════════
+   MATRIX TABLE MODULE - Bảng chấm công ma trận phía dưới
+   ═══════════════════════════════════════════════════════════════ */
+
+.matrix-table-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 2px solid #e0f2fe;
+  border-radius: 1.25rem;
+  box-shadow: 0 10px 40px rgba(0, 82, 155, 0.12), 0 2px 8px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+  width: 100%;
+  transition: all 300ms ease;
+}
+
+.matrix-table-card:hover {
+  box-shadow: 0 12px 48px rgba(0, 82, 155, 0.18), 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+
+/* Ensure table wrapper takes full width */
+.matrix-table-card :global(.ant-table-wrapper),
+.matrix-table-card :global(.ant-spin-nested-loading),
+.matrix-table-card :global(.ant-spin-container),
+.matrix-table-card :global(.ant-table) {
+  width: 100% !important;
+}
+
+/* Main table structure */
+.matrix-data-table {
+  border-collapse: collapse !important;
+  width: 100% !important;
+}
+
+/* Header Level 1: Date Row - Modern gradient */
+.matrix-data-table :global(.ant-table-thead > tr:first-child > th) {
+  background: linear-gradient(135deg, #0ea5e9 0%, #3b82f6 50%, #6366f1 100%) !important;
+  color: white !important;
+  font-weight: 800 !important;
+  font-size: 0.875rem !important;
+  text-align: center !important;
+  padding: 1rem 0.625rem !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  vertical-align: middle !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  letter-spacing: -0.01em;
+  transition: all 200ms ease;
+  position: relative;
+  z-index: 1 !important;
+}
+
+.matrix-data-table :global(.ant-table-thead > tr:first-child > th:hover) {
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 50%, #4f46e5 100%) !important;
+  transform: translateY(-2px);
+}
+
+/* Ensure inner text keeps proper styling in headers */
+.matrix-data-table :global(.ant-table-thead > tr:first-child > th *) {
+  color: inherit !important;
+}
+
+/* Header Level 2: Job Names */
+.matrix-data-table :global(.ant-table-thead > tr:nth-child(2) > th) {
+  background: linear-gradient(135deg, #dbeafe 0%, #e0f2fe 100%) !important;
+  color: #1e40af !important;
+  font-weight: 700 !important;
+  font-size: 0.8125rem !important;
+  text-align: center !important;
+  padding: 0.875rem 0.625rem !important;
+  border: 1px solid #93c5fd !important;
+  vertical-align: middle !important;
+  letter-spacing: -0.01em;
+  transition: all 200ms ease;
+  position: relative;
+  z-index: 1 !important;
+}
+
+.matrix-data-table :global(.ant-table-thead > tr:nth-child(2) > th:hover) {
+  background: linear-gradient(135deg, #bfdbfe 0%, #dbeafe 100%) !important;
+  color: #1e3a8a !important;
+}
+
+/* Ensure inner text keeps proper styling in job headers */
+.matrix-data-table :global(.ant-table-thead > tr:nth-child(2) > th *) {
+  color: inherit !important;
+}
+
+/* Body cells */
+.matrix-data-table :global(.ant-table-tbody > tr > td) {
+  padding: 0.75rem 0.75rem !important;
+  font-size: 0.8125rem !important;
+  border: 1px solid #e2e8f0 !important;
+  color: #1e293b !important;
+  background-color: #f8fafc;
+  vertical-align: middle !important;
+  transition: all 150ms ease;
+}
+
+/* Hover effect on rows - Enhanced */
+.matrix-data-table :global(.ant-table-tbody > tr:hover > td) {
+  background: linear-gradient(90deg, #dbeafe 0%, #e0f2fe 50%, #dbeafe 100%) !important;
+  transform: scale(1.008);
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.15);
+  border-color: #93c5fd !important;
+}
+
+/* Fixed columns (left & right) - Header */
+.matrix-data-table :global(.ant-table-thead > tr > th.ant-table-cell-fix-left),
+.matrix-data-table :global(.ant-table-thead > tr > th.ant-table-cell-fix-right) {
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%) !important;
+  color: #0f172a !important;
+  font-weight: 800 !important;
+  font-size: 0.875rem !important;
+  border-right: 3px solid #64748b !important;
+  position: sticky !important;
+  z-index: 10 !important;
+  box-shadow: 4px 0 12px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* Ensure nested text in fixed headers maintains visibility */
+.matrix-data-table :global(.ant-table-thead > tr > th.ant-table-cell-fix-left *),
+.matrix-data-table :global(.ant-table-thead > tr > th.ant-table-cell-fix-right *) {
+  color: inherit;
+  opacity: 1;
+}
+
+/* Fixed columns - Body */
+.matrix-data-table :global(.ant-table-tbody > tr > td.ant-table-cell-fix-left),
+.matrix-data-table :global(.ant-table-tbody > tr > td.ant-table-cell-fix-right) {
+  background-color: #f8fafc !important;
+  font-size: 0.8125rem !important;
+  border-right: 3px solid #94a3b8 !important;
+  position: sticky !important;
+  z-index: 9 !important;
+  box-shadow: 4px 0 12px rgba(0, 0, 0, 0.12) !important;
+  font-weight: 600;
+}
+
+/* Fixed columns hover state */
+.matrix-data-table :global(.ant-table-tbody > tr:hover > td.ant-table-cell-fix-left),
+.matrix-data-table :global(.ant-table-tbody > tr:hover > td.ant-table-cell-fix-right) {
+  background: linear-gradient(90deg, #eff6ff 0%, #dbeafe 100%) !important;
+}
+
+/* Alternate row colors - More subtle */
+.matrix-data-table :global(.ant-table-tbody > tr:nth-child(even) > td) {
+  background-color: #f1f5f9;
+}
+
+.matrix-data-table :global(.ant-table-tbody > tr:nth-child(even):hover > td) {
+  background: linear-gradient(90deg, #dbeafe 0%, #e0f2fe 50%, #dbeafe 100%) !important;
+}
+
+/* Ensure fixed column shadows */
+.matrix-data-table :global(.ant-table-cell-fix-left-last::after) {
+  box-shadow: inset -8px 0 8px -8px rgba(0, 0, 0, 0.12) !important;
+}
+
+.matrix-data-table :global(.ant-table-cell-fix-right-first::after) {
+  box-shadow: inset 8px 0 8px -8px rgba(0, 0, 0, 0.12) !important;
+}
+
+/* Empty state */
+.matrix-data-table :global(.ant-table-placeholder) {
+  padding: 4rem 0;
+  background: linear-gradient(135deg, #fafafa 0%, #f5f5f5 100%);
+  border-radius: 0.75rem;
+  border: 2px dashed #d1d5db;
+}
+
+/* Scrollbar styling */
+.matrix-table-card :global(.ant-table-body)::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.matrix-table-card :global(.ant-table-body)::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 10px;
+}
+
+.matrix-table-card :global(.ant-table-body)::-webkit-scrollbar-thumb {
+  background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%);
+  border-radius: 10px;
+  border: 2px solid #f1f5f9;
+}
+
+.matrix-table-card :global(.ant-table-body)::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+}
+

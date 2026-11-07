@@ -18,7 +18,7 @@ export class JobsService {
     return this.prisma.campaign.create({ data });
   }
 
-  async getJobs(params: { month?: number; year?: number; date?: string; campaignId?: string; userId?: string }) {
+  async getJobs(params: { month?: number; year?: number; date?: string; campaignId?: string; userId?: string }, requestUser?: any) {
     const where: any = {};
     if (params.date) {
       where.date = params.date;
@@ -37,7 +37,7 @@ export class JobsService {
       };
     }
 
-    return this.prisma.job.findMany({
+    const jobs = await this.prisma.job.findMany({
       where,
       orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
       include: {
@@ -68,6 +68,17 @@ export class JobsService {
         },
       },
     });
+    
+    // Filter assignments based on user role
+    if (requestUser && requestUser.role !== 'ADMIN') {
+      // Non-admin users only see their own assignments
+      return jobs.map(job => ({
+        ...job,
+        assignments: job.assignments.filter(a => a.userId === requestUser.id),
+      }));
+    }
+    
+    return jobs;
   }
 
   async getJobById(id: string) {

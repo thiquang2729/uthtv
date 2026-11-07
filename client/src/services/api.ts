@@ -2,7 +2,7 @@ import axios from 'axios';
 import { MatrixResponse, Job, Device, SalaryPeriod, User, AuditLog, PayoutRouting } from '../types';
 
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
 });
 
 export const payrollApi = {
@@ -156,8 +156,23 @@ export const authApi = {
     return res.data;
   },
 
+  login: async (email: string, password: string) => {
+    const res = await api.post('/auth/login', { email, password });
+    return res.data;
+  },
+
   loginDemo: async (email: string) => {
     const res = await api.post('/auth/login', { email });
+    return res.data;
+  },
+
+  createUser: async (userData: any) => {
+    const res = await api.post('/auth/users', userData);
+    return res.data;
+  },
+
+  updateUser: async (userId: string, data: Partial<User>) => {
+    const res = await api.put(`/auth/users/${userId}`, data);
     return res.data;
   },
 };

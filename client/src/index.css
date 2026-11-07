@@ -1,70 +1,229 @@
+/* ═══════════════════════════════════════════════════════════════
+   GLOBAL STYLES - UTH-TV Media System
+   Chỉ chứa các style toàn cục, biến CSS, và base styles
+   Mỗi component có CSS module riêng để tránh conflict
+   ═══════════════════════════════════════════════════════════════ */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* CSS Variables - Theme Colors - Professional & Clean */
 :root {
-  --uth-blue: #00529b;
-  --uth-navy: #002B49;
-  --uth-orange: #f37021;
+  /* Primary Colors - Professional */
+  --uth-blue: #0066cc;
+  --uth-blue-light: #3399ff;
+  --uth-blue-dark: #004c99;
+  --uth-navy: #003366;
+  --uth-orange: #ff6600;
+  --uth-gold: #ffb700;
+  
+  /* Grays - Clean contrast */
+  --slate-50: #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-400: #94a3b8;
+  --slate-500: #64748b;
+  --slate-600: #475569;
+  --slate-700: #334155;
+  --slate-800: #1e293b;
+  --slate-900: #0f172a;
 }
 
+/* Base Body Styles - Dark with UTH Brand Colors (Blue/Orange/Gold) */
 body {
   margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #f8fafc;
-  color: #1e293b;
+  padding: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background: #001a33;
+  background-image: 
+    radial-gradient(at 0% 0%, rgba(0, 102, 204, 0.2) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(255, 102, 0, 0.18) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(255, 183, 0, 0.18) 0px, transparent 50%),
+    radial-gradient(at 0% 100%, rgba(0, 51, 102, 0.2) 0px, transparent 50%);
+  min-height: 100vh;
+  color: var(--slate-800);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-size: 16px;
+  line-height: 1.5;
 }
 
-/* Custom scrollbars for the wide matrix table */
+/* Typography */
+h1, h2, h3, h4, h5, h6 {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--slate-900);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--uth-blue);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+a:hover {
+  color: var(--uth-navy);
+}
+
+/* Custom Scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: var(--slate-100);
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
+  background: var(--slate-300);
+  border-radius: 3px;
+  transition: background 150ms ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--slate-400);
 }
 
-/* Ant design table adjustments */
-.matrix-table .ant-table-thead > tr > th {
-  background: #00529b !important;
-  color: #ffffff !important;
-  font-weight: 600;
-  text-align: center;
-  padding: 8px 6px !important;
-  font-size: 12px;
+/* Firefox scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--slate-300) var(--slate-100);
 }
 
-.matrix-table .ant-table-tbody > tr > td {
-  padding: 6px 6px !important;
-  font-size: 12px;
+/* Selection Color */
+::selection {
+  background-color: rgba(0, 82, 155, 0.2);
+  color: var(--uth-navy);
 }
 
-.matrix-table .ant-table-tbody > tr:hover > td {
-  background-color: #f0f7ff !important;
+::-moz-selection {
+  background-color: rgba(0, 82, 155, 0.2);
+  color: var(--uth-navy);
 }
 
-.matrix-cell-active {
-  background-color: #e0f2fe;
-  color: #0369a1;
-  font-weight: 600;
-  border-radius: 4px;
-  padding: 2px 4px;
-  cursor: pointer;
-  transition: all 0.2s;
+/* Focus Visible */
+*:focus-visible {
+  outline: 2px solid var(--uth-blue);
+  outline-offset: 2px;
 }
 
-.matrix-cell-active:hover {
-  background-color: #0284c7;
-  color: #ffffff;
-  transform: scale(1.05);
+/* Utility Classes cho transitions */
+.transition-all {
+  transition: all 200ms ease-in-out;
+}
+
+.transition-colors {
+  transition: color 200ms ease-in-out, background-color 200ms ease-in-out, border-color 200ms ease-in-out;
+}
+
+/* Loading state */
+.loading-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--slate-100) 0%,
+    var(--slate-200) 50%,
+    var(--slate-100) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+/* Print styles */
+@media print {
+  body {
+    background-color: white;
+  }
+  
+  .no-print {
+    display: none !important;
+  }
+}
+
+
+/* Custom Gradient Backgrounds */
+.bg-gradient-primary {
+  background: linear-gradient(135deg, #0066cc 0%, #00d9ff 100%);
+}
+
+.bg-gradient-orange {
+  background: linear-gradient(135deg, #ff6b35 0%, #fbbf24 100%);
+}
+
+.bg-gradient-purple {
+  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+}
+
+.bg-gradient-green {
+  background: linear-gradient(135deg, #10b981 0%, #00d9ff 100%);
+}
+
+.bg-gradient-hero {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+/* Glow effects */
+.glow-blue {
+  box-shadow: 0 0 20px rgba(0, 102, 204, 0.4);
+}
+
+.glow-orange {
+  box-shadow: 0 0 20px rgba(255, 107, 53, 0.4);
+}
+
+.glow-purple {
+  box-shadow: 0 0 20px rgba(124, 58, 237, 0.4);
+}
+
+.glow-green {
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+}
+
+/* Animated pulse */
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(0, 102, 204, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(0, 102, 204, 0.6);
+  }
+}
+
+.pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+/* Gradient text */
+.text-gradient-primary {
+  background: linear-gradient(135deg, #0066cc 0%, #00d9ff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.text-gradient-orange {
+  background: linear-gradient(135deg, #ff6b35 0%, #fbbf24 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.text-gradient-purple {
+  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }

@@ -24,6 +24,7 @@ import {
 } from '@ant-design/icons';
 import { MatrixResponse, PayoutRouting, User } from '../types';
 import { payrollApi } from '../services/api';
+import './PayoutRoutingView.css';
 
 interface PayoutRoutingViewProps {
   data: MatrixResponse | null;

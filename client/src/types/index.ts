@@ -5,9 +5,11 @@ export interface User {
   role: 'ADMIN' | 'TEAM_LEAD' | 'EMPLOYEE';
   department: string;
   phone?: string;
+  avatarUrl?: string;
   bankNumber?: string;
   bankName?: string;
   bankHolder?: string;
+  bankQRCode?: string;
   baseSalary: number;
   active: boolean;
 }
@@ -71,6 +73,20 @@ export interface MatrixResponse {
   rows: MatrixRow[];
   summary: MatrixSummary;
   payoutRoutings: PayoutRouting[];
+  jobs?: {
+    id: string;
+    title: string;
+    date: string;
+    shiftTime?: string;
+    location?: string;
+    assignments: {
+      userId: string;
+      dailyPay: number;
+      roleTitle?: string;
+      role?: string;
+      status: string;
+    }[];
+  }[];
 }
 
 export interface JobAssignment {

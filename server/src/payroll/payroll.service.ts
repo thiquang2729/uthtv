@@ -90,7 +90,7 @@ export class PayrollService {
     });
   }
 
-  async getMatrix(month: number, year: number) {
+  async getMatrix(month: number, year: number, requestUser?: any, filterUserId?: string) {
     // 1. Get or create period
     let period = await this.prisma.salaryPeriod.findUnique({
       where: { month_year: { month, year } },
@@ -118,11 +118,20 @@ export class PayrollService {
     const monthStr = month < 10 ? `0${month}` : `${month}`;
     const datePrefix = `${year}-${monthStr}`;
 
-    // 3. Get all active users
-    const allUsers = await this.prisma.user.findMany({
+    // 3. Get all active users (filter by role if needed)
+    let allUsers = await this.prisma.user.findMany({
       where: { active: true },
       orderBy: [{ role: 'asc' }, { name: 'asc' }],
     });
+    
+    // Apply role-based filtering
+    if (requestUser && requestUser.role !== 'ADMIN') {
+      // Non-admin users only see their own data
+      allUsers = allUsers.filter(u => u.id === requestUser.id);
+    } else if (filterUserId) {
+      // Admin can filter by specific userId
+      allUsers = allUsers.filter(u => u.id === filterUserId);
+    }
 
     // 4. Get all jobs in this month
     const jobs = await this.prisma.job.findMany({
@@ -244,6 +253,20 @@ export class PayrollService {
         totalActiveJobs: jobs.length,
       },
       payoutRoutings: period.payoutRoutings,
+      jobs: jobs.map((j) => ({
+        id: j.id,
+        title: j.title,
+        date: j.date,
+        shiftTime: j.shiftTime,
+        location: j.location,
+        assignments: j.assignments.map((a) => ({
+          userId: a.userId,
+          dailyPay: a.dailyPay,
+          roleTitle: a.roleTitle,
+          role: a.role,
+          status: a.status,
+        })),
+      })),
     };
   }
 
@@ -306,8 +329,8 @@ export class PayrollService {
     return this.prisma.payoutRouting.delete({ where: { id } });
   }
 
-  async exportExcel(month: number, year: number): Promise<Buffer> {
-    const matrixData = await this.getMatrix(month, year);
+  async exportExcel(month: number, year: number, filterUserId?: string): Promise<Buffer> {
+    const matrixData = await this.getMatrix(month, year, undefined, filterUserId);
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'Hệ Thống Chấm Công UTH-TV';
     workbook.created = new Date();
@@ -318,7 +341,9 @@ export class PayrollService {
     // Title rows
     sheet.mergeCells('A1:AJ1');
     const titleCell = sheet.getCell('A1');
-    titleCell.value = `TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM - KÊNH TRUYỀN THÔNG UTH-TV`;
+    titleCell.value = filterUserId 
+      ? `TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM - KÊNH TRUYỀN THÔNG UTH-TV`
+      : `TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM - KÊNH TRUYỀN THÔNG UTH-TV`;
     titleCell.font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
     titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF002B49' } };
     titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -326,7 +351,9 @@ export class PayrollService {
 
     sheet.mergeCells('A2:AJ2');
     const subCell = sheet.getCell('A2');
-    subCell.value = `BẢNG TỔNG HỢP CHẤM CÔNG THEO JOB VÀ DUAL-SALARY THÁNG ${month < 10 ? '0' + month : month}/${year}`;
+    subCell.value = filterUserId
+      ? `BẢNG LƯƠNG CÁ NHÂN THÁNG ${month < 10 ? '0' + month : month}/${year}`
+      : `BẢNG TỔNG HỢP CHẤM CÔNG THEO JOB VÀ DUAL-SALARY THÁNG ${month < 10 ? '0' + month : month}/${year}`;
     subCell.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
     subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF00529B' } };
     subCell.alignment = { horizontal: 'center', vertical: 'middle' };

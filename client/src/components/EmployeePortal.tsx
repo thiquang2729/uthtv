@@ -10,6 +10,8 @@ import {
   Select,
   message,
   Timeline,
+  Upload,
+  Image,
 } from 'antd';
 import {
   CheckCircleOutlined,
@@ -19,10 +21,16 @@ import {
   RollbackOutlined,
   BankOutlined,
   UserOutlined,
+  EditOutlined,
+  QrcodeOutlined,
+  UploadOutlined,
+  PhoneOutlined,
 } from '@ant-design/icons';
+import type { UploadFile } from 'antd';
 import dayjs from 'dayjs';
 import { User, MatrixResponse, Device } from '../types';
-import { devicesApi, jobsApi } from '../services/api';
+import { devicesApi, jobsApi, authApi } from '../services/api';
+import './EmployeePortal.css';
 
 interface EmployeePortalProps {
   currentUser: User | null;
@@ -38,8 +46,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [personalJobs, setPersonalJobs] = useState<any[]>([]);
   const [personalDevices, setPersonalDevices] = useState<any[]>([]);
   const [isReturnModalVisible, setIsReturnModalVisible] = useState(false);
+  const [isBankEditModalVisible, setIsBankEditModalVisible] = useState(false);
   const [selectedDeviceAssignment, setSelectedDeviceAssignment] = useState<any | null>(null);
+  const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
+  const [avatarUrl, setAvatarUrl] = useState<string>('');
+  const [fileList, setFileList] = useState<UploadFile[]>([]);
+  const [avatarFileList, setAvatarFileList] = useState<UploadFile[]>([]);
   const [formReturn] = Form.useForm();
+  const [formBank] = Form.useForm();
 
   const formatVND = (num: number = 0) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
@@ -48,8 +62,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   useEffect(() => {
     if (!currentUser) return;
 
+    // Load QR code and avatar if exists
+    setQrCodeUrl(currentUser.bankQRCode || '');
+    setAvatarUrl(currentUser.avatarUrl || '');
+
     // Load jobs where currentUser is assigned
-    jobsApi.getJobs({ month: 9, year: 2026 }).then((jobs) => {
+    const currentMonth = new Date().getMonth() + 1;
+    const currentYear = new Date().getFullYear();
+    jobsApi.getJobs({ month: currentMonth, year: currentYear }).then((jobs) => {
       const myJobs: any[] = [];
       jobs.forEach((j) => {
         const myAssignment = j.assignments.find((a) => a.userId === currentUser.id);
@@ -92,6 +112,119 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     } catch {
       message.error('Hoàn trả thất bại!');
     }
+  };
+
+  const handleUpdateBankInfo = async () => {
+    if (!currentUser) return;
+    
+    try {
+      const values = await formBank.validateFields();
+      
+      // Compress image to reduce size
+      const compressImage = (file: File, maxWidth = 800, quality = 0.6): Promise<string> => {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const img = document.createElement('img');
+            img.onload = () => {
+              try {
+                const canvas = document.createElement('canvas');
+                let width = img.width;
+                let height = img.height;
+                
+                // Resize if too large
+                if (width > maxWidth) {
+                  height = (height * maxWidth) / width;
+                  width = maxWidth;
+                }
+                
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                  reject(new Error('Cannot get canvas context'));
+                  return;
+                }
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                // Convert to JPEG with compression
+                const compressed = canvas.toDataURL('image/jpeg', quality);
+                resolve(compressed);
+              } catch (error) {
+                reject(error);
+              }
+            };
+            img.onerror = () => reject(new Error('Failed to load image'));
+            img.src = e.target?.result as string;
+          };
+          reader.onerror = () => reject(new Error('Failed to read file'));
+          reader.readAsDataURL(file);
+        });
+      };
+      
+      // Convert uploaded QR file to base64 with compression
+      let qrBase64 = qrCodeUrl;
+      if (fileList.length > 0 && fileList[0].originFileObj) {
+        qrBase64 = await compressImage(fileList[0].originFileObj, 400, 0.7);
+      }
+
+      // Convert uploaded avatar file to base64 with compression
+      let avatarBase64 = avatarUrl;
+      if (avatarFileList.length > 0 && avatarFileList[0].originFileObj) {
+        avatarBase64 = await compressImage(avatarFileList[0].originFileObj, 300, 0.7);
+      }
+
+      const updateData = {
+        phone: values.phone,
+        bankName: values.bankName,
+        bankNumber: values.bankNumber,
+        bankHolder: values.bankHolder,
+        bankQRCode: qrBase64 || undefined,
+        avatarUrl: avatarBase64 || undefined,
+      };
+      
+      const dataSize = JSON.stringify(updateData).length;
+      
+      if (dataSize > 10 * 1024 * 1024) {
+        message.warning('Dữ liệu quá lớn, đang nén thêm...');
+        // If still too large, compress more
+        if (qrBase64 && fileList.length > 0) {
+          qrBase64 = await compressImage(fileList[0].originFileObj!, 300, 0.5);
+        }
+        if (avatarBase64 && avatarFileList.length > 0) {
+          avatarBase64 = await compressImage(avatarFileList[0].originFileObj!, 200, 0.5);
+        }
+        updateData.bankQRCode = qrBase64;
+        updateData.avatarUrl = avatarBase64;
+      }
+
+      // Update user info via API
+      const result = await authApi.updateUser(currentUser.id, updateData);
+
+      message.success('Đã cập nhật thông tin cá nhân!');
+      setIsBankEditModalVisible(false);
+      
+      // Update local state
+      if (qrBase64) setQrCodeUrl(qrBase64);
+      if (avatarBase64) setAvatarUrl(avatarBase64);
+      
+      // Refresh user data from API
+      onRefresh();
+    } catch (error: any) {
+      if (error?.response?.status === 413) {
+        message.error('Ảnh tải lên quá lớn! Vui lòng chọn ảnh nhỏ hơn (dưới 2MB)');
+      } else {
+        message.error('Cập nhật thất bại! ' + (error?.response?.data?.message || error?.message || 'Lỗi không xác định'));
+      }
+    }
+  };
+
+  const handleUploadChange = ({ fileList: newFileList }: any) => {
+    setFileList(newFileList.slice(-1)); // Only keep last file
+  };
+
+  const handleAvatarChange = ({ fileList: newFileList }: any) => {
+    setAvatarFileList(newFileList.slice(-1)); // Only keep last file
   };
 
   // Find currentUser in matrix
@@ -166,8 +299,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white rounded-xl shadow-md p-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center space-x-4">
-            <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center text-2xl font-bold border-2 border-white/40 shadow-inner">
-              {currentUser?.name?.charAt(0) || 'U'}
+            <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center text-2xl font-bold border-2 border-white/40 shadow-inner overflow-hidden">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt={currentUser?.name} className="w-full h-full object-cover" />
+              ) : (
+                currentUser?.name?.charAt(0) || 'U'
+              )}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -189,40 +326,67 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </div>
 
           <div className="bg-white/10 backdrop-blur-sm p-3 rounded-lg border border-white/20 text-right">
-            <div className="text-[11px] text-sky-200">Thông tin nhận chuyển khoản:</div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-[11px] text-sky-200">Thông tin nhận chuyển khoản:</div>
+              <Button
+                type="text"
+                size="small"
+                icon={<EditOutlined />}
+                onClick={() => {
+                  formBank.setFieldsValue({
+                    phone: currentUser.phone,
+                    bankName: currentUser.bankName,
+                    bankNumber: currentUser.bankNumber,
+                    bankHolder: currentUser.bankHolder || currentUser.name?.toUpperCase(),
+                  });
+                  setFileList([]);
+                  setAvatarFileList([]);
+                  setIsBankEditModalVisible(true);
+                }}
+                className="text-white hover:text-amber-300 text-xs"
+              >
+                Chỉnh sửa
+              </Button>
+            </div>
             <div className="text-sm font-bold text-white mt-0.5">
               {currentUser?.bankNumber ? `${currentUser.bankName} - ${currentUser.bankNumber}` : 'Chưa cập nhật tài khoản'}
             </div>
             <div className="text-[10px] text-amber-300">
               Chủ TK: {currentUser?.bankHolder || currentUser?.name?.toUpperCase()}
             </div>
+            {qrCodeUrl && (
+              <div className="mt-2 flex items-center justify-end gap-2">
+                <QrcodeOutlined className="text-emerald-300" />
+                <span className="text-[10px] text-emerald-300">Đã có mã QR</span>
+              </div>
+            )}
           </div>
         </div>
 
         {/* 3 Revenue Pillars */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-white/15">
-          <div className="bg-white/10 rounded-lg p-3">
-            <div className="text-xs text-sky-200 font-medium">Lương Cứng (Fixed)</div>
+          <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg p-3 shadow-lg">
+            <div className="text-xs text-blue-100 font-medium">Lương Cứng (Fixed)</div>
             <div className="text-lg font-bold text-white mt-1">{formatVND(fixedSalary)}</div>
-            <div className="text-[10px] text-sky-300 mt-0.5">Cố định hàng tháng</div>
+            <div className="text-[10px] text-blue-200 mt-0.5">Cố định hàng tháng</div>
           </div>
 
-          <div className="bg-white/10 rounded-lg p-3">
-            <div className="text-xs text-sky-200 font-medium">Tổng Tiền Công Job (Variable)</div>
-            <div className="text-lg font-bold text-emerald-300 mt-1">+{formatVND(variablePay)}</div>
-            <div className="text-[10px] text-sky-300 mt-0.5">Cộng dồn từ {personalJobs.length} ngày làm</div>
+          <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-lg p-3 shadow-lg">
+            <div className="text-xs text-emerald-100 font-medium">Tổng Tiền Công Job (Variable)</div>
+            <div className="text-lg font-bold text-white mt-1">+{formatVND(variablePay)}</div>
+            <div className="text-[10px] text-emerald-200 mt-0.5">Cộng dồn từ {personalJobs.length} ngày làm</div>
           </div>
 
-          <div className="bg-white/10 rounded-lg p-3">
-            <div className="text-xs text-sky-200 font-medium">Thưởng / Chi Khác (Extra)</div>
-            <div className="text-lg font-bold text-amber-300 mt-1">+{formatVND(directPayout)}</div>
-            <div className="text-[10px] text-sky-300 mt-0.5">Khoản chi sự kiện trực tiếp</div>
+          <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg p-3 shadow-lg">
+            <div className="text-xs text-purple-100 font-medium">Thưởng / Chi Khác (Extra)</div>
+            <div className="text-lg font-bold text-white mt-1">+{formatVND(directPayout)}</div>
+            <div className="text-[10px] text-purple-200 mt-0.5">Khoản chi sự kiện trực tiếp</div>
           </div>
 
-          <div className="bg-amber-400 text-slate-900 rounded-lg p-3 shadow-md font-bold">
-            <div className="text-xs text-slate-800 uppercase font-extrabold">TỔNG LƯƠNG DỰ KIẾN</div>
-            <div className="text-xl font-black text-slate-900 mt-1">{formatVND(totalIncome)}</div>
-            <div className="text-[10px] text-slate-700 mt-0.5">
+          <div className="bg-gradient-to-br from-amber-400 to-orange-500 text-white rounded-lg p-3 shadow-xl font-bold">
+            <div className="text-xs text-white uppercase font-extrabold">TỔNG LƯƠNG DỰ KIẾN</div>
+            <div className="text-xl font-black text-white mt-1">{formatVND(totalIncome)}</div>
+            <div className="text-[10px] text-amber-100 mt-0.5">
               Nguồn chi: {userRow?.payoutSource || 'Tâm chuyển'}
             </div>
           </div>
@@ -345,6 +509,170 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <Input.TextArea rows={3} placeholder="Ghi chú số lượng pin, sạc, tình trạng thân máy..." />
           </Form.Item>
         </Form>
+      </Modal>
+
+      {/* Modal Chỉnh Sửa Thông Tin Cá Nhân */}
+      <Modal
+        title={
+          <div className="flex items-center gap-2">
+            <UserOutlined className="text-blue-600" />
+            <span>Cập Nhật Thông Tin Cá Nhân</span>
+          </div>
+        }
+        open={isBankEditModalVisible}
+        onOk={handleUpdateBankInfo}
+        onCancel={() => setIsBankEditModalVisible(false)}
+        okText="Lưu Thông Tin"
+        cancelText="Hủy"
+        width={650}
+      >
+        <div className="space-y-4">
+          {/* Avatar Section */}
+          <div className="border-b pb-4">
+            <div className="flex items-center gap-2 mb-3">
+              <UserOutlined className="text-blue-600 text-lg" />
+              <span className="font-semibold text-slate-800">Ảnh Đại Diện</span>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <Upload
+                listType="picture-circle"
+                fileList={avatarFileList}
+                onChange={handleAvatarChange}
+                beforeUpload={() => false}
+                maxCount={1}
+                accept="image/*"
+              >
+                {avatarFileList.length === 0 && !avatarUrl && (
+                  <div>
+                    <UploadOutlined />
+                    <div className="mt-1 text-xs">Tải ảnh</div>
+                  </div>
+                )}
+              </Upload>
+
+              {avatarUrl && avatarFileList.length === 0 && (
+                <div className="flex items-center gap-3">
+                  <Image
+                    src={avatarUrl}
+                    alt="Avatar"
+                    width={80}
+                    height={80}
+                    className="rounded-full border-2 border-slate-200"
+                  />
+                  <div className="text-xs text-slate-600">
+                    <div className="font-semibold">Ảnh hiện tại</div>
+                    <Button 
+                      type="link" 
+                      size="small" 
+                      danger
+                      onClick={() => setAvatarUrl('')}
+                      className="px-0"
+                    >
+                      Xóa ảnh
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <Form form={formBank} layout="vertical">
+            {/* Contact Info */}
+            <div className="border-b pb-4">
+              <div className="flex items-center gap-2 mb-3">
+                <PhoneOutlined className="text-blue-600 text-lg" />
+                <span className="font-semibold text-slate-800">Thông Tin Liên Hệ</span>
+              </div>
+
+              <Form.Item
+                name="phone"
+                label="Số Điện Thoại"
+                rules={[{ pattern: /^[0-9]{10,11}$/, message: 'Số điện thoại không hợp lệ!' }]}
+              >
+                <Input placeholder="VD: 0901234567" prefix={<PhoneOutlined className="text-slate-400" />} />
+              </Form.Item>
+            </div>
+
+            {/* Bank Info */}
+            <div className="border-b pb-4">
+              <div className="flex items-center gap-2 mb-3">
+                <BankOutlined className="text-blue-600 text-lg" />
+                <span className="font-semibold text-slate-800">Thông Tin Ngân Hàng</span>
+              </div>
+
+              <Form.Item
+                name="bankName"
+                label="Tên Ngân Hàng"
+                rules={[{ required: true, message: 'Vui lòng nhập tên ngân hàng!' }]}
+              >
+                <Input placeholder="VD: Vietcombank, Techcombank, MB Bank..." />
+              </Form.Item>
+
+              <Form.Item
+                name="bankNumber"
+                label="Số Tài Khoản"
+                rules={[{ required: true, message: 'Vui lòng nhập số tài khoản!' }]}
+              >
+                <Input placeholder="VD: 0123456789" />
+              </Form.Item>
+
+              <Form.Item
+                name="bankHolder"
+                label="Tên Chủ Tài Khoản"
+                rules={[{ required: true, message: 'Vui lòng nhập tên chủ tài khoản!' }]}
+              >
+                <Input placeholder="VD: NGUYEN VAN A" />
+              </Form.Item>
+            </div>
+
+            {/* QR Code Section */}
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <QrcodeOutlined className="text-blue-600 text-lg" />
+                <span className="font-semibold text-slate-800">Mã QR Chuyển Khoản</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                {/* Upload */}
+                <div>
+                  <Upload
+                    listType="picture-card"
+                    fileList={fileList}
+                    onChange={handleUploadChange}
+                    beforeUpload={() => false}
+                    maxCount={1}
+                    accept="image/*"
+                  >
+                    {fileList.length === 0 && (
+                      <div>
+                        <UploadOutlined />
+                        <div className="mt-2 text-xs">Tải lên QR Code</div>
+                      </div>
+                    )}
+                  </Upload>
+                  <div className="text-[11px] text-slate-500 mt-2">
+                    Tải lên ảnh chụp mã QR từ app ngân hàng
+                  </div>
+                </div>
+
+                {/* Preview existing QR */}
+                {qrCodeUrl && fileList.length === 0 && (
+                  <div>
+                    <div className="text-xs text-slate-600 mb-2 font-semibold">Mã QR hiện tại:</div>
+                    <Image
+                      src={qrCodeUrl}
+                      alt="QR Code"
+                      width={100}
+                      height={100}
+                      className="rounded border border-slate-200"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </Form>
+        </div>
       </Modal>
     </div>
   );

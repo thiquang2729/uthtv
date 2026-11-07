@@ -1,10 +1,18 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, HttpStatus, UseGuards, Request } from '@nestjs/common';
 import { PayrollService } from './payroll.service';
 import { Response } from 'express';
+import { AuthGuard } from '@nestjs/passport';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { AuditService } from '../audit/audit.service';
 
 @Controller('payroll')
+@UseGuards(AuthGuard('jwt'), RolesGuard)
 export class PayrollController {
-  constructor(private payrollService: PayrollService) {}
+  constructor(
+    private payrollService: PayrollService,
+    private auditService: AuditService,
+  ) {}
 
   @Get('periods')
   async getPeriods() {
@@ -16,14 +24,38 @@ export class PayrollController {
     return this.payrollService.createPeriod(body.month, body.year, body.title);
   }
 
+  @Roles('ADMIN', 'EMPLOYEE', 'TEAM_LEAD')
   @Get('matrix')
   async getMatrix(
     @Query('month') monthStr?: string,
     @Query('year') yearStr?: string,
+    @Query('userId') userId?: string,
+    @Request() req?: any,
   ) {
     const month = monthStr ? parseInt(monthStr, 10) : 9;
     const year = yearStr ? parseInt(yearStr, 10) : 2026;
-    return this.payrollService.getMatrix(month, year);
+    const requestUser = req.user;
+    
+    // Non-admin users can only see their own salary
+    let effectiveUserId = userId;
+    if (requestUser.role !== 'ADMIN') {
+      effectiveUserId = requestUser.id;
+    }
+    
+    const result = await this.payrollService.getMatrix(month, year, requestUser, effectiveUserId);
+    
+    // Audit log
+    await this.auditService.log(
+      'VIEW_PAYROLL',
+      'SalaryPeriod',
+      result.period?.id,
+      requestUser.id,
+      requestUser.name,
+      requestUser.role,
+      `Viewed payroll matrix for ${month}/${year}`,
+    );
+    
+    return result;
   }
 
   @Put('periods/:id/approve')
@@ -69,19 +101,30 @@ export class PayrollController {
     return this.payrollService.deletePayoutRouting(id);
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('export-excel')
   async exportExcel(
     @Query('month') monthStr: string,
     @Query('year') yearStr: string,
+    @Req() req: any,
     @Res() res: Response,
   ) {
-    const month = monthStr ? parseInt(monthStr, 10) : 9;
-    const year = yearStr ? parseInt(yearStr, 10) : 2026;
-    const buffer = await this.payrollService.exportExcel(month, year);
+    const month = monthStr ? parseInt(monthStr, 10) : new Date().getMonth() + 1;
+    const year = yearStr ? parseInt(yearStr, 10) : new Date().getFullYear();
+    const currentUser = req.user;
+
+    // If EMPLOYEE role, only export their own data
+    const filterUserId = currentUser.role === 'EMPLOYEE' ? currentUser.userId : undefined;
+    
+    const buffer = await this.payrollService.exportExcel(month, year, filterUserId);
+
+    const fileName = filterUserId 
+      ? `BangLuong_${currentUser.name}_${month}_${year}.xlsx`
+      : `BangLuong_UTH_TV_${month}_${year}.xlsx`;
 
     res.set({
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename=BangLuong_UTH_TV_${month}_${year}.xlsx`,
+      'Content-Disposition': `attachment; filename=${encodeURIComponent(fileName)}`,
       'Content-Length': buffer.length,
     });
     res.end(buffer);

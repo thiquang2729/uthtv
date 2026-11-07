@@ -4,6 +4,7 @@ import { HistoryOutlined, SearchOutlined, ReloadOutlined } from '@ant-design/ico
 import dayjs from 'dayjs';
 import { AuditLog } from '../types';
 import { auditApi } from '../services/api';
+import './AuditLogView.css';
 
 export const AuditLogView: React.FC = () => {
   const [logs, setLogs] = useState<AuditLog[]>([]);
