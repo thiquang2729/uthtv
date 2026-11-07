@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, HttpStatus, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, Res, HttpStatus, UseGuards, Request, Req } from '@nestjs/common';
 import { PayrollService } from './payroll.service';
 import { Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
@@ -101,7 +101,7 @@ export class PayrollController {
     return this.payrollService.deletePayoutRouting(id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(AuthGuard('jwt'))
   @Get('export-excel')
   async exportExcel(
     @Query('month') monthStr: string,
