@@ -10,8 +10,10 @@ async function bootstrap() {
   app.use(bodyParser.urlencoded({ limit: '50mb', extended: true }));
 
   app.enableCors({
-    origin: '*',
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    origin: [
+      'https://dinh-dang-link-vercel-cua-ban.vercel.app', // Dán link Vercel ở Bước 1 vào đây
+      'http://localhost:5173',
+    ],
     credentials: true,
   });
 
