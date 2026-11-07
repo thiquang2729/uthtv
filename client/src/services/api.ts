@@ -58,12 +58,6 @@ api.interceptors.response.use(
   }
 );
 
-const API_BASE_URL = getBaseUrl();
-
-const api = axios.create({
-  baseURL: API_BASE_URL,
-});
-
 export const payrollApi = {
   getMatrix: async (month: number = 9, year: number = 2026): Promise<MatrixResponse> => {
     const res = await api.get(`/payroll/matrix?month=${month}&year=${year}`);
@@ -126,7 +120,8 @@ export const payrollApi = {
   },
 
   exportExcelUrl: (month: number = 9, year: number = 2026) => {
-    return `${API_BASE_URL}/payroll/export-excel?month=${month}&year=${year}`;
+    const baseURL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api';
+    return `${baseURL}/payroll/export-excel?month=${month}&year=${year}`;
   },
 };
 
