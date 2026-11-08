@@ -29,26 +29,19 @@ export const App: React.FC = () => {
   useEffect(() => {
     const initAuth = async () => {
       try {
-        console.log('🔵 [APP] Initializing auth...');
-        
         // Load users list first
-        console.log('🔵 [APP] Fetching users list...');
         const userList = await authApi.getUsers();
-        console.log('✅ [APP] Users loaded:', userList.length, 'users');
         setUsers(userList);
 
         // DON'T auto-login - always show login page first
         // Clear any old session
         localStorage.removeItem('uth_current_user');
         localStorage.removeItem('uth_access_token');
-        console.log('🔵 [APP] Ready for login');
       } catch (error: any) {
-        console.error('❌ [APP] Failed to initialize:', error);
         setError(error?.message || 'Không thể kết nối Supabase');
         message.error('Không thể kết nối Supabase! Kiểm tra .env.local');
       } finally {
         setIsLoadingAuth(false);
-        console.log('✅ [APP] Auth initialization complete');
       }
     };
 
@@ -57,10 +50,8 @@ export const App: React.FC = () => {
 
   const loadUsers = async () => {
     try {
-      console.log('🔵 [APP] Reloading users...');
       const userList = await authApi.getUsers();
       setUsers(userList);
-      console.log('✅ [APP] Users reloaded:', userList.length);
       
       // Update currentUser if it exists and needs refresh
       if (currentUser) {
@@ -68,11 +59,9 @@ export const App: React.FC = () => {
         if (updatedCurrentUser) {
           setCurrentUser(updatedCurrentUser);
           localStorage.setItem('uth_current_user', JSON.stringify(updatedCurrentUser));
-          console.log('✅ [APP] Current user refreshed');
         }
       }
     } catch (error) {
-      console.error('❌ [APP] Failed to reload users:', error);
       message.error('Không thể kết nối đến máy chủ API!');
     }
   };
@@ -95,12 +84,9 @@ export const App: React.FC = () => {
   const loadMatrix = async (m: number = selectedMonth, y: number = selectedYear) => {
     setLoadingMatrix(true);
     try {
-      console.log('🔵 [APP] Loading matrix for:', { month: m, year: y });
       const data = await payrollApi.getMatrix(m, y);
-      console.log('✅ [APP] Matrix loaded:', data);
       setMatrixData(data);
     } catch (error) {
-      console.error('❌ [APP] Failed to load matrix:', error);
       message.error('Không thể tải bảng tổng hợp ma trận kỳ lương!');
     } finally {
       setLoadingMatrix(false);

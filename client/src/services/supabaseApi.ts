@@ -173,7 +173,6 @@ export const jobsApi = {
 
     const { data, error } = await query;
     if (error) {
-      console.error('❌ [JOBS] Error fetching jobs:', error);
       return []; // Return empty array instead of throwing
     }
 
@@ -456,8 +455,6 @@ export const devicesApi = {
 export const payrollApi = {
   // Get matrix (calculate from jobs)
   getMatrix: async (month: number, year: number): Promise<MatrixResponse> => {
-    console.log('🔵 [MATRIX] Fetching matrix for:', { month, year });
-
     // Get all users
     const { data: users, error: usersError } = await supabase
       .from('users')
@@ -465,7 +462,7 @@ export const payrollApi = {
       .eq('active', true);
 
     if (usersError) {
-      console.error('❌ [MATRIX] Error fetching users:', usersError);
+      // Silent error handling
     }
 
     // Get jobs for the month
@@ -486,7 +483,7 @@ export const payrollApi = {
       .lte('date', endDate);
 
     if (jobsError) {
-      console.error('❌ [MATRIX] Error fetching jobs:', jobsError);
+      // Silent error handling
     }
 
     // Get salary period
@@ -498,7 +495,7 @@ export const payrollApi = {
       .maybeSingle(); // Use maybeSingle instead of single to avoid 406 error
 
     if (periodError) {
-      console.error('❌ [MATRIX] Error fetching period:', periodError);
+      // Silent error handling
     }
 
     const period = periods;

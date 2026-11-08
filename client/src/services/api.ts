@@ -4,11 +4,8 @@ import { MatrixResponse, Job, Device, SalaryPeriod, User, AuditLog, PayoutRoutin
 // Tự động chuẩn hóa URL: Đảm bảo luôn kết thúc bằng '/api' và không dính double slash '//'
 const getBaseUrl = () => {
   const envUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
-  console.log('🔵 [API] Environment VITE_API_BASE_URL:', import.meta.env.VITE_API_BASE_URL);
-  console.log('🔵 [API] Raw envUrl:', envUrl);
-  const cleanUrl = envUrl.replace(/\/+$/, ''); // Xóa dấu / ở cuối nếu có
+  const cleanUrl = envUrl.replace(/\/+$/, '');
   const finalUrl = cleanUrl.endsWith('/api') ? cleanUrl : `${cleanUrl}/api`;
-  console.log('🔵 [API] Final base URL:', finalUrl);
   return finalUrl;
 };
 
