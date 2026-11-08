@@ -153,7 +153,7 @@ export const App: React.FC = () => {
         clearInterval(sessionCheckInterval);
       }
     };
-  }, [isAuthenticated, currentUser]);
+  }, [isAuthenticated]); // Remove currentUser dependency to prevent re-creation
 
   const loadMatrix = async (m: number = selectedMonth, y: number = selectedYear) => {
     setLoadingMatrix(true);
