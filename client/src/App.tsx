@@ -33,10 +33,22 @@ export const App: React.FC = () => {
         const userList = await authApi.getUsers();
         setUsers(userList);
 
-        // DON'T auto-login - always show login page first
-        // Clear any old session
-        localStorage.removeItem('uth_current_user');
-        localStorage.removeItem('uth_access_token');
+        // Check for stored session (auto-login if exists)
+        const storedUser = localStorage.getItem('uth_current_user');
+        const rememberMe = localStorage.getItem('uth_remember_me');
+        
+        if (storedUser && rememberMe === 'true') {
+          try {
+            const user = JSON.parse(storedUser);
+            setCurrentUser(user);
+            setIsAuthenticated(true);
+          } catch (error) {
+            // Invalid stored data, clear it
+            localStorage.removeItem('uth_current_user');
+            localStorage.removeItem('uth_access_token');
+            localStorage.removeItem('uth_remember_me');
+          }
+        }
       } catch (error: any) {
         setError(error?.message || 'Không thể kết nối Supabase');
         message.error('Không thể kết nối Supabase! Kiểm tra .env.local');
@@ -78,6 +90,7 @@ export const App: React.FC = () => {
     setIsAuthenticated(false);
     localStorage.removeItem('uth_current_user');
     localStorage.removeItem('uth_access_token');
+    localStorage.removeItem('uth_remember_me');
     message.info('Đã đăng xuất!');
   };
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Form, Input, Button, message } from 'antd';
+import { Form, Input, Button, message, Checkbox } from 'antd';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import { User } from '../types';
 import { authApi } from '../services/supabaseApi';
@@ -14,11 +14,19 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm();
 
-  const handleLogin = async (values: { email: string; password: string }) => {
+  const handleLogin = async (values: { email: string; password: string; remember?: boolean }) => {
     setLoading(true);
     try {
       const response = await authApi.login(values.email, values.password);
       message.success(`Chào mừng ${response.user.name}!`);
+      
+      // Save remember me preference
+      if (values.remember) {
+        localStorage.setItem('uth_remember_me', 'true');
+      } else {
+        localStorage.removeItem('uth_remember_me');
+      }
+      
       onLoginSuccess(response.user);
     } catch (error: any) {
       message.error('Đăng nhập thất bại! Email hoặc mật khẩu không đúng');
@@ -73,6 +81,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               placeholder="Nhập mật khẩu"
               prefix={<LockOutlined className="text-slate-400" />}
             />
+          </Form.Item>
+
+          <Form.Item name="remember" valuePropName="checked" initialValue={true}>
+            <Checkbox>Ghi nhớ đăng nhập</Checkbox>
           </Form.Item>
 
           <Form.Item>
