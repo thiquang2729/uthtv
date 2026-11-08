@@ -704,114 +704,143 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             </div>
           </div>
 
-          <Form form={formBank} layout="vertical">
-            {/* Contact Info */}
-            <div className="border-b pb-4">
-              <div className="flex items-center gap-2 mb-3">
-                <PhoneOutlined className="text-blue-600 text-lg" />
-                <span className="font-semibold text-slate-800">Thông Tin Liên Hệ</span>
-              </div>
-
-              <Form.Item
-                name="phone"
-                label="Số Điện Thoại"
-                rules={[{ pattern: /^[0-9]{10,11}$/, message: 'Số điện thoại không hợp lệ!' }]}
-              >
-                <Input placeholder="VD: 0901234567" prefix={<PhoneOutlined className="text-slate-400" />} />
-              </Form.Item>
-            </div>
-
-            {/* Bank Info */}
-            <div className="border-b pb-4">
-              <div className="flex items-center gap-2 mb-3">
-                <BankOutlined className="text-blue-600 text-lg" />
-                <span className="font-semibold text-slate-800">Thông Tin Ngân Hàng</span>
-              </div>
-
-              <Form.Item
-                name="bankName"
-                label="Tên Ngân Hàng"
-                rules={[{ required: true, message: 'Vui lòng chọn ngân hàng!' }]}
-              >
-                <Select
-                  showSearch
-                  placeholder="Chọn ngân hàng"
-                  optionFilterProp="children"
-                  filterOption={(input, option) =>
-                    (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
-                  }
-                  options={VIETNAM_BANKS.map((bank) => ({
-                    value: bank.name,
-                    label: bank.name,
-                  }))}
-                />
-              </Form.Item>
-
-              <Form.Item
-                name="bankNumber"
-                label="Số Tài Khoản"
-                rules={[{ required: true, message: 'Vui lòng nhập số tài khoản!' }]}
-              >
-                <Input placeholder="VD: 0123456789" />
-              </Form.Item>
-
-              <Form.Item
-                name="bankHolder"
-                label="Tên Chủ Tài Khoản"
-                rules={[{ required: true, message: 'Vui lòng nhập tên chủ tài khoản!' }]}
-              >
-                <Input placeholder="VD: NGUYEN VAN A" />
-              </Form.Item>
-            </div>
-
-            {/* QR Code Section */}
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <QrcodeOutlined className="text-blue-600 text-lg" />
-                <span className="font-semibold text-slate-800">Mã QR Chuyển Khoản</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                {/* Upload */}
-                <div>
-                  <Upload
-                    listType="picture-card"
-                    fileList={fileList}
-                    onChange={handleUploadChange}
-                    beforeUpload={() => false}
-                    maxCount={1}
-                    accept="image/*"
-                  >
-                    {fileList.length === 0 && (
-                      <div>
-                        <UploadOutlined />
-                        <div className="mt-2 text-xs">Tải lên QR Code</div>
-                      </div>
-                    )}
-                  </Upload>
-                  <div className="text-[11px] text-slate-500 mt-2">
-                    Tải lên ảnh chụp mã QR từ app ngân hàng
+          <Form form={formBank} layout="vertical" className="mt-4">
+            {/* 2 Column Layout */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              
+              {/* Left Column - Contact & Bank Info */}
+              <div className="space-y-4">
+                {/* Contact Info */}
+                <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
+                  <div className="flex items-center gap-2 mb-3">
+                    <PhoneOutlined className="text-blue-600 text-lg" />
+                    <span className="font-semibold text-slate-800">Thông Tin Liên Hệ</span>
                   </div>
+
+                  <Form.Item
+                    name="phone"
+                    label="Số Điện Thoại"
+                    rules={[{ pattern: /^[0-9]{10,11}$/, message: 'Số điện thoại không hợp lệ!' }]}
+                  >
+                    <Input 
+                      size="large"
+                      placeholder="VD: 0901234567" 
+                      prefix={<PhoneOutlined className="text-slate-400" />} 
+                    />
+                  </Form.Item>
                 </div>
 
-                {/* Preview existing QR */}
-                {qrCodeUrl && fileList.length === 0 && (
-                  <div>
-                    <div className="text-xs text-slate-600 mb-2 font-semibold">Mã QR hiện tại:</div>
-                    <Image
-                      src={qrCodeUrl}
-                      alt="QR Code"
-                      width={100}
-                      height={100}
-                      className="rounded border border-slate-200"
-                    />
+                {/* Bank Info */}
+                <div className="bg-green-50 rounded-lg p-4 border border-green-200">
+                  <div className="flex items-center gap-2 mb-3">
+                    <BankOutlined className="text-green-600 text-lg" />
+                    <span className="font-semibold text-slate-800">Thông Tin Ngân Hàng</span>
                   </div>
-                )}
+
+                  <Form.Item
+                    name="bankName"
+                    label="Tên Ngân Hàng"
+                    rules={[{ required: true, message: 'Vui lòng chọn ngân hàng!' }]}
+                    className="mb-3"
+                  >
+                    <Select
+                      size="large"
+                      showSearch
+                      placeholder="🏦 Chọn hoặc tìm ngân hàng..."
+                      optionFilterProp="children"
+                      filterOption={(input, option) =>
+                        (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                      }
+                      options={VIETNAM_BANKS.map((bank) => ({
+                        value: bank.name,
+                        label: bank.name,
+                      }))}
+                    />
+                  </Form.Item>
+
+                  <Form.Item
+                    name="bankNumber"
+                    label="Số Tài Khoản"
+                    rules={[{ required: true, message: 'Vui lòng nhập số tài khoản!' }]}
+                    className="mb-3"
+                  >
+                    <Input size="large" placeholder="VD: 0123456789" />
+                  </Form.Item>
+
+                  <Form.Item
+                    name="bankHolder"
+                    label="Tên Chủ Tài Khoản"
+                    rules={[{ required: true, message: 'Vui lòng nhập tên chủ tài khoản!' }]}
+                    className="mb-0"
+                  >
+                    <Input size="large" placeholder="VD: NGUYEN VAN A" style={{ textTransform: 'uppercase' }} />
+                  </Form.Item>
+                </div>
+              </div>
+
+              {/* Right Column - QR Code & Avatar */}
+              <div className="space-y-4">
+                {/* QR Code Section */}
+                <div className="bg-purple-50 rounded-lg p-4 border border-purple-200">
+                  <div className="flex items-center gap-2 mb-3">
+                    <QrcodeOutlined className="text-purple-600 text-lg" />
+                    <span className="font-semibold text-slate-800">Mã QR Chuyển Khoản</span>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-3">
+                    {/* Upload QR */}
+                    <Upload
+                      listType="picture-card"
+                      fileList={fileList}
+                      onChange={handleUploadChange}
+                      beforeUpload={() => false}
+                      maxCount={1}
+                      accept="image/*"
+                      className="qr-upload"
+                    >
+                      {fileList.length === 0 && (
+                        <div className="text-center">
+                          <UploadOutlined className="text-2xl text-purple-500" />
+                          <div className="mt-2 text-xs text-slate-600">Tải lên QR Code</div>
+                        </div>
+                      )}
+                    </Upload>
+
+                    {/* Preview existing QR */}
+                    {qrCodeUrl && fileList.length === 0 && (
+                      <div className="text-center">
+                        <div className="text-xs text-slate-600 mb-2 font-semibold">Mã QR hiện tại:</div>
+                        <Image
+                          src={qrCodeUrl}
+                          alt="QR Code"
+                          width={120}
+                          height={120}
+                          className="rounded-lg border-2 border-purple-200 shadow-sm"
+                        />
+                        <Button 
+                          type="link" 
+                          size="small" 
+                          danger
+                          onClick={() => setQrCodeUrl('')}
+                          className="mt-2"
+                        >
+                          Xóa QR hiện tại
+                        </Button>
+                      </div>
+                    )}
+                    
+                    <div className="text-[11px] text-slate-500 text-center max-w-xs">
+                      💡 Tải ảnh chụp mã QR từ app ngân hàng để nhận chuyển khoản nhanh hơn
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </Form>
         </div>
       </Modal>
+
+      {/* Modal Đổi Mật Khẩu */}
     </div>
   );
 };
