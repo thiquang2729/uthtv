@@ -151,6 +151,19 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- User Sessions table (for tracking active sessions and preventing concurrent logins)
+CREATE TABLE IF NOT EXISTS user_sessions (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  session_token TEXT NOT NULL UNIQUE,
+  device_info TEXT,
+  ip_address TEXT,
+  user_agent TEXT,
+  last_activity TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  expires_at TIMESTAMP WITH TIME ZONE DEFAULT (NOW() + INTERVAL '7 days')
+);
+
 -- Create indexes for better performance
 CREATE INDEX idx_jobs_date ON jobs(date);
 CREATE INDEX idx_job_assignments_user_id ON job_assignments(user_id);
@@ -158,6 +171,9 @@ CREATE INDEX idx_job_assignments_job_id ON job_assignments(job_id);
 CREATE INDEX idx_device_assignments_operator_id ON device_assignments(operator_id);
 CREATE INDEX idx_salary_periods_month_year ON salary_periods(month, year);
 CREATE INDEX idx_audit_logs_created_at ON audit_logs(created_at DESC);
+CREATE INDEX idx_user_sessions_user_id ON user_sessions(user_id);
+CREATE INDEX idx_user_sessions_token ON user_sessions(session_token);
+CREATE INDEX idx_user_sessions_expires ON user_sessions(expires_at);
 
 -- Create updated_at trigger function
 CREATE OR REPLACE FUNCTION update_updated_at_column()
@@ -188,6 +204,7 @@ ALTER TABLE period_user_salaries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE direct_payouts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payout_routings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_sessions ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies (Allow all for authenticated users - adjust based on your needs)
 CREATE POLICY "Allow all for authenticated users" ON users FOR ALL USING (auth.role() = 'authenticated');
@@ -200,6 +217,7 @@ CREATE POLICY "Allow all for authenticated users" ON period_user_salaries FOR AL
 CREATE POLICY "Allow all for authenticated users" ON direct_payouts FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Allow all for authenticated users" ON payout_routings FOR ALL USING (auth.role() = 'authenticated');
 CREATE POLICY "Allow all for authenticated users" ON audit_logs FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Allow all for authenticated users" ON user_sessions FOR ALL USING (auth.role() = 'authenticated');
 
 -- Seed data: Create admin user (password: admin123)
 -- Password hash generated with bcrypt for 'admin123'

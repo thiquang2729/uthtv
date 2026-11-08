@@ -24,6 +24,7 @@ export const App: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [error, setError] = useState<string | null>(null);
+  const [sessionCheckInterval, setSessionCheckInterval] = useState<NodeJS.Timeout | null>(null);
 
   // Check for stored session on mount and load users list
   useEffect(() => {
@@ -83,9 +84,24 @@ export const App: React.FC = () => {
     setIsAuthenticated(true);
     localStorage.setItem('uth_current_user', JSON.stringify(user));
     message.success(`Chào mừng ${user.name}!`);
+    
+    // Start session checking
+    startSessionCheck();
   };
 
   const handleLogout = () => {
+    // Clear session check interval
+    if (sessionCheckInterval) {
+      clearInterval(sessionCheckInterval);
+      setSessionCheckInterval(null);
+    }
+    
+    // Delete session from database
+    const sessionToken = localStorage.getItem('uth_access_token');
+    if (sessionToken) {
+      authApi.deleteSession(sessionToken).catch(console.error);
+    }
+    
     setCurrentUser(null);
     setIsAuthenticated(false);
     localStorage.removeItem('uth_current_user');
@@ -93,6 +109,51 @@ export const App: React.FC = () => {
     localStorage.removeItem('uth_remember_me');
     message.info('Đã đăng xuất!');
   };
+
+  // Check if session is still valid every 30 seconds
+  const startSessionCheck = () => {
+    if (sessionCheckInterval) {
+      clearInterval(sessionCheckInterval);
+    }
+    
+    const interval = setInterval(async () => {
+      const sessionToken = localStorage.getItem('uth_access_token');
+      const user = currentUser || JSON.parse(localStorage.getItem('uth_current_user') || 'null');
+      
+      if (sessionToken && user) {
+        try {
+          // Check if there's another active session
+          const hasOtherSession = await authApi.checkActiveSession(user.id, sessionToken);
+          
+          if (hasOtherSession) {
+            // Another device logged in, force logout
+            message.error('Tài khoản của bạn đang được đăng nhập ở thiết bị khác! Bạn đã bị đăng xuất.');
+            handleLogout();
+          } else {
+            // Update last activity
+            await authApi.updateSessionActivity(sessionToken);
+          }
+        } catch (error) {
+          console.error('Session check error:', error);
+        }
+      }
+    }, 30000); // Check every 30 seconds
+    
+    setSessionCheckInterval(interval);
+  };
+
+  // Start session check when authenticated
+  useEffect(() => {
+    if (isAuthenticated && currentUser) {
+      startSessionCheck();
+    }
+    
+    return () => {
+      if (sessionCheckInterval) {
+        clearInterval(sessionCheckInterval);
+      }
+    };
+  }, [isAuthenticated, currentUser]);
 
   const loadMatrix = async (m: number = selectedMonth, y: number = selectedYear) => {
     setLoadingMatrix(true);

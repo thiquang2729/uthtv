@@ -6,6 +6,121 @@ import type { User, MatrixResponse, Job, Device, SalaryPeriod, AuditLog, PayoutR
 // ============================================
 
 export const authApi = {
+  // Helper to get device info
+  getDeviceInfo: () => {
+    const ua = navigator.userAgent;
+    let device = 'Unknown Device';
+    
+    if (/Mobile|Android|iPhone|iPad/i.test(ua)) {
+      if (/iPhone/i.test(ua)) device = 'iPhone';
+      else if (/iPad/i.test(ua)) device = 'iPad';
+      else if (/Android/i.test(ua)) device = 'Android';
+      else device = 'Mobile';
+    } else {
+      if (/Windows/i.test(ua)) device = 'Windows PC';
+      else if (/Mac/i.test(ua)) device = 'Mac';
+      else if (/Linux/i.test(ua)) device = 'Linux';
+      else device = 'Desktop';
+    }
+    
+    return device;
+  },
+
+  // Check if user has active session elsewhere
+  checkActiveSession: async (userId: string, currentSessionToken: string): Promise<boolean> => {
+    try {
+      const { data, error } = await supabase
+        .from('user_sessions')
+        .select('*')
+        .eq('user_id', userId)
+        .gt('expires_at', new Date().toISOString())
+        .neq('session_token', currentSessionToken);
+      
+      if (error) throw error;
+      
+      // If there are other active sessions, return true
+      return (data && data.length > 0);
+    } catch (error) {
+      console.error('Error checking active session:', error);
+      return false;
+    }
+  },
+
+  // Create session record
+  createSession: async (userId: string, sessionToken: string) => {
+    try {
+      const deviceInfo = authApi.getDeviceInfo();
+      const userAgent = navigator.userAgent;
+      
+      // Clean up expired sessions for this user
+      await supabase
+        .from('user_sessions')
+        .delete()
+        .eq('user_id', userId)
+        .lt('expires_at', new Date().toISOString());
+      
+      // Create new session
+      const { data, error } = await supabase
+        .from('user_sessions')
+        .insert({
+          user_id: userId,
+          session_token: sessionToken,
+          device_info: deviceInfo,
+          user_agent: userAgent,
+        })
+        .select()
+        .single();
+      
+      if (error) throw error;
+      return data;
+    } catch (error) {
+      console.error('Error creating session:', error);
+      throw error;
+    }
+  },
+
+  // Update session activity
+  updateSessionActivity: async (sessionToken: string) => {
+    try {
+      const { error } = await supabase
+        .from('user_sessions')
+        .update({ last_activity: new Date().toISOString() })
+        .eq('session_token', sessionToken);
+      
+      if (error) throw error;
+    } catch (error) {
+      console.error('Error updating session activity:', error);
+    }
+  },
+
+  // Delete session
+  deleteSession: async (sessionToken: string) => {
+    try {
+      const { error } = await supabase
+        .from('user_sessions')
+        .delete()
+        .eq('session_token', sessionToken);
+      
+      if (error) throw error;
+    } catch (error) {
+      console.error('Error deleting session:', error);
+    }
+  },
+
+  // Delete all sessions for user
+  deleteAllUserSessions: async (userId: string) => {
+    try {
+      const { error } = await supabase
+        .from('user_sessions')
+        .delete()
+        .eq('user_id', userId);
+      
+      if (error) throw error;
+    } catch (error) {
+      console.error('Error deleting user sessions:', error);
+    }
+  },
+
   // Login with Supabase Auth
   login: async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -24,8 +139,22 @@ export const authApi = {
 
     if (userError) throw userError;
 
+    // Create session token
+    const sessionToken = data.session?.access_token || crypto.randomUUID();
+    
+    // Check if user already has an active session
+    const hasActiveSession = await authApi.checkActiveSession(userData.id, sessionToken);
+    
+    if (hasActiveSession) {
+      // Force logout previous session
+      await authApi.deleteAllUserSessions(userData.id);
+    }
+    
+    // Create new session record
+    await authApi.createSession(userData.id, sessionToken);
+
     return {
-      access_token: data.session?.access_token,
+      access_token: sessionToken,
       user: {
         id: userData.id,
         name: userData.name,

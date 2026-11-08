@@ -1,5 +1,5 @@
-import React from 'react';
-import { Tag, Avatar, Button } from 'antd';
+import React, { useState } from 'react';
+import { Tag, Button, Modal, Form, Input, message } from 'antd';
 import { User } from '../types';
 import './Navbar.css';
 import {
@@ -11,7 +11,10 @@ import {
   HistoryOutlined,
   TeamOutlined,
   LogoutOutlined,
+  KeyOutlined,
+  LockOutlined,
 } from '@ant-design/icons';
+import { authApi } from '../services/supabaseApi';
 
 interface NavbarProps {
   activeTab: string;
@@ -26,6 +29,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   currentUser,
   onLogout,
 }) => {
+  const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
+  const [loadingPassword, setLoadingPassword] = useState(false);
+  const [formPassword] = Form.useForm();
+
   const getRoleBadge = (role?: string) => {
     switch (role) {
       case 'ADMIN':
@@ -34,6 +41,23 @@ export const Navbar: React.FC<NavbarProps> = ({
         return <Tag color="processing" className="font-semibold">Trưởng Nhóm (Lead)</Tag>;
       default:
         return <Tag color="success" className="font-semibold">Thành Viên (CTV)</Tag>;
+    }
+  };
+
+  const handleChangePassword = async () => {
+    try {
+      const values = await formPassword.validateFields();
+      setLoadingPassword(true);
+      await authApi.changePassword(values.newPassword);
+      message.success('Đổi mật khẩu thành công! Vui lòng ghi nhớ mật khẩu mới.');
+      setIsPasswordModalVisible(false);
+      formPassword.resetFields();
+    } catch (error: any) {
+      if (error?.message) {
+        message.error(`Đổi mật khẩu thất bại: ${error.message}`);
+      }
+    } finally {
+      setLoadingPassword(false);
     }
   };
 
@@ -59,13 +83,24 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {/* User Info Display */}
+          {/* User Info Display & Actions */}
           <div className="flex items-center space-x-3">
             <div className="flex items-center space-x-3 bg-white/10 px-3 py-1.5 rounded-xl border border-white/15">
               <span className="text-xs text-sky-200">Đang đăng nhập:</span>
               <span className="font-bold text-white text-sm">{currentUser?.name}</span>
               {getRoleBadge(currentUser?.role)}
             </div>
+
+            {/* Change Password Button */}
+            <Button
+              type="text"
+              icon={<KeyOutlined />}
+              onClick={() => setIsPasswordModalVisible(true)}
+              className="text-white hover:text-amber-300 hover:bg-white/10 border-0"
+              size="small"
+            >
+              Đổi mật khẩu
+            </Button>
 
             {/* Logout Button */}
             {onLogout && (
@@ -103,6 +138,66 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
       </div>
+
+      {/* Modal Đổi Mật Khẩu */}
+      <Modal
+        title={
+          <div className="flex items-center gap-2 text-slate-800">
+            <KeyOutlined className="text-blue-600" />
+            <span>Đổi Mật Khẩu Tài Khoản</span>
+          </div>
+        }
+        open={isPasswordModalVisible}
+        onOk={handleChangePassword}
+        onCancel={() => {
+          setIsPasswordModalVisible(false);
+          formPassword.resetFields();
+        }}
+        confirmLoading={loadingPassword}
+        okText="Cập Nhật Mật Khẩu"
+        cancelText="Hủy"
+        okButtonProps={{ style: { background: '#00529B', borderColor: '#00529B' } }}
+      >
+        <Form form={formPassword} layout="vertical" className="mt-4">
+          <Form.Item
+            name="newPassword"
+            label="Mật khẩu mới"
+            rules={[
+              { required: true, message: 'Vui lòng nhập mật khẩu mới!' },
+              { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự!' },
+            ]}
+          >
+            <Input.Password
+              placeholder="Nhập mật khẩu mới"
+              prefix={<LockOutlined className="text-slate-400" />}
+              size="large"
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="confirmPassword"
+            label="Xác nhận mật khẩu mới"
+            dependencies={['newPassword']}
+            rules={[
+              { required: true, message: 'Vui lòng xác nhận lại mật khẩu!' },
+              ({ getFieldValue }) => ({
+                validator(_, value) {
+                  if (!value || getFieldValue('newPassword') === value) {
+                    return Promise.resolve();
+                  }
+                  return Promise.reject(new Error('Mật khẩu xác nhận không khớp!'));
+                },
+              }),
+            ]}
+          >
+            <Input.Password
+              placeholder="Nhập lại mật khẩu mới"
+              prefix={<LockOutlined className="text-slate-400" />}
+              size="large"
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
     </header>
   );
 };
