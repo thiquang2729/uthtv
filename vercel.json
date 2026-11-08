@@ -1,24 +1,11 @@
 {
   "version": 2,
-  "buildCommand": "cd client && npm install && npm run build && cd ../server && npm install && npm run vercel-build",
+  "buildCommand": "cd client && npm install && npm run build",
   "outputDirectory": "client/dist",
-  "functions": {
-    "server/src/serverless.ts": {
-      "runtime": "@vercel/node@3.0.0"
-    }
-  },
   "routes": [
-    {
-      "src": "/api/(.*)",
-      "dest": "/server/src/serverless.ts"
-    },
     {
       "src": "/(.*)",
       "dest": "/client/dist/$1"
     }
-  ],
-  "env": {
-    "DATABASE_URL": "file:./server/prisma/dev.db",
-    "JWT_SECRET": "uth-tv-secret-key-2026-production"
-  }
+  ]
 }

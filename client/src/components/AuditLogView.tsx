@@ -3,7 +3,7 @@ import { Table, Tag, Button, Input, Card } from 'antd';
 import { HistoryOutlined, SearchOutlined, ReloadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { AuditLog } from '../types';
-import { auditApi } from '../services/api';
+import { auditApi } from '../services/supabaseApi';
 import './AuditLogView.css';
 
 export const AuditLogView: React.FC = () => {

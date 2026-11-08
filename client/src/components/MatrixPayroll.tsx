@@ -29,7 +29,7 @@ import {
 } from '@ant-design/icons';
 import { MatrixResponse, MatrixRow, User } from '../types';
 import dayjs from 'dayjs';
-import { payrollApi } from '../services/api';
+import { payrollApi } from '../services/supabaseApi';
 import './MatrixHeader.css';
 import './MatrixTable.css';
 

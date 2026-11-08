@@ -11,7 +11,7 @@ import { EmployeePortal } from './components/EmployeePortal';
 import { AuditLogView } from './components/AuditLogView';
 import { Login } from './components/Login';
 import { User, MatrixResponse } from './types';
-import { authApi, payrollApi } from './services/api';
+import { authApi, payrollApi } from './services/supabaseApi';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('matrix');

@@ -30,7 +30,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { Job, User, Device } from '../types';
-import { jobsApi, devicesApi } from '../services/api';
+import { jobsApi, devicesApi } from '../services/supabaseApi';
 import './DailyJobs.css';
 
 interface DailyJobsProps {

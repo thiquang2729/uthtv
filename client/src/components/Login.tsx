@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Form, Input, Button, message } from 'antd';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import { User } from '../types';
-import { authApi } from '../services/api';
+import { authApi } from '../services/supabaseApi';
 import './Login.css';
 
 interface LoginProps {

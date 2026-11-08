@@ -39,7 +39,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { User, Job, MatrixResponse } from '../types';
-import { jobsApi, authApi } from '../services/api';
+import { jobsApi, authApi } from '../services/supabaseApi';
 import './PersonnelDirectory.css';
 import './PersonnelDirectory-override.css';
 

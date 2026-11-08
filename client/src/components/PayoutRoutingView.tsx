@@ -23,7 +23,7 @@ import {
   ShareAltOutlined,
 } from '@ant-design/icons';
 import { MatrixResponse, PayoutRouting, User } from '../types';
-import { payrollApi } from '../services/api';
+import { payrollApi } from '../services/supabaseApi';
 import './PayoutRoutingView.css';
 
 interface PayoutRoutingViewProps {

@@ -29,7 +29,7 @@ import {
 import type { UploadFile } from 'antd';
 import dayjs from 'dayjs';
 import { User, MatrixResponse, Device } from '../types';
-import { devicesApi, jobsApi, authApi } from '../services/api';
+import { devicesApi, jobsApi, authApi } from '../services/supabaseApi';
 import './EmployeePortal.css';
 
 interface EmployeePortalProps {

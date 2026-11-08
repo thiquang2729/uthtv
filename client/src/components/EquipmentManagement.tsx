@@ -26,7 +26,7 @@ import {
   DeleteOutlined,
 } from '@ant-design/icons';
 import { Device, User } from '../types';
-import { devicesApi } from '../services/api';
+import { devicesApi } from '../services/supabaseApi';
 import './EquipmentManagement.css';
 
 interface EquipmentManagementProps {
