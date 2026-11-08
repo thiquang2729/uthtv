@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Form, Input, Button, message, Checkbox } from 'antd';
 import { UserOutlined, LockOutlined } from '@ant-design/icons';
 import { User } from '../types';
@@ -14,17 +14,36 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm();
 
+  // Load saved credentials on mount
+  useEffect(() => {
+    const savedEmail = localStorage.getItem('uth_saved_email');
+    const savedPassword = localStorage.getItem('uth_saved_password');
+    const rememberMe = localStorage.getItem('uth_remember_me') !== 'false';
+
+    if (rememberMe && savedEmail) {
+      form.setFieldsValue({
+        email: savedEmail,
+        password: savedPassword || '',
+        remember: true,
+      });
+    }
+  }, [form]);
+
   const handleLogin = async (values: { email: string; password: string; remember?: boolean }) => {
     setLoading(true);
     try {
       const response = await authApi.login(values.email, values.password);
       message.success(`Chào mừng ${response.user.name}!`);
       
-      // Save remember me preference
+      // Save credentials if Remember Me is checked
       if (values.remember) {
         localStorage.setItem('uth_remember_me', 'true');
+        localStorage.setItem('uth_saved_email', values.email);
+        localStorage.setItem('uth_saved_password', values.password);
       } else {
         localStorage.removeItem('uth_remember_me');
+        localStorage.removeItem('uth_saved_email');
+        localStorage.removeItem('uth_saved_password');
       }
       
       onLoginSuccess(response.user);
@@ -55,6 +74,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           onFinish={handleLogin}
           layout="vertical"
           className="login-form"
+          initialValues={{ remember: true }}
         >
           <Form.Item
             name="email"
@@ -68,6 +88,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               size="large"
               placeholder="Nhập email của bạn"
               prefix={<UserOutlined className="text-slate-400" />}
+              autoComplete="username"
             />
           </Form.Item>
 
@@ -80,11 +101,12 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
               size="large"
               placeholder="Nhập mật khẩu"
               prefix={<LockOutlined className="text-slate-400" />}
+              autoComplete="current-password"
             />
           </Form.Item>
 
-          <Form.Item name="remember" valuePropName="checked" initialValue={true}>
-            <Checkbox>Ghi nhớ đăng nhập</Checkbox>
+          <Form.Item name="remember" valuePropName="checked">
+            <Checkbox>Ghi nhớ tài khoản & mật khẩu</Checkbox>
           </Form.Item>
 
           <Form.Item>
