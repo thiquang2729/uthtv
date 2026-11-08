@@ -32,6 +32,7 @@ import type { UploadFile } from 'antd';
 import dayjs from 'dayjs';
 import { User, MatrixResponse, Device } from '../types';
 import { devicesApi, jobsApi, authApi } from '../services/supabaseApi';
+import { VIETNAM_BANKS } from '../constants/banks';
 import './EmployeePortal.css';
 
 interface EmployeePortalProps {
@@ -730,9 +731,20 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <Form.Item
                 name="bankName"
                 label="Tên Ngân Hàng"
-                rules={[{ required: true, message: 'Vui lòng nhập tên ngân hàng!' }]}
+                rules={[{ required: true, message: 'Vui lòng chọn ngân hàng!' }]}
               >
-                <Input placeholder="VD: Vietcombank, Techcombank, MB Bank..." />
+                <Select
+                  showSearch
+                  placeholder="Chọn ngân hàng"
+                  optionFilterProp="children"
+                  filterOption={(input, option) =>
+                    (option?.label ?? '').toLowerCase().includes(input.toLowerCase())
+                  }
+                  options={VIETNAM_BANKS.map((bank) => ({
+                    value: bank.name,
+                    label: bank.name,
+                  }))}
+                />
               </Form.Item>
 
               <Form.Item

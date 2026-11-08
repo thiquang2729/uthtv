@@ -142,16 +142,13 @@ export const authApi = {
     // Create session token
     const sessionToken = data.session?.access_token || crypto.randomUUID();
     
+    // DISABLED SESSION TRACKING TEMPORARILY
     // Check if user already has an active session
-    const hasActiveSession = await authApi.checkActiveSession(userData.id, sessionToken);
-    
-    if (hasActiveSession) {
-      // Force logout previous session
-      await authApi.deleteAllUserSessions(userData.id);
-    }
-    
-    // Create new session record
-    await authApi.createSession(userData.id, sessionToken);
+    // const hasActiveSession = await authApi.checkActiveSession(userData.id, sessionToken);
+    // if (hasActiveSession) {
+    //   await authApi.deleteAllUserSessions(userData.id);
+    // }
+    // await authApi.createSession(userData.id, sessionToken);
 
     return {
       access_token: sessionToken,
