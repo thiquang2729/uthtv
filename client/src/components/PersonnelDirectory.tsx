@@ -1,5 +1,6 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
+  Image,
   Table,
   Tag,
   Button,
@@ -36,6 +37,7 @@ import {
   StarOutlined,
   WalletOutlined,
   PlusOutlined,
+  QrcodeOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { User, Job, MatrixResponse } from '../types';
@@ -667,16 +669,44 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     />
                   </div>
 
-                  {/* Bank info */}
-                  <div className="text-right">
-                    <div className="text-[11px] text-slate-400 mb-1 font-semibold uppercase tracking-wide">Tài Khoản Ngân Hàng</div>
-                    <div className="font-bold text-slate-800 text-sm">
-                      {selectedUser.bankNumber
-                        ? `${selectedUser.bankName} · ${selectedUser.bankNumber}`
-                        : 'Chưa cập nhật tài khoản'}
-                    </div>
-                    <div className="text-[11px] text-slate-400 font-mono mt-0.5">
-                      {selectedUser.bankHolder || selectedUser.name.toUpperCase()}
+                  {/* Bank info & QR Code */}
+                  <div className="flex items-center gap-3">
+                    {selectedUser.bankQRCode ? (
+                      <div className="bg-white p-1 rounded-lg border border-slate-200 shadow-sm flex flex-col items-center flex-shrink-0">
+                        <Image
+                          src={selectedUser.bankQRCode}
+                          alt="Mã QR Pay"
+                          width={72}
+                          height={72}
+                          className="rounded object-contain"
+                          preview={{ mask: <div className="text-[10px] font-bold">Phóng to</div> }}
+                        />
+                        <span className="text-[9px] font-bold text-blue-700 mt-1 flex items-center gap-0.5">
+                          <QrcodeOutlined /> QR Pay
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="border border-dashed border-slate-200 rounded-lg p-2 text-center text-[10px] text-slate-400 w-18 h-18 flex flex-col items-center justify-center flex-shrink-0">
+                        <QrcodeOutlined className="text-base text-slate-300 mb-1" />
+                        Chưa có QR
+                      </div>
+                    )}
+
+                    <div className="text-right">
+                      <div className="text-[11px] text-slate-400 mb-1 font-semibold uppercase tracking-wide">Tài Khoản Ngân Hàng</div>
+                      <div className="font-bold text-slate-800 text-sm">
+                        {selectedUser.bankNumber
+                          ? `${selectedUser.bankName} · ${selectedUser.bankNumber}`
+                          : "Chưa cập nhật tài khoản"}
+                      </div>
+                      <div className="text-[11px] text-slate-600 font-mono mt-0.5 font-bold">
+                        {selectedUser.bankHolder || selectedUser.name.toUpperCase()}
+                      </div>
+                      {selectedUser.phone && (
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          SĐT: {selectedUser.phone}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
