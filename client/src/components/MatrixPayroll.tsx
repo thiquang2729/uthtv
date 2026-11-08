@@ -161,8 +161,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       return false;
     }
     
-    const matchesDept = filterDepartment === 'ALL' || row.userRole === filterDepartment;
-    const userName = row.userName || '';
+    const matchesDept = filterDepartment === 'ALL' || row.role === filterDepartment;
+    const userName = row.name || '';
     const payoutSource = row.payoutSource || '';
     const delegateNote = row.delegateNote || '';
     

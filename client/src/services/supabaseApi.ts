@@ -39,6 +39,7 @@ export const authApi = {
         phone: userData.phone,
         avatarUrl: userData.avatar_url,
         bankQRCode: userData.bank_qr_code,
+        active: userData.active ?? true,
       },
     };
   },
@@ -192,6 +193,8 @@ export const jobsApi = {
       shiftTime: job.shift_time,
       campaignId: job.campaign_id,
       campaign: job.campaign,
+      status: 'ACTIVE',
+      deviceAssignments: [],
       assignments: job.assignments?.map((a: any) => ({
         id: a.id,
         jobId: a.job_id,
@@ -321,8 +324,10 @@ export const devicesApi = {
       code: d.code,
       name: d.name,
       type: d.type,
+      category: d.type,
       ownership: d.ownership,
       condition: d.condition,
+      status: d.condition,
       notes: d.notes,
     }));
   },
@@ -818,6 +823,8 @@ export const auditApi = {
     return data.map((log) => ({
       id: log.id,
       action: log.action,
+      entity: log.resource,
+      entityId: log.resource_id,
       resource: log.resource,
       resourceId: log.resource_id,
       userId: log.user_id,
