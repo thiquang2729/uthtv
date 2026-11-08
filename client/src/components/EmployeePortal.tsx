@@ -206,6 +206,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         avatarUrl: avatarBase64 || undefined,
       };
       
+      console.log('🔥 UPDATE DATA:', updateData);
+      console.log('🔥 USER ID:', currentUser.id);
+      
       const dataSize = JSON.stringify(updateData).length;
       
       if (dataSize > 10 * 1024 * 1024) {
@@ -225,6 +228,22 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       const result = await authApi.updateUser(currentUser.id, updateData);
 
       message.success('Đã cập nhật thông tin cá nhân!');
+      
+      // Update currentUser object with new data
+      const updatedUser = {
+        ...currentUser,
+        name: values.name,
+        phone: values.phone,
+        bankName: values.bankName,
+        bankNumber: values.bankNumber,
+        bankHolder: values.bankHolder,
+        bankQRCode: qrBase64 || currentUser.bankQRCode,
+        avatarUrl: avatarBase64 || currentUser.avatarUrl,
+      };
+      
+      // Update localStorage immediately
+      localStorage.setItem('uth_current_user', JSON.stringify(updatedUser));
+      
       setIsBankEditModalVisible(false);
       
       // Update local state immediately
