@@ -44,6 +44,30 @@ export const authApi = {
     };
   },
 
+  // Change password with old password verification
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    // Get current user email
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.email) throw new Error('User not authenticated');
+
+    // Verify current password by attempting to sign in
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: user.email,
+      password: currentPassword,
+    });
+
+    if (signInError) {
+      throw new Error('Mật khẩu hiện tại không đúng');
+    }
+
+    // Update password
+    const { data, error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+    
+    if (error) throw error;
+    return data;
+  },
   // Get all users
   getUsers: async (): Promise<User[]> => {
     const { data, error } = await supabase

@@ -25,6 +25,8 @@ import {
   QrcodeOutlined,
   UploadOutlined,
   PhoneOutlined,
+  LockOutlined,
+  KeyOutlined,
 } from '@ant-design/icons';
 import type { UploadFile } from 'antd';
 import dayjs from 'dayjs';
@@ -47,6 +49,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [personalDevices, setPersonalDevices] = useState<any[]>([]);
   const [isReturnModalVisible, setIsReturnModalVisible] = useState(false);
   const [isBankEditModalVisible, setIsBankEditModalVisible] = useState(false);
+  const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
   const [selectedDeviceAssignment, setSelectedDeviceAssignment] = useState<any | null>(null);
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
   const [avatarUrl, setAvatarUrl] = useState<string>('');
@@ -54,6 +57,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [avatarFileList, setAvatarFileList] = useState<UploadFile[]>([]);
   const [formReturn] = Form.useForm();
   const [formBank] = Form.useForm();
+  const [formPassword] = Form.useForm();
 
   const formatVND = (num: number = 0) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
@@ -111,6 +115,23 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       setPersonalDevices(assignments.filter((a) => a.operatorId === currentUser?.id));
     } catch {
       message.error('Hoàn trả thất bại!');
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (!currentUser) return;
+
+    try {
+      const values = await formPassword.validateFields();
+      
+      // Call API to change password
+      await authApi.changePassword(values.currentPassword, values.newPassword);
+      
+      message.success('Đổi mật khẩu thành công!');
+      setIsPasswordModalVisible(false);
+      formPassword.resetFields();
+    } catch (error: any) {
+      message.error(error.message || 'Đổi mật khẩu thất bại!');
     }
   };
 
@@ -328,25 +349,40 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           <div className="bg-white/10 backdrop-blur-sm p-3 rounded-lg border border-white/20 text-right">
             <div className="flex items-center justify-between mb-2">
               <div className="text-[11px] text-sky-200">Thông tin nhận chuyển khoản:</div>
-              <Button
-                type="text"
-                size="small"
-                icon={<EditOutlined />}
-                onClick={() => {
-                  formBank.setFieldsValue({
-                    phone: currentUser.phone,
-                    bankName: currentUser.bankName,
-                    bankNumber: currentUser.bankNumber,
-                    bankHolder: currentUser.bankHolder || currentUser.name?.toUpperCase(),
-                  });
-                  setFileList([]);
-                  setAvatarFileList([]);
-                  setIsBankEditModalVisible(true);
-                }}
-                className="text-white hover:text-amber-300 text-xs"
-              >
-                Chỉnh sửa
-              </Button>
+              <div className="flex gap-1">
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<KeyOutlined />}
+                  onClick={() => {
+                    formPassword.resetFields();
+                    setIsPasswordModalVisible(true);
+                  }}
+                  className="text-white hover:text-rose-300 text-xs"
+                  title="Đổi mật khẩu"
+                >
+                  Đổi MK
+                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    formBank.setFieldsValue({
+                      phone: currentUser.phone,
+                      bankName: currentUser.bankName,
+                      bankNumber: currentUser.bankNumber,
+                      bankHolder: currentUser.bankHolder || currentUser.name?.toUpperCase(),
+                    });
+                    setFileList([]);
+                    setAvatarFileList([]);
+                    setIsBankEditModalVisible(true);
+                  }}
+                  className="text-white hover:text-amber-300 text-xs"
+                >
+                  Chỉnh sửa
+                </Button>
+              </div>
             </div>
             <div className="text-sm font-bold text-white mt-0.5">
               {currentUser?.bankNumber ? `${currentUser.bankName} - ${currentUser.bankNumber}` : 'Chưa cập nhật tài khoản'}
@@ -490,6 +526,87 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Modal Đổi Mật Khẩu */}
+      <Modal
+        title={
+          <div className="flex items-center gap-2">
+            <LockOutlined className="text-blue-600" />
+            <span>Đổi Mật Khẩu</span>
+          </div>
+        }
+        open={isPasswordModalVisible}
+        onOk={handleChangePassword}
+        onCancel={() => {
+          setIsPasswordModalVisible(false);
+          formPassword.resetFields();
+        }}
+        okText="Xác Nhận Đổi Mật Khẩu"
+        cancelText="Hủy"
+        width={500}
+      >
+        <Form form={formPassword} layout="vertical" className="mt-4">
+          <Form.Item
+            name="currentPassword"
+            label="Mật khẩu hiện tại"
+            rules={[
+              { required: true, message: 'Vui lòng nhập mật khẩu hiện tại!' },
+            ]}
+          >
+            <Input.Password
+              prefix={<LockOutlined className="text-slate-400" />}
+              placeholder="Nhập mật khẩu hiện tại"
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="newPassword"
+            label="Mật khẩu mới"
+            rules={[
+              { required: true, message: 'Vui lòng nhập mật khẩu mới!' },
+              { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự!' },
+            ]}
+          >
+            <Input.Password
+              prefix={<KeyOutlined className="text-slate-400" />}
+              placeholder="Nhập mật khẩu mới (tối thiểu 6 ký tự)"
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="confirmPassword"
+            label="Xác nhận mật khẩu mới"
+            dependencies={['newPassword']}
+            rules={[
+              { required: true, message: 'Vui lòng xác nhận mật khẩu mới!' },
+              ({ getFieldValue }) => ({
+                validator(_, value) {
+                  if (!value || getFieldValue('newPassword') === value) {
+                    return Promise.resolve();
+                  }
+                  return Promise.reject(new Error('Mật khẩu xác nhận không khớp!'));
+                },
+              }),
+            ]}
+          >
+            <Input.Password
+              prefix={<KeyOutlined className="text-slate-400" />}
+              placeholder="Nhập lại mật khẩu mới"
+            />
+          </Form.Item>
+
+          <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+            <div className="text-xs text-amber-800">
+              <strong>Lưu ý:</strong>
+              <ul className="mt-2 ml-4 space-y-1">
+                <li>Mật khẩu phải có ít nhất 6 ký tự</li>
+                <li>Nên sử dụng kết hợp chữ, số và ký tự đặc biệt</li>
+                <li>Không chia sẻ mật khẩu với người khác</li>
+              </ul>
+            </div>
+          </div>
+        </Form>
+      </Modal>
 
       {/* Modal Báo Cáo Trả Máy Cá Nhân */}
       <Modal
