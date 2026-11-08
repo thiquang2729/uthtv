@@ -74,35 +74,36 @@ export const authApi = {
 
   // Create user
   createUser: async (userData: any) => {
-    // Create auth user first
-    const { data: authData, error: authError } = await supabase.auth.signUp({
-      email: userData.email,
-      password: userData.password || 'uth123456',
+    // Call Supabase Edge Function to create user
+    const response = await fetch(`${supabase.supabaseUrl}/functions/v1/create-user`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${supabase.supabaseKey}`,
+      },
+      body: JSON.stringify({
+        email: userData.email,
+        password: userData.password || 'uth123456',
+        userData: {
+          name: userData.name,
+          role: userData.role,
+          department: userData.department,
+          phone: userData.phone,
+          baseSalary: userData.baseSalary || 0,
+          bankNumber: userData.bankNumber,
+          bankName: userData.bankName,
+          bankHolder: userData.bankHolder,
+        }
+      })
     });
 
-    if (authError) throw authError;
-
-    // Insert into users table
-    const { data, error } = await supabase
-      .from('users')
-      .insert({
-        id: authData.user?.id,
-        name: userData.name,
-        email: userData.email,
-        role: userData.role,
-        department: userData.department,
-        phone: userData.phone,
-        base_salary: userData.baseSalary || 0,
-        bank_number: userData.bankNumber,
-        bank_name: userData.bankName,
-        bank_holder: userData.bankHolder,
-        active: true,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-    return data;
+    const result = await response.json();
+    
+    if (!response.ok) {
+      throw new Error(result.error || 'Failed to create user');
+    }
+    
+    return result.data;
   },
 
   // Update user
