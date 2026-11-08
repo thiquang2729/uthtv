@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   Card,
   Table,
@@ -354,13 +354,22 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <div className="text-[10px] text-amber-300">
               Chủ TK: {currentUser?.bankHolder || currentUser?.name?.toUpperCase()}
             </div>
-            {qrCodeUrl && (
-              <div className="mt-2 flex items-center justify-end gap-2">
-                <QrcodeOutlined className="text-emerald-300" />
-                <span className="text-[10px] text-emerald-300">Đã có mã QR</span>
-              </div>
-            )}
           </div>
+
+          {/* QR Code trực quan nếu người dùng đã tải lên */}
+          {qrCodeUrl && (
+            <div className="bg-white p-2 rounded-xl border border-white/30 shadow-md flex flex-col items-center justify-center flex-shrink-0">
+              <Image
+                src={qrCodeUrl}
+                alt="Mã QR Chuyển Khoản"
+                width={84}
+                height={84}
+                className="rounded-lg object-contain"
+                preview={{ mask: <div className="text-[10px] font-bold">Phóng to</div> }}
+              />
+              <span className="text-[10px] font-bold text-slate-600 mt-1">Mã QR Pay</span>
+            </div>
+          )}
         </div>
 
         {/* 3 Revenue Pillars */}
