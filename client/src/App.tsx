@@ -23,47 +23,33 @@ export const App: React.FC = () => {
   const [loadingMatrix, setLoadingMatrix] = useState<boolean>(false);
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  const [error, setError] = useState<string | null>(null);
 
   // Check for stored session on mount and load users list
   useEffect(() => {
     const initAuth = async () => {
-      console.log('🔵 [APP] Initializing auth...');
-      console.log('🔵 [APP] API Base URL:', import.meta.env.VITE_API_BASE_URL);
-      
-      // Load users list first
       try {
+        console.log('🔵 [APP] Initializing auth...');
+        
+        // Load users list first
         console.log('🔵 [APP] Fetching users list...');
         const userList = await authApi.getUsers();
         console.log('✅ [APP] Users loaded:', userList.length, 'users');
         setUsers(userList);
-      } catch (error) {
-        console.error('❌ [APP] Failed to load users:', error);
-        console.error('❌ [APP] Error details:', {
-          message: error?.message,
-          response: error?.response?.data,
-          status: error?.response?.status,
-        });
-        message.error('Không thể kết nối backend! Kiểm tra console để xem lỗi chi tiết.');
-      }
 
-      // Check stored session
-      const storedUser = localStorage.getItem('uth_current_user');
-      if (storedUser) {
-        try {
-          console.log('🔵 [APP] Found stored user session');
-          const user = JSON.parse(storedUser);
-          setCurrentUser(user);
-          setIsAuthenticated(true);
-          console.log('✅ [APP] Auto-login successful:', user.email);
-        } catch (error) {
-          console.error('❌ [APP] Invalid stored user data:', error);
-          localStorage.removeItem('uth_current_user');
-        }
-      } else {
-        console.log('🔵 [APP] No stored user session found');
+        // DON'T auto-login - always show login page first
+        // Clear any old session
+        localStorage.removeItem('uth_current_user');
+        localStorage.removeItem('uth_access_token');
+        console.log('🔵 [APP] Ready for login');
+      } catch (error: any) {
+        console.error('❌ [APP] Failed to initialize:', error);
+        setError(error?.message || 'Không thể kết nối Supabase');
+        message.error('Không thể kết nối Supabase! Kiểm tra .env.local');
+      } finally {
+        setIsLoadingAuth(false);
+        console.log('✅ [APP] Auth initialization complete');
       }
-      setIsLoadingAuth(false);
-      console.log('✅ [APP] Auth initialization complete');
     };
 
     initAuth();
@@ -121,10 +107,17 @@ export const App: React.FC = () => {
     }
   };
 
+  // Only load matrix when user is authenticated AND tab is matrix
+  useEffect(() => {
+    if (isAuthenticated && activeTab === 'matrix') {
+      loadMatrix(selectedMonth, selectedYear);
+    }
+  }, [isAuthenticated, activeTab, selectedMonth, selectedYear]);
+
+  // Reload users when authenticated
   useEffect(() => {
     if (isAuthenticated) {
       loadUsers();
-      loadMatrix(selectedMonth, selectedYear);
     }
   }, [isAuthenticated]);
 
@@ -149,20 +142,34 @@ export const App: React.FC = () => {
         },
       }}
     >
-      {/* Show login page if not authenticated */}
-      {!isAuthenticated ? (
+      {/* Show error if initialization failed */}
+      {error ? (
+        <div className="min-h-screen flex items-center justify-center bg-slate-50">
+          <div className="bg-white p-8 rounded-lg shadow-lg max-w-md">
+            <h1 className="text-2xl font-bold text-red-600 mb-4">⚠️ Lỗi Kết Nối</h1>
+            <p className="text-slate-700 mb-4">{error}</p>
+            <p className="text-sm text-slate-500 mb-4">
+              Kiểm tra file <code className="bg-slate-100 px-2 py-1 rounded">client/.env.local</code> có đúng:
+            </p>
+            <pre className="bg-slate-100 p-3 rounded text-xs overflow-auto">
+              VITE_SUPABASE_URL=your-url{'\n'}
+              VITE_SUPABASE_ANON_KEY=your-key
+            </pre>
+            <button 
+              onClick={() => window.location.reload()} 
+              className="mt-4 w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
+            >
+              Thử Lại
+            </button>
+          </div>
+        </div>
+      ) : !isAuthenticated ? (
         isLoadingAuth ? (
           <div className="min-h-screen flex items-center justify-center bg-slate-50">
             <Spin size="large" tip="Đang tải..." />
           </div>
         ) : (
-          users.length > 0 ? (
-            <Login onLoginSuccess={handleLoginSuccess} availableUsers={users} />
-          ) : (
-            <div className="min-h-screen flex items-center justify-center bg-slate-50">
-              <Spin size="large" tip="Đang tải danh sách người dùng..." />
-            </div>
-          )
+          <Login onLoginSuccess={handleLoginSuccess} availableUsers={users} />
         )
       ) : (
         <div className="min-h-screen bg-slate-50 flex flex-col">

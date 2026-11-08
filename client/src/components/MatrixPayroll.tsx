@@ -75,7 +75,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   };
 
   const handleApprovePeriod = async () => {
-    if (!data) return;
+    if (!data || !data.period) return;
     try {
       await payrollApi.approvePeriod(data.period.id, currentUser?.name || 'Admin Tâm');
       message.success('Đã duyệt toàn bộ bảng lương kỳ này!');
@@ -86,7 +86,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   };
 
   const handleToggleLock = async () => {
-    if (!data) return;
+    if (!data || !data.period) return;
     try {
       await payrollApi.lockPeriod(data.period.id, !data.period.isLocked);
       message.success(data.period.isLocked ? 'Đã mở khóa kỳ lương!' : 'Đã khóa bảng lương an toàn!');
@@ -97,7 +97,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   };
 
   const handleSaveFixedSalary = async () => {
-    if (!data || !selectedUserForSalary) return;
+    if (!data || !data.period || !selectedUserForSalary) return;
     try {
       const values = await formSalary.validateFields();
       await payrollApi.updateFixedSalary(
@@ -116,7 +116,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   };
 
   const handleAddDirectPayout = async () => {
-    if (!data) return;
+    if (!data || !data.period) return;
     try {
       const values = await formDirectPayout.validateFields();
       await payrollApi.addDirectPayout(
@@ -153,19 +153,23 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     );
   }
 
-  const isApproved = data.period.status === 'APPROVED';
+  const isApproved = data.period?.status === 'APPROVED';
 
-  const filteredRows = data.rows.filter((row) => {
+  const filteredRows = (data.rows || []).filter((row) => {
     // If EMPLOYEE role, only show their own row
     if (currentUser?.role === 'EMPLOYEE' && row.userId !== currentUser.id) {
       return false;
     }
     
-    const matchesDept = filterDepartment === 'ALL' || row.department === filterDepartment;
+    const matchesDept = filterDepartment === 'ALL' || row.userRole === filterDepartment;
+    const userName = row.userName || '';
+    const payoutSource = row.payoutSource || '';
+    const delegateNote = row.delegateNote || '';
+    
     const matchesSearch =
-      row.name.toLowerCase().includes(searchText.toLowerCase()) ||
-      row.payoutSource.toLowerCase().includes(searchText.toLowerCase()) ||
-      (row.delegateNote && row.delegateNote.toLowerCase().includes(searchText.toLowerCase()));
+      userName.toLowerCase().includes(searchText.toLowerCase()) ||
+      payoutSource.toLowerCase().includes(searchText.toLowerCase()) ||
+      delegateNote.toLowerCase().includes(searchText.toLowerCase());
     return matchesDept && matchesSearch;
   });
 
@@ -354,8 +358,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   } else {
     // Fallback: Day columns
     const daysToRender = filterActiveDaysOnly
-      ? data.days.filter((dayNum) => data.rows.some((r) => r.dailyData[dayNum]?.amount > 0))
-      : data.days;
+      ? (data.days || []).filter((dayNum) => (data.rows || []).some((r) => r.dailyData?.[dayNum]?.amount > 0))
+      : (data.days || []);
 
     daysToRender.forEach((dayNum) => {
       const jobsOnThisDay = getJobsOnDay(dayNum);
@@ -550,7 +554,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="matrix-title-text">{data.period.title}</h2>
+                <h2 className="matrix-title-text">{data.period?.title || `Kỳ lương ${data.month}/${data.year}`}</h2>
                 {isApproved ? (
                   <span className="matrix-status-pill matrix-status-approved">
                     <CheckCircleOutlined /> Đã duyệt
@@ -560,7 +564,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     ⏳ Chờ duyệt
                   </span>
                 )}
-                {data.period.isLocked && (
+                {data.period?.isLocked && (
                   <span className="matrix-status-pill matrix-status-locked">
                     <LockOutlined /> Đã khóa
                   </span>
@@ -646,12 +650,13 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   size="small"
                   icon={<PlusOutlined />}
                   onClick={() => setIsDirectPayoutModalVisible(true)}
+                  disabled={!data.period}
                   style={{ color: '#d97706', borderColor: '#fde68a', background: '#fffbeb', fontWeight: 600, fontSize: 11 }}
                 >
                   Thêm Thưởng
                 </Button>
 
-                {!isApproved && (
+                {!isApproved && data.period && (
                   <Popconfirm
                     title="Xác nhận duyệt toàn bộ bảng lương?"
                     description="Hành động này sẽ chốt công và tiền thù lao cho tất cả nhân sự."
@@ -669,15 +674,17 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   </Popconfirm>
                 )}
 
-                <Button
-                  size="small"
-                  icon={data.period.isLocked ? <UnlockOutlined /> : <LockOutlined />}
-                  onClick={handleToggleLock}
-                  danger={!data.period.isLocked}
-                  style={{ fontWeight: 600, fontSize: 11 }}
-                >
-                  {data.period.isLocked ? 'Mở Khóa' : 'Khóa'}
-                </Button>
+                {data.period && (
+                  <Button
+                    size="small"
+                    icon={data.period.isLocked ? <UnlockOutlined /> : <LockOutlined />}
+                    onClick={handleToggleLock}
+                    danger={!data.period.isLocked}
+                    style={{ fontWeight: 600, fontSize: 11 }}
+                  >
+                    {data.period.isLocked ? 'Mở Khóa' : 'Khóa'}
+                  </Button>
+                )}
               </>
             )}
           </div>

@@ -151,8 +151,10 @@ export const jobsApi = {
 
     // Filter by date range
     if (params?.month && params?.year) {
+      // Calculate last day of month correctly
+      const lastDay = new Date(params.year, params.month, 0).getDate();
       const startDate = `${params.year}-${String(params.month).padStart(2, '0')}-01`;
-      const endDate = `${params.year}-${String(params.month).padStart(2, '0')}-31`;
+      const endDate = `${params.year}-${String(params.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
       query = query.gte('date', startDate).lte('date', endDate);
     }
 
@@ -169,7 +171,10 @@ export const jobsApi = {
     query = query.order('date', { ascending: false });
 
     const { data, error } = await query;
-    if (error) throw error;
+    if (error) {
+      console.error('❌ [JOBS] Error fetching jobs:', error);
+      return []; // Return empty array instead of throwing
+    }
 
     // Filter by userId if provided (filter assignments)
     let jobs = data || [];
@@ -446,17 +451,24 @@ export const devicesApi = {
 export const payrollApi = {
   // Get matrix (calculate from jobs)
   getMatrix: async (month: number, year: number): Promise<MatrixResponse> => {
+    console.log('🔵 [MATRIX] Fetching matrix for:', { month, year });
+
     // Get all users
-    const { data: users } = await supabase
+    const { data: users, error: usersError } = await supabase
       .from('users')
       .select('*')
       .eq('active', true);
 
-    // Get jobs for the month
-    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const endDate = `${year}-${String(month).padStart(2, '0')}-31`;
+    if (usersError) {
+      console.error('❌ [MATRIX] Error fetching users:', usersError);
+    }
 
-    const { data: jobs } = await supabase
+    // Get jobs for the month
+    const lastDay = new Date(year, month, 0).getDate();
+    const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
+    const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+    const { data: jobs, error: jobsError } = await supabase
       .from('jobs')
       .select(`
         *,
@@ -468,25 +480,49 @@ export const payrollApi = {
       .gte('date', startDate)
       .lte('date', endDate);
 
+    if (jobsError) {
+      console.error('❌ [MATRIX] Error fetching jobs:', jobsError);
+    }
+
     // Get salary period
-    const { data: period } = await supabase
+    const { data: periods, error: periodError } = await supabase
       .from('salary_periods')
       .select('*')
       .eq('month', month)
       .eq('year', year)
-      .single();
+      .maybeSingle(); // Use maybeSingle instead of single to avoid 406 error
 
-    // Get period user salaries (fixed salaries)
-    const { data: periodSalaries } = await supabase
-      .from('period_user_salaries')
-      .select('*')
-      .eq('period_id', period?.id || '');
+    if (periodError) {
+      console.error('❌ [MATRIX] Error fetching period:', periodError);
+    }
 
-    // Get direct payouts
-    const { data: directPayouts } = await supabase
-      .from('direct_payouts')
-      .select('*')
-      .eq('period_id', period?.id || '');
+    const period = periods;
+
+    // Get period user salaries (fixed salaries) - only if period exists
+    let periodSalaries: any[] = [];
+    if (period?.id) {
+      const { data, error } = await supabase
+        .from('period_user_salaries')
+        .select('*')
+        .eq('period_id', period.id);
+
+      if (!error && data) {
+        periodSalaries = data;
+      }
+    }
+
+    // Get direct payouts - only if period exists
+    let directPayouts: any[] = [];
+    if (period?.id) {
+      const { data, error } = await supabase
+        .from('direct_payouts')
+        .select('*')
+        .eq('period_id', period.id);
+
+      if (!error && data) {
+        directPayouts = data;
+      }
+    }
 
     // Calculate matrix
     const rows = users?.map((user) => {
@@ -511,13 +547,52 @@ export const payrollApi = {
         0
       );
 
+      // Build dailyData map
+      const dailyData: Record<number, { amount: number; jobs: any[] }> = {};
+      userAssignments.forEach((assignment: any) => {
+        const job = jobs?.find((j) => j.id === assignment.job_id);
+        if (job) {
+          const date = new Date(job.date);
+          const day = date.getDate();
+          
+          if (!dailyData[day]) {
+            dailyData[day] = { amount: 0, jobs: [] };
+          }
+          
+          dailyData[day].amount += assignment.daily_pay || 0;
+          dailyData[day].jobs.push({
+            jobId: job.id,
+            jobTitle: job.title,
+            dailyPay: assignment.daily_pay,
+            role: assignment.role,
+            roleTitle: assignment.role_title,
+            status: assignment.status,
+          });
+        }
+      });
+
       return {
         userId: user.id,
         userName: user.name,
+        name: user.name,
         userRole: user.role,
+        role: user.role,
+        department: user.department,
+        bankNumber: user.bank_number,
+        bankName: user.bank_name,
+        bankHolder: user.bank_holder,
         fixedSalary,
+        dailyData,
+        totalWorkDays: Object.keys(dailyData).length,
         totalVariablePay,
+        directPayouts: userDirectPayouts.map((dp) => ({
+          id: dp.id,
+          amount: dp.amount,
+          reason: dp.reason,
+          date: dp.date,
+        })),
         totalDirectPayout,
+        totalSalary: fixedSalary + totalVariablePay + totalDirectPayout,
         totalIncome: fixedSalary + totalVariablePay + totalDirectPayout,
         payoutSource: periodSalary?.payout_source || 'Tâm chuyển',
         delegateNote: periodSalary?.delegate_note,
@@ -525,11 +600,43 @@ export const payrollApi = {
       };
     }) || [];
 
+    // Calculate summary
+    const summary = {
+      totalFixedSalary: rows.reduce((sum, r) => sum + r.fixedSalary, 0),
+      totalVariableSalary: rows.reduce((sum, r) => sum + r.totalVariablePay, 0),
+      totalDirectSalary: rows.reduce((sum, r) => sum + r.totalDirectPayout, 0),
+      grandTotal: rows.reduce((sum, r) => sum + r.totalSalary, 0),
+      totalMembers: rows.length,
+      totalActiveJobs: jobs?.length || 0,
+    };
+
+    // Generate days array
+    const daysInMonth = lastDay;
+    const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
     return {
       month,
       year,
       period: period || null,
+      daysInMonth,
+      days,
       rows,
+      summary,
+      payoutRoutings: [], // TODO: fetch payout routings if needed
+      jobs: jobs?.map((j) => ({
+        id: j.id,
+        title: j.title,
+        date: j.date,
+        shiftTime: j.shift_time,
+        location: j.location,
+        assignments: (j.assignments || []).map((a: any) => ({
+          userId: a.user_id,
+          dailyPay: a.daily_pay,
+          roleTitle: a.role_title,
+          role: a.role,
+          status: a.status,
+        })),
+      })),
     };
   },
 
