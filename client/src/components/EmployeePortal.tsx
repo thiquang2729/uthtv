@@ -227,12 +227,17 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       message.success('Đã cập nhật thông tin cá nhân!');
       setIsBankEditModalVisible(false);
       
-      // Update local state
+      // Update local state immediately
       if (qrBase64) setQrCodeUrl(qrBase64);
       if (avatarBase64) setAvatarUrl(avatarBase64);
       
-      // Refresh user data from API
+      // Update currentUser in parent component and localStorage
       onRefresh();
+      
+      // Force reload page to update all UI
+      setTimeout(() => {
+        window.location.reload();
+      }, 500);
     } catch (error: any) {
       if (error?.response?.status === 413) {
         message.error('Ảnh tải lên quá lớn! Vui lòng chọn ảnh nhỏ hơn (dưới 2MB)');
