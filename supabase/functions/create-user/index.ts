@@ -4,18 +4,22 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, PUT, DELETE',
 }
 
 serve(async (req) => {
-  // Handle CORS
+  // Handle CORS preflight request
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return new Response('ok', { headers: corsHeaders, status: 200 })
   }
 
   try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+
     const supabaseAdmin = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
+      supabaseUrl,
+      supabaseServiceKey,
       {
         auth: {
           autoRefreshToken: false,
@@ -29,7 +33,7 @@ serve(async (req) => {
     // Validate input
     if (!email || !userData?.name) {
       return new Response(
-        JSON.stringify({ error: 'Email and name are required' }),
+        JSON.stringify({ error: 'Email và họ tên nhân sự là bắt buộc!' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
@@ -61,7 +65,7 @@ serve(async (req) => {
         role: userData.role || 'EMPLOYEE',
         department: userData.department || '',
         phone: userData.phone || '',
-        base_salary: userData.baseSalary || 0,
+        base_salary: Number(userData.baseSalary) || 0,
         bank_number: userData.bankNumber || '',
         bank_name: userData.bankName || '',
         bank_holder: userData.bankHolder || '',
@@ -84,9 +88,9 @@ serve(async (req) => {
       JSON.stringify({ data }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
-  } catch (error) {
+  } catch (error: any) {
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: error?.message || 'Internal Server Error' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   }
