@@ -24,7 +24,7 @@ export const App: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [error, setError] = useState<string | null>(null);
-  const [sessionCheckInterval, setSessionCheckInterval] = useState<NodeJS.Timeout | null>(null);
+  const [sessionCheckInterval, setSessionCheckInterval] = useState<number | null>(null);
 
   // Check for stored session on mount and load users list
   useEffect(() => {

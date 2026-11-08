@@ -48,7 +48,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     try {
       const values = await formPassword.validateFields();
       setLoadingPassword(true);
-      await authApi.changePassword(values.newPassword);
+      
+      // Get current user email for verification
+      const currentPassword = values.currentPassword;
+      const newPassword = values.newPassword;
+      
+      await authApi.changePassword(currentPassword, newPassword);
       message.success('Đổi mật khẩu thành công! Vui lòng ghi nhớ mật khẩu mới.');
       setIsPasswordModalVisible(false);
       formPassword.resetFields();
