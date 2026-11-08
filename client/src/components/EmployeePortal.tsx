@@ -342,11 +342,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Banner */}
-      <div className="bg-gradient-to-r from-blue-900 to-indigo-900 text-white rounded-xl shadow-md p-6">
+      {/* Top Banner - Flat Design without Gradient */}
+      <div className="bg-blue-600 text-white rounded-xl shadow-lg p-6 border-2 border-blue-700">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center space-x-4">
-            <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center text-2xl font-bold border-2 border-white/40 shadow-inner overflow-hidden">
+            <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center text-2xl font-bold shadow-md overflow-hidden">
               {avatarUrl ? (
                 <img src={avatarUrl} alt={currentUser?.name} className="w-full h-full object-cover" />
               ) : (
@@ -435,30 +435,30 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           )}
         </div>
 
-        {/* 3 Revenue Pillars */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-white/15">
-          <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg p-3 shadow-lg">
-            <div className="text-xs text-blue-100 font-medium">Lương Cứng (Fixed)</div>
+        {/* 3 Revenue Pillars - Flat Design */}
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-white">
+          <div className="bg-blue-500 rounded-lg p-3 shadow-lg border-2 border-blue-600">
+            <div className="text-xs text-white font-medium">Lương Cứng (Fixed)</div>
             <div className="text-lg font-bold text-white mt-1">{formatVND(fixedSalary)}</div>
-            <div className="text-[10px] text-blue-200 mt-0.5">Cố định hàng tháng</div>
+            <div className="text-[10px] text-blue-100 mt-0.5">Cố định hàng tháng</div>
           </div>
 
-          <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-lg p-3 shadow-lg">
-            <div className="text-xs text-emerald-100 font-medium">Tổng Tiền Công Job (Variable)</div>
+          <div className="bg-emerald-500 rounded-lg p-3 shadow-lg border-2 border-emerald-600">
+            <div className="text-xs text-white font-medium">Tổng Tiền Công Job (Variable)</div>
             <div className="text-lg font-bold text-white mt-1">+{formatVND(variablePay)}</div>
-            <div className="text-[10px] text-emerald-200 mt-0.5">Cộng dồn từ {personalJobs.length} ngày làm</div>
+            <div className="text-[10px] text-emerald-100 mt-0.5">Cộng dồn từ {personalJobs.length} ngày làm</div>
           </div>
 
-          <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg p-3 shadow-lg">
-            <div className="text-xs text-purple-100 font-medium">Thưởng / Chi Khác (Extra)</div>
+          <div className="bg-purple-500 rounded-lg p-3 shadow-lg border-2 border-purple-600">
+            <div className="text-xs text-white font-medium">Thưởng / Chi Khác (Extra)</div>
             <div className="text-lg font-bold text-white mt-1">+{formatVND(directPayout)}</div>
-            <div className="text-[10px] text-purple-200 mt-0.5">Khoản chi sự kiện trực tiếp</div>
+            <div className="text-[10px] text-purple-100 mt-0.5">Khoản chi sự kiện trực tiếp</div>
           </div>
 
-          <div className="bg-gradient-to-br from-amber-400 to-orange-500 text-white rounded-lg p-3 shadow-xl font-bold">
+          <div className="bg-orange-500 text-white rounded-lg p-3 shadow-xl font-bold border-2 border-orange-600">
             <div className="text-xs text-white uppercase font-extrabold">TỔNG LƯƠNG DỰ KIẾN</div>
             <div className="text-xl font-black text-white mt-1">{formatVND(totalIncome)}</div>
-            <div className="text-[10px] text-amber-100 mt-0.5">
+            <div className="text-[10px] text-orange-100 mt-0.5">
               Nguồn chi: {userRow?.payoutSource || 'Tâm chuyển'}
             </div>
           </div>
