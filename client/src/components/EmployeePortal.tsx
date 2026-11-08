@@ -197,6 +197,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       }
 
       const updateData = {
+        name: values.name,
         phone: values.phone,
         bankName: values.bankName,
         bankNumber: values.bankNumber,
@@ -370,6 +371,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   icon={<EditOutlined />}
                   onClick={() => {
                     formBank.setFieldsValue({
+                      name: currentUser.name,
                       phone: currentUser.phone,
                       bankName: currentUser.bankName,
                       bankNumber: currentUser.bankNumber,
@@ -708,19 +710,33 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             {/* 2 Column Layout */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               
-              {/* Left Column - Contact & Bank Info */}
+              {/* Left Column - Personal Info & Bank Info */}
               <div className="space-y-4">
-                {/* Contact Info */}
-                <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
+                {/* Personal Info */}
+                <div className="bg-amber-50 rounded-lg p-4 border border-amber-200">
                   <div className="flex items-center gap-2 mb-3">
-                    <PhoneOutlined className="text-blue-600 text-lg" />
-                    <span className="font-semibold text-slate-800">Thông Tin Liên Hệ</span>
+                    <UserOutlined className="text-amber-600 text-lg" />
+                    <span className="font-semibold text-slate-800">Thông Tin Cá Nhân</span>
                   </div>
+
+                  <Form.Item
+                    name="name"
+                    label="Họ và Tên"
+                    rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
+                    className="mb-3"
+                  >
+                    <Input 
+                      size="large"
+                      placeholder="VD: Trần Phước Anh" 
+                      prefix={<UserOutlined className="text-slate-400" />} 
+                    />
+                  </Form.Item>
 
                   <Form.Item
                     name="phone"
                     label="Số Điện Thoại"
                     rules={[{ pattern: /^[0-9]{10,11}$/, message: 'Số điện thoại không hợp lệ!' }]}
+                    className="mb-0"
                   >
                     <Input 
                       size="large"
@@ -729,6 +745,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     />
                   </Form.Item>
                 </div>
+
+                {/* Contact Info - REMOVED, merged into Personal Info above */}
 
                 {/* Bank Info */}
                 <div className="bg-green-50 rounded-lg p-4 border border-green-200">
