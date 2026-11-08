@@ -16,15 +16,22 @@ const api = axios.create({
   baseURL: getBaseUrl(),
 });
 
-// Request interceptor for logging
+// Request interceptor for logging and adding auth token
 api.interceptors.request.use(
   (config) => {
+    // Add JWT token to all requests if available
+    const token = localStorage.getItem('uth_access_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    
     console.log('🔵 [API REQUEST]:', {
       method: config.method?.toUpperCase(),
       url: config.url,
       baseURL: config.baseURL,
       fullURL: `${config.baseURL}${config.url}`,
       params: config.params,
+      hasToken: !!token,
     });
     return config;
   },
@@ -212,6 +219,10 @@ export const authApi = {
 
   login: async (email: string, password: string) => {
     const res = await api.post('/auth/login', { email, password });
+    // Save token to localStorage
+    if (res.data.access_token) {
+      localStorage.setItem('uth_access_token', res.data.access_token);
+    }
     return res.data;
   },
 

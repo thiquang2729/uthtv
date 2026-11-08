@@ -102,6 +102,7 @@ export const App: React.FC = () => {
     setCurrentUser(null);
     setIsAuthenticated(false);
     localStorage.removeItem('uth_current_user');
+    localStorage.removeItem('uth_access_token');
     message.info('Đã đăng xuất!');
   };
 
