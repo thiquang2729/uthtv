@@ -353,7 +353,29 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
-                onClick={() => setIsAddUserModalVisible(true)}
+                onClick={() => {
+                  Modal.info({
+                    title: '📝 Hướng Dẫn Thêm Nhân Viên',
+                    width: 600,
+                    content: (
+                      <div className="space-y-3 text-sm">
+                        <p className="text-slate-600">
+                          Để thêm nhân viên mới, vui lòng tạo qua <strong>Supabase Dashboard</strong>:
+                        </p>
+                        <div className="bg-slate-50 p-3 rounded-lg space-y-2">
+                          <div><strong>Bước 1:</strong> Vào <a href="https://supabase.com/dashboard" target="_blank" rel="noopener noreferrer" className="text-blue-600">Supabase Dashboard</a></div>
+                          <div><strong>Bước 2:</strong> Authentication → Users → Add user</div>
+                          <div><strong>Bước 3:</strong> Nhập email, password, check "Auto Confirm User"</div>
+                          <div><strong>Bước 4:</strong> Table Editor → users → Insert row (copy UUID từ Auth user)</div>
+                        </div>
+                        <p className="text-xs text-slate-500">
+                          💡 Tính năng thêm nhân viên trực tiếp từ app đang được phát triển.
+                        </p>
+                      </div>
+                    ),
+                    okText: 'Đã hiểu',
+                  });
+                }}
                 style={{ background: '#10b981', borderColor: '#10b981' }}
               >
                 Thêm Nhân Viên
