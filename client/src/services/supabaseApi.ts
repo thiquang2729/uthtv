@@ -74,12 +74,15 @@ export const authApi = {
 
   // Create user
   createUser: async (userData: any) => {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    
     // Call Supabase Edge Function to create user
-    const response = await fetch(`${supabase.supabaseUrl}/functions/v1/create-user`, {
+    const response = await fetch(`${supabaseUrl}/functions/v1/create-user`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${supabase.supabaseKey}`,
+        'Authorization': `Bearer ${supabaseKey}`,
       },
       body: JSON.stringify({
         email: userData.email,
