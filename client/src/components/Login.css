@@ -1,233 +1,237 @@
-/* Login Page - UTH Brand Glassmorphism Design */
+/* ═══════════════════════════════════════════════════════════════════════════
+   UTH-TV MEDIA LOGIN PAGE
+   Swiss / Brutalist Editorial Aesthetic with GSAP Motion & 16:9 Gallery
+   Desktop: 3 Vertical Columns | Mobile: 1 Horizontal Row
+   ═══════════════════════════════════════════════════════════════════════════ */
 
-.login-container {
-  position: relative;
+/* Font Families - Sử dụng Goldman theo yêu cầu */
+.font-editorial-title {
+  font-family: 'Goldman', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+}
+
+.font-editorial-body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Include padding and borders in percentage widths without changing other pages. */
+.atrium-page-root,
+.atrium-page-root *,
+.atrium-page-root *::before,
+.atrium-page-root *::after {
+  box-sizing: border-box;
+}
+
+/* Page Root: Cho phép cuộn dọc tự nhiên trên mobile, chống tràn ngang tuyệt đối */
+.atrium-page-root {
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2rem;
-  overflow: hidden;
-}
-
-/* Animated background with UTH brand colors */
-.login-bg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: #001a33;
-  background-image: 
-    radial-gradient(ellipse 800px 600px at 20% 30%, rgba(0, 102, 204, 0.15) 0%, transparent 50%),
-    radial-gradient(ellipse 600px 500px at 80% 70%, rgba(255, 102, 0, 0.12) 0%, transparent 50%),
-    radial-gradient(ellipse 500px 400px at 50% 50%, rgba(255, 183, 0, 0.08) 0%, transparent 50%);
-  z-index: 0;
-}
-
-.login-card {
-  position: relative;
-  z-index: 1;
+  min-height: 100dvh;
   width: 100%;
-  max-width: 480px;
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 
-    0 20px 60px rgba(0, 0, 0, 0.3),
-    0 0 0 1px rgba(255, 255, 255, 0.1) inset;
-  padding: 3rem 2.5rem;
-  animation: fadeInUp 0.6s ease-out;
+  max-width: 100vw;
+  background-color: #ffffff;
+  color: #111215;
+  position: relative;
+  overflow-x: hidden !important;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
 }
 
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Header Section */
-.login-header {
-  text-align: center;
-  margin-bottom: 2.5rem;
-}
-
-.login-logo {
-  width: 120px;
-  height: auto;
-  margin-bottom: 1.5rem;
-  filter: drop-shadow(0 4px 12px rgba(0, 102, 204, 0.2));
-}
-
-.login-title {
-  font-size: 2rem;
-  font-weight: 900;
-  background: linear-gradient(135deg, #0066cc 0%, #ff6600 50%, #ffb700 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  margin: 0 0 0.5rem 0;
-  letter-spacing: 1px;
-}
-
-.login-subtitle {
-  font-size: 0.875rem;
-  color: #64748b;
-  margin: 0;
-}
-
-/* Form */
-.login-form {
-  margin-bottom: 2rem;
-}
-
-.login-button {
-  height: 48px;
-  font-size: 1rem;
-  font-weight: 700;
-  background: linear-gradient(135deg, #0066cc 0%, #0052a3 100%);
-  border: none;
-  border-radius: 12px;
-  box-shadow: 0 4px 16px rgba(0, 102, 204, 0.3);
-  transition: all 0.3s ease;
-}
-
-.login-button:hover {
-  background: linear-gradient(135deg, #0052a3 0%, #003d7a 100%);
-  box-shadow: 0 6px 20px rgba(0, 102, 204, 0.4);
-  transform: translateY(-2px);
-}
-
-/* Quick Login Section */
-.quick-login-section {
-  margin-top: 2rem;
-  padding-top: 2rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.15);
-}
-
-.quick-login-divider {
-  text-align: center;
-  margin-bottom: 1.5rem;
-}
-
-.quick-login-divider span {
-  display: inline-block;
-  padding: 0.5rem 1.5rem;
-  background: rgba(0, 102, 204, 0.08);
-  border-radius: 20px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #0066cc;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.quick-login-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
-}
-
-.quick-login-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 1rem 0.5rem;
-  background: rgba(248, 250, 252, 0.8);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  font-family: inherit;
-}
-
-.quick-login-btn:hover:not(:disabled) {
-  background: rgba(239, 246, 255, 1);
-  border-color: #0066cc;
-  box-shadow: 0 4px 12px rgba(0, 102, 204, 0.15);
-  transform: translateY(-2px);
-}
-
-.quick-login-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.quick-login-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #0066cc 0%, #ff6600 50%, #ffb700 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: white;
-  box-shadow: 0 2px 8px rgba(0, 102, 204, 0.3);
+/* Mobile Horizontal Row Mask */
+.atrium-mobile-marquee-mask {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
   overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%);
+  pointer-events: none;
 }
 
-.quick-login-avatar img {
+/* Desktop Gallery Mask & Viewport */
+.atrium-gallery-mask {
+  position: relative;
+  height: clamp(320px, calc(100vh - 6rem), 820px);
+  height: clamp(320px, calc(100dvh - 6rem), 820px);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%);
+  pointer-events: none; /* Không có bất kỳ tương tác hay hover nào */
+}
+
+/* 16:9 Image Card — Khóa cứng tỷ lệ 16:9, không hover */
+.atrium-card-image {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background-color: #f1f1f1;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  position: relative;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+@media (min-width: 1024px) {
+  .atrium-card-image {
+    border-radius: 22px;
+  }
+}
+
+.atrium-card-image img {
   width: 100%;
   height: 100%;
+  aspect-ratio: 16 / 9;
   object-fit: cover;
+  display: block;
 }
 
-.quick-login-info {
-  text-align: center;
+/* Solid Color Cards với các khẩu hiệu của UTH-TV — Đảm bảo chữ trắng nổi bật, không bị chìm */
+.atrium-card-solid {
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  border-radius: 18px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 1.15rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  user-select: none;
 }
 
-.quick-login-name {
-  font-size: 0.75rem;
+@media (min-width: 1024px) {
+  .atrium-card-solid {
+    border-radius: 22px;
+    padding: 1.5rem;
+  }
+}
+
+.atrium-card-solid h4 {
+  color: inherit !important;
+}
+
+.card-solid-coral {
+  background-color: #eb4d38;
+  color: #ffffff !important;
+}
+
+.card-solid-coral * {
+  color: #ffffff !important;
+}
+
+.card-solid-black {
+  background-color: #121316;
+  color: #ffffff !important;
+}
+
+.card-solid-black * {
+  color: #ffffff !important;
+}
+
+.card-solid-teal {
+  background-color: #00a299;
+  color: #ffffff !important;
+}
+
+.card-solid-teal * {
+  color: #ffffff !important;
+}
+
+.card-solid-cream {
+  background-color: #f6f4ee;
+  color: #121316 !important;
+}
+
+.card-solid-cream * {
+  color: #121316 !important;
+}
+
+.card-solid-navy {
+  background-color: #003366;
+  color: #ffffff !important;
+}
+
+.card-solid-navy * {
+  color: #ffffff !important;
+}
+
+/* Input Styling */
+.atrium-form-input {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 0.75rem 1rem;
+  font-size: 0.95rem;
+  background-color: #fafafa;
+  border: 1.5px solid #e4e4e7;
+  border-radius: 12px;
+  color: #111215;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+@media (min-width: 640px) {
+  .atrium-form-input {
+    padding: 0.85rem 1.1rem;
+    border-radius: 14px;
+  }
+}
+
+.atrium-form-input:focus {
+  background-color: #ffffff;
+  border-color: #111215;
+  box-shadow: 0 0 0 1px #111215;
+}
+
+/* Pill Button */
+.atrium-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  padding: 0.8rem 1.5rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  color: #1e293b;
-  line-height: 1.2;
+  letter-spacing: -0.01em;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+  user-select: none;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  max-width: 100%;
 }
 
-.quick-login-role {
-  font-size: 0.625rem;
-  color: #64748b;
-  margin-top: 0.125rem;
+@media (min-width: 640px) {
+  .atrium-pill-btn {
+    padding: 0.85rem 1.75rem;
+    font-size: 0.95rem;
+  }
 }
 
-/* Footer */
-.login-footer {
-  text-align: center;
-  margin-top: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.15);
+.atrium-pill-btn-black {
+  background-color: #111215;
+  color: #ffffff;
+  border-color: #111215;
 }
 
-.login-footer p {
-  font-size: 0.75rem;
-  color: #94a3b8;
-  margin: 0.25rem 0;
+.atrium-pill-btn-black:hover {
+  background-color: #26272b;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
-/* Responsive */
-@media (max-width: 640px) {
-  .login-card {
-    padding: 2rem 1.5rem;
-  }
+.atrium-pill-btn-outline {
+  background-color: transparent;
+  color: #111215;
+  border-color: #d4d4d8;
+}
 
-  .login-logo {
-    width: 90px;
-  }
-
-  .login-title {
-    font-size: 1.5rem;
-  }
-
-  .quick-login-grid {
-    grid-template-columns: 1fr;
-  }
+.atrium-pill-btn-outline:hover {
+  border-color: #111215;
+  background-color: #f4f4f5;
+  transform: translateY(-1px);
 }
