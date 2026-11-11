@@ -433,49 +433,71 @@ export const devicesApi = {
       id: d.id,
       code: d.code,
       name: d.name,
-      type: d.type,
-      category: d.type,
-      ownership: d.ownership,
-      condition: d.condition,
-      status: d.condition,
+      type: d.category || '',
+      category: d.category || '',
+      ownership: d.ownership || 'UTH_MEDIA',
+      ownerName: d.owner_name,
+      condition: d.status || 'AVAILABLE',
+      status: d.status || 'AVAILABLE',
+      specs: d.specs,
       notes: d.notes,
     }));
   },
 
   create: async (deviceData: any): Promise<Device> => {
+    const payload: any = {
+      code: deviceData.code,
+      name: deviceData.name,
+      category: deviceData.category || deviceData.type || 'CAMERA',
+      ownership: deviceData.ownership || 'UTH_MEDIA',
+      owner_name: deviceData.ownerName || null,
+      status: deviceData.status || deviceData.condition || 'AVAILABLE',
+      specs: deviceData.specs || null,
+      notes: deviceData.notes || null,
+    };
+
     const { data, error } = await supabase
       .from('devices')
-      .insert({
-        code: deviceData.code,
-        name: deviceData.name,
-        type: deviceData.type,
-        ownership: deviceData.ownership,
-        condition: deviceData.condition,
-        notes: deviceData.notes,
-      })
+      .insert(payload)
       .select()
       .single();
 
     if (error) throw error;
-    return data;
+    return {
+      ...data,
+      category: data.category,
+      type: data.category,
+      condition: data.status,
+      ownerName: data.owner_name,
+    };
   },
 
   update: async (id: string, deviceData: any): Promise<Device> => {
+    const payload: any = {
+      name: deviceData.name,
+      category: deviceData.category || deviceData.type,
+      ownership: deviceData.ownership,
+      owner_name: deviceData.ownerName,
+      status: deviceData.status || deviceData.condition,
+      specs: deviceData.specs,
+      notes: deviceData.notes,
+    };
+
     const { data, error } = await supabase
       .from('devices')
-      .update({
-        name: deviceData.name,
-        type: deviceData.type,
-        ownership: deviceData.ownership,
-        condition: deviceData.condition,
-        notes: deviceData.notes,
-      })
+      .update(payload)
       .eq('id', id)
       .select()
       .single();
 
     if (error) throw error;
-    return data;
+    return {
+      ...data,
+      category: data.category,
+      type: data.category,
+      condition: data.status,
+      ownerName: data.owner_name,
+    };
   },
 
   delete: async (id: string) => {
@@ -516,7 +538,7 @@ export const devicesApi = {
 
     await supabase
       .from('devices')
-      .update({ condition: 'BORROWED' })
+      .update({ status: 'BORROWED' })
       .eq('id', assignmentData.deviceId);
 
     return data;
@@ -532,7 +554,6 @@ export const devicesApi = {
         status: 'RETURNED',
         return_date: new Date().toISOString().split('T')[0],
         return_note: returnData.returnNote,
-        device_condition: returnData.deviceCondition,
       })
       .eq('id', assignmentId)
       .select()
@@ -543,14 +564,13 @@ export const devicesApi = {
     if (data.device_id) {
       await supabase
         .from('devices')
-        .update({ condition: returnData.deviceCondition || 'AVAILABLE' })
+        .update({ status: returnData.deviceCondition || 'AVAILABLE' })
         .eq('id', data.device_id);
     }
 
     return data;
   },
 };
-
 
 export const payrollApi = {
   getMatrix: async (month: number, year: number): Promise<MatrixResponse> => {
