@@ -274,6 +274,11 @@ export const jobsApi = {
       assignments:job_assignments(
         *,
         user:users(*)
+      ),
+      device_assignments(
+        *,
+        device:devices(*),
+        operator:users(*)
       )
     `);
 
@@ -315,7 +320,24 @@ export const jobsApi = {
       campaignId: job.campaign_id,
       campaign: job.campaign,
       status: 'ACTIVE',
-      deviceAssignments: [],
+      deviceAssignments: job.device_assignments?.map((da: any) => ({
+        id: da.id,
+        deviceId: da.device_id,
+        operatorId: da.operator_id,
+        jobId: da.job_id,
+        borrowDate: da.borrow_date,
+        shiftTime: da.shift_time,
+        status: da.status,
+        device: da.device ? {
+          ...da.device,
+          category: da.device.category || da.device.type,
+          type: da.device.category || da.device.type,
+          condition: da.device.status || da.device.condition,
+          status: da.device.status || da.device.condition,
+          ownerName: da.device.owner_name,
+        } : null,
+        operator: da.operator,
+      })) || [],
       assignments: job.assignments?.map((a: any) => ({
         id: a.id,
         jobId: a.job_id,
