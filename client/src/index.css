@@ -1,28 +1,38 @@
-
+@import url('https://fonts.googleapis.com/css2?family=Goldman:wght@400;700&family=Inter:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
+  --uth-blue: #003366;
+  --uth-blue-light: #0066cc;
+  --uth-coral: #eb4d38;
+  --uth-teal: #00a299;
+  --uth-black: #111215;
+  --uth-cream: #f6f4ee;
 
-  --uth-blue: #0066cc;
-  --uth-blue-light: #3399ff;
-  --uth-blue-dark: #004c99;
-  --uth-navy: #003366;
-  --uth-orange: #ff6600;
-  --uth-gold: #ffb700;
+  --slate-50: #fafafa;
+  --slate-100: #f4f4f5;
+  --slate-200: #e4e4e7;
+  --slate-300: #d4d4d8;
+  --slate-400: #a1a1aa;
+  --slate-500: #71717a;
+  --slate-600: #52525b;
+  --slate-700: #3f3f46;
+  --slate-800: #27272a;
+  --slate-900: #111215;
+}
 
-  --slate-50: #f8fafc;
-  --slate-100: #f1f5f9;
-  --slate-200: #e2e8f0;
-  --slate-300: #cbd5e1;
-  --slate-400: #94a3b8;
-  --slate-500: #64748b;
-  --slate-600: #475569;
-  --slate-700: #334155;
-  --slate-800: #1e293b;
-  --slate-900: #0f172a;
+.font-editorial-title {
+  font-family: 'Goldman', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.font-editorial-body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 html, body {
@@ -33,26 +43,22 @@ html, body {
 body {
   margin: 0;
   padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  background: #001a33;
-  background-image:
-    radial-gradient(at 0% 0%, rgba(0, 102, 204, 0.2) 0px, transparent 50%),
-    radial-gradient(at 100% 0%, rgba(255, 102, 0, 0.18) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(255, 183, 0, 0.18) 0px, transparent 50%),
-    radial-gradient(at 0% 100%, rgba(0, 51, 102, 0.2) 0px, transparent 50%);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: #fcfcfc;
+  background-image: radial-gradient(at 0% 0%, rgba(235, 77, 56, 0.03) 0px, transparent 50%),
+                    radial-gradient(at 100% 100%, rgba(0, 162, 153, 0.03) 0px, transparent 50%);
   min-height: 100vh;
-  color: var(--slate-800);
+  color: #111215;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
 }
 
 h1, h2, h3, h4, h5, h6 {
   margin: 0;
   font-weight: 700;
-  line-height: 1.2;
-  color: var(--slate-900);
+  color: #111215;
 }
 
 p {
@@ -60,13 +66,13 @@ p {
 }
 
 a {
-  color: var(--uth-blue);
+  color: #111215;
   text-decoration: none;
   transition: color 150ms ease;
 }
 
 a:hover {
-  color: var(--uth-navy);
+  color: #eb4d38;
 }
 
 ::-webkit-scrollbar {
@@ -75,140 +81,138 @@ a:hover {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--slate-100);
-  border-radius: 3px;
+  background: #f4f4f5;
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--slate-300);
-  border-radius: 3px;
+  background: #d4d4d8;
+  border-radius: 4px;
   transition: background 150ms ease;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--slate-400);
+  background: #a1a1aa;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--slate-300) var(--slate-100);
+  scrollbar-color: #d4d4d8 #f4f4f5;
 }
 
 ::selection {
-  background-color: rgba(0, 82, 155, 0.2);
-  color: var(--uth-navy);
+  background-color: rgba(17, 18, 21, 0.12);
+  color: #111215;
 }
 
-::-moz-selection {
-  background-color: rgba(0, 82, 155, 0.2);
-  color: var(--uth-navy);
+.atrium-card {
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 1.25rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+  transition: all 0.2s ease;
 }
 
-*:focus-visible {
-  outline: 2px solid var(--uth-blue);
-  outline-offset: 2px;
+.atrium-card:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
 }
 
-.transition-all {
-  transition: all 200ms ease-in-out;
+.atrium-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.transition-colors {
-  transition: color 200ms ease-in-out, background-color 200ms ease-in-out, border-color 200ms ease-in-out;
+.atrium-pill-badge-black {
+  background-color: #111215;
+  color: #ffffff;
 }
 
-.loading-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--slate-100) 0%,
-    var(--slate-200) 50%,
-    var(--slate-100) 100%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+.atrium-pill-badge-coral {
+  background-color: #eb4d38;
+  color: #ffffff;
 }
 
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+.atrium-pill-badge-teal {
+  background-color: #00a299;
+  color: #ffffff;
 }
 
-@media print {
-  body {
-    background-color: white;
-  }
-
-  .no-print {
-    display: none !important;
-  }
+.atrium-pill-badge-navy {
+  background-color: #003366;
+  color: #ffffff;
 }
 
-.bg-gradient-primary {
-  background: linear-gradient(135deg, #0066cc 0%, #00d9ff 100%);
+.atrium-pill-badge-gray {
+  background-color: #f4f4f5;
+  color: #111215;
+  border: 1px solid #e4e4e7;
 }
 
-.bg-gradient-orange {
-  background: linear-gradient(135deg, #ff6b35 0%, #fbbf24 100%);
+.ant-table-wrapper .ant-table {
+  border-radius: 1rem;
+  overflow: hidden;
+  background: transparent;
 }
 
-.bg-gradient-purple {
-  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+.ant-table-thead > tr > th {
+  background: #fbfbfb !important;
+  color: #71717a !important;
+  font-weight: 700 !important;
+  font-size: 0.75rem !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  border-bottom: 1px solid #e4e4e7 !important;
+  padding: 12px 16px !important;
 }
 
-.bg-gradient-green {
-  background: linear-gradient(135deg, #10b981 0%, #00d9ff 100%);
+.ant-table-tbody > tr > td {
+  border-bottom: 1px solid #f4f4f5 !important;
+  padding: 12px 16px !important;
+  font-size: 0.875rem !important;
 }
 
-.bg-gradient-hero {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+.ant-table-tbody > tr:hover > td {
+  background: #fafafa !important;
 }
 
-.glow-blue {
-  box-shadow: 0 0 20px rgba(0, 102, 204, 0.4);
+.ant-input, .ant-input-number, .ant-select-selector, .ant-picker {
+  border-radius: 0.75rem !important;
+  border-color: #e4e4e7 !important;
+  box-shadow: none !important;
+  font-size: 0.875rem !important;
 }
 
-.glow-orange {
-  box-shadow: 0 0 20px rgba(255, 107, 53, 0.4);
+.ant-input:focus, .ant-input-focused,
+.ant-select-focused .ant-select-selector,
+.ant-picker-focused {
+  border-color: #111215 !important;
+  box-shadow: 0 0 0 1px #111215 !important;
 }
 
-.glow-purple {
-  box-shadow: 0 0 20px rgba(124, 58, 237, 0.4);
+.ant-modal-content {
+  border-radius: 1.5rem !important;
+  padding: 1.75rem !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.12) !important;
+  border: 1px solid #e4e4e7 !important;
 }
 
-.glow-green {
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+.ant-modal-header {
+  margin-bottom: 1.25rem !important;
 }
 
-@keyframes pulse-glow {
-  0%, 100% {
-    box-shadow: 0 0 10px rgba(0, 102, 204, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 30px rgba(0, 102, 204, 0.6);
-  }
+.ant-modal-title {
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+  color: #111215 !important;
 }
 
-.pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
-.text-gradient-primary {
-  background: linear-gradient(135deg, #0066cc 0%, #00d9ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.text-gradient-orange {
-  background: linear-gradient(135deg, #ff6b35 0%, #fbbf24 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.text-gradient-purple {
-  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+.ant-drawer-content {
+  border-top-left-radius: 1.5rem !important;
+  border-bottom-left-radius: 1.5rem !important;
 }
