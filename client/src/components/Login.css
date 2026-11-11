@@ -1,10 +1,6 @@
-/* ═══════════════════════════════════════════════════════════════════════════
-   UTH-TV MEDIA LOGIN PAGE
-   Swiss / Brutalist Editorial Aesthetic with GSAP Motion & 16:9 Gallery
-   Desktop: 3 Vertical Columns | Mobile: 1 Horizontal Row
-   ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Font Families - Sử dụng Goldman theo yêu cầu */
+
+
 .font-editorial-title {
   font-family: 'Goldman', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 700;
@@ -16,7 +12,7 @@
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-/* Include padding and borders in percentage widths without changing other pages. */
+
 .atrium-page-root,
 .atrium-page-root *,
 .atrium-page-root *::before,
@@ -24,7 +20,7 @@
   box-sizing: border-box;
 }
 
-/* Page Root: Cho phép cuộn dọc tự nhiên trên mobile, chống tràn ngang tuyệt đối */
+
 .atrium-page-root {
   min-height: 100vh;
   min-height: 100dvh;
@@ -39,7 +35,7 @@
   box-sizing: border-box;
 }
 
-/* Mobile Horizontal Row Mask */
+
 .atrium-mobile-marquee-mask {
   position: relative;
   width: 100%;
@@ -50,7 +46,7 @@
   pointer-events: none;
 }
 
-/* Desktop Gallery Mask & Viewport */
+
 .atrium-gallery-mask {
   position: relative;
   height: clamp(320px, calc(100vh - 6rem), 820px);
@@ -58,10 +54,10 @@
   overflow: hidden;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%);
-  pointer-events: none; /* Không có bất kỳ tương tác hay hover nào */
+  pointer-events: none;
 }
 
-/* 16:9 Image Card — Khóa cứng tỷ lệ 16:9, không hover */
+
 .atrium-card-image {
   aspect-ratio: 16 / 9;
   width: 100%;
@@ -88,7 +84,7 @@
   display: block;
 }
 
-/* Solid Color Cards với các khẩu hiệu của UTH-TV — Đảm bảo chữ trắng nổi bật, không bị chìm */
+
 .atrium-card-solid {
   aspect-ratio: 16 / 9;
   width: 100%;
@@ -158,7 +154,7 @@
   color: #ffffff !important;
 }
 
-/* Input Styling */
+
 .atrium-form-input {
   width: 100% !important;
   max-width: 100% !important;
@@ -186,7 +182,7 @@
   box-shadow: 0 0 0 1px #111215;
 }
 
-/* Pill Button */
+
 .atrium-pill-btn {
   display: inline-flex;
   align-items: center;

@@ -327,7 +327,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Banner */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -354,7 +353,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           )}
         </div>
 
-        {/* Device Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100">
           <Card size="small" className="bg-slate-50 border-slate-200">
             <div className="text-[11px] text-slate-500 font-medium">TỔNG THIẾT BỊ MEDIA</div>
@@ -381,7 +379,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         </div>
       </div>
 
-      {/* Tabs: Device Directory vs Nhật ký Bàn giao */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
         <Tabs
           defaultActiveKey="list"
@@ -456,7 +453,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         />
       </div>
 
-      {/* Modal Thêm Thiết Bị Mới */}
       <Modal
         title="Thêm Thiết Bị Sản Xuất Mới"
         open={isModalVisible}
@@ -541,7 +537,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         </Form>
       </Modal>
 
-      {/* Modal Xác Nhận Hoàn Trả Máy */}
       <Modal
         title={`Xác Nhận Hoàn Trả: ${selectedAssignment?.device?.name}`}
         open={isReturnModalVisible}

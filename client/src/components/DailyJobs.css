@@ -1,9 +1,6 @@
-/* ═══════════════════════════════════════════════════════════════
-   DAILY JOBS - GLASSMORPHISM STYLE
-   UTH Brand Theme: Blue (#0066cc) → Orange (#ff6600) → Gold (#ffb700)
-   ═══════════════════════════════════════════════════════════════ */
 
-/* Main container cards with glass effect */
+
+
 .space-y-4 > div.bg-white {
   background: rgba(255, 255, 255, 0.95) !important;
   backdrop-filter: blur(12px) !important;
@@ -14,7 +11,7 @@
   overflow: hidden;
 }
 
-/* Gradient top bar for cards */
+
 .space-y-4 > div.bg-white::before {
   content: '';
   position: absolute;
@@ -26,13 +23,13 @@
   z-index: 1;
 }
 
-/* Table container glass effect */
+
 .space-y-4 .ant-table-wrapper {
   border-radius: 12px;
   overflow: hidden;
 }
 
-/* Date badge styling with UTH colors */
+
 .bg-sky-50 {
   background: linear-gradient(135deg, rgba(0, 102, 204, 0.1) 0%, rgba(255, 102, 0, 0.1) 100%) !important;
   border-color: rgba(0, 102, 204, 0.3) !important;
@@ -45,7 +42,7 @@
   box-shadow: 0 4px 12px rgba(0, 102, 204, 0.2);
 }
 
-/* Assignment cards with glass effect */
+
 .bg-slate-50.border-slate-200 {
   background: rgba(248, 250, 252, 0.6) !important;
   backdrop-filter: blur(4px) !important;
@@ -60,7 +57,7 @@
   transform: translateX(4px);
 }
 
-/* Device assignment cards with amber glow */
+
 .bg-amber-50\/60 {
   background: rgba(255, 251, 235, 0.7) !important;
   backdrop-filter: blur(4px) !important;
@@ -75,7 +72,7 @@
   box-shadow: 0 4px 12px rgba(255, 183, 0, 0.3);
 }
 
-/* Primary button with UTH gradient */
+
 .ant-btn-primary {
   background: linear-gradient(135deg, #0066cc 0%, #ff6600 100%) !important;
   border: none !important;
@@ -89,7 +86,7 @@
   transform: translateY(-2px);
 }
 
-/* Dashed buttons */
+
 .ant-btn-dashed {
   border-color: rgba(0, 102, 204, 0.3) !important;
   color: #0066cc !important;
@@ -102,7 +99,7 @@
   background: rgba(255, 102, 0, 0.05) !important;
 }
 
-/* Tags with gradient */
+
 .ant-tag {
   border-radius: 6px;
   font-weight: 600;
@@ -113,7 +110,7 @@
   transform: scale(1.05);
 }
 
-/* Header title gradient */
+
 h2.text-slate-800 {
   background: linear-gradient(135deg, #0066cc 0%, #ff6600 100%);
   -webkit-background-clip: text;
@@ -121,7 +118,7 @@ h2.text-slate-800 {
   background-clip: text;
 }
 
-/* Modal styling */
+
 .ant-modal-content {
   border-radius: 16px !important;
   overflow: hidden;
@@ -147,7 +144,7 @@ h2.text-slate-800 {
   background: rgba(255, 255, 255, 0.2) !important;
 }
 
-/* Scrollbar styling */
+
 .space-y-1.max-h-36::-webkit-scrollbar,
 .space-y-1.max-h-32::-webkit-scrollbar {
   width: 4px;
@@ -165,13 +162,13 @@ h2.text-slate-800 {
   border-radius: 2px;
 }
 
-/* Alert with UTH colors */
+
 .ant-alert-warning {
   background: rgba(255, 183, 0, 0.1) !important;
   border-left: 4px solid #ffb700 !important;
 }
 
-/* Table styling */
+
 .ant-table {
   background: transparent !important;
 }
@@ -187,13 +184,13 @@ h2.text-slate-800 {
   background: rgba(0, 102, 204, 0.03) !important;
 }
 
-/* Form items */
+
 .ant-form-item-label > label {
   font-weight: 600;
   color: #334155;
 }
 
-/* Select and Input focus states */
+
 .ant-select-focused .ant-select-selector,
 .ant-input:focus,
 .ant-input-number:focus-within,
@@ -202,14 +199,14 @@ h2.text-slate-800 {
   box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.1) !important;
 }
 
-/* Delete icon with danger hover */
+
 .anticon-delete:hover {
   color: #ef4444 !important;
   transform: scale(1.2);
   transition: all 200ms ease;
 }
 
-/* Summary text with gradient */
+
 .font-semibold.text-emerald-700 {
   background: linear-gradient(135deg, #10b981 0%, #ffb700 100%);
   -webkit-background-clip: text;
@@ -218,12 +215,12 @@ h2.text-slate-800 {
   font-weight: 800;
 }
 
-/* Loading state */
+
 .ant-spin {
   color: #0066cc !important;
 }
 
-/* Pagination */
+
 .ant-pagination-item-active {
   border-color: #0066cc !important;
   background: linear-gradient(135deg, rgba(0, 102, 204, 0.1) 0%, rgba(255, 102, 0, 0.1) 100%) !important;

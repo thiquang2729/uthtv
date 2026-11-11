@@ -1,10 +1,6 @@
-/* ═══════════════════════════════════════════════════════════════
-   PERSONNEL DIRECTORY - GLASSMORPHISM OVERRIDE
-   Force override Tailwind inline classes
-   UTH Brand Theme: Blue (#0066cc) → Orange (#ff6600) → Gold (#ffb700)
-   ═══════════════════════════════════════════════════════════════ */
 
-/* Override all white backgrounds with glass - UTH Brand accent */
+
+
 .space-y-5 > div.bg-white {
   background: rgba(255, 255, 255, 0.95) !important;
   backdrop-filter: blur(12px) !important;
@@ -14,7 +10,7 @@
   position: relative;
 }
 
-/* Add gradient top bar to white cards - UTH Brand gradient */
+
 .space-y-5 > div.bg-white::before {
   content: '';
   position: absolute;
@@ -26,7 +22,7 @@
   z-index: 1;
 }
 
-/* Personnel cards in grid - UTH Brand theme */
+
 .grid .bg-white.border-slate-200 {
   background: rgba(255, 255, 255, 0.9) !important;
   backdrop-filter: blur(8px) !important;
@@ -61,7 +57,7 @@
   transform: scaleX(1);
 }
 
-/* Stats boxes inside cards */
+
 .bg-slate-50.border-slate-200 {
   background: rgba(248, 250, 252, 0.6) !important;
   backdrop-filter: blur(4px) !important;
@@ -76,7 +72,7 @@
   transform: scale(1.05);
 }
 
-/* Avatar gradient - UTH Brand (Blue → Orange → Gold) */
+
 .w-11.h-11.bg-slate-100,
 .w-9.h-9.bg-slate-100,
 .w-10.h-10.bg-slate-100 {
@@ -93,7 +89,7 @@
   box-shadow: 0 8px 24px rgba(255, 102, 0, 0.7) !important;
 }
 
-/* Text gradient for big numbers - UTH Brand */
+
 .text-slate-800.font-bold.text-base {
   background: linear-gradient(135deg, #0066cc 0%, #ff6600 50%, #ffb700 100%) !important;
   -webkit-background-clip: text !important;
@@ -101,7 +97,7 @@
   background-clip: text !important;
 }
 
-/* Icon gradient - UTH Brand */
+
 .text-slate-600.text-sm {
   background: linear-gradient(135deg, #0066cc 0%, #ff6600 100%) !important;
   -webkit-background-clip: text !important;

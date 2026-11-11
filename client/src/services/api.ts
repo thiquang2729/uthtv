@@ -1,7 +1,6 @@
 import axios from 'axios';
 import { MatrixResponse, Job, Device, SalaryPeriod, User, AuditLog, PayoutRouting } from '../types';
 
-// Tự động chuẩn hóa URL: Đảm bảo luôn kết thúc bằng '/api' và không dính double slash '//'
 const getBaseUrl = () => {
   const envUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
   const cleanUrl = envUrl.replace(/\/+$/, '');
@@ -13,15 +12,13 @@ const api = axios.create({
   baseURL: getBaseUrl(),
 });
 
-// Request interceptor for logging and adding auth token
 api.interceptors.request.use(
   (config) => {
-    // Add JWT token to all requests if available
     const token = localStorage.getItem('uth_access_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
+
     console.log('🔵 [API REQUEST]:', {
       method: config.method?.toUpperCase(),
       url: config.url,
@@ -38,7 +35,6 @@ api.interceptors.request.use(
   }
 );
 
-// Response interceptor for logging
 api.interceptors.response.use(
   (response) => {
     console.log('✅ [API RESPONSE]:', {
@@ -216,7 +212,6 @@ export const authApi = {
 
   login: async (email: string, password: string) => {
     const res = await api.post('/auth/login', { email, password });
-    // Save token to localStorage
     if (res.data.access_token) {
       localStorage.setItem('uth_access_token', res.data.access_token);
     }

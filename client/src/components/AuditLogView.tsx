@@ -104,7 +104,6 @@ export const AuditLogView: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Top Banner */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -134,7 +133,6 @@ export const AuditLogView: React.FC = () => {
         </div>
       </div>
 
-      {/* Table */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
         <Table
           dataSource={filteredLogs}

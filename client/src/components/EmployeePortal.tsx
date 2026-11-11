@@ -67,11 +67,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   useEffect(() => {
     if (!currentUser) return;
 
-    // Load QR code and avatar if exists
     setQrCodeUrl(currentUser.bankQRCode || '');
     setAvatarUrl(currentUser.avatarUrl || '');
 
-    // Load jobs where currentUser is assigned
     const currentMonth = new Date().getMonth() + 1;
     const currentYear = new Date().getFullYear();
     jobsApi.getJobs({ month: currentMonth, year: currentYear }).then((jobs) => {
@@ -94,7 +92,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       setPersonalJobs(myJobs.sort((a, b) => b.date.localeCompare(a.date)));
     });
 
-    // Load devices assigned to currentUser
     devicesApi.getAssignments().then((assignments) => {
       const myDevices = assignments.filter((a) => a.operatorId === currentUser.id);
       setPersonalDevices(myDevices);
@@ -111,7 +108,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       formReturn.resetFields();
       onRefresh();
 
-      // reload
       const assignments = await devicesApi.getAssignments();
       setPersonalDevices(assignments.filter((a) => a.operatorId === currentUser?.id));
     } catch {
@@ -124,10 +120,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
     try {
       const values = await formPassword.validateFields();
-      
-      // Call API to change password
+
       await authApi.changePassword(values.currentPassword, values.newPassword);
-      
+
       message.success('Đổi mật khẩu thành công!');
       setIsPasswordModalVisible(false);
       formPassword.resetFields();
@@ -138,11 +133,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const handleUpdateBankInfo = async () => {
     if (!currentUser) return;
-    
+
     try {
       const values = await formBank.validateFields();
-      
-      // Compress image to reduce size
+
       const compressImage = (file: File, maxWidth = 800, quality = 0.6): Promise<string> => {
         return new Promise((resolve, reject) => {
           const reader = new FileReader();
@@ -153,13 +147,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 const canvas = document.createElement('canvas');
                 let width = img.width;
                 let height = img.height;
-                
-                // Resize if too large
+
                 if (width > maxWidth) {
                   height = (height * maxWidth) / width;
                   width = maxWidth;
                 }
-                
+
                 canvas.width = width;
                 canvas.height = height;
                 const ctx = canvas.getContext('2d');
@@ -168,8 +161,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   return;
                 }
                 ctx.drawImage(img, 0, 0, width, height);
-                
-                // Convert to JPEG with compression
+
                 const compressed = canvas.toDataURL('image/jpeg', quality);
                 resolve(compressed);
               } catch (error) {
@@ -183,14 +175,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           reader.readAsDataURL(file);
         });
       };
-      
-      // Convert uploaded QR file to base64 with compression
+
       let qrBase64 = qrCodeUrl;
       if (fileList.length > 0 && fileList[0].originFileObj) {
         qrBase64 = await compressImage(fileList[0].originFileObj, 400, 0.7);
       }
 
-      // Convert uploaded avatar file to base64 with compression
       let avatarBase64 = avatarUrl;
       if (avatarFileList.length > 0 && avatarFileList[0].originFileObj) {
         avatarBase64 = await compressImage(avatarFileList[0].originFileObj, 300, 0.7);
@@ -205,15 +195,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         bankQRCode: qrBase64 || undefined,
         avatarUrl: avatarBase64 || undefined,
       };
-      
+
       console.log('🔥 UPDATE DATA:', updateData);
       console.log('🔥 USER ID:', currentUser.id);
-      
+
       const dataSize = JSON.stringify(updateData).length;
-      
+
       if (dataSize > 10 * 1024 * 1024) {
         message.warning('Dữ liệu quá lớn, đang nén thêm...');
-        // If still too large, compress more
         if (qrBase64 && fileList.length > 0) {
           qrBase64 = await compressImage(fileList[0].originFileObj!, 300, 0.5);
         }
@@ -224,12 +213,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         updateData.avatarUrl = avatarBase64;
       }
 
-      // Update user info via API
       const result = await authApi.updateUser(currentUser.id, updateData);
 
       message.success('Đã cập nhật thông tin cá nhân!');
-      
-      // Update currentUser object with new data
+
       const updatedUser = {
         ...currentUser,
         name: values.name,
@@ -240,20 +227,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         bankQRCode: qrBase64 || currentUser.bankQRCode,
         avatarUrl: avatarBase64 || currentUser.avatarUrl,
       };
-      
-      // Update localStorage immediately
+
       localStorage.setItem('uth_current_user', JSON.stringify(updatedUser));
-      
+
       setIsBankEditModalVisible(false);
-      
-      // Update local state immediately
+
       if (qrBase64) setQrCodeUrl(qrBase64);
       if (avatarBase64) setAvatarUrl(avatarBase64);
-      
-      // Update currentUser in parent component and localStorage
+
       onRefresh();
-      
-      // Force reload page to update all UI
+
       setTimeout(() => {
         window.location.reload();
       }, 500);
@@ -267,14 +250,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   };
 
   const handleUploadChange = ({ fileList: newFileList }: any) => {
-    setFileList(newFileList.slice(-1)); // Only keep last file
+    setFileList(newFileList.slice(-1));
   };
 
   const handleAvatarChange = ({ fileList: newFileList }: any) => {
-    setAvatarFileList(newFileList.slice(-1)); // Only keep last file
+    setAvatarFileList(newFileList.slice(-1));
   };
 
-  // Find currentUser in matrix
   const userRow = matrixData?.rows.find((r) => r.userId === currentUser?.id);
 
   const fixedSalary = userRow ? userRow.fixedSalary : currentUser?.baseSalary || 0;
@@ -342,7 +324,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Banner - Flat Design without Gradient */}
       <div className="bg-blue-600 text-white rounded-xl shadow-lg p-6 border-2 border-blue-700">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center space-x-4">
@@ -419,7 +400,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             </div>
           </div>
 
-          {/* QR Code trực quan nếu người dùng đã tải lên */}
           {qrCodeUrl && (
             <div className="bg-white p-2 rounded-xl border border-white/30 shadow-md flex flex-col items-center justify-center flex-shrink-0">
               <Image
@@ -435,7 +415,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           )}
         </div>
 
-        {/* 3 Revenue Pillars - Flat Design */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-white">
           <div className="bg-blue-500 rounded-lg p-3 shadow-lg border-2 border-blue-600">
             <div className="text-xs text-white font-medium">Lương Cứng (Fixed)</div>
@@ -466,7 +445,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Left Column: Personal Daily Jobs List (2 cols) */}
         <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 p-4">
           <div className="flex items-center justify-between mb-3 border-b pb-2">
             <h3 className="text-sm font-bold text-slate-800 m-0 flex items-center gap-2">
@@ -487,7 +465,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           />
         </div>
 
-        {/* Right Column: Assigned Devices (1 col) */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
           <div className="flex items-center justify-between mb-3 border-b pb-2">
             <h3 className="text-sm font-bold text-slate-800 m-0 flex items-center gap-2">
@@ -554,7 +531,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </div>
       </div>
 
-      {/* Modal Đổi Mật Khẩu */}
       <Modal
         title={
           <div className="flex items-center gap-2">
@@ -635,7 +611,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </Form>
       </Modal>
 
-      {/* Modal Báo Cáo Trả Máy Cá Nhân */}
       <Modal
         title={`Báo Cáo Hoàn Trả Thiết Bị: ${selectedDeviceAssignment?.device?.name}`}
         open={isReturnModalVisible}
@@ -664,7 +639,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </Form>
       </Modal>
 
-      {/* Modal Chỉnh Sửa Thông Tin Cá Nhân */}
       <Modal
         title={
           <div className="flex items-center gap-2">
@@ -680,7 +654,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         width={650}
       >
         <div className="space-y-4">
-          {/* Avatar Section */}
           <div className="border-b pb-4">
             <div className="flex items-center gap-2 mb-3">
               <UserOutlined className="text-blue-600 text-lg" />
@@ -715,9 +688,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   />
                   <div className="text-xs text-slate-600">
                     <div className="font-semibold">Ảnh hiện tại</div>
-                    <Button 
-                      type="link" 
-                      size="small" 
+                    <Button
+                      type="link"
+                      size="small"
                       danger
                       onClick={() => setAvatarUrl('')}
                       className="px-0"
@@ -731,12 +704,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </div>
 
           <Form form={formBank} layout="vertical" className="mt-4">
-            {/* 2 Column Layout */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              
-              {/* Left Column - Personal Info & Bank Info */}
+
               <div className="space-y-4">
-                {/* Personal Info */}
                 <div className="bg-amber-50 rounded-lg p-4 border border-amber-200">
                   <div className="flex items-center gap-2 mb-3">
                     <UserOutlined className="text-amber-600 text-lg" />
@@ -749,10 +719,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
                     className="mb-3"
                   >
-                    <Input 
+                    <Input
                       size="large"
-                      placeholder="VD: Trần Phước Anh" 
-                      prefix={<UserOutlined className="text-slate-400" />} 
+                      placeholder="VD: Trần Phước Anh"
+                      prefix={<UserOutlined className="text-slate-400" />}
                     />
                   </Form.Item>
 
@@ -762,17 +732,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     rules={[{ pattern: /^[0-9]{10,11}$/, message: 'Số điện thoại không hợp lệ!' }]}
                     className="mb-0"
                   >
-                    <Input 
+                    <Input
                       size="large"
-                      placeholder="VD: 0901234567" 
-                      prefix={<PhoneOutlined className="text-slate-400" />} 
+                      placeholder="VD: 0901234567"
+                      prefix={<PhoneOutlined className="text-slate-400" />}
                     />
                   </Form.Item>
                 </div>
 
-                {/* Contact Info - REMOVED, merged into Personal Info above */}
 
-                {/* Bank Info */}
                 <div className="bg-green-50 rounded-lg p-4 border border-green-200">
                   <div className="flex items-center gap-2 mb-3">
                     <BankOutlined className="text-green-600 text-lg" />
@@ -820,9 +788,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 </div>
               </div>
 
-              {/* Right Column - QR Code & Avatar */}
               <div className="space-y-4">
-                {/* QR Code Section */}
                 <div className="bg-purple-50 rounded-lg p-4 border border-purple-200">
                   <div className="flex items-center gap-2 mb-3">
                     <QrcodeOutlined className="text-purple-600 text-lg" />
@@ -830,7 +796,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   </div>
 
                   <div className="flex flex-col items-center gap-3">
-                    {/* Upload QR */}
                     <Upload
                       listType="picture-card"
                       fileList={fileList}
@@ -848,7 +813,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                       )}
                     </Upload>
 
-                    {/* Preview existing QR */}
                     {qrCodeUrl && fileList.length === 0 && (
                       <div className="text-center">
                         <div className="text-xs text-slate-600 mb-2 font-semibold">Mã QR hiện tại:</div>
@@ -859,9 +823,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           height={120}
                           className="rounded-lg border-2 border-purple-200 shadow-sm"
                         />
-                        <Button 
-                          type="link" 
-                          size="small" 
+                        <Button
+                          type="link"
+                          size="small"
                           danger
                           onClick={() => setQrCodeUrl('')}
                           className="mt-2"
@@ -870,7 +834,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                         </Button>
                       </div>
                     )}
-                    
+
                     <div className="text-[11px] text-slate-500 text-center max-w-xs">
                       💡 Tải ảnh chụp mã QR từ app ngân hàng để nhận chuyển khoản nhanh hơn
                     </div>
@@ -882,7 +846,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </div>
       </Modal>
 
-      {/* Modal Đổi Mật Khẩu */}
     </div>
   );
 };

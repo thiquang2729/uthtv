@@ -156,16 +156,15 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const isApproved = data.period?.status === 'APPROVED';
 
   const filteredRows = (data.rows || []).filter((row) => {
-    // If EMPLOYEE role, only show their own row
     if (currentUser?.role === 'EMPLOYEE' && row.userId !== currentUser.id) {
       return false;
     }
-    
+
     const matchesDept = filterDepartment === 'ALL' || row.role === filterDepartment;
     const userName = row.name || '';
     const payoutSource = row.payoutSource || '';
     const delegateNote = row.delegateNote || '';
-    
+
     const matchesSearch =
       userName.toLowerCase().includes(searchText.toLowerCase()) ||
       payoutSource.toLowerCase().includes(searchText.toLowerCase()) ||
@@ -173,7 +172,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     return matchesDept && matchesSearch;
   });
 
-  // Dept dot color
   const deptColor: Record<string, string> = {
     CONTENT: '#f59e0b',
     MC: '#ec4899',
@@ -182,7 +180,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     DESIGN: '#8b5cf6',
   };
 
-  // ── Columns ──
   const columns: any[] = [
     {
       title: <span className="text-xs text-slate-600 font-bold">#</span>,
@@ -263,7 +260,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     },
   ];
 
-  // Helper: map dayNum to list of distinct job titles happening on that day
   const getJobsOnDay = (dayNum: number): string[] => {
     const titlesSet = new Set<string>();
     data.rows.forEach((r) => {
@@ -277,16 +273,13 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     return Array.from(titlesSet);
   };
 
-  // Group columns by Date with individual Jobs underneath (Excel SRS format)
   if (data.jobs && data.jobs.length > 0) {
-    // Group jobs by date
     const jobsByDate = new Map<string, typeof data.jobs>();
     data.jobs.forEach((j) => {
       if (!jobsByDate.has(j.date)) jobsByDate.set(j.date, []);
       jobsByDate.get(j.date)!.push(j);
     });
 
-    // Sort dates
     const sortedDates = Array.from(jobsByDate.keys()).sort();
 
     sortedDates.forEach((dateStr) => {
@@ -320,7 +313,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             const cell = record.dailyData[dayNum];
             if (!cell || !cell.jobs) return <span className="text-slate-300 text-sm select-none">·</span>;
 
-            // Find matching assignment in this specific job
             const myAssignment = cell.jobs.find((j: any) => j.jobId === job.id);
             if (!myAssignment || myAssignment.dailyPay === 0) {
               return <span className="text-slate-300 text-sm select-none">·</span>;
@@ -356,7 +348,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       });
     });
   } else {
-    // Fallback: Day columns
     const daysToRender = filterActiveDaysOnly
       ? (data.days || []).filter((dayNum) => (data.rows || []).some((r) => r.dailyData?.[dayNum]?.amount > 0))
       : (data.days || []);
@@ -432,7 +423,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     });
   }
 
-  // Summary columns
   columns.push(
     {
       title: (
@@ -543,11 +533,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   return (
     <div className="matrix-payroll-page space-y-3 w-full">
 
-      {/* ── Top Controls Bar (Sử dụng MatrixHeader.css) ── */}
       <div className="matrix-top-panel">
-        {/* Row 1: Title, Period Selector & Actions */}
         <div className="matrix-top-row1">
-          {/* Left: Title + status */}
           <div className="matrix-title-badge">
             <div className="matrix-title-icon">
               <SafetyOutlined />
@@ -573,7 +560,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </div>
           </div>
 
-          {/* Right: Actions */}
           <div className="matrix-actions-group">
             <Select
               value={`${data.month}-${data.year}`}
@@ -690,7 +676,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           </div>
         </div>
 
-        {/* Row 2: 4 KPI Summary Badges */}
         <div className="matrix-kpi-grid">
           {[
             {
@@ -723,7 +708,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           ))}
         </div>
 
-        {/* Row 3: Filter Bar - Hide for employees since they only see their own row */}
         {currentUser?.role !== 'EMPLOYEE' && (
           <div className="matrix-filter-row">
             <div className="matrix-filter-left">
@@ -746,7 +730,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 {filteredRows.length}/{data.rows.length} người
               </span>
 
-              {/* Toggle compact days vs full month */}
               <div className="matrix-toggle-days">
                 <button
                   type="button"
@@ -788,7 +771,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         )}
       </div>
 
-      {/* ── Section 2: Matrix Table (Sử dụng MatrixTable.css) ── */}
       <div className="matrix-table-card">
         <Table
           bordered
@@ -803,7 +785,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         />
       </div>
 
-      {/* ── Modal: Lương cứng ── */}
       <Modal
         title={`✏️ Điều chỉnh lương cứng — ${selectedUserForSalary?.name}`}
         open={isSalaryModalVisible}
@@ -843,7 +824,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         </Form>
       </Modal>
 
-      {/* ── Modal: Chi trực tiếp ── */}
       <Modal
         title="🎁 Thêm khoản chi trực tiếp / Thưởng sự kiện"
         open={isDirectPayoutModalVisible}

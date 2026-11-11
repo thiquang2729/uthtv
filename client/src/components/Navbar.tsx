@@ -48,11 +48,10 @@ export const Navbar: React.FC<NavbarProps> = ({
     try {
       const values = await formPassword.validateFields();
       setLoadingPassword(true);
-      
-      // Get current user email for verification
+
       const currentPassword = values.currentPassword;
       const newPassword = values.newPassword;
-      
+
       await authApi.changePassword(currentPassword, newPassword);
       message.success('Đổi mật khẩu thành công! Vui lòng ghi nhớ mật khẩu mới.');
       setIsPasswordModalVisible(false);
@@ -80,7 +79,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header className="bg-gradient-to-r from-[#002B49] via-[#003B64] to-[#00529B] text-white shadow-md sticky top-0 z-50 w-full">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 w-full">
         <div className="flex items-center justify-between h-16">
-          {/* Brand Logo & Name */}
           <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setActiveTab('matrix')}>
             <img src="/assets/logo-uthtv.png" alt="UTH-TV" className="h-10 w-auto object-contain" />
             <div>
@@ -88,7 +86,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {/* User Info Display & Actions */}
           <div className="flex items-center space-x-3">
             <div className="flex items-center space-x-3 bg-white/10 px-3 py-1.5 rounded-xl border border-white/15">
               <span className="text-xs text-sky-200">Đang đăng nhập:</span>
@@ -96,7 +93,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               {getRoleBadge(currentUser?.role)}
             </div>
 
-            {/* Change Password Button */}
             <Button
               type="text"
               icon={<KeyOutlined />}
@@ -107,7 +103,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               Đổi mật khẩu
             </Button>
 
-            {/* Logout Button */}
             {onLogout && (
               <Button
                 type="text"
@@ -122,7 +117,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Tab Navigation Menu */}
         <nav className="flex space-x-1.5 border-t border-white/10 pt-1.5 pb-2 overflow-x-auto">
           {navItems.map((item) => {
             const isActive = activeTab === item.key;
@@ -144,7 +138,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
       </div>
 
-      {/* Modal Đổi Mật Khẩu */}
       <Modal
         title={
           <div className="flex items-center gap-2 text-slate-800">

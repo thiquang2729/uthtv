@@ -8,7 +8,6 @@ const corsHeaders = {
 }
 
 serve(async (req) => {
-  // Handle CORS preflight request
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders, status: 200 })
   }
@@ -30,7 +29,6 @@ serve(async (req) => {
 
     const { email, password, userData } = await req.json()
 
-    // Validate input
     if (!email || !userData?.name) {
       return new Response(
         JSON.stringify({ error: 'Email và họ tên nhân sự là bắt buộc!' }),
@@ -38,7 +36,6 @@ serve(async (req) => {
       )
     }
 
-    // Create auth user
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: password || 'uth123456',
@@ -55,7 +52,6 @@ serve(async (req) => {
       )
     }
 
-    // Insert into users table
     const { data, error } = await supabaseAdmin
       .from('users')
       .insert({
@@ -75,9 +71,8 @@ serve(async (req) => {
       .single()
 
     if (error) {
-      // Rollback: delete auth user if database insert fails
       await supabaseAdmin.auth.admin.deleteUser(authData.user.id)
-      
+
       return new Response(
         JSON.stringify({ error: error.message }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

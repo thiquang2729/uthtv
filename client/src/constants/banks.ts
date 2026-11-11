@@ -1,4 +1,3 @@
-// Danh sách các ngân hàng tại Việt Nam
 export const VIETNAM_BANKS = [
   { code: 'VCB', name: 'Vietcombank - Ngân hàng TMCP Ngoại thương Việt Nam' },
   { code: 'TCB', name: 'Techcombank - Ngân hàng TMCP Kỹ Thương Việt Nam' },
@@ -46,7 +45,6 @@ export const VIETNAM_BANKS = [
   { code: 'PBVN', name: 'Public Bank - Chi nhánh Ngân hàng Public Bank Việt Nam' },
 ];
 
-// Danh sách ngân hàng phổ biến (top picks)
 export const POPULAR_BANKS = [
   'VCB',
   'TCB',

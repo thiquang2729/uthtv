@@ -66,10 +66,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     setLoading(true);
     try {
       const [jobsData, devicesData, campaignsData] = await Promise.all([
-        jobsApi.getJobs({ 
-          month: selectedMonth, 
-          year: selectedYear, 
-          date: selectedDateFilter || undefined 
+        jobsApi.getJobs({
+          month: selectedMonth,
+          year: selectedYear,
+          date: selectedDateFilter || undefined
         }),
         devicesApi.getAll(),
         jobsApi.getCampaigns(),
@@ -445,7 +445,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Banner */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -517,7 +516,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 { value: '12/2027', label: 'Tháng 12/2027' },
               ]}
             />
-            
+
             <DatePicker
               placeholder="Lọc theo ngày cụ thể"
               onChange={(date) => setSelectedDateFilter(date ? date.format('YYYY-MM-DD') : '')}
@@ -545,7 +544,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         </div>
       </div>
 
-      {/* Jobs List Table */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-3">
         <Table
           dataSource={jobs}
@@ -557,7 +555,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         />
       </div>
 
-      {/* Modal Tạo Job Mới */}
       <Modal
         title="Tạo Job / Sự Kiện Mới Theo Ngày (Daily Job Entry)"
         open={isModalVisible}
@@ -611,7 +608,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         </Form>
       </Modal>
 
-      {/* Modal Phân Công Nhân Sự & Ghi Nhận Thù Lao Phát Sinh */}
       <Modal
         title={`Phân công Ekip & Thù Lao: ${selectedJob?.title}`}
         open={isAssignModalVisible}
@@ -677,7 +673,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         </Form>
       </Modal>
 
-      {/* Modal Bàn Giao Thiết Bị & Cảnh Báo Trùng Lịch (SRS 3.2) */}
       <Modal
         title={`Bàn Giao Thiết Bị: ${selectedJob?.title} (Ngày ${selectedJob?.date})`}
         open={isDeviceModalVisible}

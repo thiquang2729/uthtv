@@ -1,7 +1,34 @@
-node_modules
-dist
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Production builds
+dist/
+build/
+*/dist/
+
+# Environment files and credentials
 .env
+.env.*
+*.env
+client/.env*
+!client/.env.example
+
+# Sensitive scripts
+client/create-users.cjs
+
+# Tauri & Rust build artifacts
+client/src-tauri/target/
+
+# Logs & temp
 *.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
 dev.db-journal
+
+# Editor & OS files
 .DS_Store
 Thumbs.db
+.vscode/*
+!.vscode/settings.json

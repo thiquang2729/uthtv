@@ -1,8 +1,6 @@
-/* ═══════════════════════════════════════════════════════════════
-   PERSONNEL DIRECTORY MODULE - Hồ sơ nhân sự & lịch sử job
-   ═══════════════════════════════════════════════════════════════ */
 
-/* Hero Header Section - Glassmorphism */
+
+
 .heroHeader {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(12px);
@@ -103,7 +101,7 @@
   color: #64748b;
 }
 
-/* Stats Grid */
+
 .statsGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -167,7 +165,7 @@
   white-space: nowrap;
 }
 
-/* Filter Bar - Glassmorphism */
+
 .filterBar {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(12px);
@@ -206,7 +204,7 @@
   color: #475569;
 }
 
-/* Grid Layout for Cards */
+
 .cardGrid {
   display: grid;
   grid-template-columns: repeat(1, minmax(0, 1fr));
@@ -225,7 +223,7 @@
   }
 }
 
-/* Personnel Card - Glassmorphism with gradient accent */
+
 .personnelCard {
   cursor: pointer;
   border-radius: 1rem;
@@ -370,7 +368,7 @@
   margin-top: 0.125rem;
 }
 
-/* Contact Strip */
+
 .contactStrip {
   border-radius: 0.625rem;
   padding: 0.75rem;
@@ -431,7 +429,7 @@
   font-size: 0.625rem;
 }
 
-/* Stats Row */
+
 .cardStatsRow {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -475,7 +473,7 @@
   color: #94a3b8;
 }
 
-/* CTA Footer */
+
 .cardCta {
   margin-top: 0.75rem;
   padding-top: 0.625rem;
@@ -503,7 +501,7 @@
   transform: translateX(0.125rem);
 }
 
-/* Table Wrapper - Glassmorphism */
+
 .tableWrapper {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(12px);
@@ -514,7 +512,7 @@
   overflow: hidden;
 }
 
-/* Job Card Palettes (trong drawer) */
+
 .jobCard {
   border-radius: 1rem;
   overflow: hidden;

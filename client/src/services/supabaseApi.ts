@@ -1,16 +1,12 @@
 import { supabase } from '../lib/supabase';
 import type { User, MatrixResponse, Job, Device, SalaryPeriod, AuditLog, PayoutRouting } from '../types';
 
-// ============================================
-// AUTH API
-// ============================================
 
 export const authApi = {
-  // Helper to get device info
   getDeviceInfo: () => {
     const ua = navigator.userAgent;
     let device = 'Unknown Device';
-    
+
     if (/Mobile|Android|iPhone|iPad/i.test(ua)) {
       if (/iPhone/i.test(ua)) device = 'iPhone';
       else if (/iPad/i.test(ua)) device = 'iPad';
@@ -22,11 +18,10 @@ export const authApi = {
       else if (/Linux/i.test(ua)) device = 'Linux';
       else device = 'Desktop';
     }
-    
+
     return device;
   },
 
-  // Check if user has active session elsewhere
   checkActiveSession: async (userId: string, currentSessionToken: string): Promise<boolean> => {
     try {
       const { data, error } = await supabase
@@ -35,10 +30,9 @@ export const authApi = {
         .eq('user_id', userId)
         .gt('expires_at', new Date().toISOString())
         .neq('session_token', currentSessionToken);
-      
+
       if (error) throw error;
-      
-      // If there are other active sessions, return true
+
       return (data && data.length > 0);
     } catch (error) {
       console.error('Error checking active session:', error);
@@ -46,20 +40,17 @@ export const authApi = {
     }
   },
 
-  // Create session record
   createSession: async (userId: string, sessionToken: string) => {
     try {
       const deviceInfo = authApi.getDeviceInfo();
       const userAgent = navigator.userAgent;
-      
-      // Clean up expired sessions for this user
+
       await supabase
         .from('user_sessions')
         .delete()
         .eq('user_id', userId)
         .lt('expires_at', new Date().toISOString());
-      
-      // Create new session
+
       const { data, error } = await supabase
         .from('user_sessions')
         .insert({
@@ -70,7 +61,7 @@ export const authApi = {
         })
         .select()
         .single();
-      
+
       if (error) throw error;
       return data;
     } catch (error) {
@@ -79,49 +70,45 @@ export const authApi = {
     }
   },
 
-  // Update session activity
   updateSessionActivity: async (sessionToken: string) => {
     try {
       const { error } = await supabase
         .from('user_sessions')
         .update({ last_activity: new Date().toISOString() })
         .eq('session_token', sessionToken);
-      
+
       if (error) throw error;
     } catch (error) {
       console.error('Error updating session activity:', error);
     }
   },
 
-  // Delete session
   deleteSession: async (sessionToken: string) => {
     try {
       const { error } = await supabase
         .from('user_sessions')
         .delete()
         .eq('session_token', sessionToken);
-      
+
       if (error) throw error;
     } catch (error) {
       console.error('Error deleting session:', error);
     }
   },
 
-  // Delete all sessions for user
   deleteAllUserSessions: async (userId: string) => {
     try {
       const { error } = await supabase
         .from('user_sessions')
         .delete()
         .eq('user_id', userId);
-      
+
       if (error) throw error;
     } catch (error) {
       console.error('Error deleting user sessions:', error);
     }
   },
 
-  // Login with Supabase Auth
   login: async (email: string, password: string) => {
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
@@ -130,7 +117,6 @@ export const authApi = {
 
     if (error) throw error;
 
-    // Get user details from users table
     const { data: userData, error: userError } = await supabase
       .from('users')
       .select('*')
@@ -139,18 +125,14 @@ export const authApi = {
 
     if (userError) throw userError;
 
-    // Create session token
     const sessionToken = data.session?.access_token || crypto.randomUUID();
-    
-    // Check if user already has an active session
+
     const hasActiveSession = await authApi.checkActiveSession(userData.id, sessionToken);
-    
+
     if (hasActiveSession) {
-      // Force logout previous session
       await authApi.deleteAllUserSessions(userData.id);
     }
-    
-    // Create new session record
+
     await authApi.createSession(userData.id, sessionToken);
 
     return {
@@ -173,13 +155,10 @@ export const authApi = {
     };
   },
 
-  // Change password with old password verification
   changePassword: async (currentPassword: string, newPassword: string) => {
-    // Get current user email
     const { data: { user } } = await supabase.auth.getUser();
     if (!user?.email) throw new Error('User not authenticated');
 
-    // Verify current password by attempting to sign in
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: user.email,
       password: currentPassword,
@@ -189,15 +168,13 @@ export const authApi = {
       throw new Error('Mật khẩu hiện tại không đúng');
     }
 
-    // Update password
     const { data, error } = await supabase.auth.updateUser({
       password: newPassword,
     });
-    
+
     if (error) throw error;
     return data;
   },
-  // Get all users
   getUsers: async (): Promise<User[]> => {
     const { data, error } = await supabase
       .from('users')
@@ -225,12 +202,10 @@ export const authApi = {
     }));
   },
 
-  // Create user
   createUser: async (userData: any) => {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
     const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-    
-    // Call Supabase Edge Function to create user
+
     const response = await fetch(`${supabaseUrl}/functions/v1/create-user`, {
       method: 'POST',
       headers: {
@@ -254,15 +229,14 @@ export const authApi = {
     });
 
     const result = await response.json();
-    
+
     if (!response.ok) {
       throw new Error(result.error || 'Failed to create user');
     }
-    
+
     return result.data;
   },
 
-  // Update user
   updateUser: async (userId: string, updateData: Partial<User>) => {
     const { data, error } = await supabase
       .from('users')
@@ -285,12 +259,8 @@ export const authApi = {
   },
 };
 
-// ============================================
-// JOBS API
-// ============================================
 
 export const jobsApi = {
-  // Get jobs with filters
   getJobs: async (params?: {
     month?: number;
     year?: number;
@@ -307,21 +277,17 @@ export const jobsApi = {
       )
     `);
 
-    // Filter by date range
     if (params?.month && params?.year) {
-      // Calculate last day of month correctly
       const lastDay = new Date(params.year, params.month, 0).getDate();
       const startDate = `${params.year}-${String(params.month).padStart(2, '0')}-01`;
       const endDate = `${params.year}-${String(params.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
       query = query.gte('date', startDate).lte('date', endDate);
     }
 
-    // Filter by specific date
     if (params?.date) {
       query = query.eq('date', params.date);
     }
 
-    // Filter by campaign
     if (params?.campaignId) {
       query = query.eq('campaign_id', params.campaignId);
     }
@@ -330,10 +296,9 @@ export const jobsApi = {
 
     const { data, error } = await query;
     if (error) {
-      return []; // Return empty array instead of throwing
+      return [];
     }
 
-    // Filter by userId if provided (filter assignments)
     let jobs = data || [];
     if (params?.userId) {
       jobs = jobs.filter((job: any) =>
@@ -364,7 +329,6 @@ export const jobsApi = {
     }));
   },
 
-  // Get campaigns
   getCampaigns: async () => {
     const { data, error } = await supabase
       .from('campaigns')
@@ -375,7 +339,6 @@ export const jobsApi = {
     return data;
   },
 
-  // Create job
   createJob: async (jobData: any): Promise<Job> => {
     const { data, error } = await supabase
       .from('jobs')
@@ -393,7 +356,6 @@ export const jobsApi = {
     return data;
   },
 
-  // Update job
   updateJob: async (id: string, jobData: any): Promise<Job> => {
     const { data, error } = await supabase
       .from('jobs')
@@ -411,13 +373,11 @@ export const jobsApi = {
     return data;
   },
 
-  // Delete job
   deleteJob: async (id: string) => {
     const { error } = await supabase.from('jobs').delete().eq('id', id);
     if (error) throw error;
   },
 
-  // Assign user to job
   assignUser: async (jobId: string, assignmentData: any) => {
     const { data, error } = await supabase
       .from('job_assignments')
@@ -436,7 +396,6 @@ export const jobsApi = {
     return data;
   },
 
-  // Update assignment
   updateAssignment: async (id: string, assignmentData: any) => {
     const { data, error } = await supabase
       .from('job_assignments')
@@ -454,19 +413,14 @@ export const jobsApi = {
     return data;
   },
 
-  // Remove assignment
   removeAssignment: async (id: string) => {
     const { error } = await supabase.from('job_assignments').delete().eq('id', id);
     if (error) throw error;
   },
 };
 
-// ============================================
-// DEVICES API
-// ============================================
 
 export const devicesApi = {
-  // Get all devices
   getAll: async (): Promise<Device[]> => {
     const { data, error } = await supabase
       .from('devices')
@@ -488,7 +442,6 @@ export const devicesApi = {
     }));
   },
 
-  // Create device
   create: async (deviceData: any): Promise<Device> => {
     const { data, error } = await supabase
       .from('devices')
@@ -507,7 +460,6 @@ export const devicesApi = {
     return data;
   },
 
-  // Update device
   update: async (id: string, deviceData: any): Promise<Device> => {
     const { data, error } = await supabase
       .from('devices')
@@ -526,13 +478,11 @@ export const devicesApi = {
     return data;
   },
 
-  // Delete device
   delete: async (id: string) => {
     const { error } = await supabase.from('devices').delete().eq('id', id);
     if (error) throw error;
   },
 
-  // Get device assignments
   getAssignments: async (): Promise<any[]> => {
     const { data, error } = await supabase
       .from('device_assignments')
@@ -548,7 +498,6 @@ export const devicesApi = {
     return data;
   },
 
-  // Assign device
   assignDevice: async (assignmentData: any) => {
     const { data, error } = await supabase
       .from('device_assignments')
@@ -565,7 +514,6 @@ export const devicesApi = {
 
     if (error) throw error;
 
-    // Update device condition
     await supabase
       .from('devices')
       .update({ condition: 'BORROWED' })
@@ -574,7 +522,6 @@ export const devicesApi = {
     return data;
   },
 
-  // Return device
   returnDevice: async (
     assignmentId: string,
     returnData: { returnNote?: string; deviceCondition?: string }
@@ -593,7 +540,6 @@ export const devicesApi = {
 
     if (error) throw error;
 
-    // Update device condition
     if (data.device_id) {
       await supabase
         .from('devices')
@@ -605,14 +551,9 @@ export const devicesApi = {
   },
 };
 
-// ============================================
-// PAYROLL API
-// ============================================
 
 export const payrollApi = {
-  // Get matrix (calculate from jobs)
   getMatrix: async (month: number, year: number): Promise<MatrixResponse> => {
-    // Get all users
     const { data: users, error: usersError } = await supabase
       .from('users')
       .select('*')
@@ -622,7 +563,6 @@ export const payrollApi = {
       // Silent error handling
     }
 
-    // Get jobs for the month
     const lastDay = new Date(year, month, 0).getDate();
     const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
     const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
@@ -643,13 +583,12 @@ export const payrollApi = {
       // Silent error handling
     }
 
-    // Get salary period
     const { data: periods, error: periodError } = await supabase
       .from('salary_periods')
       .select('*')
       .eq('month', month)
       .eq('year', year)
-      .maybeSingle(); // Use maybeSingle instead of single to avoid 406 error
+      .maybeSingle();
 
     if (periodError) {
       // Silent error handling
@@ -657,7 +596,6 @@ export const payrollApi = {
 
     const period = periods;
 
-    // Get period user salaries (fixed salaries) - only if period exists
     let periodSalaries: any[] = [];
     if (period?.id) {
       const { data, error } = await supabase
@@ -670,7 +608,6 @@ export const payrollApi = {
       }
     }
 
-    // Get direct payouts - only if period exists
     let directPayouts: any[] = [];
     if (period?.id) {
       const { data, error } = await supabase
@@ -683,9 +620,7 @@ export const payrollApi = {
       }
     }
 
-    // Calculate matrix
     const rows = users?.map((user) => {
-      // Calculate variable pay from jobs
       const userAssignments = jobs
         ?.flatMap((j) => j.assignments || [])
         .filter((a: any) => a.user_id === user.id) || [];
@@ -695,29 +630,26 @@ export const payrollApi = {
         0
       );
 
-      // Get fixed salary for this period
       const periodSalary = periodSalaries?.find((ps) => ps.user_id === user.id);
       const fixedSalary = periodSalary?.fixed_salary || user.base_salary || 0;
 
-      // Get direct payouts
       const userDirectPayouts = directPayouts?.filter((dp) => dp.user_id === user.id) || [];
       const totalDirectPayout = userDirectPayouts.reduce(
         (sum, dp) => sum + (dp.amount || 0),
         0
       );
 
-      // Build dailyData map
       const dailyData: Record<number, { amount: number; jobs: any[] }> = {};
       userAssignments.forEach((assignment: any) => {
         const job = jobs?.find((j) => j.id === assignment.job_id);
         if (job) {
           const date = new Date(job.date);
           const day = date.getDate();
-          
+
           if (!dailyData[day]) {
             dailyData[day] = { amount: 0, jobs: [] };
           }
-          
+
           dailyData[day].amount += assignment.daily_pay || 0;
           dailyData[day].jobs.push({
             jobId: job.id,
@@ -759,7 +691,6 @@ export const payrollApi = {
       };
     }) || [];
 
-    // Calculate summary
     const summary = {
       totalFixedSalary: rows.reduce((sum, r) => sum + r.fixedSalary, 0),
       totalVariableSalary: rows.reduce((sum, r) => sum + r.totalVariablePay, 0),
@@ -769,7 +700,6 @@ export const payrollApi = {
       totalActiveJobs: jobs?.length || 0,
     };
 
-    // Generate days array
     const daysInMonth = lastDay;
     const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
@@ -799,7 +729,6 @@ export const payrollApi = {
     };
   },
 
-  // Get periods
   getPeriods: async (): Promise<SalaryPeriod[]> => {
     const { data, error } = await supabase
       .from('salary_periods')
@@ -811,7 +740,6 @@ export const payrollApi = {
     return data || [];
   },
 
-  // Create period
   createPeriod: async (month: number, year: number, title?: string) => {
     const { data, error } = await supabase
       .from('salary_periods')
@@ -823,7 +751,6 @@ export const payrollApi = {
     return data;
   },
 
-  // Approve period
   approvePeriod: async (id: string, approvedBy?: string) => {
     const { data, error } = await supabase
       .from('salary_periods')
@@ -840,7 +767,6 @@ export const payrollApi = {
     return data;
   },
 
-  // Lock period
   lockPeriod: async (id: string, isLocked: boolean) => {
     const { data, error } = await supabase
       .from('salary_periods')
@@ -853,7 +779,6 @@ export const payrollApi = {
     return data;
   },
 
-  // Update fixed salary
   updateFixedSalary: async (
     periodId: string,
     userId: string,
@@ -877,7 +802,6 @@ export const payrollApi = {
     return data;
   },
 
-  // Add direct payout
   addDirectPayout: async (
     periodId: string,
     userId: string,
@@ -901,13 +825,11 @@ export const payrollApi = {
     return data;
   },
 
-  // Delete direct payout
   deleteDirectPayout: async (id: string) => {
     const { error } = await supabase.from('direct_payouts').delete().eq('id', id);
     if (error) throw error;
   },
 
-  // Payout routing
   createPayoutRouting: async (
     periodId: string,
     sourceName: string,
@@ -953,16 +875,11 @@ export const payrollApi = {
     if (error) throw error;
   },
 
-  // Excel export URL (client-side generation)
   exportExcelUrl: (month: number, year: number) => {
-    // Will handle in client-side with ExcelJS
     return null;
   },
 };
 
-// ============================================
-// AUDIT API
-// ============================================
 
 export const auditApi = {
   getLogs: async (limit: number = 50): Promise<AuditLog[]> => {

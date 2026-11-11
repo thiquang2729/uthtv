@@ -200,7 +200,6 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Banner */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -227,7 +226,6 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
           )}
         </div>
 
-        {/* Stats */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-4 border-t border-slate-100">
           <Card size="small" className="bg-blue-50/60 border-blue-100">
             <div className="text-[11px] text-blue-600 font-medium">TỔNG TIỀN GOM ỦY QUYỀN</div>
@@ -263,7 +261,6 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
         </div>
       </div>
 
-      {/* Table */}
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
         <Table
           dataSource={routings}
@@ -274,7 +271,6 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
         />
       </div>
 
-      {/* Modal Thêm Lệnh Gom Chi Trả */}
       <Modal
         title="Thêm Lệnh Gom Chuyển Tiền Ủy Quyền"
         open={isModalVisible}

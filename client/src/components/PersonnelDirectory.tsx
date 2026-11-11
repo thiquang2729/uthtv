@@ -52,7 +52,6 @@ interface PersonnelDirectoryProps {
   currentUser: User | null;
 }
 
-// 8 color palettes for job cards
 const JOB_PALETTES = [
   { borderL: '#3b82f6', bg: '#eff6ff', dateBg: '#dbeafe', dateText: '#1d4ed8', payBg: '#dbeafe', payText: '#1e40af', divider: '#bfdbfe', roleColor: 'blue' as const },
   { borderL: '#10b981', bg: '#f0fdf4', dateBg: '#d1fae5', dateText: '#065f46', payBg: '#d1fae5', payText: '#065f46', divider: '#a7f3d0', roleColor: 'green' as const },
@@ -85,8 +84,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   const [isJobModalVisible, setIsJobModalVisible] = useState<boolean>(false);
 
   const [monthJobs, setMonthJobs] = useState<Job[]>([]);
-  
-  // Add user modal
+
   const [isAddUserModalVisible, setIsAddUserModalVisible] = useState<boolean>(false);
   const [isAddingUser, setIsAddingUser] = useState<boolean>(false);
   const [formAddUser] = Form.useForm();
@@ -144,11 +142,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   };
 
   const filteredUsers = users.filter((u) => {
-    // If EMPLOYEE role, only show themselves
     if (currentUser?.role === 'EMPLOYEE' && u.id !== currentUser.id) {
       return false;
     }
-    
+
     const matchesDept = filterDepartment === 'ALL' || u.department === filterDepartment;
     const matchesRole = filterRole === 'ALL' || u.role === filterRole;
     const term = searchText.toLowerCase();
@@ -191,7 +188,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     try {
       const values = await formAddUser.validateFields();
       setIsAddingUser(true);
-      
+
       await authApi.createUser({
         email: values.email,
         password: values.password,
@@ -204,11 +201,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         bankHolder: values.bankHolder || null,
         baseSalary: values.baseSalary || 0,
       });
-      
+
       message.success(`Đã thêm nhân viên ${values.name} thành công!`);
       setIsAddUserModalVisible(false);
       formAddUser.resetFields();
-      onRefresh(); // Reload users list
+      onRefresh();
     } catch (error: any) {
       if (error?.response?.data?.message) {
         message.error(error.response.data.message);
@@ -222,7 +219,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     }
   };
 
-  // ── Summary stats for hero banner ──
   const totalPayroll = users.reduce((s, u) => s + getUserMonthStats(u.id).totalMonthIncome, 0);
   const totalJobs = monthJobs.length;
   const activeMembers = users.filter((u) => getUserMonthStats(u.id).userJobCount > 0).length;
@@ -234,7 +230,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     { name: '', val: 0 }
   );
 
-  // Table columns
   const tableColumns = [
     {
       title: 'Nhân Sự',
@@ -332,9 +327,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   return (
     <div className="space-y-5">
 
-      {/* ══════════ HERO HEADER (Thiết kế thanh lịch, nền trắng clean, không màu mè chói mắt) ══════════ */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5">
-        {/* Top bar */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">
@@ -348,9 +341,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             </div>
           </div>
 
-          {/* Controls */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Add User Button - Only for Admin */}
             {currentUser?.role === 'ADMIN' && (
               <Button
                 type="primary"
@@ -397,7 +388,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           </div>
         </div>
 
-        {/* 4 Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
           {[
             {
@@ -440,7 +430,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         </div>
       </div>
 
-      {/* ══════════ FILTER BAR ══════════ */}
       <div className="bg-white rounded-xl shadow-xs border border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Select
@@ -496,7 +485,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         </div>
       </div>
 
-      {/* ══════════ MAIN CONTENT ══════════ */}
       {viewMode === 'table' ? (
         <div className="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
           <Table
@@ -522,10 +510,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 className="group cursor-pointer rounded-xl bg-white border border-slate-200 hover:border-slate-300 hover:shadow-md transition-all duration-200 overflow-hidden flex flex-col"
               >
                 <div className="p-4 flex flex-col flex-1">
-                  {/* Header Row */}
                   <div className="flex items-start justify-between mb-3">
                     <div className="flex items-center gap-3">
-                      {/* Avatar */}
                       <div className="w-11 h-11 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
                         {user.avatarUrl ? (
                           <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
@@ -538,7 +524,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           {user.name}
                         </div>
                         <div className="text-xs text-slate-400 mt-0.5">{getDeptLabel(user.department)}</div>
-                        {/* Role Badge */}
                         <span
                           className="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded border leading-none"
                           style={{ color: roleInfo.color, background: roleInfo.bg, borderColor: roleInfo.border }}
@@ -548,7 +533,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       </div>
                     </div>
 
-                    {/* Job count badge */}
                     {stats.userJobCount > 0 && (
                       <div className="text-center px-2 py-1 rounded-md bg-slate-50 border border-slate-200 flex-shrink-0">
                         <div className="text-sm font-bold text-slate-700 leading-none">
@@ -559,7 +543,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     )}
                   </div>
 
-                  {/* Contact Strip */}
                   <div className="rounded-lg p-2.5 mb-3 space-y-1 bg-slate-50 border border-slate-100 text-xs">
                     <div className="flex items-center gap-2 text-slate-500 truncate">
                       <MailOutlined className="text-slate-400 text-xs" />
@@ -579,7 +562,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     </div>
                   </div>
 
-                  {/* Stats Row */}
                   <div className="grid grid-cols-2 gap-2 mt-auto">
                     <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
                       <div className="text-[10px] font-medium text-slate-500 mb-0.5">
@@ -599,7 +581,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     </div>
                   </div>
 
-                  {/* CTA */}
                   <div className="mt-3 pt-2.5 flex items-center justify-between text-xs font-semibold text-slate-500 group-hover:text-[#00529b] transition-colors border-t border-slate-100">
                     <span>Xem các Job đã tham gia</span>
                     <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
@@ -611,7 +592,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         </div>
       )}
 
-      {/* ══════════ DRAWER: Hồ sơ nhân sự & job list ══════════ */}
       <Drawer
         title={
           selectedUser && (
@@ -644,11 +624,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         {selectedUser && (
           <div className="space-y-4">
 
-            {/* Profile Info Card */}
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
               <div className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  {/* Month selector */}
                   <div>
                     <div className="text-[11px] text-slate-400 mb-1 font-semibold uppercase tracking-wide">Kỳ Chấm Công</div>
                     <Select
@@ -669,7 +647,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     />
                   </div>
 
-                  {/* Bank info & QR Code */}
                   <div className="flex items-center gap-3">
                     {selectedUser.bankQRCode ? (
                       <div className="bg-white p-1 rounded-lg border border-slate-200 shadow-sm flex flex-col items-center flex-shrink-0">
@@ -711,7 +688,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   </div>
                 </div>
 
-                {/* 3 Metric boxes */}
                 {(() => {
                   const stats = getUserMonthStats(selectedUser.id);
                   return (
@@ -744,7 +720,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               </div>
             </div>
 
-            {/* Job List */}
             <div>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -790,10 +765,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                         }}
                       >
                         <div className="p-4">
-                          {/* Top row */}
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
-                              {/* Job number */}
                               <div className="flex items-center gap-2 mb-1.5">
                                 <span
                                   className="text-[10px] font-black px-2 py-0.5 rounded-full"
@@ -829,7 +802,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                               </div>
                             </div>
 
-                            {/* Pay badge */}
                             <div
                               className="text-center px-3 py-2 rounded-xl flex-shrink-0"
                               style={{ background: pal.payBg, border: `1px solid ${pal.divider}` }}
@@ -843,7 +815,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                             </div>
                           </div>
 
-                          {/* Footer row */}
                           <div
                             className="mt-3 pt-3 flex items-center justify-between"
                             style={{ borderTop: `1px dashed ${pal.divider}` }}
@@ -878,7 +849,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         )}
       </Drawer>
 
-      {/* ══════════ MODAL: Chi tiết Job & Ekip ══════════ */}
       <Modal
         title={
           selectedJob && (
@@ -914,7 +884,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       >
         {selectedJob && (
           <div className="space-y-5 py-1">
-            {/* Job Info Summary */}
             <div
               className="rounded-2xl p-4"
               style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}
@@ -949,7 +918,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               )}
             </div>
 
-            {/* Crew List */}
             <div>
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
@@ -1035,7 +1003,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               </div>
             </div>
 
-            {/* Equipment */}
             {selectedJob.deviceAssignments && selectedJob.deviceAssignments.length > 0 && (
               <div>
                 <div className="flex items-center gap-2 mb-3">
@@ -1077,7 +1044,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         )}
       </Modal>
 
-      {/* ══════════ MODAL: Thêm Nhân Viên Mới ══════════ */}
       <Modal
         title={
           <div className="flex items-center gap-2">
@@ -1102,7 +1068,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           className="mt-4"
         >
           <div className="grid grid-cols-2 gap-4">
-            {/* Cột trái */}
             <div className="space-y-4">
               <Form.Item
                 name="name"
@@ -1139,7 +1104,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               </Form.Item>
             </div>
 
-            {/* Cột phải */}
             <div className="space-y-4">
               <Form.Item
                 name="role"
@@ -1184,7 +1148,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             </div>
           </div>
 
-          {/* Thông tin ngân hàng - Full width */}
           <div className="border-t pt-4 mt-2">
             <div className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
               <BankOutlined className="text-blue-600" />

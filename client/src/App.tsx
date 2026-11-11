@@ -26,25 +26,21 @@ export const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [sessionCheckInterval, setSessionCheckInterval] = useState<number | null>(null);
 
-  // Check for stored session on mount and load users list
   useEffect(() => {
     const initAuth = async () => {
       try {
-        // Load users list first
         const userList = await authApi.getUsers();
         setUsers(userList);
 
-        // Check for stored session (auto-login if exists)
         const storedUser = localStorage.getItem('uth_current_user');
         const rememberMe = localStorage.getItem('uth_remember_me');
-        
+
         if (storedUser && rememberMe === 'true') {
           try {
             const user = JSON.parse(storedUser);
             setCurrentUser(user);
             setIsAuthenticated(true);
           } catch (error) {
-            // Invalid stored data, clear it
             localStorage.removeItem('uth_current_user');
             localStorage.removeItem('uth_access_token');
             localStorage.removeItem('uth_remember_me');
@@ -65,8 +61,7 @@ export const App: React.FC = () => {
     try {
       const userList = await authApi.getUsers();
       setUsers(userList);
-      
-      // Update currentUser if it exists and needs refresh
+
       if (currentUser) {
         const updatedCurrentUser = userList.find((u) => u.id === currentUser.id);
         if (updatedCurrentUser) {
@@ -84,24 +79,21 @@ export const App: React.FC = () => {
     setIsAuthenticated(true);
     localStorage.setItem('uth_current_user', JSON.stringify(user));
     message.success(`Chào mừng ${user.name}!`);
-    
-    // Start session checking
+
     startSessionCheck();
   };
 
   const handleLogout = () => {
-    // Clear session check interval
     if (sessionCheckInterval) {
       clearInterval(sessionCheckInterval);
       setSessionCheckInterval(null);
     }
-    
-    // Delete session from database
+
     const sessionToken = localStorage.getItem('uth_access_token');
     if (sessionToken) {
       authApi.deleteSession(sessionToken).catch(console.error);
     }
-    
+
     setCurrentUser(null);
     setIsAuthenticated(false);
     localStorage.removeItem('uth_current_user');
@@ -110,50 +102,45 @@ export const App: React.FC = () => {
     message.info('Đã đăng xuất!');
   };
 
-  // Check if session is still valid every 30 seconds
   const startSessionCheck = () => {
     if (sessionCheckInterval) {
       clearInterval(sessionCheckInterval);
     }
-    
+
     const interval = setInterval(async () => {
       const sessionToken = localStorage.getItem('uth_access_token');
       const user = currentUser || JSON.parse(localStorage.getItem('uth_current_user') || 'null');
-      
+
       if (sessionToken && user) {
         try {
-          // Check if there's another active session
           const hasOtherSession = await authApi.checkActiveSession(user.id, sessionToken);
-          
+
           if (hasOtherSession) {
-            // Another device logged in, force logout
             message.error('Tài khoản của bạn đang được đăng nhập ở thiết bị khác! Bạn đã bị đăng xuất.');
             handleLogout();
           } else {
-            // Update last activity
             await authApi.updateSessionActivity(sessionToken);
           }
         } catch (error) {
           console.error('Session check error:', error);
         }
       }
-    }, 30000); // Check every 30 seconds
-    
+    }, 30000);
+
     setSessionCheckInterval(interval);
   };
 
-  // Start session check when authenticated
   useEffect(() => {
     if (isAuthenticated && currentUser) {
       startSessionCheck();
     }
-    
+
     return () => {
       if (sessionCheckInterval) {
         clearInterval(sessionCheckInterval);
       }
     };
-  }, [isAuthenticated]); // Remove currentUser dependency to prevent re-creation
+  }, [isAuthenticated]);
 
   const loadMatrix = async (m: number = selectedMonth, y: number = selectedYear) => {
     setLoadingMatrix(true);
@@ -167,14 +154,12 @@ export const App: React.FC = () => {
     }
   };
 
-  // Only load matrix when user is authenticated AND tab is matrix
   useEffect(() => {
     if (isAuthenticated && activeTab === 'matrix') {
       loadMatrix(selectedMonth, selectedYear);
     }
   }, [isAuthenticated, activeTab, selectedMonth, selectedYear]);
 
-  // Reload users when authenticated
   useEffect(() => {
     if (isAuthenticated) {
       loadUsers();
@@ -202,7 +187,6 @@ export const App: React.FC = () => {
         },
       }}
     >
-      {/* Show error if initialization failed */}
       {error ? (
         <div className="min-h-screen flex items-center justify-center bg-slate-50">
           <div className="bg-white p-8 rounded-lg shadow-lg max-w-md">
@@ -215,8 +199,8 @@ export const App: React.FC = () => {
               VITE_SUPABASE_URL=your-url{'\n'}
               VITE_SUPABASE_ANON_KEY=your-key
             </pre>
-            <button 
-              onClick={() => window.location.reload()} 
+            <button
+              onClick={() => window.location.reload()}
               className="mt-4 w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
             >
               Thử Lại
@@ -233,7 +217,6 @@ export const App: React.FC = () => {
         )
       ) : (
         <div className="min-h-screen bg-slate-50 flex flex-col">
-          {/* Navigation Bar - Full Width */}
           <Navbar
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -241,7 +224,6 @@ export const App: React.FC = () => {
             onLogout={handleLogout}
           />
 
-          {/* Main Content Area */}
           <main className="flex-1 w-full mx-auto px-4 sm:px-6 py-4" style={{ maxWidth: '1400px' }}>
             {activeTab === 'matrix' && (
               <MatrixPayroll
@@ -294,7 +276,7 @@ export const App: React.FC = () => {
                 matrixData={matrixData}
                 onRefresh={() => {
                   loadMatrix(selectedMonth, selectedYear);
-                  loadUsers(); // Reload users to update currentUser
+                  loadUsers();
                 }}
               />
             )}
@@ -304,7 +286,6 @@ export const App: React.FC = () => {
             )}
           </main>
 
-          {/* Footer */}
           <footer className="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
             <div className="w-full px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2" style={{ maxWidth: '1400px', margin: '0 auto' }}>
               <div>

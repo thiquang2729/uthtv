@@ -1,8 +1,6 @@
-/* ═══════════════════════════════════════════════════════════════
-   NAVBAR MODULE CSS - Riêng biệt cho Navigation Bar
-   ═══════════════════════════════════════════════════════════════ */
 
-/* Header Container - Glass morphism style */
+
+
 .navbarHeader {
   background: rgba(15, 23, 42, 0.8);
   backdrop-filter: blur(12px);
@@ -26,7 +24,7 @@
   }
 }
 
-/* Brand Section */
+
 .brandContainer {
   display: flex;
   align-items: center;
@@ -75,7 +73,7 @@
   color: #bae6fd;
 }
 
-/* User Switcher */
+
 .userSwitcher {
   display: flex;
   align-items: center;
@@ -98,7 +96,7 @@
   color: #fb923c;
 }
 
-/* Navigation Tabs */
+
 .navTabs {
   display: flex;
   gap: 0.375rem;
@@ -159,7 +157,7 @@
   color: #7dd3fc;
 }
 
-/* Scrollbar for nav tabs */
+
 .navTabs::-webkit-scrollbar {
   height: 4px;
 }
