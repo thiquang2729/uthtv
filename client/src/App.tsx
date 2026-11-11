@@ -216,7 +216,7 @@ export const App: React.FC = () => {
           <Login onLoginSuccess={handleLoginSuccess} availableUsers={users} />
         )
       ) : (
-        <div className="min-h-screen bg-[#fcfcfc] text-[#111215] flex flex-col font-editorial-body">
+        <div className="min-h-screen bg-slate-50 flex flex-col">
           <Navbar
             activeTab={activeTab}
             setActiveTab={setActiveTab}
@@ -286,7 +286,7 @@ export const App: React.FC = () => {
             )}
           </main>
 
-          <footer className="bg-white border-t border-zinc-200 py-4 text-center text-xs text-zinc-500">
+          <footer className="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
             <div className="w-full px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2" style={{ maxWidth: '1400px', margin: '0 auto' }}>
               <div>
                 <span className="font-semibold text-slate-700">UTH-TV Media System v2.1</span> — Hệ Thống Chấm Công Theo Job & Quản Lý Thiết Bị

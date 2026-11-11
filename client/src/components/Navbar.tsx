@@ -36,23 +36,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const getRoleBadge = (role?: string) => {
     switch (role) {
       case 'ADMIN':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#eb4d38] text-white">
-            Admin
-          </span>
-        );
+        return <Tag color="error" className="font-semibold">Ban Quản Lý (Admin)</Tag>;
       case 'TEAM_LEAD':
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#00a299] text-white">
-            Lead
-          </span>
-        );
+        return <Tag color="processing" className="font-semibold">Trưởng Nhóm (Lead)</Tag>;
       default:
-        return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-zinc-200 text-zinc-800">
-            CTV
-          </span>
-        );
+        return <Tag color="success" className="font-semibold">Thành Viên (CTV)</Tag>;
     }
   };
 
@@ -88,74 +76,61 @@ export const Navbar: React.FC<NavbarProps> = ({
   ];
 
   return (
-    <header className="bg-white/95 backdrop-blur-md border-b border-zinc-200 sticky top-0 z-50 w-full transition-all">
+    <header className="bg-gradient-to-r from-[#002B49] via-[#003B64] to-[#00529B] text-white shadow-md sticky top-0 z-50 w-full">
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 w-full">
         <div className="flex items-center justify-between h-16">
-          <div
-            className="flex items-center space-x-3 cursor-pointer group"
-            onClick={() => setActiveTab('matrix')}
-          >
-            <img
-              src="/assets/logo-uthtv.png"
-              alt="UTH-TV"
-              className="h-9 w-auto object-contain transition-transform group-hover:scale-105"
-            />
-            <div className="flex flex-col">
-              <span className="font-editorial-title font-bold text-lg text-zinc-900 tracking-tight leading-tight">
-                UTH-TV
-              </span>
-              <span className="text-[10px] uppercase tracking-wider font-semibold text-zinc-400">
-                Media Hub System
-              </span>
+          <div className="flex items-center space-x-3 cursor-pointer" onClick={() => setActiveTab('matrix')}>
+            <img src="/assets/logo-uthtv.png" alt="UTH-TV" className="h-10 w-auto object-contain" />
+            <div>
+              <span className="font-bold text-lg text-white tracking-wide">UTH-TV</span>
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 sm:space-x-3">
-            <div className="flex items-center space-x-2 bg-zinc-100/80 px-3 py-1.5 rounded-full border border-zinc-200">
-              <span className="font-bold text-zinc-800 text-xs sm:text-sm">
-                {currentUser?.name}
-              </span>
+          <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-3 bg-white/10 px-3 py-1.5 rounded-xl border border-white/15">
+              <span className="text-xs text-sky-200">Đang đăng nhập:</span>
+              <span className="font-bold text-white text-sm">{currentUser?.name}</span>
               {getRoleBadge(currentUser?.role)}
             </div>
 
-            <button
-              type="button"
+            <Button
+              type="text"
+              icon={<KeyOutlined />}
               onClick={() => setIsPasswordModalVisible(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-900 bg-transparent hover:bg-zinc-100 px-3 py-1.5 rounded-full transition-colors"
+              className="text-white hover:text-amber-300 hover:bg-white/10 border-0"
+              size="small"
             >
-              <KeyOutlined className="text-zinc-500" />
-              <span>Đổi mật khẩu</span>
-            </button>
+              Đổi mật khẩu
+            </Button>
 
             {onLogout && (
-              <button
-                type="button"
+              <Button
+                type="text"
+                icon={<LogoutOutlined />}
                 onClick={onLogout}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 hover:text-[#eb4d38] bg-transparent hover:bg-red-50 px-3 py-1.5 rounded-full transition-colors cursor-pointer"
+                className="text-white hover:text-orange-300 hover:bg-white/10 border-0"
+                size="small"
               >
-                <LogoutOutlined />
-                <span className="hidden sm:inline">Đăng xuất</span>
-              </button>
+                Đăng xuất
+              </Button>
             )}
           </div>
         </div>
 
-        <nav className="flex space-x-1 border-t border-zinc-100 pt-1.5 pb-2.5 overflow-x-auto no-scrollbar">
+        <nav className="flex space-x-1.5 border-t border-white/10 pt-1.5 pb-2 overflow-x-auto">
           {navItems.map((item) => {
             const isActive = activeTab === item.key;
             return (
               <button
                 key={item.key}
                 onClick={() => setActiveTab(item.key)}
-                className={`flex items-center space-x-2 px-3.5 py-1.5 text-xs font-bold rounded-full transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                className={`flex items-center space-x-2 px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all duration-150 whitespace-nowrap cursor-pointer ${
                   isActive
-                    ? 'bg-[#111215] text-white shadow-sm'
-                    : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
+                    ? 'bg-white text-[#00529B] font-bold shadow-md'
+                    : 'bg-white/10 text-white/90 hover:bg-white/20 hover:text-white border border-white/10'
                 }`}
               >
-                <span className={isActive ? 'text-white' : 'text-zinc-400'}>
-                  {item.icon}
-                </span>
+                <span className={isActive ? 'text-[#00529B]' : 'text-sky-300'}>{item.icon}</span>
                 <span>{item.label}</span>
               </button>
             );
@@ -165,8 +140,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       <Modal
         title={
-          <div className="flex items-center gap-2 text-zinc-900 font-editorial-title">
-            <KeyOutlined className="text-[#111215]" />
+          <div className="flex items-center gap-2 text-slate-800">
+            <KeyOutlined className="text-blue-600" />
             <span>Đổi Mật Khẩu Tài Khoản</span>
           </div>
         }
@@ -179,25 +154,12 @@ export const Navbar: React.FC<NavbarProps> = ({
         confirmLoading={loadingPassword}
         okText="Cập Nhật Mật Khẩu"
         cancelText="Hủy"
-        okButtonProps={{
-          style: {
-            background: '#111215',
-            borderColor: '#111215',
-            borderRadius: '9999px',
-            fontWeight: 600,
-          },
-        }}
-        cancelButtonProps={{
-          style: {
-            borderRadius: '9999px',
-            fontWeight: 600,
-          },
-        }}
+        okButtonProps={{ style: { background: '#00529B', borderColor: '#00529B' } }}
       >
         <Form form={formPassword} layout="vertical" className="mt-4">
           <Form.Item
             name="newPassword"
-            label={<span className="font-semibold text-xs text-zinc-700">Mật khẩu mới</span>}
+            label="Mật khẩu mới"
             rules={[
               { required: true, message: 'Vui lòng nhập mật khẩu mới!' },
               { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự!' },
@@ -205,15 +167,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <Input.Password
               placeholder="Nhập mật khẩu mới"
-              prefix={<LockOutlined className="text-zinc-400 mr-1" />}
+              prefix={<LockOutlined className="text-slate-400" />}
               size="large"
-              className="rounded-xl"
             />
           </Form.Item>
 
           <Form.Item
             name="confirmPassword"
-            label={<span className="font-semibold text-xs text-zinc-700">Xác nhận mật khẩu mới</span>}
+            label="Xác nhận mật khẩu mới"
             dependencies={['newPassword']}
             rules={[
               { required: true, message: 'Vui lòng xác nhận lại mật khẩu!' },
@@ -229,9 +190,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <Input.Password
               placeholder="Nhập lại mật khẩu mới"
-              prefix={<LockOutlined className="text-zinc-400 mr-1" />}
+              prefix={<LockOutlined className="text-slate-400" />}
               size="large"
-              className="rounded-xl"
             />
           </Form.Item>
         </Form>
@@ -239,5 +199,3 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
   );
 };
-
-export default Navbar;

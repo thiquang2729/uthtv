@@ -445,21 +445,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="daily-jobs-top-banner">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="atrium-pill-badge atrium-pill-badge-black">SRS 2.2</span>
-              <h2 className="font-editorial-title text-xl text-zinc-900 m-0">
-                Quản Lý Job & Công Việc Theo Ngày
-              </h2>
-            </div>
-            <p className="text-xs text-zinc-500 m-0 mt-1">
-              Thù lao phát sinh theo từng ngày cụ thể, tự động cộng dồn vào bảng tổng hợp lương tháng.
+            <h2 className="text-xl font-bold text-slate-800 m-0">
+              Quản Lý Job & Ghi Nhận Công Việc Theo Ngày
+            </h2>
+            <p className="text-xs text-slate-500 m-0 mt-1">
+              SRS mục 2.2: Daily Job-based Compensation — Thù lao phát sinh theo từng ngày cụ thể, tự động cộng dồn vào bảng lương tháng.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <Select
               value={`${selectedMonth}/${selectedYear}`}
               onChange={(value) => {
@@ -547,7 +544,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         </div>
       </div>
 
-      <div className="daily-jobs-table-card">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-3">
         <Table
           dataSource={jobs}
           columns={columns}
