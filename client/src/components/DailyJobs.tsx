@@ -180,7 +180,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       }
       loadData();
     } catch (err: any) {
-      message.error(err.response?.data?.message || 'Gán thiết bị thất bại!');
+      message.error(err.message || err.response?.data?.message || 'Gán thiết bị thất bại!');
     }
   };
 

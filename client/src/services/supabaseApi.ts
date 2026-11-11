@@ -543,6 +543,19 @@ export const devicesApi = {
   },
 
   assignDevice: async (assignmentData: any) => {
+    const { data: existingActive, error: checkError } = await supabase
+      .from('device_assignments')
+      .select('id, operator_id, operator:users(name), job:jobs(title)')
+      .eq('device_id', assignmentData.deviceId)
+      .eq('status', 'BORROWED')
+      .maybeSingle();
+
+    if (existingActive) {
+      const holderName = (existingActive.operator as any)?.name || 'thành viên khác';
+      const jobTitle = (existingActive.job as any)?.title || 'Job khác';
+      throw new Error(`Thiết bị này đã được bàn giao cho ${holderName} (${jobTitle}). Một thiết bị chỉ có thể phân công cho 1 người phụ trách tại một thời điểm!`);
+    }
+
     const { data, error } = await supabase
       .from('device_assignments')
       .insert({
