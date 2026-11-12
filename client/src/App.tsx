@@ -201,8 +201,22 @@ export const App: React.FC = () => {
           const hasOtherSession = await authApi.checkActiveSession(user.id, sessionToken);
 
           if (hasOtherSession) {
-            message.error('Tài khoản của bạn đang được đăng nhập ở thiết bị khác! Bạn đã bị đăng xuất.');
-            handleLogout();
+            if (sessionCheckRef.current) {
+              clearInterval(sessionCheckRef.current);
+              sessionCheckRef.current = null;
+            }
+            setSupersededSessionInfo({
+              open: true,
+              deviceInfo: 'Thiết bị khác',
+              loginTime:
+                new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) +
+                ' ' +
+                new Date().toLocaleDateString('vi-VN'),
+            });
+            setStoredSessionToken(null);
+            localStorage.removeItem('uth_current_user');
+            localStorage.removeItem('uth_access_token');
+            localStorage.removeItem('uth_remember_me');
           } else {
             await authApi.updateSessionActivity(sessionToken);
           }
@@ -230,7 +244,16 @@ export const App: React.FC = () => {
     if (!isAuthenticated || !currentUser) return;
 
     const currentSessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
-    const channel = supabase.channel(`uth_session_${currentUser.id}`);
+    const channelName = `uth_session_${currentUser.id}`;
+
+    const existing = supabase.getChannels().find(
+      (ch) => ch.topic === `realtime:${channelName}` || ch.topic === channelName
+    );
+    if (existing) {
+      supabase.removeChannel(existing);
+    }
+
+    const channel = supabase.channel(channelName);
 
     const handleKick = (deviceInfo: string, loginTime: string) => {
       if (sessionCheckRef.current) {
@@ -260,27 +283,6 @@ export const App: React.FC = () => {
         handleKick(data.deviceInfo, data.loginTime);
       }
     });
-
-    channel.on(
-      'postgres_changes',
-      {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'users',
-        filter: `id=eq.${currentUser.id}`,
-      },
-      (payload) => {
-        const updated = payload.new as any;
-        if (updated?.session_token && updated.session_token !== currentSessionToken) {
-          handleKick(
-            updated.device_info,
-            new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) +
-              ' ' +
-              new Date().toLocaleDateString('vi-VN')
-          );
-        }
-      }
-    );
 
     channel.subscribe();
 

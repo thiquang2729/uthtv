@@ -56,23 +56,33 @@ export const authController = {
 
   broadcastSessionSuperseded: async (userId: string, newSessionToken: string, newDevice: string) => {
     try {
-      const channel = supabase.channel(`uth_session_${userId}`);
-      await channel.subscribe();
-      await channel.send({
-        type: 'broadcast',
-        event: 'CONCURRENT_LOGIN_KICK',
-        payload: {
-          newSessionToken,
-          deviceInfo: newDevice,
-          loginTime:
-            new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
-            ' ' +
-            new Date().toLocaleDateString('vi-VN'),
-        },
+      const channelName = `uth_session_${userId}`;
+      const existing = supabase.getChannels().find(
+        (ch) => ch.topic === `realtime:${channelName}` || ch.topic === channelName
+      );
+      if (existing) {
+        supabase.removeChannel(existing);
+      }
+
+      const channel = supabase.channel(channelName);
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          channel.send({
+            type: 'broadcast',
+            event: 'CONCURRENT_LOGIN_KICK',
+            payload: {
+              newSessionToken,
+              deviceInfo: newDevice,
+              loginTime:
+                new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
+                ' ' +
+                new Date().toLocaleDateString('vi-VN'),
+            },
+          }).finally(() => {
+            supabase.removeChannel(channel);
+          });
+        }
       });
-      setTimeout(() => {
-        supabase.removeChannel(channel);
-      }, 1500);
     } catch {
 
     }
