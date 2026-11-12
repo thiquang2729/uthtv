@@ -499,11 +499,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           <Button
             icon={<ReloadOutlined />}
             onClick={() => loadPersonalData(selectedMonth, selectedYear)}
             loading={loadingPortal}
+            className="flex-1 sm:flex-initial"
           >
             Làm mới
           </Button>
@@ -513,6 +514,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               formPassword.resetFields();
               setIsPasswordModalVisible(true);
             }}
+            className="flex-1 sm:flex-initial"
           >
             Đổi mật khẩu
           </Button>
@@ -521,6 +523,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             icon={<EditOutlined />}
             onClick={openEditProfileModal}
             style={{ backgroundColor: '#007a73', borderColor: '#005f5a' }}
+            className="w-full sm:w-auto"
           >
             Cập nhật Hồ sơ & Ngân hàng
           </Button>
@@ -1010,7 +1013,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 allowClear
                 value={jobSearch}
                 onChange={(e) => setJobSearch(e.target.value)}
-                className="w-60"
+                className="w-full sm:w-60"
               />
             </div>
 

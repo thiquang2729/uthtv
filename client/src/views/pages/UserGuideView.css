@@ -282,9 +282,44 @@
   margin-top: 14px;
 }
 
+@media (min-width: 640px) {
+  .ug-pipeline-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (min-width: 1024px) {
   .ug-pipeline-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1440px) {
+  .ug-pipeline-grid {
     grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .ug-hero-card,
+  .ug-role-banner,
+  .ug-section-card {
+    padding: 14px;
+  }
+
+  .ug-feature-card {
+    padding: 14px;
+  }
+
+  .ug-role-tabs {
+    width: 100%;
+  }
+
+  .ug-role-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 12px;
   }
 }
 

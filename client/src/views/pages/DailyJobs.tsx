@@ -742,7 +742,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   return (
     <div className="daily-jobs-page space-y-4">
-      <div className="daily-jobs-card p-5">
+      <div className="daily-jobs-card p-3.5 sm:p-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-200">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-[#007a73] text-white flex items-center justify-center flex-shrink-0">
@@ -759,11 +759,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </div>
 
           {isLeadOrAdmin && (
-            <div className="flex items-center gap-2.5 flex-shrink-0">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 flex-shrink-0 w-full md:w-auto">
               <Button
                 icon={<FlagOutlined />}
                 onClick={() => setIsCampaignModalVisible(true)}
-                className="font-semibold text-slate-700"
+                className="font-semibold text-slate-700 flex-1 sm:flex-initial"
               >
                 Chiến Dịch ({campaigns.length})
               </Button>
@@ -778,7 +778,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     });
                     setIsModalVisible(true);
                   }}
-                  className="font-semibold"
+                  className="font-semibold flex-1 sm:flex-initial"
                 >
                   Tạo Job Mới Theo Ngày
                 </Button>
@@ -791,7 +791,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           )}
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
           <div className="rounded-lg p-3 bg-slate-50 border border-slate-300">
             <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Tổng Sự Kiện / Job</div>
             <div className="text-lg font-black text-slate-900 mt-0.5">{jobs.length} ca quay</div>
@@ -816,8 +816,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       </div>
 
       <div className="daily-jobs-card daily-jobs-table overflow-hidden">
-        <div className="px-4 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="px-3.5 sm:px-4 py-3 bg-white border-b border-slate-200 flex flex-col sm:flex-row flex-wrap sm:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
             <Select
               value={`${selectedMonth}/${selectedYear}`}
               onChange={(value) => {
@@ -825,7 +825,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 setSelectedMonth(parseInt(month));
                 setSelectedYear(parseInt(year));
               }}
-              className="w-36"
+              className="w-full sm:w-36"
               options={[
                 { value: '1/2024', label: 'Tháng 01/2024' },
                 { value: '2/2024', label: 'Tháng 02/2024' },
@@ -881,7 +881,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             <Select
               value={selectedCampaignFilter}
               onChange={setSelectedCampaignFilter}
-              className="w-52"
+              className="w-full sm:w-52"
               options={[
                 { value: 'ALL', label: '🎯 Tất cả chiến dịch' },
                 ...campaigns.map((c) => ({
@@ -895,7 +895,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               placeholder="Lọc theo ngày cụ thể"
               onChange={(date) => setSelectedDateFilter(date ? date.format('YYYY-MM-DD') : '')}
               allowClear
-              className="w-44"
+              className="w-full sm:w-44"
             />
           </div>
 
@@ -934,7 +934,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             <Input placeholder="VD: Không khí đầu buổi Honda, Họp nghiệm thu cấp bộ..." />
           </Form.Item>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Form.Item
               name="date"
               label="Ngày thực hiện cụ thể"
@@ -1144,7 +1144,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             <Input prefix={<LinkOutlined className="text-slate-400" />} placeholder="https://drive.google.com/..." />
           </Form.Item>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Form.Item name="editorId" label="Nhân sự dựng / bàn giao">
               <Select
                 placeholder="Chọn người thực hiện"

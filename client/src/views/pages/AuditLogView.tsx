@@ -163,17 +163,17 @@ export const AuditLogView: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
             <Input
               placeholder="Tìm theo tên Admin, nhân sự, thiết bị, Job..."
               prefix={<SearchOutlined className="text-slate-400 text-xs" />}
               size="middle"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-72"
+              className="w-full sm:w-72"
               allowClear
             />
-            <Button icon={<ReloadOutlined />} onClick={loadLogs} size="middle">
+            <Button icon={<ReloadOutlined />} onClick={loadLogs} size="middle" className="w-full sm:w-auto">
               Làm mới
             </Button>
           </div>

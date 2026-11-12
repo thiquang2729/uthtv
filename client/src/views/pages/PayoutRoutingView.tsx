@@ -221,7 +221,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
                 form.resetFields();
                 setIsModalVisible(true);
               }}
-              className="font-semibold"
+              className="font-semibold w-full sm:w-auto"
             >
               Thêm Lệnh Gom Chi Trả
             </Button>

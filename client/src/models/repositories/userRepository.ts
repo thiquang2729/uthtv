@@ -102,6 +102,34 @@ export const userRepository = {
   },
 
   createViaEdgeFunction: async (userData: any, callerAccessToken: string): Promise<User> => {
+    // Ưu tiên 1: Gọi hàm RPC `admin_create_user` (chạy trực tiếp trong PostgreSQL, không phụ thuộc Edge Function)
+    const { data: rpcData, error: rpcError } = await supabase.rpc('admin_create_user', {
+      p_email: userData.email,
+      p_password: userData.password,
+      p_name: userData.name,
+      p_role: userData.role || 'EMPLOYEE',
+      p_department: userData.department || 'TECHNICAL',
+      p_phone: userData.phone || null,
+      p_base_salary: Number(userData.baseSalary) || 0,
+      p_bank_name: userData.bankName || null,
+      p_bank_number: userData.bankNumber || null,
+      p_bank_holder: userData.bankHolder || null,
+    });
+
+    if (!rpcError && rpcData) {
+      return mapUser(rpcData);
+    }
+
+    // Nếu hàm RPC báo lỗi nghiệp vụ (trùng email, không đủ quyền, mật khẩu ngắn...), ném lỗi ngay
+    if (
+      rpcError &&
+      rpcError.code !== 'PGRST202' &&
+      !String(rpcError.message || '').includes('Could not find the function')
+    ) {
+      throw new Error(rpcError.message);
+    }
+
+    // Ưu tiên 2 (Fallback): Gọi Supabase Edge Function `create-user`
     const response = await fetch(`${supabaseUrl}/functions/v1/create-user`, {
       method: 'POST',
       headers: {
@@ -125,9 +153,15 @@ export const userRepository = {
       }),
     });
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      throw new Error(result.error || 'Không thể tạo nhân sự mới');
+      const rawErr = String(result?.error || '');
+      if (rawErr.includes("'active' column")) {
+        throw new Error(
+          'Cần chạy file SQL "supabase/migrations/006_fix_create_user.sql" trong Supabase SQL Editor để đồng bộ cột active cho chức năng tạo tài khoản!'
+        );
+      }
+      throw new Error(rawErr || 'Không thể tạo nhân sự mới');
     }
 
     return mapUser(result.data);

@@ -240,7 +240,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const notificationContent = (
-    <div className="w-80 sm:w-96 max-h-96 flex flex-col">
+    <div className="w-[calc(100vw-48px)] sm:w-96 max-w-[384px] max-h-96 flex flex-col">
       <div className="flex items-center justify-between pb-2.5 mb-2 border-b border-zinc-200">
         <div className="flex items-center gap-2">
           <span className="font-editorial-title text-sm text-zinc-900">Thông Báo Nội Bộ</span>
@@ -493,9 +493,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <main className="ed-content-area">{children}</main>
 
           {/* Editorial Footer */}
-          <footer className="bg-white border-t border-zinc-200 py-3 px-6 text-xs text-zinc-500 flex-shrink-0">
-            <div className="max-w-[1600px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+          <footer className="bg-white border-t border-zinc-200 py-3 px-3 sm:px-6 text-xs text-zinc-500 flex-shrink-0">
+            <div className="max-w-[1680px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                 <span className="atrium-pill-badge atrium-pill-badge-black">UTH-TV v2.1</span>
                 <span className="font-medium text-zinc-700">
                   Hệ Thống Quản Lý Sản Xuất Media, Chấm Công Theo Job & Thiết Bị

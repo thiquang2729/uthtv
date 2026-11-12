@@ -140,6 +140,7 @@ create table public.users (
   session_expires_at timestamptz null,
 
   is_active boolean not null default true,
+  active boolean not null default true,
   created_at timestamptz null default now(),
   updated_at timestamptz null default now(),
   constraint users_pkey primary key (id),

@@ -188,7 +188,7 @@ drop trigger if exists trg_protect_user_update on public.users;
 create trigger trg_protect_user_update before update on public.users
   for each row execute function public.protect_user_update();
 
--- 2.2 Tự liên kết khóa ngoại danh mục từ mã (department / bank_name / category)
+-- 2.2 Tự liên kết khóa ngoại danh mục từ mã (department / bank_name / category) và đồng bộ active <-> is_active
 create or replace function public.sync_user_catalog_links()
 returns trigger
 language plpgsql
@@ -196,6 +196,23 @@ security definer
 set search_path = public
 as $$
 begin
+  if tg_op = 'INSERT' then
+    if new.is_active is null and new.active is not null then
+      new.is_active := new.active;
+    elsif new.active is null and new.is_active is not null then
+      new.active := new.is_active;
+    elsif new.active is distinct from new.is_active then
+      new.is_active := coalesce(new.is_active, new.active, true);
+      new.active := new.is_active;
+    end if;
+  elsif tg_op = 'UPDATE' then
+    if new.is_active is distinct from old.is_active then
+      new.active := new.is_active;
+    elsif new.active is distinct from old.active then
+      new.is_active := new.active;
+    end if;
+  end if;
+
   if tg_op = 'INSERT' or new.department is distinct from old.department then
     new.specialization_id := (select s.id from public.specializations s where s.code = new.department limit 1);
   end if;

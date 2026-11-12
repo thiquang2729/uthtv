@@ -206,3 +206,13 @@
   border-radius: 7px;
   padding: 4px 10px;
 }
+
+@media (max-width: 639px) {
+  .equipment-top-banner {
+    padding: 0.95rem 1rem;
+  }
+
+  .equipment-table-card {
+    padding: 0.75rem;
+  }
+}

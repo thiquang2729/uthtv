@@ -137,3 +137,14 @@
 .mp-board-card .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right {
   background-color: #f8fafc !important;
 }
+
+@media (max-width: 767px) {
+  .mp-board-card .ant-table-cell-fix-left,
+  .mp-board-card .ant-table-cell-fix-right {
+    position: static !important;
+  }
+
+  .mp-job-chip {
+    max-width: 200px;
+  }
+}

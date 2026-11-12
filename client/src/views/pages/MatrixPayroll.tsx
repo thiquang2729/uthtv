@@ -1145,7 +1145,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               allowClear
-              className="w-60"
+              className="w-full sm:w-64"
             />
 
             <div className="mp-view-switcher">
@@ -1255,7 +1255,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 mt-4 pt-3 border-t border-[#ccfbf1]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4 pt-3 border-t border-[#ccfbf1]">
                 <div className="bg-white p-2.5 rounded-xl border border-slate-200">
                   <div className="text-[10px] text-slate-500 font-semibold">Lương cứng</div>
                   <div className="text-xs font-bold text-slate-800 mt-0.5">
@@ -1278,7 +1278,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </div>
 
             {/* Bank Info */}
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div>
                 <div className="text-[11px] font-bold uppercase text-slate-400">
                   Tài Khoản Nhận Chuyển Khoản
@@ -1335,7 +1335,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     return (
                       <div
                         key={idx}
-                        className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2"
+                        className="p-3 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                       >
                         <div className="min-w-0">
                           <div className="font-bold text-xs text-slate-800 flex items-center gap-1.5">

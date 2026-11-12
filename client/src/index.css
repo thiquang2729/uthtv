@@ -41,9 +41,13 @@ textarea,
 }
 
 html,
-body {
+body,
+#root {
   margin: 0;
   padding: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 100vw;
   background-color: var(--uth-bg);
   color: var(--uth-ink);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -54,6 +58,7 @@ body {
   -ms-user-select: none;
   user-select: none;
   overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
 }
 
 .font-editorial-title {
@@ -250,4 +255,130 @@ body {
 .ant-tag {
   border-radius: 6px !important;
   font-weight: 600 !important;
+}
+
+/* ==========================================================================
+   Global Multi-Device & Multi-Screen Responsive System
+   (320px Small Phones → 480px Phones → 768px Tablets → 1024px Laptops → 1920px+ Desktops)
+   ========================================================================== */
+
+/* Smooth touch horizontal scrolling for all tables & tab bars */
+.ant-table-content,
+.ant-table-body,
+.ant-tabs-nav-wrap {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Ensure Drawers, Modals, Popovers & DatePickers never overflow any screen */
+.ant-drawer-content-wrapper {
+  max-width: 100vw !important;
+}
+
+.ant-modal {
+  max-width: calc(100vw - 24px) !important;
+}
+
+.ant-popover {
+  max-width: calc(100vw - 20px) !important;
+}
+
+.ant-popover .ant-popover-inner {
+  max-width: calc(100vw - 20px) !important;
+  overflow-x: auto;
+}
+
+.ant-picker-dropdown {
+  max-width: calc(100vw - 16px) !important;
+}
+
+/* Tablet & Mobile (< 1024px) */
+@media (max-width: 1023px) {
+  .ant-table-wrapper .ant-table-thead > tr > th {
+    padding: 10px 10px !important;
+    font-size: 0.71875rem !important;
+  }
+
+  .ant-table-wrapper .ant-table-tbody > tr > td {
+    padding: 10px 10px !important;
+    font-size: 0.78125rem !important;
+  }
+}
+
+/* Mobile & Small Tablet (< 768px) */
+@media (max-width: 767px) {
+  .ant-modal {
+    width: calc(100vw - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+    margin: 10px auto !important;
+    top: 12px !important;
+    padding-bottom: 12px !important;
+  }
+
+  .ant-modal-content {
+    padding: 1rem !important;
+    border-radius: 12px !important;
+  }
+
+  .ant-modal-header {
+    margin-bottom: 0.75rem !important;
+    padding-bottom: 0.625rem !important;
+  }
+
+  .ant-modal-title {
+    font-size: 0.9375rem !important;
+    line-height: 1.35 !important;
+    padding-right: 1.5rem !important;
+  }
+
+  .ant-modal-footer {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+  }
+
+  .ant-modal-footer .ant-btn {
+    flex: 1 1 auto !important;
+    margin-inline-start: 0 !important;
+  }
+
+  .ant-drawer-content-wrapper {
+    width: 100vw !important;
+  }
+
+  .ant-drawer-header {
+    padding: 14px 16px !important;
+  }
+
+  .ant-drawer-body {
+    padding: 14px !important;
+  }
+
+  /* Unpin sticky left/right table columns on small screens so the table remains 100% scrollable */
+  .ant-table-wrapper .ant-table-cell-fix-left,
+  .ant-table-wrapper .ant-table-cell-fix-right {
+    position: static !important;
+  }
+
+  .ant-pagination {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    margin-top: 12px !important;
+  }
+}
+
+/* Phones (< 640px) — Stack multi-column grids inside Modals & Drawers */
+@media (max-width: 639px) {
+  .ant-modal-body .grid-cols-2,
+  .ant-modal-body .grid-cols-3,
+  .ant-drawer-body .grid-cols-3 {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0.625rem !important;
+  }
+
+  .ant-tabs-tab {
+    padding: 8px 10px !important;
+    margin: 0 6px 0 0 !important;
+  }
 }

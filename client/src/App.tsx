@@ -53,13 +53,10 @@ export const App: React.FC = () => {
     initAuth();
   }, []);
 
-  // Cho phép kéo (drag) mọi hộp thoại Modal bằng cách giữ chuột vào thanh tiêu đề (.ant-modal-header)
+  // Cho phép kéo (drag) mọi hộp thoại Modal bằng chuột hoặc cảm ứng (touch) trên mọi thiết bị
   useEffect(() => {
-    const handleMouseDown = (e: MouseEvent) => {
-      if (e.button !== 0) return;
-      const target = e.target as HTMLElement | null;
+    const startModalDrag = (clientX: number, clientY: number, target: HTMLElement | null, preventDefault: () => void) => {
       if (!target) return;
-
       if (target.closest('.ant-modal-close, button, input, textarea, a, .ant-select')) {
         return;
       }
@@ -70,39 +67,67 @@ export const App: React.FC = () => {
       const modalEl = headerEl.closest('.ant-modal') as HTMLElement | null;
       if (!modalEl) return;
 
-      e.preventDefault();
+      preventDefault();
 
-      const startX = e.clientX;
-      const startY = e.clientY;
+      const startX = clientX;
+      const startY = clientY;
       const initialX = parseFloat(modalEl.dataset.dragX || '0') || 0;
       const initialY = parseFloat(modalEl.dataset.dragY || '0') || 0;
 
       modalEl.classList.add('uth-modal-dragging');
 
-      const handleMouseMove = (moveEvent: MouseEvent) => {
-        const dx = moveEvent.clientX - startX;
-        const dy = moveEvent.clientY - startY;
-        const nextX = initialX + dx;
-        const nextY = initialY + dy;
+      const updatePosition = (moveX: number, moveY: number) => {
+        const dx = moveX - startX;
+        const dy = moveY - startY;
+        const maxOffsetX = Math.max(window.innerWidth * 0.45, 120);
+        const maxOffsetY = Math.max(window.innerHeight * 0.45, 120);
+        const nextX = Math.min(Math.max(initialX + dx, -maxOffsetX), maxOffsetX);
+        const nextY = Math.min(Math.max(initialY + dy, -maxOffsetY), maxOffsetY);
 
         modalEl.dataset.dragX = String(nextX);
         modalEl.dataset.dragY = String(nextY);
         modalEl.style.transform = `translate3d(${nextX}px, ${nextY}px, 0)`;
       };
 
-      const handleMouseUp = () => {
+      const handleMouseMove = (moveEvent: MouseEvent) => {
+        updatePosition(moveEvent.clientX, moveEvent.clientY);
+      };
+
+      const handleTouchMove = (touchEvent: TouchEvent) => {
+        if (touchEvent.touches.length > 0) {
+          updatePosition(touchEvent.touches[0].clientX, touchEvent.touches[0].clientY);
+        }
+      };
+
+      const cleanup = () => {
         modalEl.classList.remove('uth-modal-dragging');
         window.removeEventListener('mousemove', handleMouseMove);
-        window.removeEventListener('mouseup', handleMouseUp);
+        window.removeEventListener('mouseup', cleanup);
+        window.removeEventListener('touchmove', handleTouchMove);
+        window.removeEventListener('touchend', cleanup);
       };
 
       window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
+      window.addEventListener('mouseup', cleanup);
+      window.addEventListener('touchmove', handleTouchMove, { passive: true });
+      window.addEventListener('touchend', cleanup);
+    };
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      startModalDrag(e.clientX, e.clientY, e.target as HTMLElement | null, () => e.preventDefault());
+    };
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      startModalDrag(e.touches[0].clientX, e.touches[0].clientY, e.target as HTMLElement | null, () => {});
     };
 
     document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('touchstart', handleTouchStart, { passive: true });
     return () => {
       document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('touchstart', handleTouchStart);
     };
   }, []);
 

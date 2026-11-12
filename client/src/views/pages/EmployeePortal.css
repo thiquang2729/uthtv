@@ -309,6 +309,7 @@
 @media (min-width: 1280px) {
   .ep-workspace {
     height: calc(100vh - 132px);
+    height: calc(100dvh - 132px);
     overflow: hidden;
   }
 
@@ -321,10 +322,39 @@
   .ep-left-scroll,
   .ep-right-scroll {
     max-height: calc(100vh - 216px);
+    max-height: calc(100dvh - 216px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-right: 6px;
     padding-bottom: 12px;
+  }
+}
+
+@media (max-width: 639px) {
+  .ep-command-bar {
+    padding: 0.875rem 1rem;
+  }
+
+  .ep-id-header {
+    padding: 0.875rem 1rem 2rem;
+  }
+
+  .ep-id-body {
+    padding: 0 1rem 1rem;
+  }
+
+  .ep-info-item {
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .ep-bank-card {
+    padding: 1rem;
+  }
+
+  .ep-payslip-header,
+  .ep-section-header {
+    padding: 0.875rem 1rem;
   }
 }
 

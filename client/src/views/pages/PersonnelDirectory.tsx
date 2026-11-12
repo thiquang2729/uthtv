@@ -224,10 +224,12 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       formAddUser.resetFields();
       onRefresh();
     } catch (error: any) {
-      if (error?.response?.data?.message) {
-        message.error(error.response.data.message);
-      } else if (error?.errorFields) {
+      if (error?.errorFields) {
         message.error('Vui lòng điền đầy đủ thông tin bắt buộc!');
+      } else if (error?.response?.data?.message) {
+        message.error(error.response.data.message);
+      } else if (error?.message) {
+        message.error(error.message);
       } else {
         message.error('Thêm nhân viên thất bại!');
       }
@@ -344,7 +346,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   return (
     <div className="space-y-4">
 
-      <div className="bg-white rounded-xl border border-slate-300 p-5">
+      <div className="bg-white rounded-xl border border-slate-300 p-3.5 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-[#007a73] flex items-center justify-center text-white flex-shrink-0">
@@ -360,7 +362,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {(currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN') && (
               <Button
                 type="primary"
@@ -407,7 +409,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
           {[
             {
               icon: <TeamOutlined />,
@@ -453,13 +455,13 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="bg-white rounded-xl border border-slate-300 px-3.5 sm:px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
           <Select
             value={filterDepartment}
             onChange={setFilterDepartment}
             size="middle"
-            className="w-52"
+            className="w-full sm:w-52"
             options={[
               { value: 'ALL', label: 'Tất cả khối chuyên môn' },
               ...(specializations.length > 0
@@ -480,7 +482,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             value={filterRole}
             onChange={setFilterRole}
             size="middle"
-            className="w-40"
+            className="w-full sm:w-40"
             options={[
               { value: 'ALL', label: 'Tất cả vai trò' },
               { value: 'ADMIN', label: 'Ban Quản Lý' },
@@ -499,15 +501,15 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-slate-500">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
+          <span className="text-xs text-slate-500 whitespace-nowrap">
             Hiển thị <strong className="text-slate-800">{filteredUsers.length}</strong>/{users.length} nhân sự
           </span>
           <Input
             placeholder="Tìm theo tên, email, SĐT, số TK..."
             prefix={<SearchOutlined className="text-slate-400" />}
             size="middle"
-            className="w-72"
+            className="w-full sm:w-72"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             allowClear
@@ -723,7 +725,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 {(() => {
                   const stats = getUserMonthStats(selectedUser.id);
                   return (
-                    <div className="grid grid-cols-3 gap-2.5 mt-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4">
                       {[
                         {
                           label: 'Lương Cứng (Fixed)',
@@ -917,7 +919,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               className="rounded-2xl p-4"
               style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}
             >
-              <div className="grid grid-cols-3 gap-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div>
                   <div className="text-slate-400 mb-1">Chiến dịch / Dự án</div>
                   <div className="font-bold text-slate-700">{selectedJob.campaign?.name || 'Sự kiện thường quy UTH-TV'}</div>
@@ -1040,7 +1042,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     Thiết Bị Điều Phối ({selectedJob.deviceAssignments.length} máy)
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {selectedJob.deviceAssignments.map((da) => (
                     <div
                       key={da.id}
@@ -1144,7 +1146,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           layout="vertical"
           className="mt-4"
         >
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-4">
               <Form.Item
                 name="name"
@@ -1250,7 +1252,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <BankOutlined className="text-blue-600" />
               Thông Tin Ngân Hàng (Tùy chọn)
             </div>
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Form.Item
                 name="bankName"
                 label="Ngân Hàng"

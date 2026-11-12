@@ -628,14 +628,14 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 });
                 setIsModalVisible(true);
               }}
-              className="font-semibold"
+              className="font-semibold w-full sm:w-auto"
             >
               Thêm Thiết Bị Mới
             </Button>
           )}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-200">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-200">
           <div className="rounded-lg p-3 bg-slate-50 border border-slate-300">
             <div className="text-[11px] text-slate-600 font-bold uppercase tracking-wide">Tổng Thiết Bị Media</div>
             <div className="text-xl font-black text-slate-900 mt-0.5">{devices.length}</div>
@@ -671,12 +671,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               label: <span className="font-semibold text-xs">Danh Mục Máy Móc & Nguồn Gốc</span>,
               children: (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
                     <Select
                       value={filterOwnership}
                       onChange={setFilterOwnership}
-                      size="small"
-                      className="w-48"
+                      size="middle"
+                      className="w-full sm:w-52"
                       options={[
                         { value: 'ALL', label: 'Tất cả nguồn gốc sở hữu' },
                         { value: 'UTH_MEDIA', label: 'CÔNG TY / MEDIA UTH' },
@@ -687,8 +687,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                     <Select
                       value={filterCategory}
                       onChange={setFilterCategory}
-                      size="small"
-                      className="w-52"
+                      size="middle"
+                      className="w-full sm:w-56"
                       options={[
                         { value: 'ALL', label: 'Tất cả chủng loại thiết bị' },
                         ...(deviceCategories.length > 0
@@ -804,7 +804,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         cancelText="Hủy"
       >
         <Form form={form} layout="vertical">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Form.Item
               name="category"
               label="Phân loại thiết bị"
@@ -857,7 +857,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             <Input placeholder="VD: Sony FX3, DJI RS3 Pro Gimbal..." />
           </Form.Item>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Form.Item
               name="ownership"
               label="Phân loại Nguồn gốc"
@@ -958,7 +958,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             <Input.TextArea rows={2} placeholder="VD: Kẹt màn trập, lỗi chân kết nối mic, vệ sinh cảm biến..." />
           </Form.Item>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Form.Item name="responsibleUserId" label="Nhân sự liên quan / phụ trách">
               <Select
                 allowClear
