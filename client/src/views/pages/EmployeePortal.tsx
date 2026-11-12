@@ -607,6 +607,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     {personalJobs.length} ca quay · {totalDeliverablesCount} sản phẩm
                   </span>
                 </div>
+
+                <div className="ep-info-item">
+                  <span className="text-slate-500 flex items-center gap-2 font-medium">
+                    <SafetyCertificateOutlined className="text-emerald-500" /> Phiên thiết bị (SRS 2.4)
+                  </span>
+                  <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-[11px] border border-emerald-200">
+                    🟢 {currentUser?.deviceInfo || 'Thiết bị này'} (Duy nhất)
+                  </span>
+                </div>
               </div>
             </div>
           </div>

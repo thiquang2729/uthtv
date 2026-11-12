@@ -10,16 +10,22 @@ import type { User } from '../models/entities';
 export const authController = {
   getDeviceInfo: (): string => {
     const ua = navigator.userAgent;
-    if (/Mobile|Android|iPhone|iPad/i.test(ua)) {
-      if (/iPhone/i.test(ua)) return 'iPhone';
-      if (/iPad/i.test(ua)) return 'iPad';
-      if (/Android/i.test(ua)) return 'Android';
-      return 'Mobile';
-    }
-    if (/Windows/i.test(ua)) return 'Windows PC';
-    if (/Mac/i.test(ua)) return 'Mac';
-    if (/Linux/i.test(ua)) return 'Linux';
-    return 'Desktop';
+    let browser = 'Trình duyệt web';
+    if (/Edg\//i.test(ua)) browser = 'Microsoft Edge';
+    else if (/Chrome\//i.test(ua)) browser = 'Google Chrome';
+    else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) browser = 'Apple Safari';
+    else if (/Firefox\//i.test(ua)) browser = 'Mozilla Firefox';
+
+    let os = 'Thiết bị';
+    if (/iPhone/i.test(ua)) os = 'iPhone';
+    else if (/iPad/i.test(ua)) os = 'iPad';
+    else if (/Android/i.test(ua)) os = 'Android';
+    else if (/Windows NT 10.0/i.test(ua)) os = 'Windows 10/11';
+    else if (/Windows/i.test(ua)) os = 'Windows PC';
+    else if (/Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+    else if (/Linux/i.test(ua)) os = 'Linux';
+
+    return `${browser} (${os})`;
   },
 
   checkActiveSession: async (userId: string, currentSessionToken: string): Promise<boolean> => {
@@ -35,15 +41,41 @@ export const authController = {
     }
   },
 
-  createSession: async (userId: string, sessionToken: string): Promise<void> => {
+  createSession: async (userId: string, sessionToken: string): Promise<string> => {
+    const deviceInfo = authController.getDeviceInfo();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     await userRepository.updateSessionFields(userId, {
       session_token: sessionToken,
-      device_info: authController.getDeviceInfo(),
+      device_info: deviceInfo,
       user_agent: navigator.userAgent,
       last_activity: new Date().toISOString(),
       session_expires_at: expiresAt,
     });
+    return deviceInfo;
+  },
+
+  broadcastSessionSuperseded: async (userId: string, newSessionToken: string, newDevice: string) => {
+    try {
+      const channel = supabase.channel(`uth_session_${userId}`);
+      await channel.subscribe();
+      await channel.send({
+        type: 'broadcast',
+        event: 'CONCURRENT_LOGIN_KICK',
+        payload: {
+          newSessionToken,
+          deviceInfo: newDevice,
+          loginTime:
+            new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
+            ' ' +
+            new Date().toLocaleDateString('vi-VN'),
+        },
+      });
+      setTimeout(() => {
+        supabase.removeChannel(channel);
+      }, 1500);
+    } catch {
+
+    }
   },
 
   updateSessionActivity: async (sessionToken: string): Promise<void> => {
@@ -130,13 +162,15 @@ export const authController = {
       throw new AppError('Tài khoản của bạn đã bị khóa!', 'USER_INACTIVE', 403);
     }
 
-    await authController.createSession(userProfile.id, sessionToken);
+    const deviceInfo = await authController.createSession(userProfile.id, sessionToken);
+    await authController.broadcastSessionSuperseded(userProfile.id, sessionToken, deviceInfo);
 
     return {
       access_token: sessionToken,
       user: {
         ...userProfile,
         sessionToken,
+        deviceInfo,
       },
     };
   },

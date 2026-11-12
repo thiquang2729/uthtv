@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ConfigProvider, message, Spin } from 'antd';
+import { ConfigProvider, message, Spin, Modal } from 'antd';
 import viVN from 'antd/locale/vi_VN';
 import { Navbar } from './views/components/Navbar';
 import { MatrixPayroll } from './views/pages/MatrixPayroll';
@@ -13,7 +13,7 @@ import { UserGuideView } from './views/pages/UserGuideView';
 import { Login } from './views/pages/Login';
 import { User, MatrixResponse } from './models/entities';
 import { authApi, payrollApi } from './controllers';
-import { getStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
+import { supabase, getStoredSessionToken, setStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('matrix');
@@ -26,6 +26,11 @@ export const App: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [error, setError] = useState<string | null>(null);
+  const [supersededSessionInfo, setSupersededSessionInfo] = useState<{
+    open: boolean;
+    deviceInfo: string;
+    loginTime: string;
+  } | null>(null);
   const sessionCheckRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -221,6 +226,69 @@ export const App: React.FC = () => {
     };
   }, [isAuthenticated]);
 
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser) return;
+
+    const currentSessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
+    const channel = supabase.channel(`uth_session_${currentUser.id}`);
+
+    const handleKick = (deviceInfo: string, loginTime: string) => {
+      if (sessionCheckRef.current) {
+        clearInterval(sessionCheckRef.current);
+        sessionCheckRef.current = null;
+      }
+
+      setSupersededSessionInfo({
+        open: true,
+        deviceInfo: deviceInfo || 'Thiết bị khác',
+        loginTime:
+          loginTime ||
+          new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) +
+            ' ' +
+            new Date().toLocaleDateString('vi-VN'),
+      });
+
+      setStoredSessionToken(null);
+      localStorage.removeItem('uth_current_user');
+      localStorage.removeItem('uth_access_token');
+      localStorage.removeItem('uth_remember_me');
+    };
+
+    channel.on('broadcast', { event: 'CONCURRENT_LOGIN_KICK' }, (msg) => {
+      const data = msg?.payload;
+      if (data?.newSessionToken && data.newSessionToken !== currentSessionToken) {
+        handleKick(data.deviceInfo, data.loginTime);
+      }
+    });
+
+    channel.on(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'users',
+        filter: `id=eq.${currentUser.id}`,
+      },
+      (payload) => {
+        const updated = payload.new as any;
+        if (updated?.session_token && updated.session_token !== currentSessionToken) {
+          handleKick(
+            updated.device_info,
+            new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) +
+              ' ' +
+              new Date().toLocaleDateString('vi-VN')
+          );
+        }
+      }
+    );
+
+    channel.subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isAuthenticated, currentUser?.id]);
+
   const loadMatrix = async (m: number = selectedMonth, y: number = selectedYear) => {
     setLoadingMatrix(true);
     try {
@@ -369,6 +437,55 @@ export const App: React.FC = () => {
           )}
         </Navbar>
       )}
+
+      <Modal
+        open={Boolean(supersededSessionInfo?.open)}
+        closable={false}
+        maskClosable={false}
+        footer={null}
+        centered
+        width={480}
+      >
+        <div className="p-4 text-center">
+          <div className="w-16 h-16 bg-amber-50 text-amber-600 border border-amber-200 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm">
+            ⚠️
+          </div>
+
+          <h2 className="text-lg font-bold text-slate-900 mb-1">
+            Phiên Đăng Nhập Đã Bị Thay Thế
+          </h2>
+
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 text-xs font-semibold rounded-full mb-3">
+            <span>🛡️ Single Session / Concurrent Restriction (SRS 2.4)</span>
+          </div>
+
+          <div className="text-slate-600 text-xs leading-relaxed mb-4 text-left bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+            <p className="text-slate-700">
+              Tài khoản của bạn vừa được đăng nhập thành công từ một thiết bị khác:
+            </p>
+            <div className="bg-white p-2.5 rounded-lg border border-slate-200 font-mono text-[11px] text-slate-800">
+              <div>📱 <strong>Thiết bị mới:</strong> {supersededSessionInfo?.deviceInfo || 'Thiết bị khác'}</div>
+              <div>⏰ <strong>Thời gian:</strong> {supersededSessionInfo?.loginTime || 'Vừa xong'}</div>
+            </div>
+            <p className="text-[11px] text-slate-500 pt-1">
+              * Theo tiêu chuẩn bảo mật hệ thống UTH-TV Media, mỗi tài khoản chỉ được duy trì <strong>1 phiên làm việc duy nhất</strong> tại một thời điểm để chống gian lận chấm công và bảo vệ tài sản media. Phiên trên thiết bị này đã được thu hồi an toàn.
+            </p>
+          </div>
+
+          <button
+            onClick={() => {
+              setSupersededSessionInfo(null);
+              setIsAuthenticated(false);
+              setCurrentUser(null);
+              setUsers([]);
+              setMatrixData(null);
+            }}
+            className="w-full bg-[#007a73] hover:bg-[#005f5a] text-white font-bold py-2.5 px-4 rounded-xl transition-colors cursor-pointer border-0 shadow-sm"
+          >
+            Tôi Đã Hiểu - Đăng Nhập Lại
+          </button>
+        </div>
+      </Modal>
     </ConfigProvider>
   );
 };
