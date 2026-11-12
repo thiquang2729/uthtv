@@ -2,11 +2,14 @@ import { createClient } from '@supabase/supabase-js';
 
 export const SESSION_STORAGE_KEY = 'uth_session_token';
 
-const FALLBACK_SUPABASE_URL = 'https://gyttsftsqxapggejnnel.supabase.co';
-const FALLBACK_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5dHRzZnRzcXhhcGdnZWpubmVsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxMDgwOTQsImV4cCI6MjEwOTY4NDA5NH0.KPphtb51qLPTXXkF3zJ9LAeKBPy_ew7ZBR3e6fAdWs8';
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || FALLBACK_SUPABASE_URL).trim();
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || FALLBACK_SUPABASE_ANON_KEY).trim();
+export const isSupabaseConfigured = Boolean(
+  supabaseUrl &&
+  supabaseAnonKey &&
+  /^https?:\/\//i.test(supabaseUrl)
+);
 
 export const getStoredSessionToken = (): string | null => {
   try {
@@ -28,7 +31,10 @@ export const setStoredSessionToken = (token: string | null): void => {
   }
 };
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+export const supabase = createClient(
+  isSupabaseConfigured ? supabaseUrl : 'https://placeholder.supabase.co',
+  isSupabaseConfigured ? supabaseAnonKey : 'placeholder-anon-key',
+  {
   auth: {
     autoRefreshToken: true,
     persistSession: true,

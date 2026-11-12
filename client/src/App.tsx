@@ -13,7 +13,7 @@ import { UserGuideView } from './views/pages/UserGuideView';
 import { Login } from './views/pages/Login';
 import { User, MatrixResponse } from './models/entities';
 import { authApi, payrollApi } from './controllers';
-import { getStoredSessionToken } from './core/supabaseClient';
+import { getStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('matrix');
@@ -31,6 +31,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     const initAuth = async () => {
       try {
+        if (!isSupabaseConfigured) {
+          setError('Hệ thống chưa nhận được biến môi trường VITE_SUPABASE_URL và VITE_SUPABASE_ANON_KEY. Hãy cấu hình trong Vercel Settings -> Environment Variables.');
+          return;
+        }
+
         localStorage.removeItem('uth_saved_password');
         const restoredUser = await authApi.restoreSession();
 
@@ -44,7 +49,7 @@ export const App: React.FC = () => {
         }
       } catch (error: any) {
         setError(error?.message || 'Không thể kết nối Supabase');
-        message.error('Không thể kết nối Supabase! Kiểm tra .env.local');
+        message.error('Không thể kết nối Supabase! Kiểm tra cấu hình môi trường');
       } finally {
         setIsLoadingAuth(false);
       }
@@ -267,11 +272,11 @@ export const App: React.FC = () => {
             <h1 className="font-editorial-title text-2xl text-[#eb4d38] mb-3">⚠️ Lỗi Kết Nối</h1>
             <p className="text-zinc-700 mb-4 text-sm">{error}</p>
             <p className="text-xs text-zinc-500 mb-3">
-              Kiểm tra file <code className="bg-zinc-100 px-2 py-1 rounded">client/.env.local</code>:
+              Cấu hình 2 biến môi trường trên Vercel (hoặc file <code className="bg-zinc-100 px-2 py-1 rounded">client/.env.local</code>):
             </p>
             <pre className="bg-zinc-100 p-3 rounded-xl text-xs overflow-auto border border-zinc-200">
-              VITE_SUPABASE_URL=your-url{'\n'}
-              VITE_SUPABASE_ANON_KEY=your-key
+              VITE_SUPABASE_URL=https://gyttsftsqxapggejnnel.supabase.co{'\n'}
+              VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1Ni...
             </pre>
             <button
               onClick={() => window.location.reload()}
