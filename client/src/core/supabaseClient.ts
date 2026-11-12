@@ -2,12 +2,11 @@ import { createClient } from '@supabase/supabase-js';
 
 export const SESSION_STORAGE_KEY = 'uth_session_token';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const FALLBACK_SUPABASE_URL = 'https://gyttsftsqxapggejnnel.supabase.co';
+const FALLBACK_SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5dHRzZnRzcXhhcGdnZWpubmVsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQxMDgwOTQsImV4cCI6MjEwOTY4NDA5NH0.KPphtb51qLPTXXkF3zJ9LAeKBPy_ew7ZBR3e6fAdWs8';
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.error('⚠️ Missing Supabase environment variables! Check VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY');
-}
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || FALLBACK_SUPABASE_URL).trim();
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || FALLBACK_SUPABASE_ANON_KEY).trim();
 
 export const getStoredSessionToken = (): string | null => {
   try {
