@@ -1,214 +1,253 @@
-
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-
-  --uth-blue: #0066cc;
-  --uth-blue-light: #3399ff;
-  --uth-blue-dark: #004c99;
-  --uth-navy: #003366;
-  --uth-orange: #ff6600;
-  --uth-gold: #ffb700;
-
-  --slate-50: #f8fafc;
-  --slate-100: #f1f5f9;
-  --slate-200: #e2e8f0;
-  --slate-300: #cbd5e1;
-  --slate-400: #94a3b8;
-  --slate-500: #64748b;
-  --slate-600: #475569;
-  --slate-700: #334155;
-  --slate-800: #1e293b;
-  --slate-900: #0f172a;
+  --font-display: 'Goldman', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --uth-ink: #0f172a;
+  --uth-ink-secondary: #475569;
+  --uth-ink-muted: #64748b;
+  --uth-bg: #f1f5f9;
+  --uth-surface: #ffffff;
+  --uth-surface-muted: #f8fafc;
+  --uth-border: #cbd5e1;
+  --uth-border-subtle: #e2e8f0;
+  --uth-teal: #007a73;
+  --uth-teal-dark: #005f5a;
+  --uth-teal-soft: #e6f7f5;
+  --uth-accent-coral: #dc2626;
+  --uth-radius-lg: 12px;
+  --uth-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --uth-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
 }
 
-html, body {
-  max-width: 100vw;
-  overflow-x: hidden;
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
 }
 
+input,
+textarea,
+[contenteditable='true'] {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  -ms-user-select: text;
+  user-select: text;
+}
+
+html,
 body {
   margin: 0;
   padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-  background: #001a33;
-  background-image:
-    radial-gradient(at 0% 0%, rgba(0, 102, 204, 0.2) 0px, transparent 50%),
-    radial-gradient(at 100% 0%, rgba(255, 102, 0, 0.18) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(255, 183, 0, 0.18) 0px, transparent 50%),
-    radial-gradient(at 0% 100%, rgba(0, 51, 102, 0.2) 0px, transparent 50%);
-  min-height: 100vh;
-  color: var(--slate-800);
+  background-color: var(--uth-bg);
+  color: var(--uth-ink);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-size: 16px;
-  line-height: 1.5;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  overflow-x: hidden;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  margin: 0;
+.font-editorial-title {
+  font-family: var(--font-display);
   font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.2;
-  color: var(--slate-900);
-}
-
-p {
-  margin: 0;
-}
-
-a {
-  color: var(--uth-blue);
-  text-decoration: none;
-  transition: color 150ms ease;
-}
-
-a:hover {
-  color: var(--uth-navy);
-}
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: var(--slate-100);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--slate-300);
-  border-radius: 3px;
-  transition: background 150ms ease;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--slate-400);
-}
-
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--slate-300) var(--slate-100);
 }
 
 ::selection {
-  background-color: rgba(0, 82, 155, 0.2);
-  color: var(--uth-navy);
+  background-color: #ccfbf1;
+  color: #0f172a;
 }
 
-::-moz-selection {
-  background-color: rgba(0, 82, 155, 0.2);
-  color: var(--uth-navy);
+/* Custom Scrollbar — Solid Flat */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
 }
 
-*:focus-visible {
-  outline: 2px solid var(--uth-blue);
-  outline-offset: 2px;
+::-webkit-scrollbar-track {
+  background: #e2e8f0;
 }
 
-.transition-all {
-  transition: all 200ms ease-in-out;
+::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 4px;
 }
 
-.transition-colors {
-  transition: color 200ms ease-in-out, background-color 200ms ease-in-out, border-color 200ms ease-in-out;
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
 }
 
-.loading-shimmer {
-  background: linear-gradient(
-    90deg,
-    var(--slate-100) 0%,
-    var(--slate-200) 50%,
-    var(--slate-100) 100%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1.5s infinite;
+/* Flat Solid Cards & Badges (Zero Gradient) */
+.atrium-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: var(--uth-shadow-sm);
+  transition: border-color 0.15s ease;
 }
 
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+.atrium-card:hover {
+  border-color: #94a3b8;
 }
 
-@media print {
-  body {
-    background-color: white;
-  }
-
-  .no-print {
-    display: none !important;
-  }
+.atrium-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
-.bg-gradient-primary {
-  background: linear-gradient(135deg, #0066cc 0%, #00d9ff 100%);
+.atrium-pill-badge-black {
+  background-color: #e6f7f5;
+  color: #00695c;
+  border: 1px solid #80cbc4;
 }
 
-.bg-gradient-orange {
-  background: linear-gradient(135deg, #ff6b35 0%, #fbbf24 100%);
+.atrium-pill-badge-coral {
+  background-color: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
 }
 
-.bg-gradient-purple {
-  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
+.atrium-pill-badge-teal {
+  background-color: #e6f7f5;
+  color: #00695c;
+  border: 1px solid #80cbc4;
 }
 
-.bg-gradient-green {
-  background: linear-gradient(135deg, #10b981 0%, #00d9ff 100%);
+.atrium-pill-badge-navy {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
 }
 
-.bg-gradient-hero {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+.atrium-pill-badge-gray {
+  background-color: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
 }
 
-.glow-blue {
-  box-shadow: 0 0 20px rgba(0, 102, 204, 0.4);
+/* Ant Design Global Refinements — Crisp Solid Flat Aesthetic */
+.ant-table-wrapper {
+  width: 100%;
+  max-width: 100%;
 }
 
-.glow-orange {
-  box-shadow: 0 0 20px rgba(255, 107, 53, 0.4);
+.ant-table-wrapper .ant-table {
+  border-radius: 8px;
+  background: #ffffff;
 }
 
-.glow-purple {
-  box-shadow: 0 0 20px rgba(124, 58, 237, 0.4);
+.ant-table-wrapper .ant-table-thead > tr > th {
+  background: #f1f5f9 !important;
+  color: #1e293b !important;
+  font-weight: 700 !important;
+  font-size: 0.75rem !important;
+  text-transform: uppercase;
+  letter-spacing: 0.03em !important;
+  border-bottom: 2px solid #cbd5e1 !important;
+  padding: 11px 12px !important;
 }
 
-.glow-green {
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding: 10px 12px !important;
+  font-size: 0.8125rem !important;
+  vertical-align: middle;
 }
 
-@keyframes pulse-glow {
-  0%, 100% {
-    box-shadow: 0 0 10px rgba(0, 102, 204, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 30px rgba(0, 102, 204, 0.6);
-  }
+.ant-table-wrapper .ant-table-tbody > tr:hover > td {
+  background: #f8fafc !important;
 }
 
-.pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
+/* Ensure fixed/sticky columns never get transparent or overlapped */
+.ant-table-wrapper .ant-table-cell-fix-left,
+.ant-table-wrapper .ant-table-cell-fix-right {
+  background-color: #ffffff !important;
+  z-index: 3 !important;
 }
 
-.text-gradient-primary {
-  background: linear-gradient(135deg, #0066cc 0%, #00d9ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+.ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-left,
+.ant-table-wrapper .ant-table-thead > tr > th.ant-table-cell-fix-right {
+  background-color: #f1f5f9 !important;
+  z-index: 4 !important;
 }
 
-.text-gradient-orange {
-  background: linear-gradient(135deg, #ff6b35 0%, #fbbf24 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+.ant-table-wrapper .ant-table-tbody > tr:hover > td.ant-table-cell-fix-left,
+.ant-table-wrapper .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right {
+  background-color: #f8fafc !important;
 }
 
-.text-gradient-purple {
-  background: linear-gradient(135deg, #7c3aed 0%, #ec4899 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-input-number,
+.ant-select-selector,
+.ant-picker {
+  border-radius: 8px !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: none !important;
+}
+
+.ant-input:focus,
+.ant-input-focused,
+.ant-input-affix-wrapper:focus,
+.ant-input-affix-wrapper-focused,
+.ant-select-focused .ant-select-selector,
+.ant-picker-focused {
+  border-color: #007a73 !important;
+  box-shadow: 0 0 0 2px #ccfbf1 !important;
+}
+
+.ant-btn {
+  border-radius: 8px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+
+.ant-modal-content {
+  border-radius: 12px !important;
+  padding: 1.5rem !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14) !important;
+}
+
+.ant-modal-header {
+  margin-bottom: 1rem !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  padding-bottom: 0.75rem !important;
+  cursor: move !important;
+  user-select: none !important;
+}
+
+.ant-modal.uth-modal-dragging {
+  transition: none !important;
+}
+
+.ant-modal-title {
+  font-family: var(--font-display) !important;
+  font-size: 1.05rem !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+}
+
+.ant-tag {
+  border-radius: 6px !important;
+  font-weight: 600 !important;
 }

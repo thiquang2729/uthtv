@@ -1,0 +1,269 @@
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'EMPLOYEE';
+
+export interface Bank {
+  id: string;
+  code: string;
+  name: string;
+  shortName?: string;
+  binCode?: string;
+  logoUrl?: string;
+  isActive: boolean;
+}
+
+export interface Specialization {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  isActive: boolean;
+}
+
+export interface DeviceCategory {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  isActive: boolean;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  department: string;
+  specializationId?: string;
+  phone?: string;
+  avatarUrl?: string;
+  bankId?: string;
+  bankNumber?: string;
+  bankName?: string;
+  bankHolder?: string;
+  bankQRCode?: string;
+  baseSalary: number;
+  active: boolean;
+  isActive: boolean;
+  sessionToken?: string | null;
+  deviceInfo?: string | null;
+  lastActivity?: string | null;
+  sessionExpiresAt?: string | null;
+}
+
+export interface SalaryPeriod {
+  id: string;
+  month: number;
+  year: number;
+  title: string;
+  status: 'DRAFT' | 'IN_REVIEW' | 'APPROVED' | 'PAID';
+  isLocked: boolean;
+  isActive?: boolean;
+  approvedAt?: string;
+  approvedBy?: string;
+  notes?: string;
+}
+
+export interface MatrixRow {
+  userId: string;
+  userName?: string;
+  name: string;
+  userRole?: string;
+  role: string;
+  department: string;
+  bankNumber?: string;
+  bankName?: string;
+  bankHolder?: string;
+  fixedSalary: number;
+  dailyData: Record<number, { amount: number; jobs: any[] }>;
+  totalWorkDays: number;
+  totalVariablePay: number;
+  directPayouts: any[];
+  totalDirectPayout: number;
+  totalSalary: number;
+  totalIncome?: number;
+  payoutSource: string;
+  delegateNote?: string;
+  jobsCount?: number;
+}
+
+export interface MatrixSummary {
+  totalFixedSalary: number;
+  totalVariableSalary: number;
+  totalDirectSalary: number;
+  grandTotal: number;
+  totalMembers: number;
+  totalActiveJobs: number;
+}
+
+export interface PayoutRouting {
+  id: string;
+  periodId: string;
+  sourceName: string;
+  totalAmount: number;
+  delegateRecipient: string;
+  note?: string;
+  isCompleted: boolean;
+  isActive?: boolean;
+}
+
+export interface MatrixResponse {
+  period: SalaryPeriod | null;
+  month: number;
+  year: number;
+  daysInMonth: number;
+  days: number[];
+  rows: MatrixRow[];
+  summary: MatrixSummary;
+  payoutRoutings: PayoutRouting[];
+  jobs?: {
+    id: string;
+    title: string;
+    date: string;
+    shiftTime?: string;
+    location?: string;
+    assignments: {
+      userId: string;
+      dailyPay: number;
+      roleTitle?: string;
+      role?: string;
+      status: string;
+    }[];
+  }[];
+}
+
+export interface JobAssignment {
+  id: string;
+  jobId: string;
+  userId: string;
+  role: string;
+  roleTitle?: string;
+  dailyPay: number;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  isActive?: boolean;
+  user?: User;
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  description?: string;
+  startDate?: string;
+  endDate?: string;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export interface JobMediaDeliverable {
+  id: string;
+  jobId: string;
+  title: string;
+  driveUrl: string;
+  editorId?: string;
+  editor?: User;
+  status: 'RAW' | 'EDITING' | 'APPROVED' | 'PUBLISHED';
+  publishedUrl?: string;
+  notes?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface DeviceAssignment {
+  id: string;
+  jobId: string;
+  deviceId: string;
+  operatorId: string;
+  borrowDate: string;
+  returnDate?: string;
+  shiftTime?: string;
+  status: 'BORROWED' | 'RETURNED' | 'ISSUE';
+  handoverNote?: string;
+  returnNote?: string;
+  isActive?: boolean;
+  device?: Device | null;
+  operator?: User;
+  job?: Job;
+}
+
+export interface Job {
+  id: string;
+  campaignId?: string;
+  date: string;
+  title: string;
+  location?: string;
+  shiftTime?: string;
+  description?: string;
+  status: string;
+  isActive?: boolean;
+  campaign?: { id: string; name: string };
+  assignments: JobAssignment[];
+  deviceAssignments: DeviceAssignment[];
+  deliverables?: JobMediaDeliverable[];
+}
+
+export interface Device {
+  id: string;
+  code: string;
+  name: string;
+  type?: string;
+  category: string;
+  categoryId?: string;
+  ownership: 'PERSONAL' | 'UTH_MEDIA';
+  ownerId?: string;
+  ownerName?: string;
+  owner?: User;
+  condition?: string;
+  status: 'AVAILABLE' | 'IN_USE' | 'MAINTENANCE' | 'RETIRED';
+  specs?: string;
+  notes?: string;
+  isActive?: boolean;
+  assignments?: DeviceAssignment[];
+}
+
+export interface DeviceMaintenanceLog {
+  id: string;
+  deviceId: string;
+  reportedBy?: string;
+  responsibleUserId?: string;
+  issueDescription: string;
+  repairCost: number;
+  repairVendor?: string;
+  status: 'IN_PROGRESS' | 'FIXED' | 'CANT_FIX';
+  sentDate?: string;
+  returnedDate?: string;
+  notes?: string;
+  isActive: boolean;
+  createdAt: string;
+  device?: Device | null;
+  reporter?: User;
+  responsibleUser?: User;
+}
+
+export interface NotificationItem {
+  id: string;
+  userId: string;
+  title: string;
+  content: string;
+  type: 'JOB_ASSIGNED' | 'SALARY' | 'DEVICE_ALERT' | 'SYSTEM';
+  isRead: boolean;
+  actionUrl?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface AuditLog {
+  id: string;
+  action: string;
+  actionLabel?: string;
+  actionCategory?: 'PAYROLL' | 'DEVICE' | 'JOB' | 'PERSONNEL';
+  entity: string;
+  entityLabel?: string;
+  entityId?: string;
+  resource?: string;
+  resourceId?: string;
+  userId?: string;
+  userName?: string;
+  userRole?: UserRole;
+  summary?: string;
+  details?: string;
+  isActive?: boolean;
+  createdAt: string;
+}

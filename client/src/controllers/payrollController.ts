@@ -1,0 +1,699 @@
+import XLSXStyle from 'xlsx-js-style';
+import { userRepository } from '../models/repositories/userRepository';
+import { jobRepository } from '../models/repositories/jobRepository';
+import { payrollRepository } from '../models/repositories/payrollRepository';
+import type { MatrixResponse, MatrixRow, SalaryPeriod, PayoutRouting } from '../models/entities';
+
+const DEPT_LABELS: Record<string, string> = {
+  TECHNICAL: 'Kỹ thuật / Quay dựng',
+  CONTENT: 'Biên tập / Content',
+  MC: 'Dẫn chương trình (MC)',
+  DESIGN: 'Thiết kế ấn phẩm',
+  LOGISTICS: 'Hậu cần / Sản xuất',
+  MANAGEMENT: 'Ban Quản Lý',
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: 'Ban Quản Lý (Admin)',
+  EMPLOYEE: 'Thành viên / CTV',
+  SUPER_ADMIN: 'Thống trị',
+};
+
+const resolveRealPeriodId = async (periodId: string): Promise<string> => {
+  const virtualMatch = /^(\d{4})-(\d{2})$/.exec(periodId || '');
+  if (!virtualMatch) return periodId;
+  const year = Number(virtualMatch[1]);
+  const month = Number(virtualMatch[2]);
+  const existing = await payrollRepository.findPeriodByMonthYear(month, year);
+  if (existing) return existing.id;
+  const created = await payrollRepository.insertPeriod(
+    month,
+    year,
+    `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
+  );
+  return created.id;
+};
+
+export const payrollController = {
+  getMatrix: async (month: number, year: number): Promise<MatrixResponse> => {
+    const [users, jobs] = await Promise.all([
+      userRepository.findAllActive().catch(() => []),
+      jobRepository.findJobs({ month, year }).catch(() => []),
+    ]);
+
+    let period = await payrollRepository.findPeriodByMonthYear(month, year);
+    if (!period) {
+      period = await payrollRepository
+        .insertPeriod(month, year, `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`)
+        .catch(() => null);
+    }
+
+    const [periodSalaries, directPayouts, payoutRoutings] = period?.id
+      ? await Promise.all([
+          payrollRepository.findPeriodUserSalaries(period.id),
+          payrollRepository.findDirectPayouts(period.id),
+          payrollRepository.findPayoutRoutings(period.id),
+        ])
+      : [[], [], []];
+
+    const lastDay = new Date(year, month, 0).getDate();
+
+    // Tài khoản Thống Trị (SUPER_ADMIN) không nằm trong bảng lương
+    const payrollUsers = users.filter((u) => u.role !== 'SUPER_ADMIN');
+
+    const rows = payrollUsers.map((user) => {
+      const userAssignments = jobs
+        .flatMap((j) =>
+          (j.assignments || []).map((a) => ({
+            ...a,
+            jobId: j.id,
+            jobTitle: j.title,
+            jobDate: j.date,
+          }))
+        )
+        .filter((a) => a.userId === user.id && a.status !== 'REJECTED');
+
+      const totalVariablePay = userAssignments.reduce(
+        (sum, a) => sum + (Number(a.dailyPay) || 0),
+        0
+      );
+
+      const periodSalary = periodSalaries.find((ps: any) => ps.user_id === user.id);
+      const fixedSalary = Number(periodSalary?.fixed_salary ?? user.baseSalary) || 0;
+
+      const userDirectPayouts = directPayouts.filter((dp: any) => dp.user_id === user.id);
+      const totalDirectPayout = userDirectPayouts.reduce(
+        (sum: number, dp: any) => sum + (Number(dp.amount) || 0),
+        0
+      );
+
+      const dailyData: Record<number, { amount: number; jobs: any[] }> = {};
+      userAssignments.forEach((assignment) => {
+        const date = new Date(assignment.jobDate);
+        const day = date.getDate();
+
+        if (!dailyData[day]) {
+          dailyData[day] = { amount: 0, jobs: [] };
+        }
+
+        dailyData[day].amount += Number(assignment.dailyPay) || 0;
+        dailyData[day].jobs.push({
+          assignmentId: assignment.id,
+          jobId: assignment.jobId,
+          jobTitle: assignment.jobTitle,
+          dailyPay: Number(assignment.dailyPay) || 0,
+          role: assignment.role,
+          roleTitle: assignment.roleTitle,
+          status: assignment.status,
+        });
+      });
+
+      const totalSalary = fixedSalary + totalVariablePay + totalDirectPayout;
+
+      return {
+        userId: user.id,
+        userName: user.name,
+        name: user.name,
+        userRole: user.role,
+        role: user.role,
+        department: user.department,
+        bankNumber: user.bankNumber,
+        bankName: user.bankName,
+        bankHolder: user.bankHolder,
+        fixedSalary,
+        dailyData,
+        totalWorkDays: Object.keys(dailyData).length,
+        totalVariablePay,
+        directPayouts: userDirectPayouts.map((dp: any) => ({
+          id: dp.id,
+          amount: Number(dp.amount) || 0,
+          reason: dp.reason,
+          date: dp.date,
+        })),
+        totalDirectPayout,
+        totalSalary,
+        totalIncome: totalSalary,
+        payoutSource: periodSalary?.payout_source || 'Tâm chuyển',
+        delegateNote: periodSalary?.delegate_note,
+        jobsCount: userAssignments.length,
+      };
+    });
+
+    const summary = {
+      totalFixedSalary: rows.reduce((sum, r) => sum + r.fixedSalary, 0),
+      totalVariableSalary: rows.reduce((sum, r) => sum + r.totalVariablePay, 0),
+      totalDirectSalary: rows.reduce((sum, r) => sum + r.totalDirectPayout, 0),
+      grandTotal: rows.reduce((sum, r) => sum + r.totalSalary, 0),
+      totalMembers: rows.length,
+      totalActiveJobs: jobs.length,
+    };
+
+    const daysInMonth = lastDay;
+    const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+
+    const safePeriod: SalaryPeriod = period || {
+      id: `${year}-${String(month).padStart(2, '0')}`,
+      month,
+      year,
+      title: `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`,
+      status: 'DRAFT',
+      isLocked: false,
+      isActive: true,
+    };
+
+    return {
+      month,
+      year,
+      period: safePeriod,
+      daysInMonth,
+      days,
+      rows,
+      summary,
+      payoutRoutings,
+      jobs: jobs.map((j) => ({
+        id: j.id,
+        title: j.title,
+        date: j.date,
+        shiftTime: j.shiftTime,
+        location: j.location,
+        assignments: (j.assignments || []).map((a) => ({
+          id: a.id,
+          assignmentId: a.id,
+          userId: a.userId,
+          dailyPay: Number(a.dailyPay) || 0,
+          roleTitle: a.roleTitle,
+          role: a.role,
+          status: a.status,
+        })),
+      })),
+    };
+  },
+
+  getPeriods: async (): Promise<SalaryPeriod[]> => {
+    return payrollRepository.findPeriods();
+  },
+
+  createPeriod: async (month: number, year: number, title?: string): Promise<SalaryPeriod> => {
+    const periodTitle = title || `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`;
+    return payrollRepository.insertPeriod(month, year, periodTitle);
+  },
+
+  approvePeriod: async (id: string, approvedBy?: string): Promise<SalaryPeriod> => {
+    const realId = await resolveRealPeriodId(id);
+    return payrollRepository.updatePeriodStatus(realId, {
+      status: 'APPROVED',
+      is_locked: true,
+      approved_by: approvedBy || 'Ban Quản Lý',
+      approved_at: new Date().toISOString(),
+    });
+  },
+
+  lockPeriod: async (id: string, isLocked: boolean): Promise<SalaryPeriod> => {
+    const realId = await resolveRealPeriodId(id);
+    if (!isLocked) {
+      return payrollRepository.updatePeriodStatus(realId, {
+        status: 'DRAFT',
+        is_locked: false,
+        approved_by: null,
+        approved_at: null,
+      });
+    }
+    return payrollRepository.updatePeriodStatus(realId, {
+      status: 'APPROVED',
+      is_locked: true,
+    });
+  },
+
+  reopenPeriod: async (id: string): Promise<SalaryPeriod> => {
+    const realId = await resolveRealPeriodId(id);
+    return payrollRepository.updatePeriodStatus(realId, {
+      status: 'DRAFT',
+      is_locked: false,
+      approved_by: null,
+      approved_at: null,
+    });
+  },
+
+  updateFixedSalary: async (
+    periodId: string,
+    userId: string,
+    fixedSalary: number,
+    payoutSource?: string,
+    delegateNote?: string
+  ) => {
+    const realPeriodId = await resolveRealPeriodId(periodId);
+    return payrollRepository.upsertPeriodUserSalary({
+      period_id: realPeriodId,
+      user_id: userId,
+      fixed_salary: Math.max(0, Number(fixedSalary) || 0),
+      payout_source: payoutSource,
+      delegate_note: delegateNote,
+    });
+  },
+
+  addDirectPayout: async (
+    periodId: string,
+    userId: string,
+    amount: number,
+    reason: string,
+    date?: string
+  ) => {
+    const realPeriodId = await resolveRealPeriodId(periodId);
+    return payrollRepository.insertDirectPayout({
+      period_id: realPeriodId,
+      user_id: userId,
+      amount: Number(amount) || 0,
+      reason,
+      date: date || new Date().toISOString().split('T')[0],
+    });
+  },
+
+  deleteDirectPayout: async (id: string): Promise<void> => {
+    return payrollRepository.deleteDirectPayoutById(id);
+  },
+
+  createPayoutRouting: async (
+    periodId: string,
+    sourceName: string,
+    totalAmount: number,
+    delegateRecipient: string,
+    note?: string
+  ): Promise<PayoutRouting> => {
+    const realPeriodId = await resolveRealPeriodId(periodId);
+    return payrollRepository.insertPayoutRouting({
+      period_id: realPeriodId,
+      source_name: sourceName,
+      total_amount: Number(totalAmount) || 0,
+      delegate_recipient: delegateRecipient,
+      note,
+    });
+  },
+
+  updatePayoutRouting: async (id: string, updateData: Partial<PayoutRouting>): Promise<PayoutRouting> => {
+    const payload: Record<string, any> = {};
+    if (updateData.sourceName !== undefined) payload.source_name = updateData.sourceName;
+    if (updateData.totalAmount !== undefined) payload.total_amount = updateData.totalAmount;
+    if (updateData.delegateRecipient !== undefined) payload.delegate_recipient = updateData.delegateRecipient;
+    if (updateData.note !== undefined) payload.note = updateData.note;
+    if (updateData.isCompleted !== undefined) payload.is_completed = updateData.isCompleted;
+
+    return payrollRepository.updatePayoutRoutingById(id, payload);
+  },
+
+  deletePayoutRouting: async (id: string): Promise<void> => {
+    return payrollRepository.deletePayoutRoutingById(id);
+  },
+
+  exportExcelUrl: (_month: number, _year: number): string | null => {
+    return null;
+  },
+
+  exportExcel: (data: MatrixResponse): void => {
+    const monthStr = String(data.month).padStart(2, '0');
+    const periodLabel = `${monthStr}/${data.year}`;
+    const exportTime = new Date().toLocaleString('vi-VN');
+    const eligibleRows = (data.rows || []).filter((r) => r.role !== 'SUPER_ADMIN');
+
+    const thinBorder = {
+      top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+      bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+      left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+      right: { style: 'thin', color: { rgb: 'CBD5E1' } },
+    };
+
+    const headerStyle = {
+      font: { name: 'Arial', sz: 11, bold: true, color: { rgb: 'FFFFFF' } },
+      fill: { fgColor: { rgb: '007A73' } },
+      alignment: { vertical: 'center', horizontal: 'center', wrapText: true },
+      border: thinBorder,
+    };
+
+    const buildJobSummaryText = (r: MatrixRow): string => {
+      const parts: string[] = [];
+      Object.entries(r.dailyData || {})
+        .sort(([a], [b]) => Number(a) - Number(b))
+        .forEach(([dayNum, cell]) => {
+          if (cell && cell.jobs) {
+            cell.jobs.forEach((j: any) => {
+              if (j.dailyPay > 0) {
+                parts.push(
+                  `• ${String(dayNum).padStart(2, '0')}/${monthStr}: ${j.jobTitle} (+${Number(j.dailyPay).toLocaleString('vi-VN')}đ)`
+                );
+              }
+            });
+          }
+        });
+      return parts.join('\n');
+    };
+
+    // =========================================================================
+    // SHEET 1: BẢNG LƯƠNG TỔNG HỢP (15 CỘT RỘNG RÃI, DÃN DÒNG CHUẨN KẾ TOÁN)
+    // =========================================================================
+    const ws1Data: any[][] = [];
+
+    // Row 1: Cơ quan chủ quản
+    ws1Data.push([
+      {
+        v: 'TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM (UTH) — TRUNG TÂM TRUYỀN THÔNG UTH-TV MEDIA',
+        s: {
+          font: { name: 'Arial', sz: 11, bold: true, color: { rgb: '007A73' } },
+          alignment: { vertical: 'center', horizontal: 'center' },
+        },
+      },
+      ...Array(14).fill({ v: '' }),
+    ]);
+
+    // Row 2: Tiêu đề lớn
+    ws1Data.push([
+      {
+        v: `BẢNG TỔNG HỢP CHẤM CÔNG, LƯƠNG CỨNG & THÙ LAO SỰ KIỆN — KỲ LƯƠNG THÁNG ${periodLabel}`,
+        s: {
+          font: { name: 'Arial', sz: 14, bold: true, color: { rgb: 'FFFFFF' } },
+          fill: { fgColor: { rgb: '007A73' } },
+          alignment: { vertical: 'center', horizontal: 'center' },
+        },
+      },
+      ...Array(14).fill({
+        v: '',
+        s: { fill: { fgColor: { rgb: '007A73' } } },
+      }),
+    ]);
+
+    // Row 3: Thông tin kỳ lương
+    const statusText = data.period?.status === 'APPROVED' ? 'ĐÃ PHÊ DUYỆT' : 'CHỜ PHÊ DUYỆT';
+    ws1Data.push([
+      {
+        v: `Trạng thái: ${statusText}   |   Tổng nhân sự: ${eligibleRows.length} người   |   Số sự kiện trong tháng: ${data.summary.totalActiveJobs} Job   |   Tổng ngân sách thực chi: ${data.summary.grandTotal.toLocaleString('vi-VN')} VNĐ   |   Ngày xuất: ${exportTime}`,
+        s: {
+          font: { name: 'Arial', sz: 10, italic: true, bold: true, color: { rgb: '0F172A' } },
+          fill: { fgColor: { rgb: 'F0FDFA' } },
+          alignment: { vertical: 'center', horizontal: 'center' },
+          border: thinBorder,
+        },
+      },
+      ...Array(14).fill({
+        v: '',
+        s: { fill: { fgColor: { rgb: 'F0FDFA' } }, border: thinBorder },
+      }),
+    ]);
+
+    // Row 4: Dòng trống tạo khoảng thở
+    ws1Data.push(Array(15).fill({ v: '' }));
+
+    // Row 5: Tiêu đề cột
+    const headers1 = [
+      'STT',
+      'Họ và Tên Nhân Sự',
+      'Khối Chuyên Môn',
+      'Chức Danh / Vai Trò',
+      'Ngân Hàng',
+      'Số Tài Khoản',
+      'Chủ Tài Khoản',
+      'Lương Cứng\n(VNĐ)',
+      'Số Ngày\nChạy Job',
+      'Chi Tiết Các Sự Kiện / Job Đã Tham Gia Trong Tháng',
+      '∑ Thù Lao Job\n(VNĐ)',
+      'Thưởng / Chi Khác\n(VNĐ)',
+      'TỔNG THỰC LĨNH\n(VNĐ)',
+      'Nguồn Chi Trả',
+      'Ghi Chú Ủy Quyền / Nội Dung Thưởng',
+    ];
+    ws1Data.push(headers1.map((h) => ({ v: h, s: headerStyle })));
+
+    // Data Rows
+    const ws1RowsMeta: Array<{ hpt: number }> = [
+      { hpt: 24 }, // Row 1
+      { hpt: 36 }, // Row 2
+      { hpt: 26 }, // Row 3
+      { hpt: 12 }, // Row 4
+      { hpt: 36 }, // Row 5 (Header)
+    ];
+
+    eligibleRows.forEach((r, idx) => {
+      const isEven = idx % 2 === 1;
+      const rowBg = isEven ? 'F8FAFC' : 'FFFFFF';
+      const jobDetails = buildJobSummaryText(r);
+      const jobLinesCount = jobDetails ? jobDetails.split('\n').length : 1;
+
+      const bonusNotes = (r.directPayouts || [])
+        .map((dp) => `${dp.reason} (+${Number(dp.amount).toLocaleString('vi-VN')}đ)`)
+        .join('; ');
+      const combinedNote = [r.delegateNote, bonusNotes].filter(Boolean).join(' | ');
+
+      const baseCellStyle = (align: 'left' | 'center' | 'right' = 'left', bold = false, color = '1E293B') => ({
+        font: { name: 'Arial', sz: 10, bold, color: { rgb: color } },
+        fill: { fgColor: { rgb: rowBg } },
+        alignment: { vertical: 'center', horizontal: align, wrapText: true },
+        border: thinBorder,
+      });
+
+      const currencyCell = (val: number, bold = false, color = '1E293B', bg = rowBg) => ({
+        v: val || 0,
+        t: 'n',
+        z: '#,##0',
+        s: {
+          font: { name: 'Arial', sz: 10, bold, color: { rgb: color } },
+          fill: { fgColor: { rgb: bg } },
+          alignment: { vertical: 'center', horizontal: 'right' },
+          border: thinBorder,
+        },
+      });
+
+      ws1Data.push([
+        { v: idx + 1, t: 'n', s: baseCellStyle('center', true, '64748B') },
+        { v: r.name || '', t: 's', s: baseCellStyle('left', true, '0F172A') },
+        { v: DEPT_LABELS[r.department] || r.department || '', t: 's', s: baseCellStyle('left') },
+        { v: ROLE_LABELS[r.role || ''] || r.role || '', t: 's', s: baseCellStyle('center') },
+        { v: r.bankName || '—', t: 's', s: baseCellStyle('center', true) },
+        { v: r.bankNumber ? String(r.bankNumber) : 'Chưa cập nhật', t: 's', s: baseCellStyle('center', true, '0369A1') },
+        { v: r.bankHolder || (r.name || '').toUpperCase(), t: 's', s: baseCellStyle('left') },
+        currencyCell(r.fixedSalary, false, '0284C7'),
+        { v: r.totalWorkDays || 0, t: 'n', s: baseCellStyle('center', true) },
+        { v: jobDetails || '—', t: 's', s: baseCellStyle('left', false, '334155') },
+        currencyCell(r.totalVariablePay, true, '059669'),
+        currencyCell(r.totalDirectPayout, true, 'D97706'),
+        currencyCell(r.totalSalary, true, '006660', 'F0FDFA'),
+        { v: r.payoutSource || 'Tâm chuyển', t: 's', s: baseCellStyle('center', true) },
+        { v: combinedNote || '', t: 's', s: baseCellStyle('left', false, '475569') },
+      ]);
+
+      // Dãn chiều cao dòng tự động theo số lượng Job trong tháng (tối thiểu 28pt)
+      ws1RowsMeta.push({ hpt: Math.max(28, jobLinesCount * 16 + 10) });
+    });
+
+    // Dòng Tổng Cộng Cuối Bảng
+    const totalStyle = (align: 'center' | 'right' = 'right', color = '006660') => ({
+      font: { name: 'Arial', sz: 11, bold: true, color: { rgb: color } },
+      fill: { fgColor: { rgb: 'CCFBF1' } },
+      alignment: { vertical: 'center', horizontal: align },
+      border: thinBorder,
+    });
+
+    const totalWorkDaysAll = eligibleRows.reduce((s, r) => s + (r.totalWorkDays || 0), 0);
+
+    ws1Data.push([
+      {
+        v: `TỔNG CỘNG KỲ LƯƠNG THÁNG ${periodLabel}`,
+        s: totalStyle('center', '005F5A'),
+      },
+      ...Array(6).fill({ v: '', s: totalStyle('center') }),
+      {
+        v: data.summary.totalFixedSalary,
+        t: 'n',
+        z: '#,##0',
+        s: totalStyle('right', '0284C7'),
+      },
+      {
+        v: totalWorkDaysAll,
+        t: 'n',
+        s: totalStyle('center', '0F172A'),
+      },
+      { v: '', s: totalStyle('center') },
+      {
+        v: data.summary.totalVariableSalary,
+        t: 'n',
+        z: '#,##0',
+        s: totalStyle('right', '047857'),
+      },
+      {
+        v: data.summary.totalDirectSalary,
+        t: 'n',
+        z: '#,##0',
+        s: totalStyle('right', 'B45309'),
+      },
+      {
+        v: data.summary.grandTotal,
+        t: 'n',
+        z: '#,##0',
+        s: totalStyle('right', '005F5A'),
+      },
+      { v: '', s: totalStyle('center') },
+      { v: '', s: totalStyle('center') },
+    ]);
+    ws1RowsMeta.push({ hpt: 34 });
+
+    // Khối chữ ký xác nhận
+    ws1Data.push(Array(15).fill({ v: '' }));
+    ws1RowsMeta.push({ hpt: 16 });
+
+    const signHeaderStyle = {
+      font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '1E293B' } },
+      alignment: { vertical: 'center', horizontal: 'center' },
+    };
+    const signRow = Array(15).fill({ v: '' });
+    signRow[1] = { v: 'NGƯỜI LẬP BẢNG', s: signHeaderStyle };
+    signRow[6] = { v: 'THỦ QUỸ / ĐỐI SOÁT', s: signHeaderStyle };
+    signRow[12] = { v: 'BAN QUẢN LÝ UTH-TV PHÊ DUYỆT', s: signHeaderStyle };
+    ws1Data.push(signRow);
+    ws1RowsMeta.push({ hpt: 24 });
+
+    const ws1 = XLSXStyle.utils.aoa_to_sheet(ws1Data);
+
+    // Gộp ô tiêu đề và dòng tổng cộng
+    ws1['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: 14 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: 14 } },
+      { s: { r: 2, c: 0 }, e: { r: 2, c: 14 } },
+      {
+        s: { r: 5 + eligibleRows.length, c: 0 },
+        e: { r: 5 + eligibleRows.length, c: 6 },
+      },
+    ];
+
+    // Độ rộng cột dãn thoáng chuẩn in ấn & đọc trên Excel
+    ws1['!cols'] = [
+      { wch: 7 },  // STT
+      { wch: 26 }, // Họ và Tên
+      { wch: 23 }, // Khối Chuyên Môn
+      { wch: 20 }, // Chức Danh
+      { wch: 16 }, // Ngân Hàng
+      { wch: 20 }, // Số Tài Khoản
+      { wch: 25 }, // Chủ Tài Khoản
+      { wch: 18 }, // Lương Cứng
+      { wch: 13 }, // Số Ngày Công
+      { wch: 48 }, // Chi Tiết Các Sự Kiện
+      { wch: 20 }, // Thù Lao Job
+      { wch: 20 }, // Thưởng / Chi Khác
+      { wch: 22 }, // TỔNG THỰC LĨNH
+      { wch: 18 }, // Nguồn Chi
+      { wch: 34 }, // Ghi Chú
+    ];
+    ws1['!rows'] = ws1RowsMeta;
+
+    // =========================================================================
+    // SHEET 2: MA TRẬN CHẤM CÔNG THEO NGÀY (CROSS-TAB MATRIX)
+    // =========================================================================
+    const activeDays = (data.days || []).filter((d) =>
+      eligibleRows.some((r) => (r.dailyData?.[d]?.amount || 0) > 0)
+    );
+    const daysToExport = activeDays.length > 0 ? activeDays : data.days || [];
+
+    const ws2Data: any[][] = [];
+    const totalColsSheet2 = 4 + daysToExport.length + 3;
+
+    ws2Data.push([
+      {
+        v: `MA TRẬN CHẤM CÔNG CHI TIẾT THEO NGÀY — THÁNG ${periodLabel}`,
+        s: {
+          font: { name: 'Arial', sz: 13, bold: true, color: { rgb: 'FFFFFF' } },
+          fill: { fgColor: { rgb: '007A73' } },
+          alignment: { vertical: 'center', horizontal: 'center' },
+        },
+      },
+      ...Array(totalColsSheet2 - 1).fill({
+        v: '',
+        s: { fill: { fgColor: { rgb: '007A73' } } },
+      }),
+    ]);
+
+    const headers2 = [
+      'STT',
+      'Họ và Tên Nhân Sự',
+      'Bộ Phận',
+      'Lương Cứng',
+      ...daysToExport.map((d) => `Ngày ${String(d).padStart(2, '0')}/${monthStr}`),
+      '∑ Thù Lao Job',
+      'Thưởng Khác',
+      'Thực Lĩnh',
+    ];
+    ws2Data.push(headers2.map((h) => ({ v: h, s: headerStyle })));
+
+    const ws2RowsMeta: Array<{ hpt: number }> = [{ hpt: 34 }, { hpt: 32 }];
+
+    eligibleRows.forEach((r, idx) => {
+      const rowBg = idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
+      const cellS = (align: 'left' | 'center' | 'right' = 'center', bold = false) => ({
+        font: { name: 'Arial', sz: 10, bold, color: { rgb: '1E293B' } },
+        fill: { fgColor: { rgb: rowBg } },
+        alignment: { vertical: 'center', horizontal: align },
+        border: thinBorder,
+      });
+
+      const dayCells = daysToExport.map((d) => {
+        const amt = r.dailyData?.[d]?.amount || 0;
+        if (amt === 0) {
+          return { v: '', t: 's', s: cellS('center') };
+        }
+        return {
+          v: amt,
+          t: 'n',
+          z: '#,##0',
+          s: {
+            font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '047857' } },
+            fill: { fgColor: { rgb: 'ECFDF5' } },
+            alignment: { vertical: 'center', horizontal: 'right' },
+            border: thinBorder,
+          },
+        };
+      });
+
+      ws2Data.push([
+        { v: idx + 1, t: 'n', s: cellS('center', true) },
+        { v: r.name, t: 's', s: cellS('left', true) },
+        { v: DEPT_LABELS[r.department] || r.department, t: 's', s: cellS('left') },
+        { v: r.fixedSalary || 0, t: 'n', z: '#,##0', s: cellS('right') },
+        ...dayCells,
+        { v: r.totalVariablePay || 0, t: 'n', z: '#,##0', s: cellS('right', true) },
+        { v: r.totalDirectPayout || 0, t: 'n', z: '#,##0', s: cellS('right', true) },
+        {
+          v: r.totalSalary || 0,
+          t: 'n',
+          z: '#,##0',
+          s: {
+            font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '006660' } },
+            fill: { fgColor: { rgb: 'F0FDFA' } },
+            alignment: { vertical: 'center', horizontal: 'right' },
+            border: thinBorder,
+          },
+        },
+      ]);
+      ws2RowsMeta.push({ hpt: 26 });
+    });
+
+    const ws2 = XLSXStyle.utils.aoa_to_sheet(ws2Data);
+    ws2['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: totalColsSheet2 - 1 } }];
+    ws2['!cols'] = [
+      { wch: 6 },
+      { wch: 25 },
+      { wch: 20 },
+      { wch: 16 },
+      ...daysToExport.map(() => ({ wch: 15 })),
+      { wch: 18 },
+      { wch: 16 },
+      { wch: 20 },
+    ];
+    ws2['!rows'] = ws2RowsMeta;
+
+    // =========================================================================
+    // GHI WORKBOOK RA FILE EXCEL
+    // =========================================================================
+    const wb = XLSXStyle.utils.book_new();
+    XLSXStyle.utils.book_append_sheet(wb, ws1, `Bang_Luong_T${monthStr}_${data.year}`);
+    XLSXStyle.utils.book_append_sheet(wb, ws2, `Ma_Tran_Ngay_T${monthStr}_${data.year}`);
+
+    XLSXStyle.writeFile(
+      wb,
+      `Bang_Luong_UTH_TV_Thang_${monthStr}_${data.year}.xlsx`
+    );
+  },
+};

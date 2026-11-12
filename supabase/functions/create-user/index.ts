@@ -3,46 +3,112 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, PUT, DELETE',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-uth-session',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
+
+const VALID_ROLES = ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE'] as const
+type ValidRole = typeof VALID_ROLES[number]
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders, status: 200 })
   }
 
+  if (req.method !== 'POST') {
+    return new Response(
+      JSON.stringify({ error: 'Method Not Allowed' }),
+      { status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+  }
+
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    const authHeader = req.headers.get('Authorization') ?? ''
 
-    const supabaseAdmin = createClient(
-      supabaseUrl,
-      supabaseServiceKey,
-      {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false
-        }
-      }
-    )
+    if (!authHeader.startsWith('Bearer ')) {
+      return new Response(
+        JSON.stringify({ error: 'Yêu cầu đăng nhập để thực hiện thao tác này!' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
+    const callerJwt = authHeader.replace('Bearer ', '').trim()
+
+    const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    })
+
+    // 1. Xác thực JWT người gọi
+    const { data: callerAuth, error: callerAuthError } = await supabaseAdmin.auth.getUser(callerJwt)
+    if (callerAuthError || !callerAuth?.user) {
+      return new Response(
+        JSON.stringify({ error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn!' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 2. Kiểm tra quyền của người gọi trong bảng public.users
+    const { data: callerProfile, error: callerProfileError } = await supabaseAdmin
+      .from('users')
+      .select('id, role, is_active')
+      .eq('id', callerAuth.user.id)
+      .single()
+
+    if (callerProfileError || !callerProfile || !callerProfile.is_active) {
+      return new Response(
+        JSON.stringify({ error: 'Tài khoản của bạn không tồn tại hoặc đã bị vô hiệu hóa!' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (callerProfile.role !== 'SUPER_ADMIN' && callerProfile.role !== 'ADMIN') {
+      return new Response(
+        JSON.stringify({ error: 'Chỉ Ban Quản Lý (Admin) hoặc Thống Trị mới có quyền tạo nhân sự!' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 3. Kiểm tra dữ liệu đầu vào
     const { email, password, userData } = await req.json()
+    const cleanEmail = String(email || '').trim().toLowerCase()
+    const cleanName = String(userData?.name || '').trim()
+    const targetRole: ValidRole = VALID_ROLES.includes(userData?.role) ? userData.role : 'EMPLOYEE'
 
-    if (!email || !userData?.name) {
+    if (!cleanEmail || !cleanName) {
       return new Response(
         JSON.stringify({ error: 'Email và họ tên nhân sự là bắt buộc!' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
+    if (!password || String(password).length < 6) {
+      return new Response(
+        JSON.stringify({ error: 'Mật khẩu phải có tối thiểu 6 ký tự!' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 4. Phân quyền cấp bậc: Chỉ SUPER_ADMIN mới được tạo tài khoản ADMIN hoặc SUPER_ADMIN
+    if ((targetRole === 'SUPER_ADMIN' || targetRole === 'ADMIN') && callerProfile.role !== 'SUPER_ADMIN') {
+      return new Response(
+        JSON.stringify({ error: 'Chỉ Thống Trị (Super Admin) mới có quyền tạo tài khoản Quản Trị!' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 5. Tạo tài khoản trên Supabase Auth
     const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-      email,
-      password: password || 'uth123456',
+      email: cleanEmail,
+      password: String(password),
       email_confirm: true,
       user_metadata: {
-        name: userData.name
-      }
+        name: cleanName,
+      },
     })
 
     if (authError) {
@@ -52,20 +118,21 @@ serve(async (req) => {
       )
     }
 
+    // 6. Tạo hồ sơ trên bảng public.users (sử dụng is_active theo schema mới)
     const { data, error } = await supabaseAdmin
       .from('users')
       .insert({
         id: authData.user.id,
-        name: userData.name,
-        email: email,
-        role: userData.role || 'EMPLOYEE',
-        department: userData.department || '',
-        phone: userData.phone || '',
-        base_salary: Number(userData.baseSalary) || 0,
-        bank_number: userData.bankNumber || '',
-        bank_name: userData.bankName || '',
-        bank_holder: userData.bankHolder || '',
-        active: true
+        name: cleanName,
+        email: cleanEmail,
+        role: targetRole,
+        department: userData.department || 'TECHNICAL',
+        phone: userData.phone || null,
+        base_salary: targetRole === 'SUPER_ADMIN' ? 0 : Math.max(0, Number(userData.baseSalary) || 0),
+        bank_number: userData.bankNumber || null,
+        bank_name: userData.bankName || null,
+        bank_holder: userData.bankHolder || null,
+        is_active: true,
       })
       .select()
       .single()

@@ -1,17 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ConfigProvider, message, Spin } from 'antd';
 import viVN from 'antd/locale/vi_VN';
-import { Navbar } from './components/Navbar';
-import { MatrixPayroll } from './components/MatrixPayroll';
-import { PersonnelDirectory } from './components/PersonnelDirectory';
-import { DailyJobs } from './components/DailyJobs';
-import { EquipmentManagement } from './components/EquipmentManagement';
-import { PayoutRoutingView } from './components/PayoutRoutingView';
-import { EmployeePortal } from './components/EmployeePortal';
-import { AuditLogView } from './components/AuditLogView';
-import { Login } from './components/Login';
-import { User, MatrixResponse } from './types';
-import { authApi, payrollApi } from './services/supabaseApi';
+import { Navbar } from './views/components/Navbar';
+import { MatrixPayroll } from './views/pages/MatrixPayroll';
+import { PersonnelDirectory } from './views/pages/PersonnelDirectory';
+import { DailyJobs } from './views/pages/DailyJobs';
+import { EquipmentManagement } from './views/pages/EquipmentManagement';
+import { PayoutRoutingView } from './views/pages/PayoutRoutingView';
+import { EmployeePortal } from './views/pages/EmployeePortal';
+import { AuditLogView } from './views/pages/AuditLogView';
+import { UserGuideView } from './views/pages/UserGuideView';
+import { Login } from './views/pages/Login';
+import { User, MatrixResponse } from './models/entities';
+import { authApi, payrollApi } from './controllers';
+import { getStoredSessionToken } from './core/supabaseClient';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('matrix');
@@ -24,27 +26,21 @@ export const App: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [error, setError] = useState<string | null>(null);
-  const [sessionCheckInterval, setSessionCheckInterval] = useState<number | null>(null);
+  const sessionCheckRef = useRef<number | null>(null);
 
   useEffect(() => {
     const initAuth = async () => {
       try {
-        const userList = await authApi.getUsers();
-        setUsers(userList);
+        localStorage.removeItem('uth_saved_password');
+        const restoredUser = await authApi.restoreSession();
 
-        const storedUser = localStorage.getItem('uth_current_user');
-        const rememberMe = localStorage.getItem('uth_remember_me');
-
-        if (storedUser && rememberMe === 'true') {
-          try {
-            const user = JSON.parse(storedUser);
-            setCurrentUser(user);
-            setIsAuthenticated(true);
-          } catch (error) {
-            localStorage.removeItem('uth_current_user');
-            localStorage.removeItem('uth_access_token');
-            localStorage.removeItem('uth_remember_me');
-          }
+        if (restoredUser) {
+          setCurrentUser(restoredUser);
+          setIsAuthenticated(true);
+          localStorage.setItem('uth_current_user', JSON.stringify(restoredUser));
+        } else {
+          localStorage.removeItem('uth_current_user');
+          localStorage.removeItem('uth_access_token');
         }
       } catch (error: any) {
         setError(error?.message || 'Không thể kết nối Supabase');
@@ -55,6 +51,59 @@ export const App: React.FC = () => {
     };
 
     initAuth();
+  }, []);
+
+  // Cho phép kéo (drag) mọi hộp thoại Modal bằng cách giữ chuột vào thanh tiêu đề (.ant-modal-header)
+  useEffect(() => {
+    const handleMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0) return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+
+      if (target.closest('.ant-modal-close, button, input, textarea, a, .ant-select')) {
+        return;
+      }
+
+      const headerEl = target.closest('.ant-modal-header, .ant-modal-confirm-title') as HTMLElement | null;
+      if (!headerEl) return;
+
+      const modalEl = headerEl.closest('.ant-modal') as HTMLElement | null;
+      if (!modalEl) return;
+
+      e.preventDefault();
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const initialX = parseFloat(modalEl.dataset.dragX || '0') || 0;
+      const initialY = parseFloat(modalEl.dataset.dragY || '0') || 0;
+
+      modalEl.classList.add('uth-modal-dragging');
+
+      const handleMouseMove = (moveEvent: MouseEvent) => {
+        const dx = moveEvent.clientX - startX;
+        const dy = moveEvent.clientY - startY;
+        const nextX = initialX + dx;
+        const nextY = initialY + dy;
+
+        modalEl.dataset.dragX = String(nextX);
+        modalEl.dataset.dragY = String(nextY);
+        modalEl.style.transform = `translate3d(${nextX}px, ${nextY}px, 0)`;
+      };
+
+      const handleMouseUp = () => {
+        modalEl.classList.remove('uth-modal-dragging');
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+      };
+
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    };
+
+    document.addEventListener('mousedown', handleMouseDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+    };
   }, []);
 
   const loadUsers = async () => {
@@ -69,7 +118,7 @@ export const App: React.FC = () => {
           localStorage.setItem('uth_current_user', JSON.stringify(updatedCurrentUser));
         }
       }
-    } catch (error) {
+    } catch {
       message.error('Không thể kết nối đến máy chủ API!');
     }
   };
@@ -84,16 +133,18 @@ export const App: React.FC = () => {
   };
 
   const handleLogout = () => {
-    if (sessionCheckInterval) {
-      clearInterval(sessionCheckInterval);
-      setSessionCheckInterval(null);
+    if (sessionCheckRef.current) {
+      clearInterval(sessionCheckRef.current);
+      sessionCheckRef.current = null;
     }
 
-    const sessionToken = localStorage.getItem('uth_access_token');
+    const sessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
     if (sessionToken) {
       authApi.deleteSession(sessionToken).catch(console.error);
     }
 
+    setUsers([]);
+    setMatrixData(null);
     setCurrentUser(null);
     setIsAuthenticated(false);
     localStorage.removeItem('uth_current_user');
@@ -103,12 +154,12 @@ export const App: React.FC = () => {
   };
 
   const startSessionCheck = () => {
-    if (sessionCheckInterval) {
-      clearInterval(sessionCheckInterval);
+    if (sessionCheckRef.current) {
+      clearInterval(sessionCheckRef.current);
     }
 
-    const interval = setInterval(async () => {
-      const sessionToken = localStorage.getItem('uth_access_token');
+    sessionCheckRef.current = window.setInterval(async () => {
+      const sessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
       const user = currentUser || JSON.parse(localStorage.getItem('uth_current_user') || 'null');
 
       if (sessionToken && user) {
@@ -126,8 +177,6 @@ export const App: React.FC = () => {
         }
       }
     }, 30000);
-
-    setSessionCheckInterval(interval);
   };
 
   useEffect(() => {
@@ -136,8 +185,9 @@ export const App: React.FC = () => {
     }
 
     return () => {
-      if (sessionCheckInterval) {
-        clearInterval(sessionCheckInterval);
+      if (sessionCheckRef.current) {
+        clearInterval(sessionCheckRef.current);
+        sessionCheckRef.current = null;
       }
     };
   }, [isAuthenticated]);
@@ -147,7 +197,7 @@ export const App: React.FC = () => {
     try {
       const data = await payrollApi.getMatrix(m, y);
       setMatrixData(data);
-    } catch (error) {
+    } catch {
       message.error('Không thể tải bảng tổng hợp ma trận kỳ lương!');
     } finally {
       setLoadingMatrix(false);
@@ -177,31 +227,31 @@ export const App: React.FC = () => {
       locale={viVN}
       theme={{
         token: {
-          colorPrimary: '#00529b',
-          colorInfo: '#00529b',
+          colorPrimary: '#00a299',
+          colorInfo: '#00a299',
           colorSuccess: '#10b981',
           colorWarning: '#f59e0b',
-          colorError: '#ef4444',
-          borderRadius: 8,
+          colorError: '#eb4d38',
+          borderRadius: 10,
           fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
         },
       }}
     >
       {error ? (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50">
-          <div className="bg-white p-8 rounded-lg shadow-lg max-w-md">
-            <h1 className="text-2xl font-bold text-red-600 mb-4">⚠️ Lỗi Kết Nối</h1>
-            <p className="text-slate-700 mb-4">{error}</p>
-            <p className="text-sm text-slate-500 mb-4">
-              Kiểm tra file <code className="bg-slate-100 px-2 py-1 rounded">client/.env.local</code> có đúng:
+        <div className="min-h-screen flex items-center justify-center bg-[#f6f6f7] p-4">
+          <div className="atrium-card p-8 max-w-md w-full">
+            <h1 className="font-editorial-title text-2xl text-[#eb4d38] mb-3">⚠️ Lỗi Kết Nối</h1>
+            <p className="text-zinc-700 mb-4 text-sm">{error}</p>
+            <p className="text-xs text-zinc-500 mb-3">
+              Kiểm tra file <code className="bg-zinc-100 px-2 py-1 rounded">client/.env.local</code>:
             </p>
-            <pre className="bg-slate-100 p-3 rounded text-xs overflow-auto">
+            <pre className="bg-zinc-100 p-3 rounded-xl text-xs overflow-auto border border-zinc-200">
               VITE_SUPABASE_URL=your-url{'\n'}
               VITE_SUPABASE_ANON_KEY=your-key
             </pre>
             <button
               onClick={() => window.location.reload()}
-              className="mt-4 w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700"
+              className="mt-4 w-full bg-[#007a73] text-white font-semibold py-2.5 rounded-xl hover:bg-[#005f5a] transition-colors cursor-pointer border-0"
             >
               Thử Lại
             </button>
@@ -209,94 +259,86 @@ export const App: React.FC = () => {
         </div>
       ) : !isAuthenticated ? (
         isLoadingAuth ? (
-          <div className="min-h-screen flex items-center justify-center bg-slate-50">
+          <div className="min-h-screen flex items-center justify-center bg-[#f6f6f7]">
             <Spin size="large" tip="Đang tải..." />
           </div>
         ) : (
           <Login onLoginSuccess={handleLoginSuccess} availableUsers={users} />
         )
       ) : (
-        <div className="min-h-screen bg-slate-50 flex flex-col">
-          <Navbar
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            currentUser={currentUser}
-            onLogout={handleLogout}
-          />
+        <Navbar
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          currentUser={currentUser}
+          onLogout={handleLogout}
+        >
+          {activeTab === 'matrix' && (
+            <MatrixPayroll
+              data={matrixData}
+              loading={loadingMatrix}
+              currentUser={currentUser}
+              onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
+              onSelectPeriod={handlePeriodChange}
+            />
+          )}
 
-          <main className="flex-1 w-full mx-auto px-4 sm:px-6 py-4" style={{ maxWidth: '1400px' }}>
-            {activeTab === 'matrix' && (
-              <MatrixPayroll
-                data={matrixData}
-                loading={loadingMatrix}
-                currentUser={currentUser}
-                onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
-                onSelectPeriod={handlePeriodChange}
-              />
-            )}
+          {activeTab === 'personnel' && (
+            <PersonnelDirectory
+              users={users}
+              matrixData={matrixData}
+              onRefresh={() => {
+                loadMatrix(selectedMonth, selectedYear);
+                loadUsers();
+              }}
+              currentUser={currentUser}
+            />
+          )}
 
-            {activeTab === 'personnel' && (
-              <PersonnelDirectory
-                users={users}
-                matrixData={matrixData}
-                onRefresh={() => {
-                  loadMatrix(selectedMonth, selectedYear);
-                  loadUsers();
-                }}
-                currentUser={currentUser}
-              />
-            )}
+          {activeTab === 'jobs' && (
+            <DailyJobs
+              currentUser={currentUser}
+              users={users}
+              onDataChanged={() => loadMatrix(selectedMonth, selectedYear)}
+            />
+          )}
 
-            {activeTab === 'jobs' && (
-              <DailyJobs
-                currentUser={currentUser}
-                users={users}
-                onDataChanged={() => loadMatrix(selectedMonth, selectedYear)}
-              />
-            )}
+          {activeTab === 'devices' && (
+            <EquipmentManagement
+              currentUser={currentUser}
+              users={users}
+            />
+          )}
 
-            {activeTab === 'devices' && (
-              <EquipmentManagement
-                currentUser={currentUser}
-                users={users}
-              />
-            )}
+          {activeTab === 'payout' && (
+            <PayoutRoutingView
+              data={matrixData}
+              currentUser={currentUser}
+              onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
+            />
+          )}
 
-            {activeTab === 'payout' && (
-              <PayoutRoutingView
-                data={matrixData}
-                currentUser={currentUser}
-                onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
-              />
-            )}
+          {activeTab === 'portal' && (
+            <EmployeePortal
+              currentUser={currentUser}
+              matrixData={matrixData}
+              onRefresh={() => {
+                loadMatrix(selectedMonth, selectedYear);
+                loadUsers();
+              }}
+            />
+          )}
 
-            {activeTab === 'portal' && (
-              <EmployeePortal
-                currentUser={currentUser}
-                matrixData={matrixData}
-                onRefresh={() => {
-                  loadMatrix(selectedMonth, selectedYear);
-                  loadUsers();
-                }}
-              />
-            )}
+          {activeTab === 'guide' && (
+            <UserGuideView
+              currentUser={currentUser}
+              onNavigateTab={(tab) => setActiveTab(tab)}
+            />
+          )}
 
-            {activeTab === 'audit' && (
-              <AuditLogView />
-            )}
-          </main>
-
-          <footer className="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
-            <div className="w-full px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2" style={{ maxWidth: '1400px', margin: '0 auto' }}>
-              <div>
-                <span className="font-semibold text-slate-700">UTH-TV Media System v2.1</span> — Hệ Thống Chấm Công Theo Job & Quản Lý Thiết Bị
-              </div>
-              <div className="text-slate-400">
-                Trường Đại Học Giao Thông Vận Tải TP.HCM • UTH Media Hub
-              </div>
-            </div>
-          </footer>
-        </div>
+          {activeTab === 'audit' && currentUser?.role === 'SUPER_ADMIN' && (
+            <AuditLogView />
+          )}
+        </Navbar>
       )}
     </ConfigProvider>
   );

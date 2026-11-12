@@ -1,0 +1,251 @@
+import type {
+  User,
+  UserRole,
+  Bank,
+  Specialization,
+  DeviceCategory,
+  Campaign,
+  SalaryPeriod,
+  PayoutRouting,
+  Job,
+  JobAssignment,
+  JobMediaDeliverable,
+  Device,
+  DeviceAssignment,
+  DeviceMaintenanceLog,
+  NotificationItem,
+  AuditLog,
+} from '../entities';
+
+export const normalizeRole = (role?: string | null): UserRole => {
+  if (role === 'SUPER_ADMIN' || role === 'ADMIN') return role;
+  return 'EMPLOYEE';
+};
+
+export const mapUser = (u: any): User => {
+  const isActive = u?.is_active ?? u?.active ?? true;
+  return {
+    id: u.id,
+    name: u.name || '',
+    email: u.email || '',
+    role: normalizeRole(u.role),
+    department: u.department || '',
+    specializationId: u.specialization_id ?? undefined,
+    phone: u.phone ?? undefined,
+    avatarUrl: u.avatar_url ?? undefined,
+    bankId: u.bank_id ?? undefined,
+    bankNumber: u.bank_number ?? undefined,
+    bankName: u.bank_name ?? undefined,
+    bankHolder: u.bank_holder ?? undefined,
+    bankQRCode: u.bank_qr_code ?? undefined,
+    baseSalary: Number(u.base_salary) || 0,
+    active: Boolean(isActive),
+    isActive: Boolean(isActive),
+    sessionToken: u.session_token ?? null,
+    deviceInfo: u.device_info ?? null,
+    lastActivity: u.last_activity ?? null,
+    sessionExpiresAt: u.session_expires_at ?? null,
+  };
+};
+
+export const mapBank = (b: any): Bank => ({
+  id: b.id,
+  code: b.code,
+  name: b.name,
+  shortName: b.short_name ?? undefined,
+  binCode: b.bin_code ?? undefined,
+  logoUrl: b.logo_url ?? undefined,
+  isActive: b.is_active ?? true,
+});
+
+export const mapSpecialization = (s: any): Specialization => ({
+  id: s.id,
+  code: s.code,
+  name: s.name,
+  description: s.description ?? undefined,
+  isActive: s.is_active ?? true,
+});
+
+export const mapDeviceCategory = (c: any): DeviceCategory => ({
+  id: c.id,
+  code: c.code,
+  name: c.name,
+  description: c.description ?? undefined,
+  isActive: c.is_active ?? true,
+});
+
+export const mapSalaryPeriod = (p: any): SalaryPeriod => ({
+  id: p.id,
+  month: p.month,
+  year: p.year,
+  title: p.title,
+  status: p.status || 'DRAFT',
+  isLocked: Boolean(p.is_locked ?? p.isLocked),
+  isActive: p.is_active ?? true,
+  approvedAt: p.approved_at ?? p.approvedAt ?? undefined,
+  approvedBy: p.approved_by ?? p.approvedBy ?? undefined,
+  notes: p.notes ?? undefined,
+});
+
+export const mapPayoutRouting = (r: any): PayoutRouting => ({
+  id: r.id,
+  periodId: r.period_id ?? r.periodId,
+  sourceName: r.source_name ?? r.sourceName,
+  totalAmount: Number(r.total_amount ?? r.totalAmount) || 0,
+  delegateRecipient: r.delegate_recipient ?? r.delegateRecipient,
+  note: r.note ?? undefined,
+  isCompleted: Boolean(r.is_completed ?? r.isCompleted),
+  isActive: r.is_active ?? true,
+});
+
+export const mapDevice = (d: any): Device => {
+  const status = d.status === 'BORROWED' ? 'IN_USE' : (d.status || d.condition || 'AVAILABLE');
+  return {
+    id: d.id,
+    code: d.code,
+    name: d.name,
+    type: d.category || d.type || '',
+    category: d.category || d.type || '',
+    categoryId: d.category_id ?? undefined,
+    ownership: d.ownership || 'UTH_MEDIA',
+    ownerId: d.owner_id ?? undefined,
+    ownerName: d.owner_name ?? d.ownerName ?? undefined,
+    owner: d.owner ? mapUser(d.owner) : undefined,
+    condition: status,
+    status,
+    specs: d.specs ?? undefined,
+    notes: d.notes ?? undefined,
+    isActive: d.is_active ?? true,
+    assignments: Array.isArray(d.assignments) ? d.assignments.map(mapDeviceAssignment) : undefined,
+  };
+};
+
+export const mapDeviceAssignment = (da: any): DeviceAssignment => ({
+  id: da.id,
+  jobId: da.job_id ?? da.jobId,
+  deviceId: da.device_id ?? da.deviceId,
+  operatorId: da.operator_id ?? da.operatorId,
+  borrowDate: da.borrow_date ?? da.borrowDate,
+  returnDate: da.return_date ?? da.returnDate ?? undefined,
+  shiftTime: da.shift_time ?? da.shiftTime ?? undefined,
+  status: da.status || 'BORROWED',
+  handoverNote: da.handover_note ?? da.handoverNote ?? undefined,
+  returnNote: da.return_note ?? da.returnNote ?? undefined,
+  isActive: da.is_active ?? true,
+  device: da.device ? mapDevice(da.device) : null,
+  operator: da.operator ? mapUser(da.operator) : undefined,
+  job: da.job
+    ? {
+        id: da.job.id,
+        date: da.job.date,
+        title: da.job.title,
+        location: da.job.location ?? undefined,
+        shiftTime: da.job.shift_time ?? undefined,
+        status: 'ACTIVE',
+        assignments: [],
+        deviceAssignments: [],
+      }
+    : undefined,
+});
+
+export const mapJobAssignment = (a: any): JobAssignment => ({
+  id: a.id,
+  jobId: a.job_id ?? a.jobId,
+  userId: a.user_id ?? a.userId,
+  role: a.role,
+  roleTitle: a.role_title ?? a.roleTitle ?? undefined,
+  dailyPay: Number(a.daily_pay ?? a.dailyPay) || 0,
+  status: a.status || 'APPROVED',
+  isActive: a.is_active ?? true,
+  user: a.user ? mapUser(a.user) : undefined,
+});
+
+export const mapCampaign = (c: any): Campaign => ({
+  id: c.id,
+  name: c.name,
+  description: c.description ?? undefined,
+  startDate: c.start_date ?? undefined,
+  endDate: c.end_date ?? undefined,
+  isActive: c.is_active ?? true,
+  createdAt: c.created_at ?? undefined,
+});
+
+export const mapJobDeliverable = (d: any): JobMediaDeliverable => ({
+  id: d.id,
+  jobId: d.job_id,
+  title: d.title,
+  driveUrl: d.drive_url,
+  editorId: d.editor_id ?? undefined,
+  editor: d.editor ? mapUser(d.editor) : undefined,
+  status: d.status || 'RAW',
+  publishedUrl: d.published_url ?? undefined,
+  notes: d.notes ?? undefined,
+  isActive: d.is_active ?? true,
+  createdAt: d.created_at,
+});
+
+export const mapJob = (job: any): Job => ({
+  id: job.id,
+  date: job.date,
+  title: job.title,
+  location: job.location ?? undefined,
+  shiftTime: job.shift_time ?? undefined,
+  campaignId: job.campaign_id ?? undefined,
+  campaign: job.campaign ?? undefined,
+  status: job.is_active === false ? 'INACTIVE' : 'ACTIVE',
+  isActive: job.is_active ?? true,
+  deviceAssignments: Array.isArray(job.device_assignments)
+    ? job.device_assignments.map(mapDeviceAssignment)
+    : [],
+  assignments: Array.isArray(job.assignments)
+    ? job.assignments.map(mapJobAssignment)
+    : [],
+  deliverables: Array.isArray(job.deliverables)
+    ? job.deliverables.filter((d: any) => d.is_active !== false).map(mapJobDeliverable)
+    : [],
+});
+
+export const mapMaintenanceLog = (m: any): DeviceMaintenanceLog => ({
+  id: m.id,
+  deviceId: m.device_id,
+  reportedBy: m.reported_by ?? undefined,
+  responsibleUserId: m.responsible_user_id ?? undefined,
+  issueDescription: m.issue_description,
+  repairCost: Number(m.repair_cost) || 0,
+  repairVendor: m.repair_vendor ?? undefined,
+  status: m.status || 'IN_PROGRESS',
+  sentDate: m.sent_date ?? undefined,
+  returnedDate: m.returned_date ?? undefined,
+  notes: m.notes ?? undefined,
+  isActive: m.is_active ?? true,
+  createdAt: m.created_at,
+  device: m.device ? mapDevice(m.device) : null,
+  reporter: m.reporter ? mapUser(m.reporter) : undefined,
+  responsibleUser: m.responsible_user ? mapUser(m.responsible_user) : undefined,
+});
+
+export const mapNotification = (n: any): NotificationItem => ({
+  id: n.id,
+  userId: n.user_id,
+  title: n.title,
+  content: n.content,
+  type: n.type || 'SYSTEM',
+  isRead: Boolean(n.is_read),
+  actionUrl: n.action_url ?? undefined,
+  isActive: n.is_active ?? true,
+  createdAt: n.created_at,
+});
+
+export const mapAuditLog = (log: any): AuditLog => ({
+  id: log.id,
+  action: log.action,
+  entity: log.resource,
+  entityId: log.resource_id ?? undefined,
+  resource: log.resource,
+  resourceId: log.resource_id ?? undefined,
+  userId: log.user_id ?? undefined,
+  userName: log.user_name ?? undefined,
+  details: log.details ?? undefined,
+  isActive: log.is_active ?? true,
+  createdAt: log.created_at,
+});

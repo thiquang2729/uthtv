@@ -1,0 +1,245 @@
+import { AppError, normalizeErrorMessage } from '../core/errors';
+import { deviceRepository } from '../models/repositories/deviceRepository';
+import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../models/entities';
+
+const CATEGORY_PREFIX_MAP: Record<string, string> = {
+  CAMERA: 'CAM',
+  LENS: 'LEN',
+  AUDIO: 'MIC',
+  MIC: 'MIC',
+  LIGHTING: 'LED',
+  LIGHT: 'LED',
+  GIMBAL: 'GIM',
+  DRONE: 'DRN',
+  FLYCAM: 'DRN',
+  TRIPOD: 'TRI',
+  STORAGE: 'MEM',
+  MEMORY_CARD: 'MEM',
+  ACCESSORY: 'ACC',
+};
+
+export const generateAutoDeviceCode = (
+  categoryCode: string = 'CAMERA',
+  existingDevices: Array<{ code?: string }> = []
+): string => {
+  const prefix =
+    CATEGORY_PREFIX_MAP[categoryCode] ||
+    (categoryCode ? categoryCode.slice(0, 3).toUpperCase() : 'TB');
+  const regex = new RegExp(`^${prefix}-(\\d+)$`, 'i');
+  let maxNum = 0;
+  existingDevices.forEach((d) => {
+    const match = regex.exec(String(d.code || '').trim());
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (!isNaN(n) && n > maxNum) maxNum = n;
+    }
+  });
+  const existingCodes = new Set(
+    existingDevices.map((d) => String(d.code || '').trim().toUpperCase())
+  );
+  let counter = maxNum + 1;
+  let candidate = `${prefix}-${String(counter).padStart(2, '0')}`;
+  while (existingCodes.has(candidate.toUpperCase())) {
+    counter += 1;
+    candidate = `${prefix}-${String(counter).padStart(2, '0')}`;
+  }
+  return candidate;
+};
+
+export const deviceController = {
+  getAll: async (): Promise<Device[]> => {
+    return deviceRepository.findAllDevices();
+  },
+
+  create: async (deviceData: any): Promise<Device> => {
+    const statusValue =
+      deviceData.status === 'BORROWED'
+        ? 'IN_USE'
+        : deviceData.status || deviceData.condition || 'AVAILABLE';
+
+    const categoryValue = deviceData.category || deviceData.type || 'CAMERA';
+    let finalCode = String(deviceData.code || '').trim();
+    if (!finalCode) {
+      const allDevices = await deviceRepository.findAllDevices().catch(() => []);
+      finalCode = generateAutoDeviceCode(categoryValue, allDevices);
+    }
+
+    return deviceRepository.insertDevice({
+      code: finalCode,
+      name: String(deviceData.name || '').trim(),
+      category: categoryValue,
+      category_id: deviceData.categoryId || null,
+      ownership: deviceData.ownership || 'UTH_MEDIA',
+      owner_id: deviceData.ownerId || null,
+      owner_name: deviceData.ownerName || null,
+      status: statusValue,
+      specs: deviceData.specs || null,
+      notes: deviceData.notes || null,
+    });
+  },
+
+  update: async (id: string, deviceData: any): Promise<Device> => {
+    const statusValue =
+      deviceData.status === 'BORROWED'
+        ? 'IN_USE'
+        : deviceData.status || deviceData.condition;
+
+    return deviceRepository.updateDeviceById(id, {
+      name: deviceData.name,
+      category: deviceData.category || deviceData.type,
+      category_id: deviceData.categoryId || null,
+      ownership: deviceData.ownership,
+      owner_id: deviceData.ownerId || null,
+      owner_name: deviceData.ownerName,
+      status: statusValue,
+      specs: deviceData.specs,
+      notes: deviceData.notes,
+    });
+  },
+
+  delete: async (id: string): Promise<void> => {
+    return deviceRepository.deleteDeviceById(id);
+  },
+
+  getAssignments: async (): Promise<DeviceAssignment[]> => {
+    return deviceRepository.findAllAssignments();
+  },
+
+  /**
+   * Phân công thiết bị: Đảm bảo 1 thiết bị chỉ được phân cho đúng 1 người tại một thời điểm.
+   */
+  assignDevice: async (assignmentData: any): Promise<any> => {
+    const existingActive = await deviceRepository.findActiveBorrowedByDeviceId(assignmentData.deviceId);
+
+    if (existingActive) {
+      const holderName = (existingActive.operator as any)?.name || 'thành viên khác';
+      const jobTitle = (existingActive.job as any)?.title || 'Job khác';
+      throw new AppError(
+        `Thiết bị này đã được bàn giao cho ${holderName} (${jobTitle}). Một thiết bị chỉ có thể phân công cho 1 người phụ trách tại một thời điểm!`,
+        'DEVICE_ALREADY_ASSIGNED',
+        409
+      );
+    }
+
+    try {
+      const created = await deviceRepository.insertAssignment({
+        device_id: assignmentData.deviceId,
+        operator_id: assignmentData.operatorId,
+        job_id: assignmentData.jobId,
+        borrow_date: assignmentData.borrowDate || new Date().toISOString(),
+        shift_time: assignmentData.shiftTime || null,
+        handover_note: assignmentData.handoverNote || null,
+        status: 'BORROWED',
+      });
+
+      // Đồng bộ trạng thái thiết bị sang IN_USE (khớp constraint DB mới)
+      await deviceRepository.updateDeviceById(assignmentData.deviceId, { status: 'IN_USE' }).catch(() => {});
+
+      return created;
+    } catch (error) {
+      throw new AppError(normalizeErrorMessage(error, 'Không thể bàn giao thiết bị!'));
+    }
+  },
+
+  returnDevice: async (
+    assignmentId: string,
+    returnData: { returnNote?: string; deviceCondition?: string }
+  ): Promise<DeviceAssignment> => {
+    const isIssue = returnData.deviceCondition === 'MAINTENANCE';
+    const assignmentStatus: 'RETURNED' | 'ISSUE' = isIssue ? 'ISSUE' : 'RETURNED';
+
+    const updated = await deviceRepository.updateAssignmentById(assignmentId, {
+      status: assignmentStatus,
+      return_date: new Date().toISOString(),
+      return_note: returnData.returnNote || null,
+    });
+
+    if (updated.deviceId) {
+      const nextDeviceStatus = isIssue ? 'MAINTENANCE' : 'AVAILABLE';
+      await deviceRepository.updateDeviceById(updated.deviceId, { status: nextDeviceStatus }).catch(() => {});
+
+      if (isIssue) {
+        await deviceRepository
+          .insertMaintenanceLog({
+            device_id: updated.deviceId,
+            reported_by: updated.operatorId || null,
+            responsible_user_id: updated.operatorId || null,
+            issue_description: returnData.returnNote || 'Phát hiện sự cố / hỏng hóc khi hoàn trả từ Job',
+            status: 'IN_PROGRESS',
+            sent_date: new Date().toISOString().split('T')[0],
+          })
+          .catch(() => {});
+      }
+    }
+
+    return updated;
+  },
+
+  getMaintenanceLogs: async (deviceId?: string): Promise<DeviceMaintenanceLog[]> => {
+    return deviceRepository.findMaintenanceLogs(deviceId);
+  },
+
+  reportMaintenance: async (payload: {
+    deviceId: string;
+    reportedBy?: string;
+    responsibleUserId?: string;
+    issueDescription: string;
+    repairCost?: number;
+    repairVendor?: string;
+    sentDate?: string;
+    notes?: string;
+  }): Promise<DeviceMaintenanceLog> => {
+    const created = await deviceRepository.insertMaintenanceLog({
+      device_id: payload.deviceId,
+      reported_by: payload.reportedBy || null,
+      responsible_user_id: payload.responsibleUserId || null,
+      issue_description: payload.issueDescription,
+      repair_cost: payload.repairCost || 0,
+      repair_vendor: payload.repairVendor || null,
+      sent_date: payload.sentDate || new Date().toISOString().split('T')[0],
+      notes: payload.notes || null,
+    });
+
+    await deviceRepository.updateDeviceById(payload.deviceId, { status: 'MAINTENANCE' }).catch(() => {});
+    return created;
+  },
+
+  updateMaintenanceLog: async (
+    id: string,
+    payload: {
+      deviceId?: string;
+      status?: 'IN_PROGRESS' | 'FIXED' | 'CANT_FIX';
+      repairCost?: number;
+      repairVendor?: string;
+      returnedDate?: string;
+      notes?: string;
+    }
+  ): Promise<DeviceMaintenanceLog> => {
+    const updatePayload: Record<string, any> = {};
+    if (payload.status !== undefined) updatePayload.status = payload.status;
+    if (payload.repairCost !== undefined) updatePayload.repair_cost = Number(payload.repairCost) || 0;
+    if (payload.repairVendor !== undefined) updatePayload.repair_vendor = payload.repairVendor || null;
+    if (payload.notes !== undefined) updatePayload.notes = payload.notes || null;
+    if (payload.status === 'FIXED') {
+      updatePayload.returned_date = payload.returnedDate || new Date().toISOString().split('T')[0];
+    }
+
+    const updated = await deviceRepository.updateMaintenanceLogById(id, updatePayload);
+    const targetDeviceId = payload.deviceId || updated.deviceId;
+    if (targetDeviceId && payload.status) {
+      const nextStatus =
+        payload.status === 'FIXED'
+          ? 'AVAILABLE'
+          : payload.status === 'CANT_FIX'
+          ? 'RETIRED'
+          : 'MAINTENANCE';
+      await deviceRepository.updateDeviceById(targetDeviceId, { status: nextStatus }).catch(() => {});
+    }
+
+    return updated;
+  },
+
+  deleteMaintenanceLog: async (id: string): Promise<void> => {
+    return deviceRepository.deleteMaintenanceLogById(id);
+  },
+};

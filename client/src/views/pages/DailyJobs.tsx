@@ -1,0 +1,1254 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Table,
+  Button,
+  Tag,
+  Modal,
+  Form,
+  Input,
+  DatePicker,
+  Select,
+  message,
+  Popconfirm,
+  Badge,
+  Card,
+  Space,
+  Alert,
+} from 'antd';
+import {
+  PlusOutlined,
+  CalendarOutlined,
+  UserOutlined,
+  VideoCameraOutlined,
+  DeleteOutlined,
+  CheckCircleOutlined,
+  ClockCircleOutlined,
+  EnvironmentOutlined,
+  WarningOutlined,
+  LinkOutlined,
+  CloudUploadOutlined,
+  FlagOutlined,
+  GlobalOutlined,
+  LockOutlined,
+} from '@ant-design/icons';
+import dayjs from 'dayjs';
+import { Job, User, Device, Campaign, JobMediaDeliverable } from '../../models/entities';
+import { jobsApi, devicesApi, payrollApi } from '../../controllers';
+import { useCatalogs } from '../../hooks';
+import './DailyJobs.css';
+
+interface DailyJobsProps {
+  currentUser: User | null;
+  users: User[];
+  onDataChanged: () => void;
+}
+
+export const DailyJobs: React.FC<DailyJobsProps> = ({
+  currentUser,
+  users,
+  onDataChanged,
+}) => {
+  const { specializations } = useCatalogs();
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [isMonthLocked, setIsMonthLocked] = useState<boolean>(false);
+  const [loading, setLoading] = useState(false);
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [isAssignModalVisible, setIsAssignModalVisible] = useState(false);
+  const [isDeviceModalVisible, setIsDeviceModalVisible] = useState(false);
+  const [isDeliverableModalVisible, setIsDeliverableModalVisible] = useState(false);
+  const [isCampaignModalVisible, setIsCampaignModalVisible] = useState(false);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [selectedDateFilter, setSelectedDateFilter] = useState<string>('');
+  const [selectedCampaignFilter, setSelectedCampaignFilter] = useState<string>('ALL');
+  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  const [form] = Form.useForm();
+  const [formAssign] = Form.useForm();
+  const [formDevice] = Form.useForm();
+  const [formDeliverable] = Form.useForm();
+  const [formCampaign] = Form.useForm();
+  const [conflictAlert, setConflictAlert] = useState<string | null>(null);
+
+  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
+  const isLeadOrAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
+  const canEditPayrollJobs = isLeadOrAdmin && !isMonthLocked;
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [jobsData, devicesData, campaignsData, periodsData] = await Promise.all([
+        jobsApi.getJobs({
+          month: selectedMonth,
+          year: selectedYear,
+          date: selectedDateFilter || undefined,
+          campaignId: selectedCampaignFilter !== 'ALL' ? selectedCampaignFilter : undefined,
+        }),
+        devicesApi.getAll(),
+        jobsApi.getCampaigns(),
+        payrollApi.getPeriods().catch(() => []),
+      ]);
+      setJobs(jobsData);
+      setDevices(devicesData);
+      setCampaigns(campaignsData);
+      const matchedPeriod = periodsData.find(
+        (p) => p.month === selectedMonth && p.year === selectedYear
+      );
+      setIsMonthLocked(Boolean(matchedPeriod?.status === 'APPROVED' || matchedPeriod?.isLocked));
+    } catch {
+      message.error('Không thể tải danh sách công việc theo ngày!');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [selectedDateFilter, selectedCampaignFilter, selectedMonth, selectedYear]);
+
+  useEffect(() => {
+    const handleNotifNavigate = (e: Event) => {
+      const custom = e as CustomEvent;
+      if (custom.detail?.tab === 'jobs' && custom.detail?.item?.content) {
+        const text = String(custom.detail.item.content);
+        const dmyMatch = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(text);
+        const ymdMatch = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+        if (dmyMatch) {
+          setSelectedMonth(parseInt(dmyMatch[2], 10));
+          setSelectedYear(parseInt(dmyMatch[3], 10));
+        } else if (ymdMatch) {
+          setSelectedMonth(parseInt(ymdMatch[2], 10));
+          setSelectedYear(parseInt(ymdMatch[1], 10));
+        }
+      }
+    };
+    window.addEventListener('uth-notification-navigate', handleNotifNavigate);
+    return () => {
+      window.removeEventListener('uth-notification-navigate', handleNotifNavigate);
+    };
+  }, []);
+
+  const formatVND = (num: number = 0) => {
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
+  };
+
+  const handleCreateJob = async () => {
+    try {
+      const values = await form.validateFields();
+      await jobsApi.createJob({
+        title: values.title,
+        date: values.date.format('YYYY-MM-DD'),
+        campaignId: values.campaignId,
+        location: values.location,
+        shiftTime: values.shiftTime,
+        description: values.description,
+        createdById: currentUser?.id,
+      });
+      message.success('Đã thêm Job theo ngày mới!');
+      setIsModalVisible(false);
+      form.resetFields();
+      loadData();
+      onDataChanged();
+    } catch {
+      message.error('Thêm Job thất bại!');
+    }
+  };
+
+  const handleDeleteJob = async (id: string) => {
+    try {
+      await jobsApi.deleteJob(id);
+      message.success('Đã xóa Job!');
+      loadData();
+      onDataChanged();
+    } catch {
+      message.error('Xóa thất bại!');
+    }
+  };
+
+  const handleAddAssignment = async () => {
+    if (!selectedJob) return;
+    try {
+      const values = await formAssign.validateFields();
+      const alreadyAssigned = (selectedJob.assignments || []).some(
+        (a) => a.userId === values.userId
+      );
+      if (alreadyAssigned) {
+        message.warning('Nhân sự này đã có trong Ekip của Job này rồi (1 người chỉ phân công 1 lần)!');
+        return;
+      }
+      await jobsApi.assignUser(selectedJob.id, {
+        userId: values.userId,
+        role: values.role,
+        roleTitle: values.roleTitle,
+        dailyPay: 0,
+        status: 'PENDING',
+        notes: values.notes,
+      });
+      message.success('Đã phân công nhân sự vào Ekip! Khi hoàn thành Job, Thống Trị / Admin sẽ nhập thù lao tại Bảng Lương.');
+      setIsAssignModalVisible(false);
+      formAssign.resetFields();
+      loadData();
+      onDataChanged();
+    } catch (err: any) {
+      message.error(err?.message || 'Phân công thất bại!');
+    }
+  };
+
+  const handleDeleteAssignment = async (assignmentId: string) => {
+    try {
+      await jobsApi.removeAssignment(assignmentId);
+      message.success('Đã xóa phân công!');
+      loadData();
+      onDataChanged();
+    } catch {
+      message.error('Xóa phân công thất bại!');
+    }
+  };
+
+  const handleAssignDevice = async () => {
+    if (!selectedJob) return;
+    try {
+      const values = await formDevice.validateFields();
+      const isOperatorInJob = (selectedJob.assignments || []).some(
+        (a) => a.userId === values.operatorId && a.status !== 'REJECTED'
+      );
+      if (!isOperatorInJob) {
+        message.warning('Chỉ nhân sự đã được phân công trong Ekip của Job này mới được nhận thiết bị!');
+        return;
+      }
+      const res = await devicesApi.assignDevice({
+        jobId: selectedJob.id,
+        deviceId: values.deviceId,
+        operatorId: values.operatorId,
+        borrowDate: selectedJob.date,
+        shiftTime: values.shiftTime || selectedJob.shiftTime,
+        handoverNote: values.handoverNote,
+      });
+
+      if (res.hasConflict) {
+        message.warning('Phát hiện trùng lịch thiết bị!');
+        setConflictAlert(res.conflictWarning);
+      } else {
+        message.success('Đã bàn giao thiết bị cho nhân sự trong Ekip phụ trách!');
+        setIsDeviceModalVisible(false);
+        formDevice.resetFields();
+      }
+      loadData();
+    } catch (err: any) {
+      message.error(err.message || err.response?.data?.message || 'Gán thiết bị thất bại!');
+    }
+  };
+
+  const handleAddDeliverable = async () => {
+    if (!selectedJob) return;
+    try {
+      const values = await formDeliverable.validateFields();
+      await jobsApi.addDeliverable(selectedJob.id, {
+        title: values.title,
+        driveUrl: values.driveUrl,
+        editorId: values.editorId || currentUser?.id,
+        status: values.status || 'RAW',
+        publishedUrl: values.publishedUrl || undefined,
+        notes: values.notes || undefined,
+      });
+      message.success('Đã nộp sản phẩm Media bàn giao thành công!');
+      setIsDeliverableModalVisible(false);
+      formDeliverable.resetFields();
+      loadData();
+    } catch (err: any) {
+      message.error(err.message || 'Nộp sản phẩm Media thất bại!');
+    }
+  };
+
+  const handleUpdateDeliverableStatus = async (
+    deliverableId: string,
+    status: 'RAW' | 'EDITING' | 'APPROVED' | 'PUBLISHED'
+  ) => {
+    try {
+      await jobsApi.updateDeliverable(deliverableId, { status });
+      message.success('Đã cập nhật trạng thái sản phẩm Media!');
+      loadData();
+    } catch {
+      message.error('Cập nhật trạng thái thất bại!');
+    }
+  };
+
+  const handleDeleteDeliverable = async (deliverableId: string) => {
+    try {
+      await jobsApi.deleteDeliverable(deliverableId);
+      message.success('Đã xóa sản phẩm bàn giao!');
+      loadData();
+    } catch {
+      message.error('Xóa sản phẩm thất bại!');
+    }
+  };
+
+  const handleCreateCampaign = async () => {
+    try {
+      const values = await formCampaign.validateFields();
+      await jobsApi.createCampaign({
+        name: values.name,
+        description: values.description || undefined,
+        startDate: values.startDate ? values.startDate.format('YYYY-MM-DD') : undefined,
+        endDate: values.endDate ? values.endDate.format('YYYY-MM-DD') : undefined,
+      });
+      message.success('Đã tạo chiến dịch truyền thông mới!');
+      formCampaign.resetFields();
+      loadData();
+    } catch {
+      message.error('Tạo chiến dịch thất bại!');
+    }
+  };
+
+  const handleDeleteCampaign = async (id: string) => {
+    try {
+      await jobsApi.deleteCampaign(id);
+      message.success('Đã xóa chiến dịch!');
+      if (selectedCampaignFilter === id) setSelectedCampaignFilter('ALL');
+      loadData();
+    } catch {
+      message.error('Không thể xóa chiến dịch đang có Job gắn kèm!');
+    }
+  };
+
+  const getDeliverableStatusMeta = (status: string) => {
+    switch (status) {
+      case 'PUBLISHED':
+        return { label: 'Đã đăng bài', color: 'green' };
+      case 'APPROVED':
+        return { label: 'Đã duyệt', color: 'cyan' };
+      case 'EDITING':
+        return { label: 'Đang dựng', color: 'processing' };
+      default:
+        return { label: 'File thô (RAW)', color: 'default' };
+    }
+  };
+
+  const columns: any[] = [
+    {
+      title: 'Ngày Quay',
+      dataIndex: 'date',
+      key: 'date',
+      width: 118,
+      align: 'center' as const,
+      render: (dateStr: string) => {
+        const d = dayjs(dateStr);
+        const weekdayLabel = d.day() === 0 ? 'Chủ Nhật' : `Thứ ${d.day() + 1}`;
+        return (
+          <div className="dj-date-tile">
+            <div className="dj-date-day">{d.format('DD')}</div>
+            <div className="dj-date-month">T{d.format('MM/YYYY')}</div>
+            <div className="dj-date-weekday">{weekdayLabel}</div>
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Sự Kiện / Nội Dung Job',
+      dataIndex: 'title',
+      key: 'title',
+      width: 245,
+      render: (title: string, record: Job) => {
+        const isCompleted = record.status === 'COMPLETED';
+        return (
+          <div>
+            <div className="dj-job-title-row">
+              <span className="dj-job-title">{title}</span>
+              <span className={`dj-status-pill ${isCompleted ? 'completed' : 'active'}`}>
+                {isCompleted ? 'Đã nghiệm thu' : 'Đang triển khai'}
+              </span>
+            </div>
+
+            <div className="dj-meta-list">
+              {record.shiftTime && (
+                <span className="dj-meta-chip">
+                  <ClockCircleOutlined className="text-sky-600" />
+                  {record.shiftTime}
+                </span>
+              )}
+              {record.location && (
+                <span className="dj-meta-chip">
+                  <EnvironmentOutlined className="text-emerald-600" />
+                  {record.location}
+                </span>
+              )}
+              {record.campaign && (
+                <span className="dj-meta-chip campaign">
+                  🎯 {record.campaign.name}
+                </span>
+              )}
+            </div>
+
+            {record.description && (
+              <div className="text-xs text-slate-600 mt-2 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 leading-relaxed">
+                {record.description}
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Ekip Nhân Sự Thực Hiện',
+      key: 'assignments',
+      width: 315,
+      render: (_: any, record: Job) => {
+        const totalCrew = record.assignments.length;
+        const completedCount = record.assignments.filter((a) => a.status === 'APPROVED').length;
+
+        return (
+          <div className="dj-col-panel">
+            <div className="dj-col-header">
+              <span className="flex items-center gap-1.5">
+                <UserOutlined className="text-[#007a73]" />
+                Nhân sự tham gia ({totalCrew})
+              </span>
+              <span className="dj-col-count teal">
+                {completedCount}/{totalCrew} đã xong
+              </span>
+            </div>
+
+            <div className="dj-col-body">
+              {totalCrew > 0 ? (
+                record.assignments.map((a) => (
+                  <div
+                    key={a.id}
+                    className="dj-item-card flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-800 text-xs truncate">
+                        {a.user?.name}
+                      </div>
+                      <div className="text-[11px] font-medium text-[#007a73] truncate">
+                        {a.roleTitle || a.role}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {a.status === 'APPROVED' ? (
+                        <>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Đã xong
+                          </span>
+                          {a.dailyPay > 0 ? (
+                            <span className="font-bold text-emerald-700 text-[11px]">
+                              +{formatVND(a.dailyPay)}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                              Chờ nhập lương
+                            </span>
+                          )}
+                        </>
+                      ) : a.status === 'REJECTED' ? (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                          Từ chối
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                          Đang làm
+                        </span>
+                      )}
+
+                      {canEditPayrollJobs && (
+                        <>
+                          {a.status !== 'APPROVED' && (
+                            <Button
+                              size="small"
+                              type="primary"
+                              icon={<CheckCircleOutlined />}
+                              className="text-[11px] h-6 px-2"
+                              title="Xác nhận nhân sự đã hoàn thành Job để mở nhập thù lao bên Bảng Lương"
+                              onClick={async () => {
+                                try {
+                                  await jobsApi.updateAssignment(a.id, { status: 'APPROVED' });
+                                  message.success(
+                                    `Đã xác nhận ${a.user?.name || 'nhân sự'} hoàn thành Job! Có thể nhập thù lao bên Bảng Lương.`
+                                  );
+                                  loadData();
+                                  onDataChanged();
+                                } catch {
+                                  message.error('Xác nhận hoàn thành thất bại!');
+                                }
+                              }}
+                            >
+                              Xong
+                            </Button>
+                          )}
+                          <Popconfirm
+                            title="Xóa phân công này?"
+                            onConfirm={() => handleDeleteAssignment(a.id)}
+                            okText="Xóa"
+                            cancelText="Hủy"
+                          >
+                            <DeleteOutlined className="text-slate-400 hover:text-red-500 cursor-pointer text-xs ml-0.5" />
+                          </Popconfirm>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="dj-empty-slot">Chưa phân công nhân sự</div>
+              )}
+            </div>
+
+            {canEditPayrollJobs && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedJob(record);
+                  formAssign.setFieldsValue({ role: 'KY_THUAT' });
+                  setIsAssignModalVisible(true);
+                }}
+                className="dj-panel-btn crew"
+              >
+                <PlusOutlined style={{ fontSize: 11 }} />
+                <span>Phân công Ekip nhân sự</span>
+              </button>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Thiết Bị & Máy Móc',
+      key: 'devices',
+      width: 245,
+      render: (_: any, record: Job) => {
+        const devList = record.deviceAssignments || [];
+        return (
+          <div className="dj-col-panel">
+            <div className="dj-col-header">
+              <span className="flex items-center gap-1.5">
+                <VideoCameraOutlined className="text-sky-700" />
+                Thiết bị bàn giao
+              </span>
+              <span className="dj-col-count">{devList.length} máy</span>
+            </div>
+
+            <div className="dj-col-body">
+              {devList.length > 0 ? (
+                devList.map((da) => (
+                  <div key={da.id} className="dj-item-card">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="font-bold text-slate-800 text-xs truncate">
+                        {da.device?.name}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0 ${
+                          da.device?.ownership === 'PERSONAL'
+                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                            : 'bg-sky-50 text-sky-700 border border-sky-200'
+                        }`}
+                      >
+                        {da.device?.ownership === 'PERSONAL' ? 'Cá nhân' : 'Media UTH'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-1">
+                      Phụ trách:{' '}
+                      <span className="font-semibold text-slate-700">{da.operator?.name}</span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="dj-empty-slot">Chưa gán máy móc</div>
+              )}
+            </div>
+
+            {isLeadOrAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  const activeCrew = (record.assignments || []).filter(
+                    (a) => a.status !== 'REJECTED'
+                  );
+                  if (activeCrew.length === 0) {
+                    message.warning(
+                      'Vui lòng phân công nhân sự vào Ekip của Job này trước khi bàn giao thiết bị!'
+                    );
+                    return;
+                  }
+                  setSelectedJob(record);
+                  setConflictAlert(null);
+                  formDevice.resetFields();
+                  if (activeCrew.length === 1) {
+                    formDevice.setFieldsValue({ operatorId: activeCrew[0].userId });
+                  }
+                  setIsDeviceModalVisible(true);
+                }}
+                className="dj-panel-btn device"
+              >
+                <VideoCameraOutlined style={{ fontSize: 11 }} />
+                <span>Gán thiết bị & máy móc</span>
+              </button>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Sản Phẩm Bàn Giao',
+      key: 'deliverables',
+      width: 265,
+      render: (_: any, record: Job) => {
+        const list: JobMediaDeliverable[] = record.deliverables || [];
+        const isMyAssignedJob = record.assignments.some((a) => a.userId === currentUser?.id);
+        const canSubmit = isLeadOrAdmin || isMyAssignedJob;
+
+        return (
+          <div className="dj-col-panel">
+            <div className="dj-col-header">
+              <span className="flex items-center gap-1.5">
+                <CloudUploadOutlined className="text-emerald-700" />
+                Ấn phẩm / Source
+              </span>
+              <span className="dj-col-count">{list.length} sản phẩm</span>
+            </div>
+
+            <div className="dj-col-body">
+              {list.length > 0 ? (
+                list.map((d) => {
+                  const meta = getDeliverableStatusMeta(d.status);
+                  return (
+                    <div key={d.id} className="dj-item-card">
+                      <div className="flex items-start justify-between gap-1.5">
+                        <span className="font-bold text-slate-800 text-xs leading-tight">
+                          {d.title}
+                        </span>
+                        {isLeadOrAdmin ? (
+                          <Select
+                            size="small"
+                            value={d.status}
+                            onChange={(val) => handleUpdateDeliverableStatus(d.id, val)}
+                            variant="borderless"
+                            popupMatchSelectWidth={false}
+                            className="!text-[11px] -mr-2 -mt-0.5 font-semibold"
+                            options={[
+                              { value: 'RAW', label: '📁 File thô (RAW)' },
+                              { value: 'EDITING', label: '🎬 Đang dựng' },
+                              { value: 'APPROVED', label: '✅ Đã duyệt' },
+                              { value: 'PUBLISHED', label: '🌐 Đã đăng bài' },
+                            ]}
+                          />
+                        ) : (
+                          <Tag color={meta.color} className="m-0 text-[10px]">
+                            {meta.label}
+                          </Tag>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 mt-1.5 pt-1 border-t border-slate-100">
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={d.driveUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#007a73] hover:underline"
+                          >
+                            <LinkOutlined /> Link Drive
+                          </a>
+                          {d.publishedUrl && (
+                            <a
+                              href={d.publishedUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:underline"
+                            >
+                              <GlobalOutlined /> Bài đăng
+                            </a>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
+                          {d.editor?.name && <span>Dựng: {d.editor.name}</span>}
+                          {(isLeadOrAdmin || d.editorId === currentUser?.id) && (
+                            <Popconfirm
+                              title="Xóa sản phẩm bàn giao này?"
+                              onConfirm={() => handleDeleteDeliverable(d.id)}
+                              okText="Xóa"
+                              cancelText="Hủy"
+                            >
+                              <DeleteOutlined className="text-slate-400 hover:text-red-500 cursor-pointer" />
+                            </Popconfirm>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="dj-empty-slot">Chưa nộp link sản phẩm</div>
+              )}
+            </div>
+
+            {canSubmit && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedJob(record);
+                  formDeliverable.resetFields();
+                  formDeliverable.setFieldsValue({
+                    editorId: currentUser?.id,
+                    status: 'RAW',
+                  });
+                  setIsDeliverableModalVisible(true);
+                }}
+                className="dj-panel-btn deliverable"
+              >
+                <CloudUploadOutlined style={{ fontSize: 11 }} />
+                <span>Nộp sản phẩm Media</span>
+              </button>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Xóa',
+      key: 'actions',
+      width: 68,
+      align: 'center' as const,
+      render: (_: any, record: Job) => (
+        <div className="pt-2">
+          {canEditPayrollJobs && (
+            <Popconfirm
+              title="Xác nhận xóa Job này?"
+              description="Các phân công trong Job này sẽ bị gỡ bỏ."
+              onConfirm={() => handleDeleteJob(record.id)}
+              okText="Xóa"
+              cancelText="Hủy"
+            >
+              <Button
+                type="text"
+                danger
+                icon={<DeleteOutlined />}
+                className="border border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg"
+              />
+            </Popconfirm>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  const totalMonthCrew = jobs.reduce((sum, j) => sum + (j.assignments?.length || 0), 0);
+  const totalCompletedCrew = jobs.reduce(
+    (sum, j) => sum + (j.assignments || []).filter((a) => a.status === 'APPROVED').length,
+    0
+  );
+  const totalMonthDeliverables = jobs.reduce((sum, j) => sum + (j.deliverables?.length || 0), 0);
+
+  return (
+    <div className="daily-jobs-page space-y-4">
+      <div className="daily-jobs-card p-5">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-4 border-b border-slate-200">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-[#007a73] text-white flex items-center justify-center flex-shrink-0">
+              <CalendarOutlined className="text-lg" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-slate-900 m-0" style={{ fontFamily: 'var(--font-display)' }}>
+                Quản Lý Job & Ghi Nhận Công Việc Theo Ngày
+              </h2>
+              <p className="text-xs text-slate-600 m-0 mt-1">
+                Phân công Ekip thực hiện và xác nhận hoàn thành Job (Thù lao sẽ được Thống Trị / Admin nhập tại Bảng Lương).
+              </p>
+            </div>
+          </div>
+
+          {isLeadOrAdmin && (
+            <div className="flex items-center gap-2.5 flex-shrink-0">
+              <Button
+                icon={<FlagOutlined />}
+                onClick={() => setIsCampaignModalVisible(true)}
+                className="font-semibold text-slate-700"
+              >
+                Chiến Dịch ({campaigns.length})
+              </Button>
+              {!isMonthLocked ? (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => {
+                    form.setFieldsValue({
+                      date: dayjs(),
+                      campaignId: campaigns[0]?.id,
+                    });
+                    setIsModalVisible(true);
+                  }}
+                  className="font-semibold"
+                >
+                  Tạo Job Mới Theo Ngày
+                </Button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-300 px-3 py-1.5 rounded-lg">
+                  <LockOutlined /> Bảng lương T{selectedMonth}/{selectedYear} đã duyệt (Khóa sửa công)
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
+          <div className="rounded-lg p-3 bg-slate-50 border border-slate-300">
+            <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Tổng Sự Kiện / Job</div>
+            <div className="text-lg font-black text-slate-900 mt-0.5">{jobs.length} ca quay</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Kỳ Tháng {selectedMonth}/{selectedYear}</div>
+          </div>
+          <div className="rounded-lg p-3 bg-[#f0f9ff] border border-[#bae6fd]">
+            <div className="text-[11px] font-bold text-sky-800 uppercase tracking-wide">Lượt Phân Công Ekip</div>
+            <div className="text-lg font-black text-sky-900 mt-0.5">{totalMonthCrew} lượt nhân sự</div>
+            <div className="text-[11px] text-sky-700 mt-0.5">Quay dựng, MC, Content, Hậu cần</div>
+          </div>
+          <div className="rounded-lg p-3 bg-[#ecfdf5] border border-[#6ee7b7]">
+            <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wide">Lượt Đã Hoàn Thành Job</div>
+            <div className="text-lg font-black text-emerald-900 mt-0.5">{totalCompletedCrew}/{totalMonthCrew} lượt xong</div>
+            <div className="text-[11px] text-emerald-700 mt-0.5">Đủ điều kiện nhập thù lao ở Bảng Lương</div>
+          </div>
+          <div className="rounded-lg p-3 bg-[#fffbeb] border border-[#fcd34d]">
+            <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wide">Sản Phẩm Đã Bàn Giao</div>
+            <div className="text-lg font-black text-amber-900 mt-0.5">{totalMonthDeliverables} ấn phẩm</div>
+            <div className="text-[11px] text-amber-700 mt-0.5">Link Drive & bài đăng truyền thông</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="daily-jobs-card daily-jobs-table overflow-hidden">
+        <div className="px-4 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Select
+              value={`${selectedMonth}/${selectedYear}`}
+              onChange={(value) => {
+                const [month, year] = value.split('/');
+                setSelectedMonth(parseInt(month));
+                setSelectedYear(parseInt(year));
+              }}
+              className="w-36"
+              options={[
+                { value: '1/2024', label: 'Tháng 01/2024' },
+                { value: '2/2024', label: 'Tháng 02/2024' },
+                { value: '3/2024', label: 'Tháng 03/2024' },
+                { value: '4/2024', label: 'Tháng 04/2024' },
+                { value: '5/2024', label: 'Tháng 05/2024' },
+                { value: '6/2024', label: 'Tháng 06/2024' },
+                { value: '7/2024', label: 'Tháng 07/2024' },
+                { value: '8/2024', label: 'Tháng 08/2024' },
+                { value: '9/2024', label: 'Tháng 09/2024' },
+                { value: '10/2024', label: 'Tháng 10/2024' },
+                { value: '11/2024', label: 'Tháng 11/2024' },
+                { value: '12/2024', label: 'Tháng 12/2024' },
+                { value: '1/2025', label: 'Tháng 01/2025' },
+                { value: '2/2025', label: 'Tháng 02/2025' },
+                { value: '3/2025', label: 'Tháng 03/2025' },
+                { value: '4/2025', label: 'Tháng 04/2025' },
+                { value: '5/2025', label: 'Tháng 05/2025' },
+                { value: '6/2025', label: 'Tháng 06/2025' },
+                { value: '7/2025', label: 'Tháng 07/2025' },
+                { value: '8/2025', label: 'Tháng 08/2025' },
+                { value: '9/2025', label: 'Tháng 09/2025' },
+                { value: '10/2025', label: 'Tháng 10/2025' },
+                { value: '11/2025', label: 'Tháng 11/2025' },
+                { value: '12/2025', label: 'Tháng 12/2025' },
+                { value: '1/2026', label: 'Tháng 01/2026' },
+                { value: '2/2026', label: 'Tháng 02/2026' },
+                { value: '3/2026', label: 'Tháng 03/2026' },
+                { value: '4/2026', label: 'Tháng 04/2026' },
+                { value: '5/2026', label: 'Tháng 05/2026' },
+                { value: '6/2026', label: 'Tháng 06/2026' },
+                { value: '7/2026', label: 'Tháng 07/2026' },
+                { value: '8/2026', label: 'Tháng 08/2026' },
+                { value: '9/2026', label: 'Tháng 09/2026' },
+                { value: '10/2026', label: 'Tháng 10/2026' },
+                { value: '11/2026', label: 'Tháng 11/2026' },
+                { value: '12/2026', label: 'Tháng 12/2026' },
+                { value: '1/2027', label: 'Tháng 01/2027' },
+                { value: '2/2027', label: 'Tháng 02/2027' },
+                { value: '3/2027', label: 'Tháng 03/2027' },
+                { value: '4/2027', label: 'Tháng 04/2027' },
+                { value: '5/2027', label: 'Tháng 05/2027' },
+                { value: '6/2027', label: 'Tháng 06/2027' },
+                { value: '7/2027', label: 'Tháng 07/2027' },
+                { value: '8/2027', label: 'Tháng 08/2027' },
+                { value: '9/2027', label: 'Tháng 09/2027' },
+                { value: '10/2027', label: 'Tháng 10/2027' },
+                { value: '11/2027', label: 'Tháng 11/2027' },
+                { value: '12/2027', label: 'Tháng 12/2027' },
+              ]}
+            />
+
+            <Select
+              value={selectedCampaignFilter}
+              onChange={setSelectedCampaignFilter}
+              className="w-52"
+              options={[
+                { value: 'ALL', label: '🎯 Tất cả chiến dịch' },
+                ...campaigns.map((c) => ({
+                  value: c.id,
+                  label: `🎯 ${c.name}`,
+                })),
+              ]}
+            />
+
+            <DatePicker
+              placeholder="Lọc theo ngày cụ thể"
+              onChange={(date) => setSelectedDateFilter(date ? date.format('YYYY-MM-DD') : '')}
+              allowClear
+              className="w-44"
+            />
+          </div>
+
+          <div className="text-xs font-semibold text-slate-500">
+            Hiển thị <strong className="text-[#007a73]">{jobs.length}</strong> sự kiện trong Tháng{' '}
+            {String(selectedMonth).padStart(2, '0')}/{selectedYear}
+          </div>
+        </div>
+
+        <Table
+          dataSource={jobs}
+          columns={columns}
+          rowKey="id"
+          loading={loading}
+          pagination={{ pageSize: 8 }}
+          size="middle"
+          scroll={{ x: 1180 }}
+        />
+      </div>
+
+      <Modal
+        title="Tạo Job / Sự Kiện Mới Theo Ngày (Daily Job Entry)"
+        open={isModalVisible}
+        onOk={handleCreateJob}
+        onCancel={() => setIsModalVisible(false)}
+        okText="Tạo Job"
+        cancelText="Hủy"
+        width={580}
+      >
+        <Form form={form} layout="vertical">
+          <Form.Item
+            name="title"
+            label="Tên Job / Sự kiện trong ngày"
+            rules={[{ required: true, message: 'Vui lòng nhập tên Job!' }]}
+          >
+            <Input placeholder="VD: Không khí đầu buổi Honda, Họp nghiệm thu cấp bộ..." />
+          </Form.Item>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Form.Item
+              name="date"
+              label="Ngày thực hiện cụ thể"
+              rules={[{ required: true, message: 'Vui lòng chọn ngày!' }]}
+            >
+              <DatePicker className="w-full" format="DD/MM/YYYY" />
+            </Form.Item>
+
+            <Form.Item name="shiftTime" label="Khung giờ tác nghiệp">
+              <Input placeholder="VD: 08:00 - 11:30" />
+            </Form.Item>
+          </div>
+
+          <Form.Item name="campaignId" label="Thuộc Chiến dịch / Sự kiện lớn">
+            <Select
+              placeholder="Chọn chiến dịch (nếu có)"
+              allowClear
+              options={campaigns.map((c) => ({
+                value: c.id,
+                label: `🎯 ${c.name}`,
+              }))}
+            />
+          </Form.Item>
+
+          <Form.Item name="location" label="Địa điểm diễn ra">
+            <Input placeholder="VD: Hội trường A, Sân trường UTH, Cơ sở IEC..." />
+          </Form.Item>
+
+          <Form.Item name="description" label="Mô tả yêu cầu sản xuất">
+            <Input.TextArea rows={2} placeholder="Nội dung kịch bản, quy cách bàn giao sản phẩm..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`Phân công Ekip Thực Hiện: ${selectedJob?.title}`}
+        open={isAssignModalVisible}
+        onOk={handleAddAssignment}
+        onCancel={() => setIsAssignModalVisible(false)}
+        okText="Xác Nhận Phân Công"
+        cancelText="Hủy"
+      >
+        <div className="mb-3 p-2.5 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-xs text-[#005f5a]">
+          <strong>Quy trình chấm công:</strong> Tại đây chỉ phân công nhân sự vào Ekip thực hiện. Sau khi nhân sự hoàn thành Job (bấm <strong>Xong</strong>), Thống Trị và Admin sẽ nhập mức thù lao trực tiếp tại <strong>Bảng Lương</strong>.
+        </div>
+        <Form form={formAssign} layout="vertical">
+          <Form.Item
+            name="userId"
+            label="Thành viên / Cộng tác viên"
+            rules={[{ required: true, message: 'Vui lòng chọn nhân sự!' }]}
+          >
+            <Select
+              placeholder="Chọn nhân sự tham gia (chưa có trong Job)"
+              showSearch
+              optionFilterProp="label"
+              options={users
+                .filter((u) => u.role !== 'SUPER_ADMIN')
+                .map((u) => {
+                  const isAlreadyInJob = (selectedJob?.assignments || []).some(
+                    (a) => a.userId === u.id
+                  );
+                  return {
+                    value: u.id,
+                    disabled: isAlreadyInJob,
+                    label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'} - ${u.department})${
+                      isAlreadyInJob ? ' — [Đã phân công trong Job này]' : ''
+                    }`,
+                  };
+                })}
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="role"
+            label="Khối chuyên môn"
+            rules={[{ required: true, message: 'Vui lòng chọn khối chuyên môn!' }]}
+          >
+            <Select
+              options={
+                specializations.length > 0
+                  ? specializations.map((s) => ({
+                      value: s.code,
+                      label: `${s.name} (${s.code})`,
+                    }))
+                  : [
+                      { value: 'KY_THUAT', label: 'Kỹ thuật / Quay dựng' },
+                      { value: 'MC', label: 'Dẫn chương trình (MC)' },
+                      { value: 'CONTENT', label: 'Biên tập / Content' },
+                      { value: 'HAU_CAN', label: 'Hậu cần / Sản xuất' },
+                      { value: 'THIET_KE', label: 'Thiết kế ấn phẩm' },
+                    ]
+              }
+            />
+          </Form.Item>
+
+          <Form.Item name="roleTitle" label="Chi tiết nhiệm vụ đảm nhận">
+            <Input placeholder="VD: Quay clip ngắn TikTok, Dựng hopecore, MC phỏng vấn..." />
+          </Form.Item>
+
+          <Form.Item name="notes" label="Ghi chú thêm">
+            <Input placeholder="Yêu cầu riêng..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`Bàn Giao Thiết Bị: ${selectedJob?.title} (Ngày ${selectedJob?.date})`}
+        open={isDeviceModalVisible}
+        onOk={handleAssignDevice}
+        onCancel={() => {
+          setIsDeviceModalVisible(false);
+          setConflictAlert(null);
+        }}
+        okText="Gán Thiết Bị"
+        cancelText="Đóng"
+      >
+        {conflictAlert && (
+          <Alert
+            message="Xung Đột Lịch Thiết Bị"
+            description={conflictAlert}
+            type="warning"
+            showIcon
+            className="mb-4"
+          />
+        )}
+
+        <Form form={formDevice} layout="vertical">
+          <Form.Item
+            name="deviceId"
+            label="Thiết bị Media cần dùng"
+            rules={[{ required: true, message: 'Vui lòng chọn máy móc!' }]}
+          >
+            <Select
+              placeholder="Chọn thiết bị sẵn sàng trong kho"
+              options={devices.map((d) => {
+                const statusLabel =
+                  d.status === 'AVAILABLE'
+                    ? 'Sẵn sàng'
+                    : d.status === 'IN_USE'
+                    ? 'Đang được mượn'
+                    : 'Đang bảo trì';
+                return {
+                  value: d.id,
+                  disabled: d.status !== 'AVAILABLE',
+                  label: `[${d.code}] ${d.name} (${
+                    d.ownership === 'PERSONAL' ? 'Cá nhân' : 'Media UTH'
+                  }) — [${statusLabel}]`,
+                };
+              })}
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="operatorId"
+            label="Nhân sự trong Ekip phụ trách bảo quản / vận hành"
+            rules={[{ required: true, message: 'Vui lòng chỉ định nhân sự trong Ekip phụ trách!' }]}
+          >
+            <Select
+              placeholder="Chọn thành viên trong Ekip của Job này"
+              options={(selectedJob?.assignments || [])
+                .filter((a) => a.status !== 'REJECTED')
+                .map((a) => {
+                  const matchedUser = a.user || users.find((u) => u.id === a.userId);
+                  return {
+                    value: a.userId,
+                    label: `${matchedUser?.name || 'Thành viên'} (${a.roleTitle || a.role}${
+                      matchedUser?.phone ? ` · ${matchedUser.phone}` : ''
+                    })`,
+                  };
+                })}
+            />
+          </Form.Item>
+
+          <Form.Item name="shiftTime" label="Khung giờ sử dụng">
+            <Input placeholder={selectedJob?.shiftTime || '08:00 - 12:00'} />
+          </Form.Item>
+
+          <Form.Item name="handoverNote" label="Tình trạng bàn giao máy">
+            <Input placeholder="Pin, thẻ nhớ, tình trạng thân máy trước khi giao..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`Nộp Sản Phẩm Bàn Giao Media: ${selectedJob?.title}`}
+        open={isDeliverableModalVisible}
+        onOk={handleAddDeliverable}
+        onCancel={() => setIsDeliverableModalVisible(false)}
+        okText="Lưu Sản Phẩm"
+        cancelText="Hủy"
+        width={560}
+      >
+        <Form form={formDeliverable} layout="vertical">
+          <Form.Item
+            name="title"
+            label="Tên sản phẩm / Ấn phẩm bàn giao"
+            rules={[{ required: true, message: 'Vui lòng nhập tên sản phẩm!' }]}
+          >
+            <Input placeholder="VD: Video Highlight TikTok, Source Raw Sony FX3, Bộ ảnh sự kiện..." />
+          </Form.Item>
+
+          <Form.Item
+            name="driveUrl"
+            label="Đường dẫn lưu trữ (Google Drive / Frame.io / NAS)"
+            rules={[{ required: true, message: 'Vui lòng đính kèm link lưu trữ!' }]}
+          >
+            <Input prefix={<LinkOutlined className="text-slate-400" />} placeholder="https://drive.google.com/..." />
+          </Form.Item>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Form.Item name="editorId" label="Nhân sự dựng / bàn giao">
+              <Select
+                placeholder="Chọn người thực hiện"
+                allowClear
+                options={users.map((u) => ({
+                  value: u.id,
+                  label: `${u.name} (${u.department})`,
+                }))}
+              />
+            </Form.Item>
+
+            <Form.Item name="status" label="Trạng thái sản phẩm" initialValue="RAW">
+              <Select
+                options={[
+                  { value: 'RAW', label: '📁 File thô (RAW)' },
+                  { value: 'EDITING', label: '🎬 Đang hậu kỳ / dựng' },
+                  { value: 'APPROVED', label: '✅ Đã duyệt nghiệm thu' },
+                  { value: 'PUBLISHED', label: '🌐 Đã đăng tải (Published)' },
+                ]}
+              />
+            </Form.Item>
+          </div>
+
+          <Form.Item name="publishedUrl" label="Link bài đăng thực tế (Facebook / TikTok / YouTube - nếu có)">
+            <Input prefix={<GlobalOutlined className="text-slate-400" />} placeholder="https://www.tiktok.com/@uthtv/..." />
+          </Form.Item>
+
+          <Form.Item name="notes" label="Ghi chú bàn giao">
+            <Input.TextArea rows={2} placeholder="Thông số codec, lưu ý bản quyền nhạc, feedback chỉnh sửa..." />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Quản Lý Chiến Dịch & Dự Án Truyền Thông (Campaigns)"
+        open={isCampaignModalVisible}
+        onCancel={() => setIsCampaignModalVisible(false)}
+        footer={null}
+        width={680}
+      >
+        <div className="space-y-4">
+          <Form
+            form={formCampaign}
+            layout="vertical"
+            className="bg-slate-50 p-3.5 rounded-xl border border-slate-200"
+          >
+            <div className="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">
+              + Thêm Chiến Dịch / Sự Kiện Lớn Mới
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Form.Item
+                name="name"
+                label="Tên chiến dịch"
+                rules={[{ required: true, message: 'Nhập tên chiến dịch!' }]}
+                className="mb-2"
+              >
+                <Input placeholder="VD: Tuyển sinh UTH 2026, Honda Uni Tour..." />
+              </Form.Item>
+              <Form.Item name="description" label="Mô tả mục tiêu" className="mb-2">
+                <Input placeholder="Chuỗi clip truyền thông, sự kiện trường..." />
+              </Form.Item>
+              <Form.Item name="startDate" label="Ngày bắt đầu" className="mb-2">
+                <DatePicker className="w-full" format="DD/MM/YYYY" />
+              </Form.Item>
+              <Form.Item name="endDate" label="Ngày kết thúc" className="mb-2">
+                <DatePicker className="w-full" format="DD/MM/YYYY" />
+              </Form.Item>
+            </div>
+            <div className="flex justify-end mt-1">
+              <Button type="primary" icon={<PlusOutlined />} onClick={handleCreateCampaign}>
+                Tạo Chiến Dịch
+              </Button>
+            </div>
+          </Form>
+
+          <div className="space-y-2 max-h-72 overflow-y-auto">
+            {campaigns.map((c) => (
+              <div
+                key={c.id}
+                className="flex items-center justify-between p-3 rounded-xl bg-white border border-slate-200"
+              >
+                <div>
+                  <div className="font-bold text-slate-800 text-sm">🎯 {c.name}</div>
+                  {c.description && <div className="text-xs text-slate-500 mt-0.5">{c.description}</div>}
+                  {(c.startDate || c.endDate) && (
+                    <div className="text-[11px] text-slate-400 mt-0.5">
+                      Thời gian: {c.startDate ? dayjs(c.startDate).format('DD/MM/YYYY') : '—'} →{' '}
+                      {c.endDate ? dayjs(c.endDate).format('DD/MM/YYYY') : '—'}
+                    </div>
+                  )}
+                </div>
+                <Popconfirm
+                  title="Xóa chiến dịch này?"
+                  onConfirm={() => handleDeleteCampaign(c.id)}
+                  okText="Xóa"
+                  cancelText="Hủy"
+                >
+                  <Button type="text" danger icon={<DeleteOutlined />} size="small" />
+                </Popconfirm>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+};

@@ -1,0 +1,245 @@
+import { supabase } from '../../core/supabaseClient';
+import { mapDevice, mapDeviceAssignment, mapMaintenanceLog } from '../mappers';
+import { userRepository } from './userRepository';
+import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../entities';
+
+export const deviceRepository = {
+  findAllDevices: async (): Promise<Device[]> => {
+    const { data, error } = await supabase
+      .from('devices')
+      .select(`
+        *,
+        assignments:device_assignments(
+          *,
+          operator:users(*),
+          job:jobs(*)
+        )
+      `)
+      .eq('is_active', true)
+      .order('code', { ascending: true });
+
+    if (error) throw error;
+
+    const rows = data || [];
+    const needsDir = rows.some((d: any) =>
+      d.assignments?.some((a: any) => !a.operator && a.operator_id)
+    );
+    const dirMap = needsDir ? await userRepository.getDirectoryMap() : new Map();
+
+    return rows.map((d: any) => {
+      const activeBorrowed = Array.isArray(d.assignments)
+        ? d.assignments.filter((a: any) => a.status === 'BORROWED' && a.is_active !== false)
+        : [];
+      const mapped = mapDevice({ ...d, assignments: activeBorrowed });
+      if (dirMap.size > 0 && mapped.assignments) {
+        mapped.assignments = mapped.assignments.map((a) => ({
+          ...a,
+          operator: a.operator || dirMap.get(a.operatorId),
+        }));
+      }
+      return mapped;
+    });
+  },
+
+  insertDevice: async (payload: Record<string, any>): Promise<Device> => {
+    const { data, error } = await supabase
+      .from('devices')
+      .insert({ ...payload, is_active: true })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return mapDevice(data);
+  },
+
+  updateDeviceById: async (id: string, payload: Record<string, any>): Promise<Device> => {
+    const { data, error } = await supabase
+      .from('devices')
+      .update(payload)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return mapDevice(data);
+  },
+
+  deleteDeviceById: async (id: string): Promise<void> => {
+    const { error } = await supabase.from('devices').delete().eq('id', id);
+    if (error) throw error;
+  },
+
+  findAllAssignments: async (): Promise<DeviceAssignment[]> => {
+    const { data, error } = await supabase
+      .from('device_assignments')
+      .select(`
+        *,
+        device:devices(*),
+        operator:users(*),
+        job:jobs(*)
+      `)
+      .eq('is_active', true)
+      .order('borrow_date', { ascending: false });
+
+    if (error) throw error;
+    const rows = data || [];
+    const needsDir = rows.some((da: any) => !da.operator && da.operator_id);
+    const dirMap = needsDir ? await userRepository.getDirectoryMap() : new Map();
+
+    return rows.map((da: any) => {
+      const mapped = mapDeviceAssignment(da);
+      if (!mapped.operator && mapped.operatorId && dirMap.has(mapped.operatorId)) {
+        mapped.operator = dirMap.get(mapped.operatorId);
+      }
+      return mapped;
+    });
+  },
+
+  findActiveBorrowedByDeviceId: async (deviceId: string) => {
+    const { data, error } = await supabase
+      .from('device_assignments')
+      .select('id, operator_id, operator:users(name), job:jobs(title)')
+      .eq('device_id', deviceId)
+      .eq('status', 'BORROWED')
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (error) throw error;
+    return data;
+  },
+
+  insertAssignment: async (payload: {
+    device_id: string;
+    operator_id: string;
+    job_id: string;
+    borrow_date?: string;
+    shift_time?: string | null;
+    handover_note?: string | null;
+    status: 'BORROWED';
+  }): Promise<DeviceAssignment> => {
+    const { data: inJob } = await supabase
+      .from('job_assignments')
+      .select('id')
+      .eq('job_id', payload.job_id)
+      .eq('user_id', payload.operator_id)
+      .eq('is_active', true)
+      .neq('status', 'REJECTED')
+      .maybeSingle();
+
+    if (!inJob) {
+      throw new Error(
+        'Chỉ nhân sự đã được phân công trong Ekip của Job này mới được nhận bàn giao thiết bị!'
+      );
+    }
+
+    const { data, error } = await supabase
+      .from('device_assignments')
+      .insert({ ...payload, is_active: true })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return mapDeviceAssignment(data);
+  },
+
+  updateAssignmentById: async (
+    assignmentId: string,
+    payload: {
+      status: 'RETURNED' | 'ISSUE';
+      return_date: string;
+      return_note?: string | null;
+    }
+  ): Promise<DeviceAssignment> => {
+    const { data, error } = await supabase
+      .from('device_assignments')
+      .update(payload)
+      .eq('id', assignmentId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return mapDeviceAssignment(data);
+  },
+
+  findMaintenanceLogs: async (deviceId?: string): Promise<DeviceMaintenanceLog[]> => {
+    let query = supabase
+      .from('device_maintenance_logs')
+      .select(`
+        *,
+        device:devices(*)
+      `)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false });
+
+    if (deviceId) {
+      query = query.eq('device_id', deviceId);
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+    const rows = data || [];
+    const needsDir = rows.some((m: any) => m.reported_by || m.responsible_user_id);
+    const dirMap = needsDir ? await userRepository.getDirectoryMap() : new Map();
+
+    return rows.map((m: any) => {
+      const mapped = mapMaintenanceLog(m);
+      if (dirMap.size > 0) {
+        if (mapped.reportedBy && !mapped.reporter) {
+          mapped.reporter = dirMap.get(mapped.reportedBy);
+        }
+        if (mapped.responsibleUserId && !mapped.responsibleUser) {
+          mapped.responsibleUser = dirMap.get(mapped.responsibleUserId);
+        }
+      }
+      return mapped;
+    });
+  },
+
+  insertMaintenanceLog: async (payload: {
+    device_id: string;
+    reported_by?: string | null;
+    responsible_user_id?: string | null;
+    issue_description: string;
+    repair_cost?: number;
+    repair_vendor?: string | null;
+    status?: 'IN_PROGRESS' | 'FIXED' | 'CANT_FIX';
+    sent_date?: string | null;
+    notes?: string | null;
+  }): Promise<DeviceMaintenanceLog> => {
+    const { data, error } = await supabase
+      .from('device_maintenance_logs')
+      .insert({ ...payload, is_active: true })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return mapMaintenanceLog(data);
+  },
+
+  updateMaintenanceLogById: async (
+    id: string,
+    payload: {
+      issue_description?: string;
+      repair_cost?: number;
+      repair_vendor?: string | null;
+      status?: 'IN_PROGRESS' | 'FIXED' | 'CANT_FIX';
+      returned_date?: string | null;
+      notes?: string | null;
+    }
+  ): Promise<DeviceMaintenanceLog> => {
+    const { data, error } = await supabase
+      .from('device_maintenance_logs')
+      .update(payload)
+      .eq('id', id)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return mapMaintenanceLog(data);
+  },
+
+  deleteMaintenanceLogById: async (id: string): Promise<void> => {
+    const { error } = await supabase.from('device_maintenance_logs').delete().eq('id', id);
+    if (error) throw error;
+  },
+};
