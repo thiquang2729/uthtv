@@ -49,7 +49,7 @@ export const useNotifications = (userId?: string) => {
       const list = await notificationController.getByUser(userId);
       setNotifications(list);
     } catch {
-      // ignore
+
     } finally {
       setLoading(false);
     }

@@ -26,7 +26,7 @@ export const userRepository = {
   },
 
   findAllActive: async (): Promise<User[]> => {
-    // Admin gets full rows from users; regular employees fall back to own profile + directory RPC
+
     const { data, error } = await supabase
       .from('users')
       .select('*')
@@ -58,7 +58,7 @@ export const userRepository = {
         });
       }
     } catch {
-      // ignore if RPC not installed yet
+
     }
     return map;
   },
@@ -102,7 +102,7 @@ export const userRepository = {
   },
 
   createViaEdgeFunction: async (userData: any, callerAccessToken: string): Promise<User> => {
-    // Ưu tiên 1: Gọi hàm RPC `admin_create_user` (chạy trực tiếp trong PostgreSQL, không phụ thuộc Edge Function)
+
     const { data: rpcData, error: rpcError } = await supabase.rpc('admin_create_user', {
       p_email: userData.email,
       p_password: userData.password,
@@ -120,7 +120,6 @@ export const userRepository = {
       return mapUser(rpcData);
     }
 
-    // Nếu hàm RPC báo lỗi nghiệp vụ (trùng email, không đủ quyền, mật khẩu ngắn...), ném lỗi ngay
     if (
       rpcError &&
       rpcError.code !== 'PGRST202' &&
@@ -129,7 +128,6 @@ export const userRepository = {
       throw new Error(rpcError.message);
     }
 
-    // Ưu tiên 2 (Fallback): Gọi Supabase Edge Function `create-user`
     const response = await fetch(`${supabaseUrl}/functions/v1/create-user`, {
       method: 'POST',
       headers: {

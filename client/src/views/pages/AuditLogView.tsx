@@ -27,7 +27,7 @@ export const AuditLogView: React.FC = () => {
       const data = await auditApi.getLogs(200);
       setLogs(data);
     } catch {
-      // ignore error
+
     } finally {
       setLoading(false);
     }

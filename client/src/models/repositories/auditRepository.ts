@@ -75,7 +75,6 @@ export const auditRepository = {
       const resource = (mapped.resource || mapped.entity || '').toLowerCase();
       const action = mapped.action || '';
 
-      // 1. Loại bỏ các log hệ thống tự sinh (seed SQL hoặc tự động tạo kỳ lương nháp khi mở trang)
       const isSystemActor = !mapped.userId && (!mapped.userName || mapped.userName === 'Hệ thống');
       if (isSystemActor && resource !== 'users') {
         continue;
@@ -90,7 +89,6 @@ export const auditRepository = {
         }
       }
 
-      // Bỏ qua log seed tài khoản khởi tạo ban đầu từ file SQL
       if (
         isSystemActor &&
         resource === 'users' &&
@@ -100,7 +98,6 @@ export const auditRepository = {
         continue;
       }
 
-      // Bỏ qua log tự động khởi tạo kỳ lương nháp (CREATE_PERIOD) khi hệ thống tải Bảng chấm công
       if (
         resource === 'salary_periods' &&
         (action === 'CREATE_PERIOD' || action === 'INSERT_SALARY_PERIODS') &&
@@ -109,7 +106,6 @@ export const auditRepository = {
         continue;
       }
 
-      // Bỏ qua log tự động đồng bộ trạng thái thiết bị (trg_sync_device_status) khi mượn/trả máy
       if (
         resource === 'devices' &&
         action === 'UPDATE_DEVICES' &&
@@ -161,7 +157,6 @@ export const auditRepository = {
         return 'Kỳ lương tháng';
       };
 
-      // 2. Xây dựng mô tả tiếng Việt tường minh cho từng thao tác của Admin
       if (resource === 'period_user_salaries') {
         mapped.actionCategory = 'PAYROLL';
         mapped.entityLabel = 'Bảng lương nhân sự';

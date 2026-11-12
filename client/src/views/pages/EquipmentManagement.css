@@ -1,7 +1,4 @@
-/* ==========================================================================
-   EquipmentManagement.css — Enterprise Studio Asset Board (100% Solid Flat)
-   Zero Gradients · Zero Dark Backgrounds · Uniform 1px Borders
-   ========================================================================== */
+
 
 .equipment-page-container {
   width: 100%;
@@ -52,7 +49,6 @@
   overflow: hidden;
 }
 
-/* Table Header & Cell Polish — No awkward multi-line header wrapping */
 .equipment-table-card .ant-table-thead > tr > th {
   background-color: #f8fafc !important;
   color: #334155 !important;
@@ -76,7 +72,6 @@
   background-color: #f8fafc !important;
 }
 
-/* Device Identity Cell */
 .eq-device-cell {
   display: flex;
   align-items: center;
@@ -112,7 +107,6 @@
   margin-top: 2px;
 }
 
-/* Category Chip */
 .eq-cat-chip {
   display: inline-flex;
   align-items: center;
@@ -127,7 +121,6 @@
   white-space: nowrap;
 }
 
-/* Ownership Pill */
 .eq-owner-pill {
   display: inline-flex;
   align-items: center;
@@ -151,7 +144,6 @@
   border: 1px solid #fde68a;
 }
 
-/* Status & Active Assignment Card */
 .eq-status-pill {
   display: inline-flex;
   align-items: center;

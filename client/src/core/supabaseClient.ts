@@ -25,7 +25,7 @@ export const setStoredSessionToken = (token: string | null): void => {
       localStorage.removeItem(SESSION_STORAGE_KEY);
     }
   } catch {
-    // ignore storage errors
+
   }
 };
 

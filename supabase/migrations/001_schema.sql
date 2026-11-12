@@ -1,14 +1,3 @@
--- =============================================================================
--- UTH MEDIA - 001_schema.sql
--- Khởi tạo lại TOÀN BỘ cấu trúc bảng.
---
--- ⚠️ CẢNH BÁO: Script này XÓA SẠCH dữ liệu các bảng public bên dưới.
--- Thứ tự chạy: 001_schema.sql → 002_security.sql → 003_seed.sql
--- =============================================================================
-
--- -----------------------------------------------------------------------------
--- PHẦN 1: XÓA BẢNG CŨ (CASCADE tự xóa trigger / index / policy liên quan)
--- -----------------------------------------------------------------------------
 drop table if exists public.notifications cascade;
 drop table if exists public.device_maintenance_logs cascade;
 drop table if exists public.job_media_deliverables cascade;
@@ -28,9 +17,6 @@ drop table if exists public.user_sessions cascade;
 drop table if exists public.users cascade;
 drop table if exists public.campaigns cascade;
 
--- -----------------------------------------------------------------------------
--- PHẦN 2: EXTENSION & HÀM DÙNG CHUNG
--- -----------------------------------------------------------------------------
 create extension if not exists "uuid-ossp" with schema extensions;
 
 create or replace function public.update_updated_at_column()
@@ -44,11 +30,6 @@ begin
 end;
 $$;
 
--- -----------------------------------------------------------------------------
--- PHẦN 3: BẢNG DANH MỤC
--- -----------------------------------------------------------------------------
-
--- Ngân hàng
 create table public.banks (
   id uuid not null default extensions.uuid_generate_v4(),
   code text not null,
@@ -65,7 +46,6 @@ create table public.banks (
 create trigger update_banks_updated_at before update on public.banks
   for each row execute function public.update_updated_at_column();
 
--- Chuyên môn / bộ phận
 create table public.specializations (
   id uuid not null default extensions.uuid_generate_v4(),
   code text not null,
@@ -80,7 +60,6 @@ create table public.specializations (
 create trigger update_specializations_updated_at before update on public.specializations
   for each row execute function public.update_updated_at_column();
 
--- Loại thiết bị
 create table public.device_categories (
   id uuid not null default extensions.uuid_generate_v4(),
   code text not null,
@@ -95,11 +74,6 @@ create table public.device_categories (
 create trigger update_device_categories_updated_at before update on public.device_categories
   for each row execute function public.update_updated_at_column();
 
--- -----------------------------------------------------------------------------
--- PHẦN 4: BẢNG NGHIỆP VỤ
--- -----------------------------------------------------------------------------
-
--- Chiến dịch
 create table public.campaigns (
   id uuid not null default extensions.uuid_generate_v4(),
   name text not null,
@@ -114,7 +88,6 @@ create table public.campaigns (
 create trigger update_campaigns_updated_at before update on public.campaigns
   for each row execute function public.update_updated_at_column();
 
--- Người dùng (id = auth.users.id). Mật khẩu do Supabase Auth quản lý, KHÔNG lưu ở đây.
 create table public.users (
   id uuid not null,
   name text not null,
@@ -131,7 +104,6 @@ create table public.users (
   bank_holder text null,
   bank_qr_code text null,
 
-  -- Phiên đăng nhập duy nhất (1 tài khoản – 1 thiết bị)
   session_token text null,
   device_info text null,
   ip_address text null,
@@ -155,7 +127,6 @@ create table public.users (
 create trigger update_users_updated_at before update on public.users
   for each row execute function public.update_updated_at_column();
 
--- Kỳ lương
 create table public.salary_periods (
   id uuid not null default extensions.uuid_generate_v4(),
   month integer not null,
@@ -178,7 +149,6 @@ create table public.salary_periods (
 create trigger update_salary_periods_updated_at before update on public.salary_periods
   for each row execute function public.update_updated_at_column();
 
--- Lương cố định theo kỳ
 create table public.period_user_salaries (
   id uuid not null default extensions.uuid_generate_v4(),
   period_id uuid not null,
@@ -198,7 +168,6 @@ create table public.period_user_salaries (
 create trigger update_period_user_salaries_updated_at before update on public.period_user_salaries
   for each row execute function public.update_updated_at_column();
 
--- Điều phối nguồn chi trả
 create table public.payout_routings (
   id uuid not null default extensions.uuid_generate_v4(),
   period_id uuid not null,
@@ -216,7 +185,6 @@ create table public.payout_routings (
 create trigger update_payout_routings_updated_at before update on public.payout_routings
   for each row execute function public.update_updated_at_column();
 
--- Lịch quay / công việc
 create table public.jobs (
   id uuid not null default extensions.uuid_generate_v4(),
   date date not null,
@@ -234,7 +202,6 @@ create index idx_jobs_date on public.jobs (date);
 create trigger update_jobs_updated_at before update on public.jobs
   for each row execute function public.update_updated_at_column();
 
--- Phân công nhân sự
 create table public.job_assignments (
   id uuid not null default extensions.uuid_generate_v4(),
   job_id uuid not null,
@@ -257,7 +224,6 @@ create index idx_job_assignments_user on public.job_assignments (user_id);
 create trigger update_job_assignments_updated_at before update on public.job_assignments
   for each row execute function public.update_updated_at_column();
 
--- Sản phẩm media bàn giao
 create table public.job_media_deliverables (
   id uuid not null default extensions.uuid_generate_v4(),
   job_id uuid not null,
@@ -281,7 +247,6 @@ create index idx_job_media_deliverables_job on public.job_media_deliverables (jo
 create trigger update_job_media_deliverables_updated_at before update on public.job_media_deliverables
   for each row execute function public.update_updated_at_column();
 
--- Chi trả trực tiếp / thưởng
 create table public.direct_payouts (
   id uuid not null default extensions.uuid_generate_v4(),
   period_id uuid not null,
@@ -297,7 +262,6 @@ create table public.direct_payouts (
 );
 create index idx_direct_payouts_period_user on public.direct_payouts (period_id, user_id);
 
--- Thiết bị
 create table public.devices (
   id uuid not null default extensions.uuid_generate_v4(),
   code text not null,
@@ -323,7 +287,6 @@ create table public.devices (
 create trigger update_devices_updated_at before update on public.devices
   for each row execute function public.update_updated_at_column();
 
--- Bàn giao thiết bị (1 thiết bị – 1 người phụ trách tại một thời điểm)
 create table public.device_assignments (
   id uuid not null default extensions.uuid_generate_v4(),
   job_id uuid not null,
@@ -345,7 +308,6 @@ create table public.device_assignments (
   constraint device_assignments_unique_job_device unique (job_id, device_id),
   constraint device_assignments_status_check check (status = any (array['BORROWED', 'RETURNED', 'ISSUE']))
 );
--- Chặn tuyệt đối: 1 thiết bị đang mượn thì không ai khác mượn được
 create unique index idx_unique_active_device_borrowed
   on public.device_assignments (device_id)
   where (status = 'BORROWED' and is_active = true);
@@ -353,7 +315,6 @@ create index idx_device_assignments_operator on public.device_assignments (opera
 create trigger update_device_assignments_updated_at before update on public.device_assignments
   for each row execute function public.update_updated_at_column();
 
--- Nhật ký hỏng hóc / bảo trì thiết bị
 create table public.device_maintenance_logs (
   id uuid not null default extensions.uuid_generate_v4(),
   device_id uuid not null,
@@ -380,7 +341,6 @@ create index idx_device_maintenance_logs_device on public.device_maintenance_log
 create trigger update_device_maintenance_logs_updated_at before update on public.device_maintenance_logs
   for each row execute function public.update_updated_at_column();
 
--- Thông báo nội bộ
 create table public.notifications (
   id uuid not null default extensions.uuid_generate_v4(),
   user_id uuid not null,
@@ -397,7 +357,6 @@ create table public.notifications (
 );
 create index idx_notifications_user_unread on public.notifications (user_id, is_read);
 
--- Nhật ký hệ thống (chỉ ghi bằng trigger)
 create table public.audit_logs (
   id uuid not null default extensions.uuid_generate_v4(),
   action text not null,

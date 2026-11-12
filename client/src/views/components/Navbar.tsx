@@ -302,7 +302,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <div className="ed-shell">
-      {/* Mobile Backdrop */}
+
       {mobileOpen && (
         <div
           className="ed-mobile-backdrop lg:hidden"
@@ -310,13 +310,12 @@ export const Navbar: React.FC<NavbarProps> = ({
         />
       )}
 
-      {/* Left Collapsible Sidebar */}
       <aside
         className={`ed-sidebar ${collapsed ? 'collapsed' : ''} ${
           mobileOpen ? 'mobile-open' : ''
         }`}
       >
-        {/* Brand Header */}
+        
         <div
           className="ed-sidebar-brand"
           onClick={() => {
@@ -343,7 +342,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Navigation Menu */}
         <nav className="ed-sidebar-nav">
           {!collapsed && (
             <div className="ed-sidebar-section-label">Điều Hướng Hệ Thống</div>
@@ -375,7 +373,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
 
-        {/* Sidebar Bottom Controls */}
         <div className="ed-sidebar-footer">
           {!collapsed && currentUser && (
             <div className="px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 mb-1">
@@ -398,11 +395,10 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </aside>
 
-      {/* Right Column: Sticky Topbar + Main Content + Footer */}
       <div className="ed-main-column">
         <header className="ed-topbar">
           <div className="flex items-center gap-3 min-w-0">
-            {/* Mobile Hamburger Button */}
+            
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -412,7 +408,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <MenuUnfoldOutlined />
             </button>
 
-            {/* Desktop Collapse Button */}
             <button
               type="button"
               onClick={() => setCollapsed(!collapsed)}
@@ -432,9 +427,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </div>
 
-          {/* Right Header Controls */}
           <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0">
-            {/* Notification Bell */}
+            
             <Popover
               content={notificationContent}
               trigger="click"
@@ -454,7 +448,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               </button>
             </Popover>
 
-            {/* User Pill */}
             <div className="hidden sm:flex items-center gap-2 bg-slate-100 border border-slate-300 px-3 py-1.5 rounded-lg">
               <span className="font-bold text-slate-900 text-xs max-w-[140px] truncate">
                 {currentUser?.name}
@@ -462,7 +455,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               {getRoleBadge(currentUser?.role)}
             </div>
 
-            {/* Change Password Button */}
             <button
               type="button"
               onClick={() => setIsPasswordModalVisible(true)}
@@ -473,7 +465,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="hidden xl:inline">Đổi mật khẩu</span>
             </button>
 
-            {/* Logout Button */}
             {onLogout && (
               <button
                 type="button"
@@ -488,11 +479,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </header>
 
-        {/* Scrollable Content + Footer */}
         <div className="ed-main-scroll">
           <main className="ed-content-area">{children}</main>
 
-          {/* Editorial Footer */}
           <footer className="bg-white border-t border-zinc-200 py-3 px-3 sm:px-6 text-xs text-zinc-500 flex-shrink-0">
             <div className="max-w-[1680px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
@@ -509,7 +498,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      {/* Modal Đổi mật khẩu */}
       <Modal
         title="🔐 Đổi Mật Khẩu Tài Khoản"
         open={isPasswordModalVisible}

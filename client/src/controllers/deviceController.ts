@@ -105,9 +105,6 @@ export const deviceController = {
     return deviceRepository.findAllAssignments();
   },
 
-  /**
-   * Phân công thiết bị: Đảm bảo 1 thiết bị chỉ được phân cho đúng 1 người tại một thời điểm.
-   */
   assignDevice: async (assignmentData: any): Promise<any> => {
     const existingActive = await deviceRepository.findActiveBorrowedByDeviceId(assignmentData.deviceId);
 
@@ -132,7 +129,6 @@ export const deviceController = {
         status: 'BORROWED',
       });
 
-      // Đồng bộ trạng thái thiết bị sang IN_USE (khớp constraint DB mới)
       await deviceRepository.updateDeviceById(assignmentData.deviceId, { status: 'IN_USE' }).catch(() => {});
 
       return created;

@@ -50,10 +50,6 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
       ? 'ADMIN'
       : 'EMPLOYEE';
 
-  // Phân quyền hiển thị hướng dẫn:
-  // - Thống Trị (SUPER_ADMIN): thấy hết (Thống Trị, Admin, Người dùng)
-  // - Admin (ADMIN): chỉ thấy Admin và Người dùng
-  // - Người dùng (EMPLOYEE): chỉ thấy Người dùng
   const visibleRoles: RoleGuideKey[] =
     userRole === 'SUPER_ADMIN'
       ? ['SUPER_ADMIN', 'ADMIN', 'EMPLOYEE']
@@ -352,7 +348,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
 
   return (
     <div className="ug-container">
-      {/* 1. Top Hero Header + Role Switcher (Filtered by current user's role visibility) */}
+
       <div className="ug-hero-card">
         <div className="ug-hero-left">
           <div className="ug-hero-icon">
@@ -433,7 +429,6 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
         </div>
       </div>
 
-      {/* 2. Role Summary Banner */}
       <div className={`ug-role-banner ${activeGuide.bannerClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span className="ug-role-badge" style={{ color: activeGuide.badgeColor }}>
@@ -471,7 +466,6 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
         </div>
       </div>
 
-      {/* 3. Detailed Feature Cards for Selected Role */}
       <div className="ug-cards-grid">
         {activeGuide.cards.map((card, idx) => (
           <div key={idx} className="ug-feature-card">
@@ -524,7 +518,6 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
         ))}
       </div>
 
-      {/* 4. Standard 5-Step Production & Payroll Workflow */}
       <div className="ug-section-card">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
           <div>
@@ -615,7 +608,6 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
         </div>
       </div>
 
-      {/* 5. Role Permission Matrix Comparison Table + Quick Tips */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
         <div className="ug-section-card xl:col-span-2 overflow-x-auto">
           <div className="pb-3 mb-3 border-b border-slate-200">
@@ -778,7 +770,6 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
           </table>
         </div>
 
-        {/* Quick UI Tips Card */}
         <div className="ug-section-card flex flex-col justify-between gap-3">
           <div>
             <div className="pb-3 mb-3 border-b border-slate-200">

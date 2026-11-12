@@ -22,10 +22,6 @@ export const authController = {
     return 'Desktop';
   },
 
-  /**
-   * Kiểm tra xem tài khoản có đang bị thiết bị khác chiếm quyền đăng nhập không
-   * (Dựa trên cột session_token đã gộp trực tiếp vào bảng users).
-   */
   checkActiveSession: async (userId: string, currentSessionToken: string): Promise<boolean> => {
     try {
       const user = await userRepository.findById(userId);
@@ -57,7 +53,7 @@ export const authController = {
         await userRepository.updateActivityByToken(data.user.id, sessionToken);
       }
     } catch {
-      // ignore background ping errors
+
     }
   },
 
@@ -65,7 +61,7 @@ export const authController = {
     try {
       await userRepository.clearSessionByToken(sessionToken);
     } catch {
-      // ignore
+
     } finally {
       setStoredSessionToken(null);
       await supabase.auth.signOut().catch(() => {});

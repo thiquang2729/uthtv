@@ -1,21 +1,5 @@
--- =============================================================================
--- UTH MEDIA - 006_fix_create_user.sql
--- Khắc phục lỗi 400 (Bad Request) khi Thêm Nhân Viên Mới:
---   Nguyên nhân: Edge Function `create-user` đang deploy trên Supabase gửi cột
---   `active: true`, trong khi bảng `public.users` mới chỉ có cột `is_active`,
---   dẫn đến lỗi: "Could not find the 'active' column of 'users' in the schema cache".
---
---   Giải pháp kép:
---   1. Bổ sung cột `active` vào `public.users` và đồng bộ tự động `active <-> is_active`
---      để Edge Function `create-user` hoạt động ngay lập tức.
---   2. Tạo thêm hàm RPC `public.admin_create_user(...)` (SECURITY DEFINER) tạo trực tiếp
---      tài khoản trên `auth.users`, `auth.identities` và `public.users` không phụ thuộc
---      vào Edge Function.
--- =============================================================================
-
 create extension if not exists "pgcrypto" with schema extensions;
 
--- 1. Thêm cột tương thích `active` cho bảng `public.users`
 alter table public.users
   add column if not exists active boolean not null default true;
 
@@ -23,7 +7,6 @@ update public.users
 set active = is_active
 where active is distinct from is_active;
 
--- 2. Đồng bộ tự động giữa `active` và `is_active` trong trigger
 create or replace function public.sync_user_catalog_links()
 returns trigger
 language plpgsql
@@ -62,12 +45,10 @@ begin
 end;
 $$;
 
--- 3. Bổ sung policy insert cho Admin trên bảng public.users
 drop policy if exists users_insert on public.users;
 create policy users_insert on public.users for insert to authenticated
   with check (public.is_admin());
 
--- 4. Tạo hàm RPC `admin_create_user` tạo trực tiếp tài khoản Auth + hồ sơ nhân sự
 create or replace function public.admin_create_user(
   p_email text,
   p_password text,
@@ -114,7 +95,6 @@ begin
     raise exception 'Email "%" đã tồn tại trong hệ thống!', v_clean_email using errcode = '23505';
   end if;
 
-  -- Tạo tài khoản trên bảng auth.users
   insert into auth.users (
     id,
     instance_id,
@@ -146,7 +126,6 @@ begin
     '', '', '', ''
   );
 
-  -- Tạo liên kết định danh trên bảng auth.identities
   insert into auth.identities (
     id,
     user_id,
@@ -172,7 +151,6 @@ begin
     now()
   );
 
-  -- Tạo hồ sơ trên bảng public.users
   insert into public.users (
     id,
     name,
@@ -209,5 +187,4 @@ $$;
 revoke execute on function public.admin_create_user(text, text, text, text, text, text, numeric, text, text, text) from public, anon;
 grant execute on function public.admin_create_user(text, text, text, text, text, text, numeric, text, text, text) to authenticated;
 
--- Làm mới bộ nhớ đệm schema của PostgREST để nhận diện cột `active` và hàm `admin_create_user` ngay lập tức
 notify pgrst, 'reload schema';

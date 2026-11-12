@@ -18,7 +18,6 @@ export {
   auditController,
 };
 
-// Facade aliases for View consumption
 export const authApi = {
   ...authController,
   ...userController,

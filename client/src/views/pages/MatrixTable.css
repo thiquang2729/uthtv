@@ -1,6 +1,4 @@
-/* ==========================================================================
-   MatrixTable.css — Solid Flat Attendance Board & Pinned Matrix Grid
-   ========================================================================== */
+
 
 .mp-board-card {
   background-color: #ffffff;
@@ -10,7 +8,6 @@
   width: 100%;
 }
 
-/* Activity Chips inside Smart Attendance View */
 .mp-activity-strip {
   display: flex;
   flex-wrap: wrap;
@@ -64,7 +61,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Employee Cell */
 .mp-user-cell {
   display: flex;
   align-items: center;
@@ -87,7 +83,6 @@
   flex-shrink: 0;
 }
 
-/* Net Salary Pill */
 .mp-net-pill {
   display: inline-flex;
   align-items: center;
@@ -102,7 +97,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Classic Grid Table refinements */
 .mp-board-card .ant-table-thead > tr > th {
   background-color: #f1f5f9 !important;
   color: #1e293b !important;

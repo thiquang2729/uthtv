@@ -272,15 +272,12 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const isLocked = Boolean(data.period?.isLocked || isApproved);
   const canEditPayroll = isAdmin && !isLocked;
 
-  // Thống Trị (SUPER_ADMIN) sửa được lương của cả Admin và Nhân viên.
-  // Admin chỉ được sửa lương của Nhân viên (EMPLOYEE), không được sửa lương của Admin.
   const canEditTargetRow = (row?: MatrixRow | null): boolean => {
     if (!canEditPayroll || !row) return false;
     if (isSuperAdmin) return true;
     return row.role !== 'ADMIN' && row.role !== 'SUPER_ADMIN';
   };
 
-  // Exclude SUPER_ADMIN from payroll rows
   const eligibleRows = (data.rows || []).filter((row) => {
     if (row.role === 'SUPER_ADMIN') return false;
     if (currentUser?.role === 'EMPLOYEE' && row.userId !== currentUser.id) return false;
@@ -298,7 +295,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     return matchesDept && matchesSearch;
   });
 
-  // Extract flat list of jobs worked by a given row for the visual timeline
   const getRowWorkedJobs = (record: MatrixRow) => {
     const items: Array<{
       assignmentId: string;
@@ -341,9 +337,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const varPct = Math.round((data.summary.totalVariableSalary / grandTotal) * 100);
   const directPct = Math.round((data.summary.totalDirectSalary / grandTotal) * 100);
 
-  // ============================================================================
-  // MODE 1: SMART ATTENDANCE & PAYROLL BOARD COLUMNS (No 2200px Horizontal Scroll!)
-  // ============================================================================
   const boardColumns: any[] = [
     {
       title: '#',
@@ -706,9 +699,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     },
   ];
 
-  // ============================================================================
-  // MODE 2: CLASSIC DAY-BY-DAY MATRIX GRID (With Pinned Right Total Salary!)
-  // ============================================================================
   const gridColumns: any[] = [
     {
       title: '#',
@@ -898,7 +888,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
   return (
     <div className="mp-container">
-      {/* 1. Top Command Bar */}
+
       <div className="mp-command-bar">
         <div className="mp-period-cluster">
           <div className="mp-period-stepper">
@@ -1019,7 +1009,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         </div>
       </div>
 
-      {/* 2. Standalone Financial Bento Cards */}
       <div className="mp-bento-grid">
         <div className="mp-bento-card primary-card">
           <div className="mp-bento-top">
@@ -1115,7 +1104,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         </div>
       </div>
 
-      {/* 3. Department Filter Pills + View Switcher Toolbar */}
       {currentUser?.role !== 'EMPLOYEE' && (
         <div className="mp-toolbar">
           <div className="mp-dept-pills">
@@ -1189,7 +1177,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         </div>
       )}
 
-      {/* 4. Main Data Board / Grid */}
       <div className="mp-board-card">
         {viewMode === 'board' ? (
           <Table
@@ -1215,7 +1202,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         )}
       </div>
 
-      {/* 5. Slide-Over Employee Payslip Drawer */}
       <Drawer
         title={
           activePayslipRow && (
@@ -1239,7 +1225,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       >
         {activePayslipRow && (
           <div className="space-y-4">
-            {/* Net Pay Summary Box — Solid Flat */}
+
             <div className="p-4 rounded-xl bg-[#e6f7f5] border border-[#80cbc4]">
               <div className="flex items-center justify-between">
                 <div>
@@ -1277,7 +1263,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               </div>
             </div>
 
-            {/* Bank Info */}
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div>
                 <div className="text-[11px] font-bold uppercase text-slate-400">
@@ -1313,7 +1298,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               )}
             </div>
 
-            {/* Worked Jobs Breakdown */}
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
@@ -1395,7 +1379,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         )}
       </Drawer>
 
-      {/* Modal Nhập / Điều Chỉnh Thù Lao Ca Làm Việc (Job Pay) */}
       <Modal
         title={`Nhập / Điều chỉnh thù lao Job — ${selectedJobForPay?.row.name}`}
         open={isJobPayModalVisible}
@@ -1442,7 +1425,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         )}
       </Modal>
 
-      {/* Modal Chỉnh Lương Cứng */}
       <Modal
         title={`Điều chỉnh lương cứng — ${selectedUserForSalary?.name}`}
         open={isSalaryModalVisible}
@@ -1481,7 +1463,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         </Form>
       </Modal>
 
-      {/* Modal Thêm Thưởng / Chi Trực Tiếp */}
       <Modal
         title="Thêm khoản chi trực tiếp / Thưởng sự kiện"
         open={isDirectPayoutModalVisible}

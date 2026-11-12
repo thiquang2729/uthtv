@@ -1,9 +1,3 @@
--- =============================================================================
--- UTH MEDIA - 003_seed.sql
--- Dữ liệu danh mục mặc định: Ngân hàng, Chuyên môn, Loại thiết bị.
--- Có thể chạy lại nhiều lần (ON CONFLICT DO UPDATE).
--- =============================================================================
-
 insert into public.banks (code, short_name, name, bin_code, is_active) values
   ('VCB',   'Vietcombank',        'Ngân hàng TMCP Ngoại thương Việt Nam',                 '970436', true),
   ('TCB',   'Techcombank',        'Ngân hàng TMCP Kỹ Thương Việt Nam',                    '970407', true),

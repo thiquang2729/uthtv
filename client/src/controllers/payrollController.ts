@@ -58,7 +58,6 @@ export const payrollController = {
 
     const lastDay = new Date(year, month, 0).getDate();
 
-    // Tài khoản Thống Trị (SUPER_ADMIN) không nằm trong bảng lương
     const payrollUsers = users.filter((u) => u.role !== 'SUPER_ADMIN');
 
     const rows = payrollUsers.map((user) => {
@@ -346,12 +345,8 @@ export const payrollController = {
       return parts.join('\n');
     };
 
-    // =========================================================================
-    // SHEET 1: BẢNG LƯƠNG TỔNG HỢP (15 CỘT RỘNG RÃI, DÃN DÒNG CHUẨN KẾ TOÁN)
-    // =========================================================================
     const ws1Data: any[][] = [];
 
-    // Row 1: Cơ quan chủ quản
     ws1Data.push([
       {
         v: 'TRƯỜNG ĐẠI HỌC GIAO THÔNG VẬN TẢI TP.HCM (UTH) — TRUNG TÂM TRUYỀN THÔNG UTH-TV MEDIA',
@@ -363,7 +358,6 @@ export const payrollController = {
       ...Array(14).fill({ v: '' }),
     ]);
 
-    // Row 2: Tiêu đề lớn
     ws1Data.push([
       {
         v: `BẢNG TỔNG HỢP CHẤM CÔNG, LƯƠNG CỨNG & THÙ LAO SỰ KIỆN — KỲ LƯƠNG THÁNG ${periodLabel}`,
@@ -379,7 +373,6 @@ export const payrollController = {
       }),
     ]);
 
-    // Row 3: Thông tin kỳ lương
     const statusText = data.period?.status === 'APPROVED' ? 'ĐÃ PHÊ DUYỆT' : 'CHỜ PHÊ DUYỆT';
     ws1Data.push([
       {
@@ -397,10 +390,8 @@ export const payrollController = {
       }),
     ]);
 
-    // Row 4: Dòng trống tạo khoảng thở
     ws1Data.push(Array(15).fill({ v: '' }));
 
-    // Row 5: Tiêu đề cột
     const headers1 = [
       'STT',
       'Họ và Tên Nhân Sự',
@@ -420,13 +411,12 @@ export const payrollController = {
     ];
     ws1Data.push(headers1.map((h) => ({ v: h, s: headerStyle })));
 
-    // Data Rows
     const ws1RowsMeta: Array<{ hpt: number }> = [
-      { hpt: 24 }, // Row 1
-      { hpt: 36 }, // Row 2
-      { hpt: 26 }, // Row 3
-      { hpt: 12 }, // Row 4
-      { hpt: 36 }, // Row 5 (Header)
+      { hpt: 24 },
+      { hpt: 36 },
+      { hpt: 26 },
+      { hpt: 12 },
+      { hpt: 36 },
     ];
 
     eligibleRows.forEach((r, idx) => {
@@ -477,11 +467,9 @@ export const payrollController = {
         { v: combinedNote || '', t: 's', s: baseCellStyle('left', false, '475569') },
       ]);
 
-      // Dãn chiều cao dòng tự động theo số lượng Job trong tháng (tối thiểu 28pt)
       ws1RowsMeta.push({ hpt: Math.max(28, jobLinesCount * 16 + 10) });
     });
 
-    // Dòng Tổng Cộng Cuối Bảng
     const totalStyle = (align: 'center' | 'right' = 'right', color = '006660') => ({
       font: { name: 'Arial', sz: 11, bold: true, color: { rgb: color } },
       fill: { fgColor: { rgb: 'CCFBF1' } },
@@ -532,7 +520,6 @@ export const payrollController = {
     ]);
     ws1RowsMeta.push({ hpt: 34 });
 
-    // Khối chữ ký xác nhận
     ws1Data.push(Array(15).fill({ v: '' }));
     ws1RowsMeta.push({ hpt: 16 });
 
@@ -549,7 +536,6 @@ export const payrollController = {
 
     const ws1 = XLSXStyle.utils.aoa_to_sheet(ws1Data);
 
-    // Gộp ô tiêu đề và dòng tổng cộng
     ws1['!merges'] = [
       { s: { r: 0, c: 0 }, e: { r: 0, c: 14 } },
       { s: { r: 1, c: 0 }, e: { r: 1, c: 14 } },
@@ -560,29 +546,25 @@ export const payrollController = {
       },
     ];
 
-    // Độ rộng cột dãn thoáng chuẩn in ấn & đọc trên Excel
     ws1['!cols'] = [
-      { wch: 7 },  // STT
-      { wch: 26 }, // Họ và Tên
-      { wch: 23 }, // Khối Chuyên Môn
-      { wch: 20 }, // Chức Danh
-      { wch: 16 }, // Ngân Hàng
-      { wch: 20 }, // Số Tài Khoản
-      { wch: 25 }, // Chủ Tài Khoản
-      { wch: 18 }, // Lương Cứng
-      { wch: 13 }, // Số Ngày Công
-      { wch: 48 }, // Chi Tiết Các Sự Kiện
-      { wch: 20 }, // Thù Lao Job
-      { wch: 20 }, // Thưởng / Chi Khác
-      { wch: 22 }, // TỔNG THỰC LĨNH
-      { wch: 18 }, // Nguồn Chi
-      { wch: 34 }, // Ghi Chú
+      { wch: 7 },
+      { wch: 26 },
+      { wch: 23 },
+      { wch: 20 },
+      { wch: 16 },
+      { wch: 20 },
+      { wch: 25 },
+      { wch: 18 },
+      { wch: 13 },
+      { wch: 48 },
+      { wch: 20 },
+      { wch: 20 },
+      { wch: 22 },
+      { wch: 18 },
+      { wch: 34 },
     ];
     ws1['!rows'] = ws1RowsMeta;
 
-    // =========================================================================
-    // SHEET 2: MA TRẬN CHẤM CÔNG THEO NGÀY (CROSS-TAB MATRIX)
-    // =========================================================================
     const activeDays = (data.days || []).filter((d) =>
       eligibleRows.some((r) => (r.dailyData?.[d]?.amount || 0) > 0)
     );
@@ -684,9 +666,6 @@ export const payrollController = {
     ];
     ws2['!rows'] = ws2RowsMeta;
 
-    // =========================================================================
-    // GHI WORKBOOK RA FILE EXCEL
-    // =========================================================================
     const wb = XLSXStyle.utils.book_new();
     XLSXStyle.utils.book_append_sheet(wb, ws1, `Bang_Luong_T${monthStr}_${data.year}`);
     XLSXStyle.utils.book_append_sheet(wb, ws2, `Ma_Tran_Ngay_T${monthStr}_${data.year}`);

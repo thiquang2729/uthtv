@@ -1,7 +1,4 @@
-/* ==========================================================================
-   DailyJobs.css — Clean Enterprise Production Board (100% Solid Flat Colors)
-   Zero Gradients · Zero Dark Backgrounds · Uniform 1px Borders
-   ========================================================================== */
+
 
 .daily-jobs-page {
   width: 100%;
@@ -14,7 +11,6 @@
   border-radius: 14px;
 }
 
-/* Table overrides for clean single-line headers & balanced cells */
 .daily-jobs-table .ant-table {
   background: #ffffff;
 }
@@ -42,7 +38,6 @@
   background-color: #f8fafc !important;
 }
 
-/* Calendar Date Tile */
 .dj-date-tile {
   display: flex;
   flex-direction: column;
@@ -81,7 +76,6 @@
   padding: 1px 8px;
 }
 
-/* Job Info Cell */
 .dj-job-title-row {
   display: flex;
   align-items: flex-start;
@@ -146,7 +140,6 @@
   border-color: #fde68a;
 }
 
-/* Unified 3-Column Sub-Panels (Ekip / Thiết Bị / Sản Phẩm) */
 .dj-col-panel {
   display: flex;
   flex-direction: column;
@@ -214,7 +207,6 @@
   font-size: 12px;
 }
 
-/* Solid Flat Action Buttons inside Columns */
 .dj-panel-btn {
   display: inline-flex;
   align-items: center;
@@ -262,7 +254,6 @@
   border-color: #34d399;
 }
 
-/* Scrollbar styling */
 .dj-col-body::-webkit-scrollbar {
   width: 4px;
 }

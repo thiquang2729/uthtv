@@ -432,7 +432,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   return (
     <div className="ep-workspace">
-      {/* 1. TOP COMMAND & PERIOD BAR */}
+
       <div className="ep-command-bar">
         <div className="flex flex-wrap items-center gap-3.5">
           <div className="ep-stepper">
@@ -530,11 +530,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </div>
       </div>
 
-      {/* 2. MAIN 12-COLUMN ASYMMETRIC WORKSPACE (Independent Column Scroll on Desktop) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start ep-main-grid">
-        {/* LEFT COLUMN (4 COLS): IDENTITY PASS + DIGITAL BANK CARD + EQUIPMENT LOCKER */}
+
         <div className="xl:col-span-4 space-y-5 ep-left-scroll">
-          {/* 2A. DIGITAL CREW / PRESS ID CARD */}
+
           <div className="ep-id-card">
             <div className="ep-id-header">
               <div className="flex items-center gap-2">
@@ -612,7 +611,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             </div>
           </div>
 
-          {/* 2B. SOLID BRIGHT DIGITAL BANK & VIETQR CARD */}
           <div className="ep-bank-card">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -704,7 +702,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             </div>
           </div>
 
-          {/* 2C. EQUIPMENT LOCKER (THIẾT BỊ ĐANG PHỤ TRÁCH) */}
           <div className="ep-section-card">
             <div className="ep-section-header">
               <div className="flex items-center gap-2">
@@ -816,9 +813,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </div>
         </div>
 
-        {/* RIGHT COLUMN (8 COLS): ELECTRONIC PAYSLIP + PRODUCTION TIMELINE & DELIVERABLES */}
         <div className="xl:col-span-8 space-y-5 ep-right-scroll">
-          {/* 3A. ELECTRONIC PAYSLIP BREAKDOWN (PHIẾU LƯƠNG ĐIỆN TỬ) */}
+
           {currentUser?.role !== 'SUPER_ADMIN' && (
             <div className="ep-payslip-card">
               <div className="ep-payslip-header">
@@ -853,7 +849,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               </div>
 
               <div className="p-5 space-y-4">
-                {/* Total Net Pay Hero Block */}
+
                 <div className="ep-payslip-hero">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
@@ -881,7 +877,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     </div>
                   </div>
 
-                  {/* Solid Proportion Split Bar */}
                   <div className="space-y-1.5">
                     <div className="ep-split-bar">
                       <div
@@ -917,7 +912,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   </div>
                 </div>
 
-                {/* 3 Breakdown Columns */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                   <div className="ep-metric-box">
                     <div className="flex items-center justify-between">
@@ -985,7 +979,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             </div>
           )}
 
-          {/* 3B. PRODUCTION LOG & MEDIA DELIVERABLES WORKSPACE */}
           <div className="ep-section-card">
             <div className="ep-section-header">
               <div className="flex items-center gap-2.5">
@@ -1017,7 +1010,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               />
             </div>
 
-            {/* Filter Tabs Strip */}
             <div className="px-5 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 {[
@@ -1042,7 +1034,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               </span>
             </div>
 
-            {/* Job Cards List (Zero Horizontal Scrollbar!) */}
             <div className="p-5">
               {loadingPortal ? (
                 <div className="py-14 text-center">
@@ -1135,7 +1126,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           </div>
                         </div>
 
-                        {/* Deliverables List inside Job Card */}
                         {job.deliverables && job.deliverables.length > 0 && (
                           <div className="mt-3 pt-3 border-t border-slate-200 flex flex-wrap items-center gap-2">
                             <span className="text-[11px] font-bold text-slate-500 uppercase">
@@ -1225,7 +1215,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </div>
       </div>
 
-      {/* MODAL 1: ĐỔI MẬT KHẨU */}
       <Modal
         title={
           <div className="flex items-center gap-2">
@@ -1293,7 +1282,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </Form>
       </Modal>
 
-      {/* MODAL 2: BÁO CÁO HOÀN TRẢ THIẾT BỊ */}
       <Modal
         title={`Báo Cáo Hoàn Trả Thiết Bị: ${selectedDeviceAssignment?.device?.name}`}
         open={isReturnModalVisible}
@@ -1325,7 +1313,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </Form>
       </Modal>
 
-      {/* MODAL 3: CẬP NHẬT HỒ SƠ & NGÂN HÀNG */}
       <Modal
         title={
           <div className="flex items-center gap-2">
@@ -1519,7 +1506,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </div>
       </Modal>
 
-      {/* MODAL 4: NỘP SẢN PHẨM MEDIA */}
       <Modal
         title={`Nộp Sản Phẩm Bàn Giao Media: ${selectedJobForDeliverable?.title}`}
         open={isDeliverableModalVisible}

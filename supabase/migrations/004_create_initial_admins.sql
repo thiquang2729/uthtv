@@ -1,9 +1,3 @@
--- =============================================================================
--- UTH MEDIA - 004_create_initial_admins.sql
--- Tạo sẵn 1 tài khoản THỐNG TRỊ (SUPER_ADMIN) và 1 tài khoản QUẢN TRỊ (ADMIN)
--- Chạy trực tiếp trong Supabase SQL Editor.
--- =============================================================================
-
 create extension if not exists "pgcrypto" with schema extensions;
 
 do $$
@@ -15,14 +9,12 @@ declare
   v_super_pass  text := 'ThongTri@2026';
   v_admin_pass  text := 'Admin@2026';
 begin
-  -- Xóa nếu đã tồn tại email trùng trước đó để tránh lỗi duplicate
   delete from public.users where email in (v_super_email, v_admin_email);
   delete from auth.identities where user_id in (
     select id from auth.users where email in (v_super_email, v_admin_email)
   );
   delete from auth.users where email in (v_super_email, v_admin_email) or id in (v_super_id, v_admin_id);
 
-  -- 1. Tạo trên bảng auth.users (Supabase Auth)
   insert into auth.users (
     id,
     instance_id,
@@ -69,7 +61,6 @@ begin
     '', '', '', ''
   );
 
-  -- 2. Tạo liên kết định danh trên bảng auth.identities
   insert into auth.identities (
     id,
     user_id,
@@ -101,7 +92,6 @@ begin
     now()
   );
 
-  -- 3. Tạo hồ sơ trên bảng public.users
   insert into public.users (
     id,
     name,

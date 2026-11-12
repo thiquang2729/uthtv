@@ -1,18 +1,3 @@
--- =============================================================================
--- UTH MEDIA - 002_security.sql
--- Row Level Security, phân quyền 3 cấp, trigger bảo vệ dữ liệu, audit log.
--- Có thể chạy lại nhiều lần (idempotent).
---
--- Vai trò:
---   SUPER_ADMIN (Thống trị) : toàn quyền, duy nhất được đổi vai trò / tạo Admin
---   ADMIN       (Quản trị)  : quản lý job, thiết bị, lương, nhân viên
---   EMPLOYEE    (Nhân viên) : chỉ xem/sửa dữ liệu của chính mình
---   anon        (chưa đăng nhập): KHÔNG có quyền gì
--- =============================================================================
-
--- -----------------------------------------------------------------------------
--- PHẦN 0: QUYỀN MẶC ĐỊNH – chặn hoàn toàn anon
--- -----------------------------------------------------------------------------
 revoke all on all tables in schema public from anon;
 revoke all on all sequences in schema public from anon;
 alter default privileges in schema public revoke all on tables from anon;
@@ -22,7 +7,6 @@ alter default privileges in schema public revoke execute on functions from anon,
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 
--- Xóa toàn bộ policy cũ để tạo lại
 do $$
 declare r record;
 begin
@@ -31,11 +15,6 @@ begin
   end loop;
 end $$;
 
--- -----------------------------------------------------------------------------
--- PHẦN 1: HÀM PHÂN QUYỀN
--- -----------------------------------------------------------------------------
-
--- Token phiên do client gửi kèm trong header "x-uth-session"
 create or replace function public.request_session_token()
 returns text
 language sql
@@ -48,9 +27,6 @@ as $$
   );
 $$;
 
--- Vai trò của người đang gọi API. Trả về NULL nếu:
---   - chưa đăng nhập / tài khoản bị khóa
---   - phiên đã bị thay thế bởi thiết bị khác hoặc đã hết hạn
 create or replace function public.current_app_role()
 returns text
 language sql
@@ -100,7 +76,6 @@ as $$
   select coalesce(public.current_app_role() = 'SUPER_ADMIN', false);
 $$;
 
--- Danh bạ nội bộ: chỉ thông tin an toàn (không có lương, ngân hàng, phiên đăng nhập)
 create or replace function public.get_user_directory()
 returns table (id uuid, name text, department text, role text, avatar_url text, phone text)
 language sql
@@ -127,12 +102,6 @@ grant execute on function public.is_admin() to authenticated;
 grant execute on function public.is_super_admin() to authenticated;
 grant execute on function public.get_user_directory() to authenticated;
 
--- -----------------------------------------------------------------------------
--- PHẦN 2: TRIGGER BẢO VỆ DỮ LIỆU
--- Quy ước: auth.uid() IS NULL nghĩa là backend (service_role / SQL editor)
--- -----------------------------------------------------------------------------
-
--- 2.1 Chặn tự nâng quyền / tự sửa lương
 create or replace function public.protect_user_update()
 returns trigger
 language plpgsql
@@ -188,7 +157,6 @@ drop trigger if exists trg_protect_user_update on public.users;
 create trigger trg_protect_user_update before update on public.users
   for each row execute function public.protect_user_update();
 
--- 2.2 Tự liên kết khóa ngoại danh mục từ mã (department / bank_name / category) và đồng bộ active <-> is_active
 create or replace function public.sync_user_catalog_links()
 returns trigger
 language plpgsql
@@ -255,7 +223,6 @@ drop trigger if exists trg_sync_device_category on public.devices;
 create trigger trg_sync_device_category before insert or update on public.devices
   for each row execute function public.sync_device_category();
 
--- 2.3 Kiểm tra trước khi bàn giao thiết bị
 create or replace function public.check_device_assignment_insert()
 returns trigger
 language plpgsql
@@ -283,7 +250,6 @@ drop trigger if exists trg_check_device_assignment_insert on public.device_assig
 create trigger trg_check_device_assignment_insert before insert on public.device_assignments
   for each row execute function public.check_device_assignment_insert();
 
--- 2.4 Nhân viên chỉ được trả thiết bị / báo sự cố trên phiếu của chính mình
 create or replace function public.protect_device_assignment_update()
 returns trigger
 language plpgsql
@@ -321,7 +287,6 @@ drop trigger if exists trg_protect_device_assignment_update on public.device_ass
 create trigger trg_protect_device_assignment_update before update on public.device_assignments
   for each row execute function public.protect_device_assignment_update();
 
--- 2.5 Đồng bộ trạng thái thiết bị theo phiếu bàn giao (nguyên tử, không phụ thuộc client)
 create or replace function public.sync_device_status()
 returns trigger
 language plpgsql
@@ -346,9 +311,6 @@ drop trigger if exists trg_sync_device_status on public.device_assignments;
 create trigger trg_sync_device_status after insert or update or delete on public.device_assignments
   for each row execute function public.sync_device_status();
 
--- 2.6 Duyệt & Khóa kỳ lương:
---     - Khi đã duyệt (status = 'APPROVED'), tự động khóa sổ (is_locked = true).
---     - Khi kỳ lương đã duyệt / khóa, CHỈ THỐNG TRỊ (SUPER_ADMIN) mới được mở lại và chuyển về DRAFT (Chưa duyệt).
 create or replace function public.protect_salary_period_update()
 returns trigger
 language plpgsql
@@ -356,19 +318,16 @@ security definer
 set search_path = public
 as $$
 begin
-  -- Khi Admin bấm Duyệt bảng lương -> tự động khóa sổ luôn
   if new.status = 'APPROVED' and old.status <> 'APPROVED' then
     new.is_locked := true;
   end if;
 
-  -- Nếu kỳ lương đã được duyệt hoặc đã khóa -> chỉ SUPER_ADMIN mới được sửa / mở khóa lại
   if (old.status = 'APPROVED' or old.is_locked = true) then
     if auth.uid() is not null and not public.is_super_admin() then
       raise exception 'Bảng lương đã được duyệt và khóa sổ. Chỉ Thống Trị (Super Admin) mới có quyền mở lại!'
         using errcode = '42501';
     end if;
 
-    -- Khi Thống Trị mở khóa lại -> chuyển trạng thái về DRAFT (Chưa duyệt)
     if new.is_locked = false or new.status = 'DRAFT' then
       new.is_locked := false;
       new.status := 'DRAFT';
@@ -409,7 +368,6 @@ begin
       raise exception 'Tài khoản Thống Trị không thuộc danh sách tính lương' using errcode = 'P0001';
     end if;
 
-    -- Admin chỉ được sửa lương/thưởng của Nhân viên (EMPLOYEE), chỉ Thống Trị mới được sửa của Admin
     if exists (
       select 1 from public.users u
       where u.id = coalesce(new.user_id, old.user_id)
@@ -454,7 +412,6 @@ begin
       using errcode = 'P0001';
   end if;
 
-  -- Admin chỉ được gán/sửa thù lao Job của Nhân viên (EMPLOYEE), chỉ Thống Trị mới được sửa của Admin
   if exists (
     select 1 from public.users u
     where u.id = coalesce(new.user_id, old.user_id)
@@ -472,7 +429,6 @@ drop trigger if exists trg_check_job_period_unlocked on public.job_assignments;
 create trigger trg_check_job_period_unlocked before insert or update or delete on public.job_assignments
   for each row execute function public.check_job_period_unlocked();
 
--- 2.7 Thông báo chỉ được đánh dấu đã đọc
 create or replace function public.protect_notification_update()
 returns trigger
 language plpgsql
@@ -498,7 +454,6 @@ drop trigger if exists trg_protect_notification_update on public.notifications;
 create trigger trg_protect_notification_update before update on public.notifications
   for each row execute function public.protect_notification_update();
 
--- 2.8 Tự tạo thông báo khi được phân công job / bàn giao thiết bị
 create or replace function public.notify_on_assignment()
 returns trigger
 language plpgsql
@@ -534,9 +489,6 @@ drop trigger if exists trg_notify_device_assignment on public.device_assignments
 create trigger trg_notify_device_assignment after insert on public.device_assignments
   for each row execute function public.notify_on_assignment();
 
--- -----------------------------------------------------------------------------
--- PHẦN 3: AUDIT LOG TỰ ĐỘNG (client không thể ghi / sửa / xóa, chỉ ghi thao tác của Admin/User thực tế)
--- -----------------------------------------------------------------------------
 create or replace function public.write_audit_log()
 returns trigger
 language plpgsql
@@ -554,12 +506,10 @@ declare
                             'avatar_url', 'bank_qr_code'];
   v_details jsonb;
 begin
-  -- Không ghi log khi chạy script hệ thống / seed SQL (auth.uid() IS NULL)
   if v_uid is null then
     return coalesce(new, old);
   end if;
 
-  -- Không ghi log khi hệ thống tự khởi tạo kỳ lương nháp (DRAFT) lúc mở trang
   if tg_table_name = 'salary_periods' and tg_op = 'INSERT' and (v_new ->> 'status') = 'DRAFT' then
     return new;
   end if;
@@ -574,12 +524,10 @@ begin
       return new; -- chỉ thay đổi thông tin phiên / ảnh → không ghi log
     end if;
 
-    -- Bỏ qua log tự động đồng bộ trạng thái thiết bị khi mượn/trả
     if tg_table_name = 'devices' and v_details ? 'status' and (select count(*) from jsonb_object_keys(v_details)) = 1 then
       return new;
     end if;
 
-    -- Đính kèm khóa ngoại ngữ cảnh để biết chỉnh sửa nhân sự / thiết bị / job nào
     if v_new ? 'user_id' then v_details := v_details || jsonb_build_object('user_id', v_new -> 'user_id'); end if;
     if v_new ? 'period_id' then v_details := v_details || jsonb_build_object('period_id', v_new -> 'period_id'); end if;
     if v_new ? 'device_id' then v_details := v_details || jsonb_build_object('device_id', v_new -> 'device_id'); end if;
@@ -617,7 +565,6 @@ begin
 end;
 $$;
 
--- Xóa trigger audit trên các bảng danh mục tĩnh (banks, specializations, device_categories)
 drop trigger if exists trg_audit on public.banks;
 drop trigger if exists trg_audit on public.specializations;
 drop trigger if exists trg_audit on public.device_categories;
@@ -638,9 +585,6 @@ begin
   end loop;
 end $$;
 
--- -----------------------------------------------------------------------------
--- PHẦN 4: ROW LEVEL SECURITY
--- -----------------------------------------------------------------------------
 alter table public.banks enable row level security;
 alter table public.specializations enable row level security;
 alter table public.device_categories enable row level security;
@@ -659,7 +603,6 @@ alter table public.device_maintenance_logs enable row level security;
 alter table public.notifications enable row level security;
 alter table public.audit_logs enable row level security;
 
--- 4.1 Danh mục, chiến dịch, job, thiết bị, kỳ lương: thành viên xem – admin quản lý
 do $$
 declare
   t text;
@@ -679,15 +622,12 @@ begin
   end loop;
 end $$;
 
--- 4.2 Users: xem/sửa của mình, admin xem/sửa tất cả. Tạo/xóa chỉ qua Edge Function (service_role).
---     (Đọc hồ sơ của mình không cần is_member để app phát hiện được tài khoản bị khóa / phiên bị thay thế.)
 create policy users_select on public.users for select to authenticated
   using (id = auth.uid() or public.is_admin());
 create policy users_update on public.users for update to authenticated
   using (id = auth.uid() or public.is_admin())
   with check (id = auth.uid() or public.is_admin());
 
--- 4.3 Lương cá nhân & khoản chi trực tiếp: chỉ xem của mình, admin quản lý
 do $$
 declare
   t text;
@@ -706,7 +646,6 @@ begin
   end loop;
 end $$;
 
--- 4.3b Phân công Job: thành viên xem được ekip cùng ca quay, admin quản lý
 create policy job_assignments_select on public.job_assignments for select to authenticated
   using (public.is_member());
 create policy job_assignments_insert on public.job_assignments for insert to authenticated
@@ -716,12 +655,9 @@ create policy job_assignments_update on public.job_assignments for update to aut
 create policy job_assignments_delete on public.job_assignments for delete to authenticated
   using (public.is_admin());
 
--- 4.4 Luồng chi trả: chỉ admin
 create policy payout_routings_all on public.payout_routings for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
--- 4.5 Bàn giao thiết bị: thành viên xem (biết ai đang giữ máy), admin quản lý,
---     người nhận được cập nhật để hoàn trả (trigger 2.4 giới hạn cột)
 create policy device_assignments_select on public.device_assignments for select to authenticated
   using (public.is_member());
 create policy device_assignments_insert on public.device_assignments for insert to authenticated
@@ -732,7 +668,6 @@ create policy device_assignments_update on public.device_assignments for update 
 create policy device_assignments_delete on public.device_assignments for delete to authenticated
   using (public.is_admin());
 
--- 4.6 Nhật ký bảo trì: thành viên báo hỏng, admin quản lý
 create policy device_maintenance_logs_select on public.device_maintenance_logs for select to authenticated
   using (public.is_admin()
          or ((reported_by = auth.uid() or responsible_user_id = auth.uid()) and public.is_member()));
@@ -743,7 +678,6 @@ create policy device_maintenance_logs_update on public.device_maintenance_logs f
 create policy device_maintenance_logs_delete on public.device_maintenance_logs for delete to authenticated
   using (public.is_admin());
 
--- 4.7 Sản phẩm media: thành viên xem, admin quản lý, editor được cập nhật tiến độ
 create policy job_media_deliverables_select on public.job_media_deliverables for select to authenticated
   using (public.is_member());
 create policy job_media_deliverables_insert on public.job_media_deliverables for insert to authenticated
@@ -754,7 +688,6 @@ create policy job_media_deliverables_update on public.job_media_deliverables for
 create policy job_media_deliverables_delete on public.job_media_deliverables for delete to authenticated
   using (public.is_admin());
 
--- 4.8 Thông báo: chỉ của mình; admin gửi
 create policy notifications_select on public.notifications for select to authenticated
   using (user_id = auth.uid() and public.is_member());
 create policy notifications_insert on public.notifications for insert to authenticated
@@ -765,7 +698,6 @@ create policy notifications_update on public.notifications for update to authent
 create policy notifications_delete on public.notifications for delete to authenticated
   using ((user_id = auth.uid() and public.is_member()) or public.is_admin());
 
--- 4.9 Audit log: CHỈ THỐNG TRỊ (SUPER_ADMIN) mới có quyền xem, không ai ghi/sửa/xóa qua API
 create policy audit_logs_select on public.audit_logs for select to authenticated
   using (public.is_super_admin());
 revoke insert, update, delete on public.audit_logs from authenticated;

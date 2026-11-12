@@ -53,7 +53,6 @@ export const App: React.FC = () => {
     initAuth();
   }, []);
 
-  // Cho phép kéo (drag) mọi hộp thoại Modal bằng chuột hoặc cảm ứng (touch) trên mọi thiết bị
   useEffect(() => {
     const startModalDrag = (clientX: number, clientY: number, target: HTMLElement | null, preventDefault: () => void) => {
       if (!target) return;

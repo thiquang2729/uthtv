@@ -1,26 +1,13 @@
--- =============================================================================
--- UTH MEDIA - 005_refine_audit_logs.sql
--- Tinh chỉnh Nhật Ký Audit:
---   1. Chỉ duy nhất vai trò Thống Trị (SUPER_ADMIN) mới có quyền truy cập audit_logs.
---   2. Xóa bỏ các bản ghi rác do chạy SQL Seed (INSERT_BANKS, Hệ thống, INIT_SYSTEM,
---      tự động tạo kỳ lương nháp...).
---   3. Cập nhật trigger write_audit_log() chỉ ghi lại thao tác thực tế của Admin
---      (chỉnh lương, thưởng, thêm/xóa/gán thiết bị, tạo Job, chấm công, nhân sự).
--- =============================================================================
-
--- 1. Dọn sạch các bản ghi hệ thống / danh mục tĩnh đang làm nhiễu bảng Audit Log
 delete from public.audit_logs
 where resource in ('banks', 'specializations', 'device_categories', 'notifications')
    or action in ('INIT_SYSTEM', 'CREATE_PERIOD')
    or user_id is null
    or user_name = 'Hệ thống';
 
--- 2. Gỡ trigger audit khỏi các bảng danh mục tĩnh
 drop trigger if exists trg_audit on public.banks;
 drop trigger if exists trg_audit on public.specializations;
 drop trigger if exists trg_audit on public.device_categories;
 
--- 3. Cập nhật hàm ghi Audit Log: chỉ ghi thao tác thực tế kèm ngữ cảnh nhân sự/thiết bị/job
 create or replace function public.write_audit_log()
 returns trigger
 language plpgsql
@@ -38,12 +25,10 @@ declare
                             'avatar_url', 'bank_qr_code'];
   v_details jsonb;
 begin
-  -- Không ghi log khi chạy script hệ thống / seed SQL (auth.uid() IS NULL)
   if v_uid is null then
     return coalesce(new, old);
   end if;
 
-  -- Không ghi log khi hệ thống tự khởi tạo kỳ lương nháp (DRAFT) lúc mở trang
   if tg_table_name = 'salary_periods' and tg_op = 'INSERT' and (v_new ->> 'status') = 'DRAFT' then
     return new;
   end if;
@@ -58,12 +43,10 @@ begin
       return new;
     end if;
 
-    -- Bỏ qua log tự động đồng bộ trạng thái thiết bị khi mượn/trả
     if tg_table_name = 'devices' and v_details ? 'status' and (select count(*) from jsonb_object_keys(v_details)) = 1 then
       return new;
     end if;
 
-    -- Đính kèm khóa ngoại ngữ cảnh để biết chỉnh sửa nhân sự / thiết bị / job nào
     if v_new ? 'user_id' then v_details := v_details || jsonb_build_object('user_id', v_new -> 'user_id'); end if;
     if v_new ? 'period_id' then v_details := v_details || jsonb_build_object('period_id', v_new -> 'period_id'); end if;
     if v_new ? 'device_id' then v_details := v_details || jsonb_build_object('device_id', v_new -> 'device_id'); end if;
@@ -101,14 +84,10 @@ begin
 end;
 $$;
 
--- 4. Phân quyền RLS: Chỉ duy nhất SUPER_ADMIN (Thống Trị) được xem bảng audit_logs
 drop policy if exists audit_logs_select on public.audit_logs;
 create policy audit_logs_select on public.audit_logs for select to authenticated
   using (public.is_super_admin());
 
--- 5. Bảo vệ kỳ lương đã duyệt:
---    - Khi đã duyệt (APPROVED), tự động khóa sổ (is_locked = true).
---    - Chỉ duy nhất Thống Trị (SUPER_ADMIN) mới có quyền mở khóa lại và chuyển về DRAFT (Chưa duyệt).
 create or replace function public.protect_salary_period_update()
 returns trigger
 language plpgsql

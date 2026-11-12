@@ -1,6 +1,5 @@
 
 
-
 .font-editorial-title {
   font-family: 'Goldman', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-weight: 700;
@@ -12,14 +11,12 @@
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
-
 .atrium-page-root,
 .atrium-page-root *,
 .atrium-page-root *::before,
 .atrium-page-root *::after {
   box-sizing: border-box;
 }
-
 
 .atrium-page-root {
   min-height: 100vh;
@@ -35,7 +32,6 @@
   box-sizing: border-box;
 }
 
-
 .atrium-mobile-marquee-mask {
   position: relative;
   width: 100%;
@@ -46,7 +42,6 @@
   pointer-events: none;
 }
 
-
 .atrium-gallery-mask {
   position: relative;
   height: clamp(320px, calc(100vh - 6rem), 820px);
@@ -56,7 +51,6 @@
   mask-image: linear-gradient(to bottom, transparent 0%, black 6%, black 94%, transparent 100%);
   pointer-events: none;
 }
-
 
 .atrium-card-image {
   aspect-ratio: 16 / 9;
@@ -83,7 +77,6 @@
   object-fit: cover;
   display: block;
 }
-
 
 .atrium-card-solid {
   aspect-ratio: 16 / 9;
@@ -154,7 +147,6 @@
   color: #ffffff !important;
 }
 
-
 .atrium-form-input {
   width: 100% !important;
   max-width: 100% !important;
@@ -181,7 +173,6 @@
   border-color: #111215;
   box-shadow: 0 0 0 1px #111215;
 }
-
 
 .atrium-pill-btn {
   display: inline-flex;
