@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Table,
   Button,
@@ -83,6 +83,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
   const isLeadOrAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
   const canEditPayrollJobs = isLeadOrAdmin && !isMonthLocked;
 
   const loadData = async () => {
@@ -94,6 +95,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           year: selectedYear,
           date: selectedDateFilter || undefined,
           campaignId: selectedCampaignFilter !== 'ALL' ? selectedCampaignFilter : undefined,
+          userId: isEmployee ? currentUser?.id : undefined,
         }),
         devicesApi.getAll(),
         jobsApi.getCampaigns(),
@@ -115,7 +117,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   useEffect(() => {
     loadData();
-  }, [selectedDateFilter, selectedCampaignFilter, selectedMonth, selectedYear]);
+  }, [selectedDateFilter, selectedCampaignFilter, selectedMonth, selectedYear, currentUser?.id, currentUser?.role]);
 
   useEffect(() => {
     const handleNotifNavigate = (e: Event) => {
@@ -810,12 +812,21 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     },
   ];
 
-  const totalMonthCrew = jobs.reduce((sum, j) => sum + (j.assignments?.length || 0), 0);
-  const totalCompletedCrew = jobs.reduce(
+  const filteredJobs = useMemo(() => {
+    if (!isEmployee) return jobs;
+    return jobs.filter(
+      (j) =>
+        j.assignments?.some((a) => a.userId === currentUser?.id && a.isActive !== false) ||
+        j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id)
+    );
+  }, [jobs, isEmployee, currentUser?.id]);
+
+  const totalMonthCrew = filteredJobs.reduce((sum, j) => sum + (j.assignments?.length || 0), 0);
+  const totalCompletedCrew = filteredJobs.reduce(
     (sum, j) => sum + (j.assignments || []).filter((a) => a.status === 'APPROVED').length,
     0
   );
-  const totalMonthDeliverables = jobs.reduce((sum, j) => sum + (j.deliverables?.length || 0), 0);
+  const totalMonthDeliverables = filteredJobs.reduce((sum, j) => sum + (j.deliverables?.length || 0), 0);
 
   return (
     <div className="daily-jobs-page space-y-4">
@@ -827,10 +838,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-bold text-slate-900 m-0" style={{ fontFamily: 'var(--font-display)' }}>
-                Quản Lý Job & Ghi Nhận Công Việc Theo Ngày
+                {isEmployee ? 'Lịch Tác Nghiệp & Job Của Bạn' : 'Quản Lý Job & Ghi Nhận Công Việc Theo Ngày'}
               </h2>
               <p className="text-xs text-slate-600 m-0 mt-1">
-                Phân công Ekip thực hiện và xác nhận hoàn thành Job (Thù lao sẽ được Thống Trị / Admin nhập tại Bảng Lương).
+                {isEmployee
+                  ? 'Danh sách các Job bạn được phân công tham gia, phụ trách thiết bị và nộp sản phẩm Media.'
+                  : 'Phân công Ekip thực hiện và xác nhận hoàn thành Job (Thù lao sẽ được Thống Trị / Admin nhập tại Bảng Lương).'}
               </p>
             </div>
           </div>
@@ -870,19 +883,31 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
           <div className="rounded-lg p-3 bg-slate-50 border border-slate-300">
-            <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">Tổng Sự Kiện / Job</div>
-            <div className="text-lg font-black text-slate-900 mt-0.5">{jobs.length} ca quay</div>
+            <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">
+              {isEmployee ? 'Job Được Phân Công' : 'Tổng Sự Kiện / Job'}
+            </div>
+            <div className="text-lg font-black text-slate-900 mt-0.5">{filteredJobs.length} ca quay</div>
             <div className="text-[11px] text-slate-500 mt-0.5">Kỳ Tháng {selectedMonth}/{selectedYear}</div>
           </div>
           <div className="rounded-lg p-3 bg-[#f0f9ff] border border-[#bae6fd]">
-            <div className="text-[11px] font-bold text-sky-800 uppercase tracking-wide">Lượt Phân Công Ekip</div>
+            <div className="text-[11px] font-bold text-sky-800 uppercase tracking-wide">
+              {isEmployee ? 'Ekip Cùng Tham Gia' : 'Lượt Phân Công Ekip'}
+            </div>
             <div className="text-lg font-black text-sky-900 mt-0.5">{totalMonthCrew} lượt nhân sự</div>
             <div className="text-[11px] text-sky-700 mt-0.5">Quay dựng, MC, Content, Hậu cần</div>
           </div>
           <div className="rounded-lg p-3 bg-[#ecfdf5] border border-[#6ee7b7]">
-            <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wide">Lượt Đã Hoàn Thành Job</div>
-            <div className="text-lg font-black text-emerald-900 mt-0.5">{totalCompletedCrew}/{totalMonthCrew} lượt xong</div>
-            <div className="text-[11px] text-emerald-700 mt-0.5">Đủ điều kiện nhập thù lao ở Bảng Lương</div>
+            <div className="text-[11px] font-bold text-emerald-800 uppercase tracking-wide">
+              {isEmployee ? 'Job Bạn Đã Hoàn Thành' : 'Lượt Đã Hoàn Thành Job'}
+            </div>
+            <div className="text-lg font-black text-emerald-900 mt-0.5">
+              {isEmployee
+                ? `${filteredJobs.filter((j) => j.assignments?.some((a) => a.userId === currentUser?.id && a.status === 'APPROVED')).length}/${filteredJobs.length} ca xong`
+                : `${totalCompletedCrew}/${totalMonthCrew} lượt xong`}
+            </div>
+            <div className="text-[11px] text-emerald-700 mt-0.5">
+              {isEmployee ? 'Đã được duyệt hoàn thành' : 'Đủ điều kiện nhập thù lao ở Bảng Lương'}
+            </div>
           </div>
           <div className="rounded-lg p-3 bg-[#fffbeb] border border-[#fcd34d]">
             <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wide">Sản Phẩm Đã Bàn Giao</div>
@@ -977,13 +1002,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </div>
 
           <div className="text-xs font-semibold text-slate-500">
-            Hiển thị <strong className="text-[#007a73]">{jobs.length}</strong> sự kiện trong Tháng{' '}
+            Hiển thị <strong className="text-[#007a73]">{filteredJobs.length}</strong> sự kiện trong Tháng{' '}
             {String(selectedMonth).padStart(2, '0')}/{selectedYear}
           </div>
         </div>
 
         <Table
-          dataSource={jobs}
+          dataSource={filteredJobs}
           columns={columns}
           rowKey="id"
           loading={loading}

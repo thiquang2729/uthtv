@@ -55,7 +55,8 @@ export const jobRepository = {
     let jobs = data || [];
     if (params?.userId) {
       jobs = jobs.filter((job: any) =>
-        job.assignments?.some((a: any) => a.user_id === params.userId && a.is_active !== false)
+        job.assignments?.some((a: any) => a.user_id === params.userId && a.is_active !== false) ||
+        job.device_assignments?.some((da: any) => da.operator_id === params.userId && da.is_active !== false)
       );
     }
 
