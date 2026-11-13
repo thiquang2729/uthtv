@@ -91,6 +91,39 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
   const isAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
+
+  const eligibleRows = useMemo(() => {
+    const rows = data?.rows || [];
+    if (isEmployee) {
+      return rows.filter((r) => r.userId === currentUser?.id);
+    }
+    return rows;
+  }, [data?.rows, isEmployee, currentUser?.id]);
+
+  const summaryGrandTotal = useMemo(() => {
+    const total = eligibleRows.reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+    if (isEmployee) return total;
+    return Math.max(total, data?.summary?.grandTotal || 0);
+  }, [eligibleRows, data?.summary?.grandTotal, isEmployee]);
+
+  const summaryFixed = useMemo(() => {
+    const total = eligibleRows.reduce((sum, r) => sum + (r.fixedSalary || 0), 0);
+    if (isEmployee) return total;
+    return Math.max(total, data?.summary?.totalFixedSalary || 0);
+  }, [eligibleRows, data?.summary?.totalFixedSalary, isEmployee]);
+
+  const summaryVariable = useMemo(() => {
+    const total = eligibleRows.reduce((sum, r) => sum + (r.totalVariablePay || 0), 0);
+    if (isEmployee) return total;
+    return Math.max(total, data?.summary?.totalVariableSalary || 0);
+  }, [eligibleRows, data?.summary?.totalVariableSalary, isEmployee]);
+
+  const summaryDirect = useMemo(() => {
+    const total = eligibleRows.reduce((sum, r) => sum + (r.totalDirectPayout || 0), 0);
+    if (isEmployee) return total;
+    return Math.max(total, data?.summary?.totalDirectSalary || 0);
+  }, [eligibleRows, data?.summary?.totalDirectSalary, isEmployee]);
 
   const formatVND = (num: number = 0) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
@@ -268,7 +301,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     );
   }
 
-  const isEmployee = currentUser?.role === 'EMPLOYEE';
   const isApproved = data.period?.status === 'APPROVED';
   const isLocked = Boolean(data.period?.isLocked || isApproved);
   const canEditPayroll = isAdmin && !isLocked;
@@ -278,14 +310,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     if (isSuperAdmin) return true;
     return row.role !== 'ADMIN' && row.role !== 'SUPER_ADMIN';
   };
-
-  const eligibleRows = useMemo(() => {
-    const rows = data.rows || [];
-    if (isEmployee) {
-      return rows.filter((r) => r.userId === currentUser?.id);
-    }
-    return rows;
-  }, [data.rows, isEmployee, currentUser?.id]);
 
   const filteredRows = eligibleRows.filter((row) => {
     const matchesDept = filterDepartment === 'ALL' || row.department === filterDepartment;
@@ -334,30 +358,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const activePayslipRow = payslipRow
     ? eligibleRows.find((r) => r.userId === payslipRow.userId) || payslipRow
     : null;
-
-  const summaryGrandTotal = useMemo(() => {
-    const total = eligibleRows.reduce((sum, r) => sum + (r.totalSalary || 0), 0);
-    if (isEmployee) return total;
-    return Math.max(total, data.summary.grandTotal || 0);
-  }, [eligibleRows, data.summary.grandTotal, isEmployee]);
-
-  const summaryFixed = useMemo(() => {
-    const total = eligibleRows.reduce((sum, r) => sum + (r.fixedSalary || 0), 0);
-    if (isEmployee) return total;
-    return Math.max(total, data.summary.totalFixedSalary || 0);
-  }, [eligibleRows, data.summary.totalFixedSalary, isEmployee]);
-
-  const summaryVariable = useMemo(() => {
-    const total = eligibleRows.reduce((sum, r) => sum + (r.totalVariablePay || 0), 0);
-    if (isEmployee) return total;
-    return Math.max(total, data.summary.totalVariableSalary || 0);
-  }, [eligibleRows, data.summary.totalVariableSalary, isEmployee]);
-
-  const summaryDirect = useMemo(() => {
-    const total = eligibleRows.reduce((sum, r) => sum + (r.totalDirectPayout || 0), 0);
-    if (isEmployee) return total;
-    return Math.max(total, data.summary.totalDirectSalary || 0);
-  }, [eligibleRows, data.summary.totalDirectSalary, isEmployee]);
 
   const safeGrandTotal = Math.max(summaryGrandTotal, 1);
   const fixedPct = Math.round((summaryFixed / safeGrandTotal) * 100);

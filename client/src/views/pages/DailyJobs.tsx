@@ -86,6 +86,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const isEmployee = currentUser?.role === 'EMPLOYEE';
   const canEditPayrollJobs = isLeadOrAdmin && !isMonthLocked;
 
+  const filteredJobs = useMemo(() => {
+    if (!isEmployee) return jobs;
+    return jobs.filter(
+      (j) =>
+        j.assignments?.some((a) => a.userId === currentUser?.id && a.isActive !== false) ||
+        j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id)
+    );
+  }, [jobs, isEmployee, currentUser?.id]);
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -811,15 +820,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       ),
     },
   ];
-
-  const filteredJobs = useMemo(() => {
-    if (!isEmployee) return jobs;
-    return jobs.filter(
-      (j) =>
-        j.assignments?.some((a) => a.userId === currentUser?.id && a.isActive !== false) ||
-        j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id)
-    );
-  }, [jobs, isEmployee, currentUser?.id]);
 
   const totalMonthCrew = filteredJobs.reduce((sum, j) => sum + (j.assignments?.length || 0), 0);
   const totalCompletedCrew = filteredJobs.reduce(
