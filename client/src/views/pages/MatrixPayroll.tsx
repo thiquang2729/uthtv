@@ -268,6 +268,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     );
   }
 
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
   const isApproved = data.period?.status === 'APPROVED';
   const isLocked = Boolean(data.period?.isLocked || isApproved);
   const canEditPayroll = isAdmin && !isLocked;
@@ -278,7 +279,13 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     return row.role !== 'ADMIN' && row.role !== 'SUPER_ADMIN';
   };
 
-  const eligibleRows = data.rows || [];
+  const eligibleRows = useMemo(() => {
+    const rows = data.rows || [];
+    if (isEmployee) {
+      return rows.filter((r) => r.userId === currentUser?.id);
+    }
+    return rows;
+  }, [data.rows, isEmployee, currentUser?.id]);
 
   const filteredRows = eligibleRows.filter((row) => {
     const matchesDept = filterDepartment === 'ALL' || row.department === filterDepartment;
@@ -330,23 +337,27 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
   const summaryGrandTotal = useMemo(() => {
     const total = eligibleRows.reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+    if (isEmployee) return total;
     return Math.max(total, data.summary.grandTotal || 0);
-  }, [eligibleRows, data.summary.grandTotal]);
+  }, [eligibleRows, data.summary.grandTotal, isEmployee]);
 
   const summaryFixed = useMemo(() => {
     const total = eligibleRows.reduce((sum, r) => sum + (r.fixedSalary || 0), 0);
+    if (isEmployee) return total;
     return Math.max(total, data.summary.totalFixedSalary || 0);
-  }, [eligibleRows, data.summary.totalFixedSalary]);
+  }, [eligibleRows, data.summary.totalFixedSalary, isEmployee]);
 
   const summaryVariable = useMemo(() => {
     const total = eligibleRows.reduce((sum, r) => sum + (r.totalVariablePay || 0), 0);
+    if (isEmployee) return total;
     return Math.max(total, data.summary.totalVariableSalary || 0);
-  }, [eligibleRows, data.summary.totalVariableSalary]);
+  }, [eligibleRows, data.summary.totalVariableSalary, isEmployee]);
 
   const summaryDirect = useMemo(() => {
     const total = eligibleRows.reduce((sum, r) => sum + (r.totalDirectPayout || 0), 0);
+    if (isEmployee) return total;
     return Math.max(total, data.summary.totalDirectSalary || 0);
-  }, [eligibleRows, data.summary.totalDirectSalary]);
+  }, [eligibleRows, data.summary.totalDirectSalary, isEmployee]);
 
   const safeGrandTotal = Math.max(summaryGrandTotal, 1);
   const fixedPct = Math.round((summaryFixed / safeGrandTotal) * 100);
@@ -947,7 +958,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           <div className="mp-title-block">
             <div className="mp-title-row">
               <h2 className="mp-main-heading">
-                {data.period?.title || `Bảng Lương & Chấm Công Tháng ${data.month}/${data.year}`}
+                {isEmployee
+                  ? `Bảng Chấm Công & Thu Nhập Của Bạn Tháng ${data.month}/${data.year}`
+                  : (data.period?.title || `Bảng Lương & Chấm Công Tháng ${data.month}/${data.year}`)}
               </h2>
               {isLocked ? (
                 <span className="mp-badge mp-badge-approved">
@@ -958,7 +971,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               )}
             </div>
             <p className="mp-subtitle">
-              {isLocked
+              {isEmployee
+                ? 'Chi tiết số ca tác nghiệp theo ngày, thù lao phát sinh và các khoản thưởng cá nhân trong kỳ.'
+                : isLocked
                 ? `Bảng lương đã được phê duyệt${data.period?.approvedBy ? ` bởi ${data.period.approvedBy}` : ''} và khóa chỉnh sửa. Chỉ Thống Trị mới có quyền mở lại.`
                 : 'Tổng hợp tự động từ lương cứng, chấm công sự kiện theo ngày và các khoản thưởng trực tiếp'}
             </p>
@@ -966,13 +981,15 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         </div>
 
         <div className="mp-action-cluster">
-          <Button
-            icon={<FileExcelOutlined />}
-            onClick={handleExportExcel}
-            style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5' }}
-          >
-            Xuất Excel
-          </Button>
+          {isAdmin && (
+            <Button
+              icon={<FileExcelOutlined />}
+              onClick={handleExportExcel}
+              style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5' }}
+            >
+              Xuất Excel
+            </Button>
+          )}
 
           {canEditPayroll && data.period && (
             <>
@@ -1029,7 +1046,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         <div className="mp-bento-card primary-card">
           <div className="mp-bento-top">
             <span className="mp-bento-label" style={{ color: '#005f5a' }}>
-              Tổng Thực Chi Kỳ Lương
+              {isEmployee ? 'Thực Lĩnh Của Bạn' : 'Tổng Thực Chi Kỳ Lương'}
             </span>
             <div className="mp-bento-icon" style={{ background: '#007a73', color: '#ffffff' }}>
               <WalletOutlined />
@@ -1043,15 +1060,17 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               <div className="mp-progress-fill" style={{ width: '100%', background: '#007a73' }} />
             </div>
             <div className="mp-bento-meta">
-              <span>{eligibleRows.length} nhân sự trong bảng lương</span>
-              <span className="font-bold text-[#005f5a]">100% ngân sách</span>
+              <span>{isEmployee ? 'Thu nhập thực nhận kỳ này' : `${eligibleRows.length} nhân sự trong bảng lương`}</span>
+              <span className="font-bold text-[#005f5a]">{isEmployee ? 'Cá nhân' : '100% ngân sách'}</span>
             </div>
           </div>
         </div>
 
         <div className="mp-bento-card fixed-card">
           <div className="mp-bento-top">
-            <span className="mp-bento-label">Quỹ Lương Cứng (Fixed)</span>
+            <span className="mp-bento-label">
+              {isEmployee ? 'Lương Cứng Cá Nhân' : 'Quỹ Lương Cứng (Fixed)'}
+            </span>
             <div className="mp-bento-icon" style={{ background: '#0284c7', color: '#ffffff' }}>
               <BankOutlined />
             </div>
@@ -1065,7 +1084,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               />
             </div>
             <div className="mp-bento-meta">
-              <span>Định mức cố định hàng tháng</span>
+              <span>{isEmployee ? 'Lương cố định hàng tháng' : 'Định mức cố định hàng tháng'}</span>
               <span className="font-bold text-sky-700">{fixedPct}% tỷ trọng</span>
             </div>
           </div>
@@ -1073,7 +1092,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
         <div className="mp-bento-card variable-card">
           <div className="mp-bento-top">
-            <span className="mp-bento-label">Thù Lao Chạy Job (Variable)</span>
+            <span className="mp-bento-label">
+              {isEmployee ? 'Thù Lao Job Của Bạn' : 'Thù Lao Chạy Job (Variable)'}
+            </span>
             <div className="mp-bento-icon" style={{ background: '#059669', color: '#ffffff' }}>
               <ThunderboltOutlined />
             </div>
@@ -1089,7 +1110,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               />
             </div>
             <div className="mp-bento-meta">
-              <span>Tổng hợp từ {data.summary.totalActiveJobs} sự kiện</span>
+              <span>{isEmployee ? 'Tổng hợp từ các ca tác nghiệp' : `Tổng hợp từ ${data.summary.totalActiveJobs} sự kiện`}</span>
               <span className="font-bold text-emerald-700">{varPct}% tỷ trọng</span>
             </div>
           </div>
@@ -1097,7 +1118,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
         <div className="mp-bento-card direct-card">
           <div className="mp-bento-top">
-            <span className="mp-bento-label">Thưởng & Chi Trực Tiếp</span>
+            <span className="mp-bento-label">
+              {isEmployee ? 'Thưởng Cá Nhân' : 'Thưởng & Chi Trực Tiếp'}
+            </span>
             <div className="mp-bento-icon" style={{ background: '#d97706', color: '#ffffff' }}>
               <GiftOutlined />
             </div>
@@ -1113,15 +1136,15 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               />
             </div>
             <div className="mp-bento-meta">
-              <span>Phụ cấp & thưởng nóng sự kiện</span>
+              <span>{isEmployee ? 'Phụ cấp & thưởng sự kiện' : 'Phụ cấp & thưởng nóng sự kiện'}</span>
               <span className="font-bold text-amber-700">{directPct}% tỷ trọng</span>
             </div>
           </div>
         </div>
       </div>
 
-      {currentUser?.role !== 'EMPLOYEE' && (
-        <div className="mp-toolbar">
+      <div className="mp-toolbar">
+        {!isEmployee ? (
           <div className="mp-dept-pills">
             {Object.entries(DEPT_META).map(([key, meta]) => {
               const count =
@@ -1141,8 +1164,16 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               );
             })}
           </div>
+        ) : (
+          <div className="text-xs font-semibold text-slate-700 flex items-center gap-2 py-1">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+            Bảng chấm công cá nhân của:{' '}
+            <strong className="text-slate-900 font-bold">{currentUser?.name}</strong> ({currentUser?.department})
+          </div>
+        )}
 
-          <div className="mp-toolbar-right">
+        <div className="mp-toolbar-right">
+          {!isEmployee && (
             <Input
               placeholder="Tìm tên nhân sự, STK, nguồn chi..."
               prefix={<SearchOutlined className="text-slate-400 text-xs" />}
@@ -1151,47 +1182,47 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               allowClear
               className="w-full sm:w-64"
             />
+          )}
 
+          <div className="mp-view-switcher">
+            <button
+              type="button"
+              onClick={() => setViewMode('board')}
+              className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
+            >
+              <AppstoreOutlined />
+              <span>Bảng Tổng Hợp</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              className={`mp-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
+            >
+              <TableOutlined />
+              <span>Lưới Theo Ngày</span>
+            </button>
+          </div>
+
+          {viewMode === 'grid' && (
             <div className="mp-view-switcher">
               <button
                 type="button"
-                onClick={() => setViewMode('board')}
-                className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
+                onClick={() => setFilterActiveDaysOnly(true)}
+                className={`mp-view-btn ${filterActiveDaysOnly ? 'active' : ''}`}
               >
-                <AppstoreOutlined />
-                <span>Bảng Tổng Hợp</span>
+                Ngày có Job
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('grid')}
-                className={`mp-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                onClick={() => setFilterActiveDaysOnly(false)}
+                className={`mp-view-btn ${!filterActiveDaysOnly ? 'active' : ''}`}
               >
-                <TableOutlined />
-                <span>Lưới Theo Ngày</span>
+                Đủ 30 ngày
               </button>
             </div>
-
-            {viewMode === 'grid' && (
-              <div className="mp-view-switcher">
-                <button
-                  type="button"
-                  onClick={() => setFilterActiveDaysOnly(true)}
-                  className={`mp-view-btn ${filterActiveDaysOnly ? 'active' : ''}`}
-                >
-                  Ngày có Job
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFilterActiveDaysOnly(false)}
-                  className={`mp-view-btn ${!filterActiveDaysOnly ? 'active' : ''}`}
-                >
-                  Đủ 30 ngày
-                </button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
-      )}
+      </div>
 
       <div className="mp-board-card">
         {viewMode === 'board' ? (

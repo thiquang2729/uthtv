@@ -49,7 +49,7 @@ export const App: React.FC = () => {
           setIsAuthenticated(true);
           localStorage.setItem('uth_current_user', JSON.stringify(restoredUser));
           if (restoredUser.role === 'EMPLOYEE') {
-            setActiveTab((prev) => (prev === 'personnel' ? 'portal' : prev));
+            setActiveTab((prev) => (prev === 'personnel' || prev === 'payout' ? 'portal' : prev));
           }
         } else {
           localStorage.removeItem('uth_current_user');
@@ -174,7 +174,7 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    if (currentUser?.role === 'EMPLOYEE' && activeTab === 'personnel') {
+    if (currentUser?.role === 'EMPLOYEE' && (activeTab === 'personnel' || activeTab === 'payout')) {
       setActiveTab('portal');
     }
   }, [currentUser?.role, activeTab]);
@@ -421,7 +421,7 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'payout' && (
+          {activeTab === 'payout' && currentUser?.role !== 'EMPLOYEE' && (
             <PayoutRoutingView
               data={matrixData}
               currentUser={currentUser}
