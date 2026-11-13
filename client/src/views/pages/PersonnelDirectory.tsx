@@ -255,7 +255,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       title: 'Nhân Sự',
       key: 'name',
       render: (_: any, record: User) => (
-        <div className="flex items-center gap-3 py-1">
+        <div
+          className="flex items-center gap-3 py-1 cursor-pointer"
+          onClick={() => setSelectedUser(record)}
+        >
           <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
             {record.avatarUrl ? (
               <img src={record.avatarUrl} alt={record.name} className="w-full h-full object-cover" />
@@ -264,7 +267,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             )}
           </div>
           <div>
-            <div className="font-bold text-slate-800 text-sm">{record.name}</div>
+            <div className="font-bold text-slate-800 text-sm hover:text-[#007a73] transition-colors">{record.name}</div>
             <div className="text-xs text-slate-400">{getDeptLabel(record.department)}</div>
           </div>
         </div>
@@ -274,15 +277,50 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       title: 'Email',
       dataIndex: 'email',
       key: 'email',
-      render: (email: string) => <span className="text-xs text-slate-700">{email || '—'}</span>,
+      render: (email: string) => (
+        email ? (
+          <a href={`mailto:${email}`} className="text-xs text-slate-700 hover:text-[#007a73]">
+            {email}
+          </a>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        )
+      ),
     },
     {
       title: 'Số Điện Thoại',
       dataIndex: 'phone',
       key: 'phone',
-      width: 160,
+      width: 170,
       render: (phone: string) => (
-        <span className="text-xs font-mono text-slate-700">{phone || 'Chưa có SĐT'}</span>
+        phone ? (
+          <a
+            href={`tel:${phone}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-300 transition-colors"
+            title="Bấm để gọi điện"
+          >
+            <PhoneOutlined /> {phone}
+          </a>
+        ) : (
+          <span className="text-xs text-slate-400 italic">Chưa có SĐT</span>
+        )
+      ),
+    },
+    {
+      title: '',
+      key: 'action',
+      width: 120,
+      render: (_: any, record: User) => (
+        <Button
+          type="primary"
+          size="small"
+          icon={<EyeOutlined />}
+          onClick={() => setSelectedUser(record)}
+          style={{ fontSize: 11, backgroundColor: '#007a73', borderColor: '#005f5a' }}
+        >
+          Xem hồ sơ
+        </Button>
       ),
     },
   ];
@@ -571,12 +609,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             return (
               <div
                 key={user.id}
-                onClick={() => {
-                  if (!isEmployee) setSelectedUser(user);
-                }}
-                className={`group rounded-xl bg-white border border-slate-300 transition-colors duration-150 overflow-hidden flex flex-col min-w-0 ${
-                  isEmployee ? '' : 'cursor-pointer hover:border-[#007a73]'
-                }`}
+                onClick={() => setSelectedUser(user)}
+                className="group cursor-pointer rounded-xl bg-white border border-slate-300 hover:border-[#007a73] transition-colors duration-150 overflow-hidden flex flex-col min-w-0"
               >
                 <div className="p-4 flex flex-col flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2 mb-3">
@@ -622,6 +656,16 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                         <PhoneOutlined className="text-slate-400 text-xs" />
                         <span>{user.phone || 'Chưa có SĐT'}</span>
                       </span>
+                      {user.phone && (
+                        <a
+                          href={`tel:${user.phone}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 transition-colors"
+                          title="Bấm để gọi điện"
+                        >
+                          <PhoneOutlined /> Gọi
+                        </a>
+                      )}
                       {!isEmployee && user.bankName && (
                         <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-300">
                           <BankOutlined className="text-slate-500 text-[10px]" />
@@ -631,32 +675,37 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     </div>
                   </div>
 
-                  {!isEmployee && (
-                  <>
-                  <div className="grid grid-cols-2 gap-2 mt-auto">
-                    <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
-                      <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
-                        Job Tháng {selectedMonth}
-                      </div>
-                      <div className="font-bold text-xs text-slate-900">
-                        {stats.userJobCount} <span className="font-normal text-[11px] text-slate-500">sự kiện</span>
-                      </div>
+                  {isEmployee ? (
+                    <div className="mt-auto pt-2.5 flex items-center justify-between text-xs font-bold text-[#007a73] border-t border-slate-200">
+                      <span>Xem hồ sơ & gọi thoại</span>
+                      <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                     </div>
-                    <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
-                      <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
-                        Thù Lao Phát Sinh
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-2 mt-auto">
+                        <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
+                          <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
+                            Job Tháng {selectedMonth}
+                          </div>
+                          <div className="font-bold text-xs text-slate-900">
+                            {stats.userJobCount} <span className="font-normal text-[11px] text-slate-500">sự kiện</span>
+                          </div>
+                        </div>
+                        <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
+                          <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
+                            Thù Lao Phát Sinh
+                          </div>
+                          <div className="font-bold text-xs truncate text-[#047857]">
+                            {stats.totalVariable > 0 ? `+${formatVND(stats.totalVariable)}` : '0 đ'}
+                          </div>
+                        </div>
                       </div>
-                      <div className="font-bold text-xs truncate text-[#047857]">
-                        {stats.totalVariable > 0 ? `+${formatVND(stats.totalVariable)}` : '0 đ'}
-                      </div>
-                    </div>
-                  </div>
 
-                  <div className="mt-3 pt-2.5 flex items-center justify-between text-xs font-bold text-slate-600 group-hover:text-[#007a73] transition-colors border-t border-slate-200">
-                    <span>Xem các Job đã tham gia</span>
-                    <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                  </>
+                      <div className="mt-3 pt-2.5 flex items-center justify-between text-xs font-bold text-slate-600 group-hover:text-[#007a73] transition-colors border-t border-slate-200">
+                        <span>Xem các Job đã tham gia</span>
+                        <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+                      </div>
+                    </>
                   )}
                 </div>
               </div>
@@ -686,16 +735,121 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           )
         }
         placement="right"
-        width={700}
+        width={isEmployee ? 460 : 700}
         onClose={() => setSelectedUser(null)}
-        open={Boolean(selectedUser) && !isEmployee}
+        open={Boolean(selectedUser)}
         styles={{
           header: { borderBottom: '1px solid #e2e8f0', paddingBottom: 14 },
           body: { padding: 18, background: '#f8fafc' },
         }}
       >
         {selectedUser && (
-          <div className="space-y-4">
+          isEmployee ? (
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center shadow-xs">
+                <div className="w-24 h-24 rounded-2xl bg-[#007a73] text-white border-2 border-[#005f5a] flex items-center justify-center font-bold text-3xl mx-auto overflow-hidden shadow-sm">
+                  {selectedUser.avatarUrl ? (
+                    <img src={selectedUser.avatarUrl} alt={selectedUser.name} className="w-full h-full object-cover" />
+                  ) : (
+                    selectedUser.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase()
+                  )}
+                </div>
+                <h3 className="text-xl font-bold text-slate-900 mt-3.5 m-0" style={{ fontFamily: 'var(--font-display)' }}>
+                  {selectedUser.name}
+                </h3>
+                <div className="text-sm font-semibold text-[#007a73] mt-1">
+                  {getDeptLabel(selectedUser.department)}
+                </div>
+                <div className="mt-2">
+                  <span
+                    className="inline-block text-xs font-bold px-3 py-1 rounded-full border"
+                    style={{
+                      color: getRoleInfo(selectedUser.role).color,
+                      background: getRoleInfo(selectedUser.role).bg,
+                      borderColor: getRoleInfo(selectedUser.role).border,
+                    }}
+                  >
+                    {getRoleInfo(selectedUser.role).label}
+                  </span>
+                </div>
+
+                <div className="mt-6 space-y-3">
+                  {selectedUser.phone ? (
+                    <a
+                      href={`tel:${selectedUser.phone}`}
+                      className="inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base shadow-md transition-all active:scale-98"
+                    >
+                      <PhoneOutlined className="text-lg" /> Gọi Điện Ngay: {selectedUser.phone}
+                    </a>
+                  ) : (
+                    <div className="py-3 px-4 rounded-xl bg-slate-100 text-slate-400 text-xs font-medium border border-slate-200">
+                      Chưa cập nhật số điện thoại
+                    </div>
+                  )}
+
+                  {selectedUser.email && (
+                    <a
+                      href={`mailto:${selectedUser.email}`}
+                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs border border-slate-300 transition-all"
+                    >
+                      <MailOutlined className="text-sm" /> Gửi Email: {selectedUser.email}
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-100">
+                  Hồ Sơ Thành Viên Media
+                </div>
+
+                <div className="flex items-center justify-between text-xs py-1">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <UserOutlined className="text-slate-400" /> Họ và tên
+                  </span>
+                  <span className="font-bold text-slate-800 text-sm">
+                    {selectedUser.name}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-xs py-1">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <TeamOutlined className="text-slate-400" /> Ban chuyên môn
+                  </span>
+                  <span className="font-bold text-[#007a73]">
+                    {getDeptLabel(selectedUser.department)}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-xs py-1">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <PhoneOutlined className="text-slate-400" /> Số điện thoại
+                  </span>
+                  <span className="font-mono font-bold text-slate-800">
+                    {selectedUser.phone ? (
+                      <a href={`tel:${selectedUser.phone}`} className="text-emerald-700 hover:underline">
+                        {selectedUser.phone}
+                      </a>
+                    ) : (
+                      'Chưa cập nhật'
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-xs py-1">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <MailOutlined className="text-slate-400" /> Email công vụ
+                  </span>
+                  <span className="font-semibold text-slate-800 truncate max-w-[220px]">
+                    <a href={`mailto:${selectedUser.email}`} className="text-[#007a73] hover:underline">
+                      {selectedUser.email}
+                    </a>
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
 
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
               <div className="p-4">
@@ -916,6 +1070,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               )}
             </div>
           </div>
+          )
         )}
       </Drawer>
 
