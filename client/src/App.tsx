@@ -48,6 +48,9 @@ export const App: React.FC = () => {
           setCurrentUser(restoredUser);
           setIsAuthenticated(true);
           localStorage.setItem('uth_current_user', JSON.stringify(restoredUser));
+          if (restoredUser.role === 'EMPLOYEE') {
+            setActiveTab((prev) => (prev === 'personnel' ? 'portal' : prev));
+          }
         } else {
           localStorage.removeItem('uth_current_user');
           localStorage.removeItem('uth_access_token');
@@ -163,8 +166,18 @@ export const App: React.FC = () => {
     localStorage.setItem('uth_current_user', JSON.stringify(user));
     message.success(`Chào mừng ${user.name}!`);
 
+    if (user.role === 'EMPLOYEE') {
+      setActiveTab('portal');
+    }
+
     startSessionCheck();
   };
+
+  useEffect(() => {
+    if (currentUser?.role === 'EMPLOYEE' && activeTab === 'personnel') {
+      setActiveTab('portal');
+    }
+  }, [currentUser?.role, activeTab]);
 
   const handleLogout = () => {
     if (sessionCheckRef.current) {
@@ -381,7 +394,7 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'personnel' && (
+          {activeTab === 'personnel' && currentUser?.role !== 'EMPLOYEE' && (
             <PersonnelDirectory
               users={users}
               matrixData={matrixData}

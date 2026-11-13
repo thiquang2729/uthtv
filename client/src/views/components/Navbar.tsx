@@ -111,9 +111,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     markAllAsRead,
   } = useNotifications(currentUser?.id);
 
+  const isLeadOrAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN';
+
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.key === 'audit') {
       return currentUser?.role === 'SUPER_ADMIN';
+    }
+    if (item.key === 'personnel') {
+      return isLeadOrAdmin;
     }
     return true;
   });
@@ -319,7 +324,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div
           className="ed-sidebar-brand"
           onClick={() => {
-            setActiveTab('matrix');
+            setActiveTab(currentUser?.role === 'EMPLOYEE' ? 'portal' : 'matrix');
             setMobileOpen(false);
           }}
         >

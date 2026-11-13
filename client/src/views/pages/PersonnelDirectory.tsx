@@ -342,6 +342,20 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     },
   ];
 
+  if (currentUser?.role === 'EMPLOYEE') {
+    return (
+      <div className="p-8 text-center bg-white rounded-xl border border-slate-200 m-4 shadow-sm">
+        <div className="w-12 h-12 bg-amber-50 text-amber-600 border border-amber-200 rounded-xl flex items-center justify-center mx-auto mb-3 text-xl">
+          🔒
+        </div>
+        <h3 className="text-base font-bold text-slate-800">Không có quyền truy cập</h3>
+        <p className="text-xs text-slate-600 mt-1">
+          Trang Hồ sơ nhân sự chỉ dành cho Ban Quản Lý (Admin) và Thống Trị.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
 
