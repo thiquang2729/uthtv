@@ -449,104 +449,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   return (
     <div className="ep-workspace">
-
-      <div className="ep-command-bar">
-        <div className="flex flex-wrap items-center gap-3.5">
-          <div className="ep-stepper">
-            <button
-              type="button"
-              className="ep-step-btn"
-              onClick={() => handleStepPeriod(-1)}
-              title="Tháng trước"
-            >
-              <LeftOutlined style={{ fontSize: 11 }} />
-            </button>
-            <Select
-              value={`${selectedMonth}/${selectedYear}`}
-              onChange={(val) => {
-                const [m, y] = val.split('/').map(Number);
-                setSelectedMonth(m);
-                setSelectedYear(y);
-              }}
-              variant="borderless"
-              size="small"
-              className="w-36 font-bold text-slate-900"
-              popupMatchSelectWidth={false}
-              options={[
-                ...[2027, 2026, 2025].flatMap((yr) =>
-                  [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
-                    value: `${mo}/${yr}`,
-                    label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
-                  }))
-                ),
-              ]}
-            />
-            <button
-              type="button"
-              className="ep-step-btn"
-              onClick={() => handleStepPeriod(1)}
-              title="Tháng sau"
-            >
-              <RightOutlined style={{ fontSize: 11 }} />
-            </button>
-          </div>
-
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2
-                className="text-base sm:text-lg font-bold text-slate-900 m-0"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                Không Gian Cá Nhân & Phiếu Lương Điện Tử
-              </h2>
-              <span
-                className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border"
-                style={{
-                  backgroundColor: roleMeta.bg,
-                  color: roleMeta.text,
-                  borderColor: roleMeta.border,
-                }}
-              >
-                {roleMeta.short}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 m-0 mt-0.5">
-              Theo dõi thu nhập kỳ Tháng {String(selectedMonth).padStart(2, '0')}/{selectedYear}, ca quay được phân công, nộp link sản phẩm & thiết bị phụ trách
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={() => loadPersonalData(selectedMonth, selectedYear)}
-            loading={loadingPortal}
-            className="flex-1 sm:flex-initial"
-          >
-            Làm mới
-          </Button>
-          <Button
-            icon={<KeyOutlined />}
-            onClick={() => {
-              formPassword.resetFields();
-              setIsPasswordModalVisible(true);
-            }}
-            className="flex-1 sm:flex-initial"
-          >
-            Đổi mật khẩu
-          </Button>
-          <Button
-            type="primary"
-            icon={<EditOutlined />}
-            onClick={openEditProfileModal}
-            style={{ backgroundColor: '#007a73', borderColor: '#005f5a' }}
-            className="w-full sm:w-auto"
-          >
-            Cập nhật Hồ sơ & Ngân hàng
-          </Button>
-        </div>
-      </div>
-
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start ep-main-grid">
 
         <div className="xl:col-span-4 space-y-5 ep-left-scroll">
@@ -559,9 +461,27 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   Thẻ Nhân Sự UTH-TV Media
                 </span>
               </div>
-              <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#005f5a] text-[#ccfbf1] border border-[#004d40]">
-                {currentUser?.department || 'MEDIA'}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    formPassword.resetFields();
+                    setIsPasswordModalVisible(true);
+                  }}
+                  className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#004d40] hover:bg-[#00382e] text-[#ccfbf1] border border-[#00382e] cursor-pointer flex items-center gap-1 transition-colors"
+                  title="Đổi mật khẩu tài khoản"
+                >
+                  <KeyOutlined /> Đổi MK
+                </button>
+                <button
+                  type="button"
+                  onClick={openEditProfileModal}
+                  className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#005f5a] hover:bg-[#004d40] text-[#ccfbf1] border border-[#004d40] cursor-pointer flex items-center gap-1 transition-colors"
+                  title="Cập nhật thông tin hồ sơ & tài khoản ngân hàng"
+                >
+                  <EditOutlined /> Sửa hồ sơ
+                </button>
+              </div>
             </div>
 
             <div className="ep-id-body">
@@ -845,7 +765,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <div className="ep-payslip-card">
               <div className="ep-payslip-header">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#007a73] text-white flex items-center justify-center text-sm">
+                  <div className="w-8 h-8 rounded-lg bg-[#007a73] text-white flex items-center justify-center text-sm flex-shrink-0">
                     <WalletOutlined />
                   </div>
                   <div>
@@ -853,7 +773,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                       className="text-sm sm:text-base font-bold text-slate-900 m-0"
                       style={{ fontFamily: 'var(--font-display)' }}
                     >
-                      Phiếu Lương Điện Tử — Kỳ Tháng {String(selectedMonth).padStart(2, '0')}/{selectedYear}
+                      Phiếu Lương Điện Tử
                     </h3>
                     <div className="text-[11px] text-slate-500">
                       Đồng bộ từ Bảng Lương Ma Trận
@@ -861,14 +781,63 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   </div>
                 </div>
 
-                <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="ep-stepper">
+                    <button
+                      type="button"
+                      className="ep-step-btn"
+                      onClick={() => handleStepPeriod(-1)}
+                      title="Tháng trước"
+                    >
+                      <LeftOutlined style={{ fontSize: 11 }} />
+                    </button>
+                    <Select
+                      value={`${selectedMonth}/${selectedYear}`}
+                      onChange={(val) => {
+                        const [m, y] = val.split('/').map(Number);
+                        setSelectedMonth(m);
+                        setSelectedYear(y);
+                      }}
+                      variant="borderless"
+                      size="small"
+                      className="w-32 font-bold text-slate-900"
+                      popupMatchSelectWidth={false}
+                      options={[
+                        ...[2027, 2026, 2025].flatMap((yr) =>
+                          [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
+                            value: `${mo}/${yr}`,
+                            label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
+                          }))
+                        ),
+                      ]}
+                    />
+                    <button
+                      type="button"
+                      className="ep-step-btn"
+                      onClick={() => handleStepPeriod(1)}
+                      title="Tháng sau"
+                    >
+                      <RightOutlined style={{ fontSize: 11 }} />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => loadPersonalData(selectedMonth, selectedYear)}
+                    disabled={loadingPortal}
+                    className="w-8 h-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer flex items-center justify-center"
+                    title="Làm mới dữ liệu"
+                  >
+                    <ReloadOutlined spin={loadingPortal} className="text-xs" />
+                  </button>
+
                   {periodLocked ? (
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded bg-[#ecfdf5] text-[#047857] border border-[#6ee7b7]">
-                      <CheckCircleOutlined /> Kỳ lương đã duyệt & chốt sổ
+                      <CheckCircleOutlined /> Đã chốt sổ
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded bg-[#fffbeb] text-[#b45309] border border-[#fcd34d]">
-                      <ClockCircleOutlined /> Kỳ lương đang mở cập nhật
+                      <ClockCircleOutlined /> Đang mở
                     </span>
                   )}
                 </div>
@@ -1025,15 +994,57 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 </div>
               </div>
 
-              <Input
-                placeholder="Tìm tên sự kiện, địa điểm, vai trò..."
-                prefix={<SearchOutlined className="text-slate-400 text-xs" />}
-                size="small"
-                allowClear
-                value={jobSearch}
-                onChange={(e) => setJobSearch(e.target.value)}
-                className="w-full sm:w-60"
-              />
+              <div className="flex items-center gap-2 flex-wrap">
+                {currentUser?.role === 'SUPER_ADMIN' && (
+                  <div className="ep-stepper">
+                    <button
+                      type="button"
+                      className="ep-step-btn"
+                      onClick={() => handleStepPeriod(-1)}
+                      title="Tháng trước"
+                    >
+                      <LeftOutlined style={{ fontSize: 11 }} />
+                    </button>
+                    <Select
+                      value={`${selectedMonth}/${selectedYear}`}
+                      onChange={(val) => {
+                        const [m, y] = val.split('/').map(Number);
+                        setSelectedMonth(m);
+                        setSelectedYear(y);
+                      }}
+                      variant="borderless"
+                      size="small"
+                      className="w-32 font-bold text-slate-900"
+                      popupMatchSelectWidth={false}
+                      options={[
+                        ...[2027, 2026, 2025].flatMap((yr) =>
+                          [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
+                            value: `${mo}/${yr}`,
+                            label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
+                          }))
+                        ),
+                      ]}
+                    />
+                    <button
+                      type="button"
+                      className="ep-step-btn"
+                      onClick={() => handleStepPeriod(1)}
+                      title="Tháng sau"
+                    >
+                      <RightOutlined style={{ fontSize: 11 }} />
+                    </button>
+                  </div>
+                )}
+                <Input
+                  placeholder="Tìm tên sự kiện, địa điểm, vai trò..."
+                  prefix={<SearchOutlined className="text-slate-400 text-xs" />}
+                  size="small"
+                  allowClear
+                  value={jobSearch}
+                  onChange={(e) => setJobSearch(e.target.value)}
+                  className="w-full sm:w-60"
+                />
+              </div>
             </div>
 
             <div className="px-5 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
