@@ -70,6 +70,9 @@ export const payrollController = {
             jobId: j.id,
             jobTitle: j.title,
             jobDate: j.date,
+            jobLocation: j.location,
+            jobShiftTime: j.shiftTime,
+            jobDriveUrl: j.driveFolderUrl,
           }))
         )
         .filter(
@@ -111,6 +114,10 @@ export const payrollController = {
           assignmentId: assignment.id,
           jobId: assignment.jobId,
           jobTitle: assignment.jobTitle,
+          jobDate: assignment.jobDate,
+          location: assignment.jobLocation || null,
+          shiftTime: assignment.jobShiftTime || null,
+          driveUrl: assignment.jobDriveUrl || null,
           dailyPay: Number(assignment.dailyPay) || 0,
           role: assignment.role,
           roleTitle: assignment.roleTitle,

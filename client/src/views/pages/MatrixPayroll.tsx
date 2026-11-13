@@ -33,6 +33,8 @@ import {
   RightOutlined,
   FileTextOutlined,
   ThunderboltOutlined,
+  EnvironmentOutlined,
+  ClockCircleOutlined,
 } from '@ant-design/icons';
 import { MatrixResponse, MatrixRow, User } from '../../models/entities';
 import dayjs from 'dayjs';
@@ -75,6 +77,10 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   onRefresh,
   onSelectPeriod,
 }) => {
+  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
+  const isAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
+
   const [selectedUserForSalary, setSelectedUserForSalary] = useState<MatrixRow | null>(null);
   const [selectedJobForPay, setSelectedJobForPay] = useState<SelectedJobForPay | null>(null);
   const [payslipRow, setPayslipRow] = useState<MatrixRow | null>(null);
@@ -83,15 +89,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const [isDirectPayoutModalVisible, setIsDirectPayoutModalVisible] = useState(false);
   const [filterDepartment, setFilterDepartment] = useState<string>('ALL');
   const [searchText, setSearchText] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'board' | 'grid'>('board');
+  const [viewMode, setViewMode] = useState<'daily' | 'board' | 'grid'>(isEmployee ? 'daily' : 'board');
   const [filterActiveDaysOnly, setFilterActiveDaysOnly] = useState<boolean>(true);
   const [formSalary] = Form.useForm();
   const [formJobPay] = Form.useForm();
   const [formDirectPayout] = Form.useForm();
-
-  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
-  const isAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
-  const isEmployee = currentUser?.role === 'EMPLOYEE';
 
   const eligibleRows = useMemo(() => {
     const rows = data?.rows || [];
@@ -327,8 +329,12 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       assignmentId: string;
       dayNum: number;
       dateLabel: string;
+      jobDate?: string;
       jobId: string;
       jobTitle: string;
+      location?: string;
+      shiftTime?: string;
+      driveUrl?: string;
       role: string;
       dailyPay: number;
       status: string;
@@ -342,8 +348,12 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             assignmentId: j.assignmentId || j.id || '',
             dayNum,
             dateLabel: `${String(dayNum).padStart(2, '0')}/${String(data.month).padStart(2, '0')}`,
+            jobDate: j.jobDate,
             jobId: j.jobId,
             jobTitle: j.jobTitle || `Job ngày ${dayNum}`,
+            location: j.location,
+            shiftTime: j.shiftTime,
+            driveUrl: j.driveUrl,
             role: j.roleTitle || j.role || 'Thành viên',
             dailyPay: Number(j.dailyPay) || 0,
             status: j.status || 'APPROVED',
@@ -359,10 +369,123 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     ? eligibleRows.find((r) => r.userId === payslipRow.userId) || payslipRow
     : null;
 
+  const myRow = isEmployee ? filteredRows[0] : null;
+  const myWorkedJobs = myRow ? getRowWorkedJobs(myRow) : [];
+
   const safeGrandTotal = Math.max(summaryGrandTotal, 1);
   const fixedPct = Math.round((summaryFixed / safeGrandTotal) * 100);
   const varPct = Math.round((summaryVariable / safeGrandTotal) * 100);
   const directPct = Math.round((summaryDirect / safeGrandTotal) * 100);
+
+  const dailyColumns: any[] = [
+    {
+      title: '#',
+      key: 'index',
+      width: 48,
+      align: 'center' as const,
+      render: (_: any, __: any, i: number) => (
+        <span className="text-slate-400 font-bold text-xs">{i + 1}</span>
+      ),
+    },
+    {
+      title: 'Ngày Tác Nghiệp',
+      key: 'date',
+      width: 140,
+      render: (item: any) => {
+        const dObj = dayjs(item.jobDate || `${data.year}-${data.month}-${item.dayNum}`);
+        const dayOfWeek = dObj.isValid()
+          ? ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][dObj.day()]
+          : '';
+        return (
+          <div className="flex flex-col">
+            <span className="font-mono font-bold text-xs text-[#005f5a]">
+              {item.dateLabel}/{data.year}
+            </span>
+            <span className="text-[11px] text-slate-500 font-medium">
+              {dayOfWeek}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Tên Job / Sự Kiện & Địa Điểm',
+      key: 'jobTitle',
+      render: (item: any) => (
+        <div>
+          <div className="font-bold text-slate-900 text-xs">
+            {item.jobTitle}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 mt-1">
+            {item.shiftTime && (
+              <span className="flex items-center gap-1">
+                <ClockCircleOutlined className="text-slate-400" /> {item.shiftTime}
+              </span>
+            )}
+            {item.location && (
+              <span className="flex items-center gap-1">
+                <EnvironmentOutlined className="text-slate-400" /> {item.location}
+              </span>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Vai Trò Phân Công',
+      key: 'role',
+      width: 160,
+      render: (item: any) => (
+        <span className="inline-flex items-center text-xs font-semibold px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+          {item.role}
+        </span>
+      ),
+    },
+    {
+      title: 'Trạng Thái Chấm Công',
+      key: 'status',
+      width: 160,
+      align: 'center' as const,
+      render: (item: any) => {
+        const isApproved = item.status === 'APPROVED';
+        return isApproved ? (
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-300">
+            <CheckCircleOutlined /> Đã duyệt công
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-300">
+            <ClockCircleOutlined /> Đang làm / Chờ duyệt
+          </span>
+        );
+      },
+    },
+    {
+      title: 'Thù Lao Job',
+      key: 'dailyPay',
+      width: 160,
+      align: 'right' as const,
+      render: (item: any) => {
+        const isApproved = item.status === 'APPROVED';
+        return (
+          <div className="text-right">
+            {isApproved && item.dailyPay > 0 ? (
+              <span className="font-extrabold text-xs text-emerald-700">
+                +{formatVND(item.dailyPay)}
+              </span>
+            ) : item.dailyPay > 0 ? (
+              <span className="font-semibold text-xs text-amber-600" title="Chờ Ban Quản Lý duyệt công">
+                +{formatVND(item.dailyPay)} (chờ duyệt)
+              </span>
+            ) : (
+              <span className="text-xs text-slate-400 italic">
+                Chờ nghiệm thu
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   const boardColumns: any[] = [
     {
@@ -1187,25 +1310,48 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           )}
 
           <div className="mp-view-switcher">
-            <button
-              type="button"
-              onClick={() => setViewMode('board')}
-              className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
-            >
-              <AppstoreOutlined />
-              <span>Bảng Tổng Hợp</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('grid')}
-              className={`mp-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
-            >
-              <TableOutlined />
-              <span>Lưới Theo Ngày</span>
-            </button>
+            {isEmployee ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('daily')}
+                  className={`mp-view-btn ${viewMode === 'daily' ? 'active' : ''}`}
+                >
+                  <CalendarOutlined />
+                  <span>Dọc Theo Từng Ngày</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('board')}
+                  className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
+                >
+                  <AppstoreOutlined />
+                  <span>Bảng Tổng Hợp</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('board')}
+                  className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
+                >
+                  <AppstoreOutlined />
+                  <span>Bảng Tổng Hợp</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('grid')}
+                  className={`mp-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                >
+                  <TableOutlined />
+                  <span>Lưới Theo Ngày</span>
+                </button>
+              </>
+            )}
           </div>
 
-          {viewMode === 'grid' && (
+          {!isEmployee && viewMode === 'grid' && (
             <div className="mp-view-switcher">
               <button
                 type="button"
@@ -1227,7 +1373,62 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       </div>
 
       <div className="mp-board-card">
-        {viewMode === 'board' ? (
+        {viewMode === 'daily' ? (
+          <div>
+            <Table
+              dataSource={myWorkedJobs}
+              columns={dailyColumns}
+              rowKey={(item, idx) => `${item.jobId}_${idx}`}
+              loading={loading}
+              pagination={false}
+              size="middle"
+              scroll={{ x: 800 }}
+              locale={{
+                emptyText: 'Chưa có ca làm việc nào được ghi nhận trong tháng này',
+              }}
+            />
+            {myRow && (
+              <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-4 text-slate-600">
+                  <div>
+                    Lương cứng: <strong className="text-slate-900 font-bold">{formatVND(myRow.fixedSalary)}</strong>
+                  </div>
+                  <div>
+                    Thù lao Job ({myWorkedJobs.length} ca):{' '}
+                    <strong className="text-emerald-700 font-bold">+{formatVND(myRow.totalVariablePay)}</strong>
+                  </div>
+                  {myRow.totalDirectPayout > 0 && (
+                    <div>
+                      Thưởng / Khác:{' '}
+                      <strong className="text-amber-700 font-bold">+{formatVND(myRow.totalDirectPayout)}</strong>
+                    </div>
+                  )}
+                  <div>
+                    Nguồn chi: <strong className="text-[#005f5a] font-bold">{myRow.payoutSource || 'Tâm chuyển'}</strong>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="text-sm">
+                    <span className="text-slate-500 font-semibold mr-1.5">Tổng thực lĩnh:</span>
+                    <strong className="text-base font-black text-[#005f5a]" style={{ fontFamily: 'var(--font-display)' }}>
+                      {formatVND(myRow.totalSalary)}
+                    </strong>
+                  </div>
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<FileTextOutlined />}
+                    onClick={() => setPayslipRow(myRow)}
+                    style={{ backgroundColor: '#007a73', borderColor: '#005f5a' }}
+                  >
+                    Xem Phiếu Lương
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : viewMode === 'board' ? (
           <Table
             dataSource={filteredRows}
             columns={boardColumns}
@@ -1236,6 +1437,36 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             pagination={false}
             size="middle"
             scroll={{ x: 1080 }}
+            expandable={
+              !isEmployee
+                ? {
+                    expandedRowRender: (record: MatrixRow) => {
+                      const jobs = getRowWorkedJobs(record);
+                      if (jobs.length === 0) {
+                        return (
+                          <div className="p-3 text-xs text-slate-400 italic bg-slate-50 rounded">
+                            Chưa có ca làm việc nào trong tháng này
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                          <div className="text-xs font-bold text-slate-700 mb-2">
+                            Chi tiết chấm công từng ngày của {record.name}:
+                          </div>
+                          <Table
+                            dataSource={jobs}
+                            columns={dailyColumns}
+                            rowKey={(j, i) => `${j.jobId}_${i}`}
+                            pagination={false}
+                            size="small"
+                          />
+                        </div>
+                      );
+                    },
+                  }
+                : undefined
+            }
           />
         ) : (
           <Table
