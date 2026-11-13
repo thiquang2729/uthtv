@@ -1,5 +1,15 @@
 import { jobRepository } from '../models/repositories/jobRepository';
 import type { Job, JobAssignment, JobMediaDeliverable } from '../models/entities';
+import { AppError } from '../core/errors';
+
+export const normalizeJobTitle = (str: string = ''): string => {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+};
 
 export const jobController = {
   getJobs: async (params?: {
@@ -35,12 +45,38 @@ export const jobController = {
   },
 
   createJob: async (jobData: any): Promise<Job> => {
+    const cleanTitle = (jobData.title || '').trim();
+    if (!cleanTitle) {
+      throw new AppError('Tên Job không được để trống!', 'INVALID_TITLE', 400);
+    }
+    const targetDate = jobData.date;
+    if (!targetDate) {
+      throw new AppError('Ngày thực hiện Job không được để trống!', 'INVALID_DATE', 400);
+    }
+
+    // Kiểm tra chống tạo trùng Job cùng ngày
+    const existingJobs = await jobRepository.findJobs({ date: targetDate });
+    const normalizedNew = normalizeJobTitle(cleanTitle);
+
+    const duplicate = existingJobs.find(
+      (j) => j.isActive !== false && normalizeJobTitle(j.title) === normalizedNew
+    );
+
+    if (duplicate) {
+      throw new AppError(
+        `Job "${duplicate.title}" đã tồn tại vào ngày ${targetDate}! Vui lòng tham gia Job hiện có thay vì tạo trùng lặp.`,
+        'JOB_ALREADY_EXISTS',
+        409
+      );
+    }
+
     return jobRepository.insertJob({
-      date: jobData.date,
-      title: jobData.title,
+      date: targetDate,
+      title: cleanTitle,
       location: jobData.location || null,
       shift_time: jobData.shiftTime || null,
       campaign_id: jobData.campaignId || null,
+      drive_folder_url: jobData.driveFolderUrl || null,
     });
   },
 

@@ -2,6 +2,7 @@ import { supabase } from '../../core/supabaseClient';
 import { mapJob, mapJobAssignment, mapJobDeliverable, mapCampaign } from '../mappers';
 import { userRepository } from './userRepository';
 import type { Job, JobAssignment, JobMediaDeliverable, Campaign } from '../entities';
+import { AppError } from '../../core/errors';
 
 export const jobRepository = {
   findJobs: async (params?: {
@@ -128,6 +129,7 @@ export const jobRepository = {
     location?: string | null;
     shift_time?: string | null;
     campaign_id?: string | null;
+    drive_folder_url?: string | null;
   }): Promise<Job> => {
     const { data, error } = await supabase
       .from('jobs')
@@ -135,7 +137,20 @@ export const jobRepository = {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      if (
+        (error as any).code === '23505' ||
+        error.message?.includes('duplicate key') ||
+        error.message?.includes('idx_jobs_unique')
+      ) {
+        throw new AppError(
+          `Job "${payload.title}" đã được một người khác tạo vào ngày này trên hệ thống! Vui lòng tải lại trang.`,
+          'JOB_ALREADY_EXISTS',
+          409
+        );
+      }
+      throw error;
+    }
     return mapJob(data);
   },
 

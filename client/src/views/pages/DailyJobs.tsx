@@ -95,6 +95,52 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     );
   }, [jobs, isEmployee, currentUser?.id]);
 
+  const [duplicateJobWarning, setDuplicateJobWarning] = useState<Job | null>(null);
+  const checkDebounceRef = useRef<any>(null);
+
+  const checkDuplicateJob = (inputTitle?: string, inputDate?: any) => {
+    if (checkDebounceRef.current) {
+      clearTimeout(checkDebounceRef.current);
+    }
+    checkDebounceRef.current = setTimeout(async () => {
+      const title = (inputTitle ?? form.getFieldValue('title') ?? '').trim();
+      const dateVal = inputDate ?? form.getFieldValue('date');
+      if (!title || !dateVal) {
+        setDuplicateJobWarning(null);
+        return;
+      }
+      const normInput = title
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      if (normInput.length < 2) {
+        setDuplicateJobWarning(null);
+        return;
+      }
+
+      const dateStr = dayjs(dateVal).format('YYYY-MM-DD');
+      try {
+        const jobsOnDate = await jobsApi.getJobs({ date: dateStr });
+        const found = jobsOnDate.find((j) => {
+          if (j.isActive === false) return false;
+          const normExisting = (j.title || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/\s+/g, ' ')
+            .trim();
+          return normExisting === normInput;
+        });
+        setDuplicateJobWarning(found || null);
+      } catch {
+        // Silently ignore check failure
+      }
+    }, 250);
+  };
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -156,6 +202,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   const handleCreateJob = async () => {
     if (isSubmittingJobRef.current) return;
+    if (duplicateJobWarning) {
+      message.warning('Job này đã tồn tại vào ngày này trên hệ thống! Vui lòng không tạo trùng lặp.');
+      return;
+    }
     try {
       const values = await form.validateFields();
       isSubmittingJobRef.current = true;
@@ -171,6 +221,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         createdById: currentUser?.id,
       });
 
+      // Tự động gán người lập Job vào Ekip để nhân viên thấy Job và có thể nộp sản phẩm
+      if (currentUser && newJob?.id) {
+        try {
+          await jobsApi.assignUser(newJob.id, {
+            userId: currentUser.id,
+            role: currentUser.department || 'KY_THUAT',
+            roleTitle: isEmployee ? 'Người lập Job (CTV)' : 'Điều phối',
+            dailyPay: 0,
+            status: 'PENDING',
+            notes: 'Tự động gán người lập Job',
+          });
+        } catch (assignErr) {
+          console.warn('Không thể tự động gán người tạo vào Ekip:', assignErr);
+        }
+      }
+
       if (values.driveUrl && values.driveUrl.trim() && newJob?.id) {
         try {
           await jobsApi.addDeliverable(newJob.id, {
@@ -185,8 +251,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         }
       }
 
-      message.success('Đã thêm Job theo ngày mới!');
+      message.success(
+        isEmployee
+          ? 'Đã thêm Job mới thành công! Bạn đã được gán vào Ekip của Job này.'
+          : 'Đã thêm Job theo ngày mới!'
+      );
       setIsModalVisible(false);
+      setDuplicateJobWarning(null);
       form.resetFields();
       loadData();
       onDataChanged();
@@ -848,8 +919,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </div>
           </div>
 
-          {isLeadOrAdmin && (
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 flex-shrink-0 w-full md:w-auto">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 flex-shrink-0 w-full md:w-auto">
+            {isLeadOrAdmin && (
               <Button
                 icon={<FlagOutlined />}
                 onClick={() => setIsCampaignModalVisible(true)}
@@ -857,28 +928,34 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               >
                 Chiến Dịch ({campaigns.length})
               </Button>
-              {!isMonthLocked ? (
-                <Button
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  onClick={() => {
-                    form.setFieldsValue({
-                      date: dayjs(),
-                      campaignId: campaigns[0]?.id,
-                    });
-                    setIsModalVisible(true);
-                  }}
-                  className="font-semibold flex-1 sm:flex-initial"
-                >
-                  Tạo Job Mới Theo Ngày
-                </Button>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-300 px-3 py-1.5 rounded-lg">
-                  <LockOutlined /> Bảng lương T{selectedMonth}/{selectedYear} đã duyệt (Khóa sửa công)
-                </span>
-              )}
-            </div>
-          )}
+            )}
+            {!isMonthLocked ? (
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => {
+                  setDuplicateJobWarning(null);
+                  form.setFieldsValue({
+                    date: dayjs(),
+                    campaignId: campaigns[0]?.id,
+                    title: '',
+                    shiftTime: '',
+                    location: '',
+                    driveUrl: '',
+                    description: '',
+                  });
+                  setIsModalVisible(true);
+                }}
+                className="font-semibold flex-1 sm:flex-initial"
+              >
+                {isEmployee ? 'Thêm / Đề Xuất Job Mới' : 'Tạo Job Mới Theo Ngày'}
+              </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-300 px-3 py-1.5 rounded-lg">
+                <LockOutlined /> Bảng lương T{selectedMonth}/{selectedYear} đã duyệt (Khóa sửa công)
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
@@ -1019,30 +1096,76 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       </div>
 
       <Modal
-        title="Tạo Job / Sự Kiện Mới Theo Ngày (Daily Job Entry)"
+        title={isEmployee ? 'Thêm / Đề Xuất Job Mới' : 'Tạo Job / Sự Kiện Mới Theo Ngày (Daily Job Entry)'}
         open={isModalVisible}
         onOk={handleCreateJob}
         onCancel={() => {
           if (!isSubmittingJob) {
             setIsModalVisible(false);
+            setDuplicateJobWarning(null);
           }
         }}
         confirmLoading={isSubmittingJob}
-        okButtonProps={{ disabled: isSubmittingJob, loading: isSubmittingJob }}
+        okButtonProps={{
+          disabled: isSubmittingJob || Boolean(duplicateJobWarning),
+          loading: isSubmittingJob,
+        }}
         cancelButtonProps={{ disabled: isSubmittingJob }}
-        okText={isSubmittingJob ? 'Đang tạo...' : 'Tạo Job'}
+        okText={isSubmittingJob ? 'Đang tạo...' : isEmployee ? 'Tạo & Tham Gia Job' : 'Tạo Job'}
         cancelText="Hủy"
         width={580}
         maskClosable={!isSubmittingJob}
         closable={!isSubmittingJob}
       >
-        <Form form={form} layout="vertical">
+        <Form
+          form={form}
+          layout="vertical"
+          onValuesChange={(changed, all) => {
+            if ('title' in changed || 'date' in changed) {
+              checkDuplicateJob(all.title, all.date);
+            }
+          }}
+        >
+          {isEmployee && (
+            <div className="mb-3 p-2.5 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-xs text-[#005f5a]">
+              💡 <strong>Lưu ý:</strong> Khi bạn tạo Job mới, bạn sẽ được tự động thêm vào Ekip của Job này. Thù lao sẽ được Ban Quản Lý nghiệm thu và nhập tại Bảng Lương sau khi Job hoàn thành.
+            </div>
+          )}
+
+          {duplicateJobWarning && (
+            <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-xl">
+              <div className="flex items-start gap-2.5">
+                <span className="text-amber-600 text-base">⚠️</span>
+                <div className="text-xs text-amber-900 flex-1">
+                  <div className="font-bold text-amber-950 text-xs">
+                    Job này đã tồn tại trong ngày {dayjs(duplicateJobWarning.date).format('DD/MM/YYYY')}!
+                  </div>
+                  <div className="mt-1">
+                    <strong>Tên Job:</strong> {duplicateJobWarning.title}
+                  </div>
+                  {duplicateJobWarning.location && (
+                    <div><strong>Địa điểm:</strong> {duplicateJobWarning.location}</div>
+                  )}
+                  {duplicateJobWarning.shiftTime && (
+                    <div><strong>Khung giờ:</strong> {duplicateJobWarning.shiftTime}</div>
+                  )}
+                  <div className="mt-1.5 text-rose-700 font-semibold">
+                    🚫 Hệ thống khóa nút tạo để tránh trùng lặp. Vui lòng tham gia Job hiện có hoặc đổi tên phân biệt!
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           <Form.Item
             name="title"
             label="Tên Job / Sự kiện trong ngày"
             rules={[{ required: true, message: 'Vui lòng nhập tên Job!' }]}
           >
-            <Input placeholder="VD: Không khí đầu buổi Honda, Họp nghiệm thu cấp bộ..." />
+            <Input
+              placeholder="VD: Không khí đầu buổi Honda, Họp nghiệm thu cấp bộ..."
+              onChange={(e) => checkDuplicateJob(e.target.value, form.getFieldValue('date'))}
+            />
           </Form.Item>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1051,7 +1174,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               label="Ngày thực hiện cụ thể"
               rules={[{ required: true, message: 'Vui lòng chọn ngày!' }]}
             >
-              <DatePicker className="w-full" format="DD/MM/YYYY" />
+              <DatePicker
+                className="w-full"
+                format="DD/MM/YYYY"
+                onChange={(d) => checkDuplicateJob(form.getFieldValue('title'), d)}
+              />
             </Form.Item>
 
             <Form.Item name="shiftTime" label="Khung giờ tác nghiệp">
