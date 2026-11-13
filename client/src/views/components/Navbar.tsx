@@ -481,20 +481,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <div className="ed-main-scroll">
           <main className="ed-content-area">{children}</main>
-
-          <footer className="bg-white border-t border-zinc-200 py-3 px-3 sm:px-6 text-xs text-zinc-500 flex-shrink-0">
-            <div className="max-w-[1680px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <span className="atrium-pill-badge atrium-pill-badge-black">UTH-TV v2.1</span>
-                <span className="font-medium text-zinc-700">
-                  Hệ Thống Quản Lý Sản Xuất Media, Chấm Công Theo Job & Thiết Bị
-                </span>
-              </div>
-              <div className="text-zinc-400 font-medium">
-                Trường Đại Học Giao Thông Vận Tải TP.HCM • UTH Media Hub
-              </div>
-            </div>
-          </footer>
         </div>
       </div>
 
