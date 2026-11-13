@@ -1042,106 +1042,108 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         </div>
       </div>
 
-      <div className="mp-bento-grid">
-        <div className="mp-bento-card primary-card">
-          <div className="mp-bento-top">
-            <span className="mp-bento-label" style={{ color: '#005f5a' }}>
-              {isEmployee ? 'Thực Lĩnh Của Bạn' : 'Tổng Thực Chi Kỳ Lương'}
-            </span>
-            <div className="mp-bento-icon" style={{ background: '#007a73', color: '#ffffff' }}>
-              <WalletOutlined />
+      {!isEmployee && (
+        <div className="mp-bento-grid">
+          <div className="mp-bento-card primary-card">
+            <div className="mp-bento-top">
+              <span className="mp-bento-label" style={{ color: '#005f5a' }}>
+                Tổng Thực Chi Kỳ Lương
+              </span>
+              <div className="mp-bento-icon" style={{ background: '#007a73', color: '#ffffff' }}>
+                <WalletOutlined />
+              </div>
+            </div>
+            <div className="mp-bento-amount" style={{ color: '#005f5a' }}>
+              {formatVND(summaryGrandTotal)}
+            </div>
+            <div className="mp-bento-footer">
+              <div className="mp-progress-track">
+                <div className="mp-progress-fill" style={{ width: '100%', background: '#007a73' }} />
+              </div>
+              <div className="mp-bento-meta">
+                <span>{`${eligibleRows.length} nhân sự trong bảng lương`}</span>
+                <span className="font-bold text-[#005f5a]">100% ngân sách</span>
+              </div>
             </div>
           </div>
-          <div className="mp-bento-amount" style={{ color: '#005f5a' }}>
-            {formatVND(summaryGrandTotal)}
-          </div>
-          <div className="mp-bento-footer">
-            <div className="mp-progress-track">
-              <div className="mp-progress-fill" style={{ width: '100%', background: '#007a73' }} />
-            </div>
-            <div className="mp-bento-meta">
-              <span>{isEmployee ? 'Thu nhập thực nhận kỳ này' : `${eligibleRows.length} nhân sự trong bảng lương`}</span>
-              <span className="font-bold text-[#005f5a]">{isEmployee ? 'Cá nhân' : '100% ngân sách'}</span>
-            </div>
-          </div>
-        </div>
 
-        <div className="mp-bento-card fixed-card">
-          <div className="mp-bento-top">
-            <span className="mp-bento-label">
-              {isEmployee ? 'Lương Cứng Cá Nhân' : 'Quỹ Lương Cứng (Fixed)'}
-            </span>
-            <div className="mp-bento-icon" style={{ background: '#0284c7', color: '#ffffff' }}>
-              <BankOutlined />
+          <div className="mp-bento-card fixed-card">
+            <div className="mp-bento-top">
+              <span className="mp-bento-label">
+                Quỹ Lương Cứng (Fixed)
+              </span>
+              <div className="mp-bento-icon" style={{ background: '#0284c7', color: '#ffffff' }}>
+                <BankOutlined />
+              </div>
+            </div>
+            <div className="mp-bento-amount">{formatVND(summaryFixed)}</div>
+            <div className="mp-bento-footer">
+              <div className="mp-progress-track">
+                <div
+                  className="mp-progress-fill"
+                  style={{ width: `${fixedPct}%`, background: '#0284c7' }}
+                />
+              </div>
+              <div className="mp-bento-meta">
+                <span>Định mức cố định hàng tháng</span>
+                <span className="font-bold text-sky-700">{fixedPct}% tỷ trọng</span>
+              </div>
             </div>
           </div>
-          <div className="mp-bento-amount">{formatVND(summaryFixed)}</div>
-          <div className="mp-bento-footer">
-            <div className="mp-progress-track">
-              <div
-                className="mp-progress-fill"
-                style={{ width: `${fixedPct}%`, background: '#0284c7' }}
-              />
-            </div>
-            <div className="mp-bento-meta">
-              <span>{isEmployee ? 'Lương cố định hàng tháng' : 'Định mức cố định hàng tháng'}</span>
-              <span className="font-bold text-sky-700">{fixedPct}% tỷ trọng</span>
-            </div>
-          </div>
-        </div>
 
-        <div className="mp-bento-card variable-card">
-          <div className="mp-bento-top">
-            <span className="mp-bento-label">
-              {isEmployee ? 'Thù Lao Job Của Bạn' : 'Thù Lao Chạy Job (Variable)'}
-            </span>
-            <div className="mp-bento-icon" style={{ background: '#059669', color: '#ffffff' }}>
-              <ThunderboltOutlined />
+          <div className="mp-bento-card variable-card">
+            <div className="mp-bento-top">
+              <span className="mp-bento-label">
+                Thù Lao Chạy Job (Variable)
+              </span>
+              <div className="mp-bento-icon" style={{ background: '#059669', color: '#ffffff' }}>
+                <ThunderboltOutlined />
+              </div>
+            </div>
+            <div className="mp-bento-amount" style={{ color: '#047857' }}>
+              +{formatVND(summaryVariable)}
+            </div>
+            <div className="mp-bento-footer">
+              <div className="mp-progress-track">
+                <div
+                  className="mp-progress-fill"
+                  style={{ width: `${varPct}%`, background: '#059669' }}
+                />
+              </div>
+              <div className="mp-bento-meta">
+                <span>{`Tổng hợp từ ${data.summary.totalActiveJobs} sự kiện`}</span>
+                <span className="font-bold text-emerald-700">{varPct}% tỷ trọng</span>
+              </div>
             </div>
           </div>
-          <div className="mp-bento-amount" style={{ color: '#047857' }}>
-            +{formatVND(summaryVariable)}
-          </div>
-          <div className="mp-bento-footer">
-            <div className="mp-progress-track">
-              <div
-                className="mp-progress-fill"
-                style={{ width: `${varPct}%`, background: '#059669' }}
-              />
-            </div>
-            <div className="mp-bento-meta">
-              <span>{isEmployee ? 'Tổng hợp từ các ca tác nghiệp' : `Tổng hợp từ ${data.summary.totalActiveJobs} sự kiện`}</span>
-              <span className="font-bold text-emerald-700">{varPct}% tỷ trọng</span>
-            </div>
-          </div>
-        </div>
 
-        <div className="mp-bento-card direct-card">
-          <div className="mp-bento-top">
-            <span className="mp-bento-label">
-              {isEmployee ? 'Thưởng Cá Nhân' : 'Thưởng & Chi Trực Tiếp'}
-            </span>
-            <div className="mp-bento-icon" style={{ background: '#d97706', color: '#ffffff' }}>
-              <GiftOutlined />
+          <div className="mp-bento-card direct-card">
+            <div className="mp-bento-top">
+              <span className="mp-bento-label">
+                Thưởng & Chi Trực Tiếp
+              </span>
+              <div className="mp-bento-icon" style={{ background: '#d97706', color: '#ffffff' }}>
+                <GiftOutlined />
+              </div>
             </div>
-          </div>
-          <div className="mp-bento-amount" style={{ color: '#b45309' }}>
-            +{formatVND(summaryDirect)}
-          </div>
-          <div className="mp-bento-footer">
-            <div className="mp-progress-track">
-              <div
-                className="mp-progress-fill"
-                style={{ width: `${directPct}%`, background: '#d97706' }}
-              />
+            <div className="mp-bento-amount" style={{ color: '#b45309' }}>
+              +{formatVND(summaryDirect)}
             </div>
-            <div className="mp-bento-meta">
-              <span>{isEmployee ? 'Phụ cấp & thưởng sự kiện' : 'Phụ cấp & thưởng nóng sự kiện'}</span>
-              <span className="font-bold text-amber-700">{directPct}% tỷ trọng</span>
+            <div className="mp-bento-footer">
+              <div className="mp-progress-track">
+                <div
+                  className="mp-progress-fill"
+                  style={{ width: `${directPct}%`, background: '#d97706' }}
+                />
+              </div>
+              <div className="mp-bento-meta">
+                <span>Phụ cấp & thưởng nóng sự kiện</span>
+                <span className="font-bold text-amber-700">{directPct}% tỷ trọng</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       <div className="mp-toolbar">
         {!isEmployee ? (
