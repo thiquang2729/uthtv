@@ -140,6 +140,21 @@
   border-color: #fde68a;
 }
 
+.dj-meta-chip.drive {
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.dj-meta-chip.drive:hover {
+  background-color: #d1fae5;
+  color: #065f46;
+  border-color: #6ee7b7;
+}
+
 .dj-col-panel {
   display: flex;
   flex-direction: column;

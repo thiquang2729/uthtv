@@ -191,6 +191,7 @@ export interface Job {
   location?: string;
   shiftTime?: string;
   description?: string;
+  driveFolderUrl?: string;
   status: string;
   isActive?: boolean;
   campaign?: { id: string; name: string };

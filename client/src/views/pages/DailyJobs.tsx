@@ -30,6 +30,7 @@ import {
   FlagOutlined,
   GlobalOutlined,
   LockOutlined,
+  FolderOpenOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { Job, User, Device, Campaign, JobMediaDeliverable } from '../../models/entities';
@@ -136,7 +137,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const handleCreateJob = async () => {
     try {
       const values = await form.validateFields();
-      await jobsApi.createJob({
+      const newJob = await jobsApi.createJob({
         title: values.title,
         date: values.date.format('YYYY-MM-DD'),
         campaignId: values.campaignId,
@@ -145,6 +146,21 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         description: values.description,
         createdById: currentUser?.id,
       });
+
+      if (values.driveUrl && values.driveUrl.trim() && newJob?.id) {
+        try {
+          await jobsApi.addDeliverable(newJob.id, {
+            title: `Thư mục nộp sản phẩm: ${values.title}`,
+            driveUrl: values.driveUrl.trim(),
+            editorId: currentUser?.id,
+            status: 'RAW',
+            notes: 'Thư mục Google Drive nộp bài được gán khi tạo Job',
+          });
+        } catch (delivErr) {
+          console.warn('Không thể tự động tạo deliverable ban đầu:', delivErr);
+        }
+      }
+
       message.success('Đã thêm Job theo ngày mới!');
       setIsModalVisible(false);
       form.resetFields();
@@ -377,6 +393,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 <span className="dj-meta-chip campaign">
                   🎯 {record.campaign.name}
                 </span>
+              )}
+              {record.driveFolderUrl && (
+                <a
+                  href={record.driveFolderUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="dj-meta-chip drive"
+                  title="Mở thư mục Google Drive nộp bài của Job"
+                >
+                  <FolderOpenOutlined className="text-[#059669]" />
+                  Drive Job
+                </a>
               )}
             </div>
 
@@ -689,9 +717,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 onClick={() => {
                   setSelectedJob(record);
                   formDeliverable.resetFields();
+                  const jobDriveUrl =
+                    record.driveFolderUrl ||
+                    record.deliverables?.find((d) => d.driveUrl)?.driveUrl ||
+                    '';
                   formDeliverable.setFieldsValue({
                     editorId: currentUser?.id,
                     status: 'RAW',
+                    driveUrl: jobDriveUrl,
                   });
                   setIsDeliverableModalVisible(true);
                 }}
@@ -963,6 +996,28 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             <Input placeholder="VD: Hội trường A, Sân trường UTH, Cơ sở IEC..." />
           </Form.Item>
 
+          <Form.Item
+            name="driveUrl"
+            label="Link nộp dự án (Google Drive)"
+            rules={[
+              {
+                validator: (_, value) => {
+                  if (!value || /^https?:\/\//i.test(value.trim())) {
+                    return Promise.resolve();
+                  }
+                  return Promise.reject(new Error('Link Google Drive phải bắt đầu bằng https://'));
+                },
+              },
+            ]}
+            extra="Dán link thư mục Google Drive để khi nộp sản phẩm (Ảnh 2) sẽ tự động lưu vào đây."
+          >
+            <Input
+              prefix={<LinkOutlined className="text-[#007a73]" />}
+              placeholder="VD: https://drive.google.com/drive/folders/..."
+              allowClear
+            />
+          </Form.Item>
+
           <Form.Item name="description" label="Mô tả yêu cầu sản xuất">
             <Input.TextArea rows={2} placeholder="Nội dung kịch bản, quy cách bàn giao sản phẩm..." />
           </Form.Item>
@@ -1139,7 +1194,35 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           <Form.Item
             name="driveUrl"
             label="Đường dẫn lưu trữ (Google Drive / Frame.io / NAS)"
-            rules={[{ required: true, message: 'Vui lòng đính kèm link lưu trữ!' }]}
+            rules={[
+              { required: true, message: 'Vui lòng đính kèm link lưu trữ!' },
+              {
+                validator: (_, value) => {
+                  if (!value || /^https?:\/\//i.test(value.trim())) {
+                    return Promise.resolve();
+                  }
+                  return Promise.reject(new Error('Link lưu trữ phải bắt đầu bằng http:// hoặc https://'));
+                },
+              },
+            ]}
+            extra={
+              selectedJob?.driveFolderUrl ? (
+                <div className="flex items-center justify-between text-xs text-[#007a73] mt-1.5 bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1.5 rounded-lg">
+                  <span className="flex items-center gap-1 font-medium">
+                    <CheckCircleOutlined className="text-emerald-600" />
+                    Đã tự động lấy link Google Drive từ thông tin Job
+                  </span>
+                  <a
+                    href={selectedJob.driveFolderUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold underline text-[#007a73] hover:text-emerald-800"
+                  >
+                    Mở Google Drive ↗
+                  </a>
+                </div>
+              ) : null
+            }
           >
             <Input prefix={<LinkOutlined className="text-slate-400" />} placeholder="https://drive.google.com/..." />
           </Form.Item>

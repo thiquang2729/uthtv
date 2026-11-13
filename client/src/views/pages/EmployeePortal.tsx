@@ -42,6 +42,7 @@ import {
   SearchOutlined,
   FileDoneOutlined,
   IdcardOutlined,
+  FolderOpenOutlined,
 } from '@ant-design/icons';
 import type { UploadFile } from 'antd';
 import dayjs from 'dayjs';
@@ -127,6 +128,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             dailyPay: myAssignment.dailyPay,
             status: myAssignment.status,
             deliverables: j.deliverables || [],
+            driveFolderUrl: j.driveFolderUrl || (j.deliverables && j.deliverables.length > 0 ? j.deliverables[0].driveUrl : undefined),
           });
         }
       });
@@ -1096,6 +1098,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     🎯 {job.campaignName}
                                   </span>
                                 )}
+                                {job.driveFolderUrl && (
+                                  <a
+                                    href={job.driveFolderUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 font-semibold text-[#007a73] hover:underline"
+                                    title="Mở thư mục Google Drive nộp bài của Job"
+                                  >
+                                    <FolderOpenOutlined className="text-[#059669]" />
+                                    Folder Drive
+                                  </a>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -1123,7 +1137,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 onClick={() => {
                                   setSelectedJobForDeliverable(job);
                                   formDeliverable.resetFields();
-                                  formDeliverable.setFieldsValue({ status: 'RAW' });
+                                  const jobDriveUrl =
+                                    job.driveFolderUrl ||
+                                    job.deliverables?.find((d: any) => d.driveUrl)?.driveUrl ||
+                                    '';
+                                  formDeliverable.setFieldsValue({
+                                    status: 'RAW',
+                                    driveUrl: jobDriveUrl,
+                                  });
                                   setIsDeliverableModalVisible(true);
                                 }}
                                 style={{ backgroundColor: '#007a73', borderColor: '#005f5a' }}
@@ -1536,7 +1557,35 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           <Form.Item
             name="driveUrl"
             label="Link lưu trữ (Google Drive / Frame.io / NAS)"
-            rules={[{ required: true, message: 'Vui lòng đính kèm link lưu trữ!' }]}
+            rules={[
+              { required: true, message: 'Vui lòng đính kèm link lưu trữ!' },
+              {
+                validator: (_, value) => {
+                  if (!value || /^https?:\/\//i.test(value.trim())) {
+                    return Promise.resolve();
+                  }
+                  return Promise.reject(new Error('Link lưu trữ phải bắt đầu bằng http:// hoặc https://'));
+                },
+              },
+            ]}
+            extra={
+              selectedJobForDeliverable?.driveFolderUrl ? (
+                <div className="flex items-center justify-between text-xs text-[#007a73] mt-1.5 bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1.5 rounded-lg">
+                  <span className="flex items-center gap-1 font-medium">
+                    <CheckCircleOutlined className="text-emerald-600" />
+                    Đã tự động lấy link Google Drive từ thông tin Job
+                  </span>
+                  <a
+                    href={selectedJobForDeliverable.driveFolderUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-bold underline text-[#007a73] hover:text-emerald-800"
+                  >
+                    Mở Google Drive ↗
+                  </a>
+                </div>
+              ) : null
+            }
           >
             <Input
               prefix={<LinkOutlined className="text-slate-400" />}

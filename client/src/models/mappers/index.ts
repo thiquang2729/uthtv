@@ -184,26 +184,35 @@ export const mapJobDeliverable = (d: any): JobMediaDeliverable => ({
   createdAt: d.created_at,
 });
 
-export const mapJob = (job: any): Job => ({
-  id: job.id,
-  date: job.date,
-  title: job.title,
-  location: job.location ?? undefined,
-  shiftTime: job.shift_time ?? undefined,
-  campaignId: job.campaign_id ?? undefined,
-  campaign: job.campaign ?? undefined,
-  status: job.is_active === false ? 'INACTIVE' : 'ACTIVE',
-  isActive: job.is_active ?? true,
-  deviceAssignments: Array.isArray(job.device_assignments)
-    ? job.device_assignments.map(mapDeviceAssignment)
-    : [],
-  assignments: Array.isArray(job.assignments)
-    ? job.assignments.map(mapJobAssignment)
-    : [],
-  deliverables: Array.isArray(job.deliverables)
+export const mapJob = (job: any): Job => {
+  const deliverables = Array.isArray(job.deliverables)
     ? job.deliverables.filter((d: any) => d.is_active !== false).map(mapJobDeliverable)
-    : [],
-});
+    : [];
+  const driveFolderUrl =
+    job.drive_folder_url ??
+    job.driveFolderUrl ??
+    (deliverables.length > 0 ? deliverables[0].driveUrl : undefined);
+
+  return {
+    id: job.id,
+    date: job.date,
+    title: job.title,
+    location: job.location ?? undefined,
+    shiftTime: job.shift_time ?? undefined,
+    campaignId: job.campaign_id ?? undefined,
+    campaign: job.campaign ?? undefined,
+    driveFolderUrl,
+    status: job.is_active === false ? 'INACTIVE' : 'ACTIVE',
+    isActive: job.is_active ?? true,
+    deviceAssignments: Array.isArray(job.device_assignments)
+      ? job.device_assignments.map(mapDeviceAssignment)
+      : [],
+    assignments: Array.isArray(job.assignments)
+      ? job.assignments.map(mapJobAssignment)
+      : [],
+    deliverables,
+  };
+};
 
 export const mapMaintenanceLog = (m: any): DeviceMaintenanceLog => ({
   id: m.id,
