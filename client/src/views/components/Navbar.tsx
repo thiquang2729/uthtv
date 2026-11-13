@@ -117,7 +117,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     if (item.key === 'audit') {
       return currentUser?.role === 'SUPER_ADMIN';
     }
-    if (item.key === 'personnel' || item.key === 'payout') {
+    if (item.key === 'payout') {
       return isLeadOrAdmin;
     }
     return true;
