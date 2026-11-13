@@ -151,6 +151,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     return dept ? (map[dept] || dept) : 'Tổng Hợp';
   };
 
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
+
   const filteredUsers = users.filter((u) => {
     const matchesDept = filterDepartment === 'ALL' || u.department === filterDepartment;
     const matchesRole = filterRole === 'ALL' || u.role === filterRole;
@@ -159,7 +161,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       u.name.toLowerCase().includes(term) ||
       u.email.toLowerCase().includes(term) ||
       (u.phone && u.phone.includes(term)) ||
-      (u.bankNumber && u.bankNumber.includes(term));
+      (!isEmployee && u.bankNumber && u.bankNumber.includes(term));
     return matchesDept && matchesRole && matchesSearch;
   });
 
@@ -236,13 +238,54 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
   const totalJobs = monthJobs.length;
   const activeMembers = users.filter((u) => getUserMonthStats(u.id).userJobCount > 0).length;
-  const topJobMember = users.reduce(
+  // Nhân viên chỉ thấy Top Job trong ban chuyên môn của mình
+  const topJobPool = isEmployee
+    ? users.filter((u) => u.department === currentUser?.department)
+    : users;
+  const topJobMember = topJobPool.reduce(
     (top, u) => {
       const count = getUserMonthStats(u.id).userJobCount;
       return count > top.count ? { name: u.name, count } : top;
     },
     { name: '', count: 0 }
   );
+
+  const employeeTableColumns = [
+    {
+      title: 'Nhân Sự',
+      key: 'name',
+      render: (_: any, record: User) => (
+        <div className="flex items-center gap-3 py-1">
+          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
+            {record.avatarUrl ? (
+              <img src={record.avatarUrl} alt={record.name} className="w-full h-full object-cover" />
+            ) : (
+              record.name.charAt(0)
+            )}
+          </div>
+          <div>
+            <div className="font-bold text-slate-800 text-sm">{record.name}</div>
+            <div className="text-xs text-slate-400">{getDeptLabel(record.department)}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Email',
+      dataIndex: 'email',
+      key: 'email',
+      render: (email: string) => <span className="text-xs text-slate-700">{email || '—'}</span>,
+    },
+    {
+      title: 'Số Điện Thoại',
+      dataIndex: 'phone',
+      key: 'phone',
+      width: 160,
+      render: (phone: string) => (
+        <span className="text-xs font-mono text-slate-700">{phone || 'Chưa có SĐT'}</span>
+      ),
+    },
+  ];
 
   const tableColumns = [
     {
@@ -422,7 +465,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             },
             {
               icon: <TrophyOutlined />,
-              label: 'Top Job',
+              label: isEmployee ? `Top Job · ${getDeptLabel(currentUser?.department)}` : 'Top Job',
               value: topJobMember.name || '—',
               sub: topJobMember.count > 0 ? `${topJobMember.count} Job trong tháng` : 'Chưa có dữ liệu',
               accent: '#d97706',
@@ -494,7 +537,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             Hiển thị <strong className="text-slate-800">{filteredUsers.length}</strong>/{users.length} nhân sự
           </span>
           <Input
-            placeholder="Tìm theo tên, email, SĐT, số TK..."
+            placeholder={isEmployee ? 'Tìm theo tên, email, SĐT...' : 'Tìm theo tên, email, SĐT, số TK...'}
             prefix={<SearchOutlined className="text-slate-400" />}
             size="middle"
             className="w-full sm:w-72"
@@ -509,11 +552,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         <div className="bg-white rounded-xl border border-slate-300 overflow-hidden">
           <Table
             dataSource={filteredUsers}
-            columns={tableColumns}
+            columns={isEmployee ? employeeTableColumns : tableColumns}
             rowKey="id"
             pagination={{ pageSize: 10, size: 'small' }}
             size="middle"
-            rowClassName="hover:bg-slate-50 cursor-pointer"
+            rowClassName={isEmployee ? 'hover:bg-slate-50' : 'hover:bg-slate-50 cursor-pointer'}
             scroll={{ x: 760 }}
           />
         </div>
@@ -528,8 +571,12 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             return (
               <div
                 key={user.id}
-                onClick={() => setSelectedUser(user)}
-                className="group cursor-pointer rounded-xl bg-white border border-slate-300 hover:border-[#007a73] transition-colors duration-150 overflow-hidden flex flex-col min-w-0"
+                onClick={() => {
+                  if (!isEmployee) setSelectedUser(user);
+                }}
+                className={`group rounded-xl bg-white border border-slate-300 transition-colors duration-150 overflow-hidden flex flex-col min-w-0 ${
+                  isEmployee ? '' : 'cursor-pointer hover:border-[#007a73]'
+                }`}
               >
                 <div className="p-4 flex flex-col flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2 mb-3">
@@ -555,7 +602,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       </div>
                     </div>
 
-                    {stats.userJobCount > 0 && (
+                    {!isEmployee && stats.userJobCount > 0 && (
                       <div className="text-center px-2.5 py-1 rounded-md bg-[#e6f7f5] border border-[#80cbc4] flex-shrink-0">
                         <div className="text-sm font-bold text-[#005f5a] leading-none">
                           {stats.userJobCount}
@@ -575,7 +622,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                         <PhoneOutlined className="text-slate-400 text-xs" />
                         <span>{user.phone || 'Chưa có SĐT'}</span>
                       </span>
-                      {user.bankName && (
+                      {!isEmployee && user.bankName && (
                         <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-300">
                           <BankOutlined className="text-slate-500 text-[10px]" />
                           {user.bankName}
@@ -584,6 +631,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     </div>
                   </div>
 
+                  {!isEmployee && (
+                  <>
                   <div className="grid grid-cols-2 gap-2 mt-auto">
                     <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
                       <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
@@ -607,6 +656,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     <span>Xem các Job đã tham gia</span>
                     <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                   </div>
+                  </>
+                  )}
                 </div>
               </div>
             );
@@ -637,7 +688,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         placement="right"
         width={700}
         onClose={() => setSelectedUser(null)}
-        open={Boolean(selectedUser)}
+        open={Boolean(selectedUser) && !isEmployee}
         styles={{
           header: { borderBottom: '1px solid #e2e8f0', paddingBottom: 14 },
           body: { padding: 18, background: '#f8fafc' },
