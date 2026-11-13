@@ -79,22 +79,27 @@ export const deviceController = {
   },
 
   update: async (id: string, deviceData: any): Promise<Device> => {
-    const statusValue =
-      deviceData.status === 'BORROWED'
-        ? 'IN_USE'
-        : deviceData.status || deviceData.condition;
+    const payload: Record<string, any> = {};
 
-    return deviceRepository.updateDeviceById(id, {
-      name: deviceData.name,
-      category: deviceData.category || deviceData.type,
-      category_id: deviceData.categoryId || null,
-      ownership: deviceData.ownership,
-      owner_id: deviceData.ownerId || null,
-      owner_name: deviceData.ownerName,
-      status: statusValue,
-      specs: deviceData.specs,
-      notes: deviceData.notes,
-    });
+    if (deviceData.name !== undefined) payload.name = deviceData.name;
+    if (deviceData.category !== undefined || deviceData.type !== undefined) {
+      payload.category = deviceData.category ?? deviceData.type;
+    }
+    if (deviceData.categoryId !== undefined) payload.category_id = deviceData.categoryId;
+    if (deviceData.category_id !== undefined) payload.category_id = deviceData.category_id;
+    if (deviceData.ownership !== undefined) payload.ownership = deviceData.ownership;
+    if (deviceData.ownerId !== undefined) payload.owner_id = deviceData.ownerId;
+    if (deviceData.owner_id !== undefined) payload.owner_id = deviceData.owner_id;
+    if (deviceData.ownerName !== undefined) payload.owner_name = deviceData.ownerName;
+    if (deviceData.owner_name !== undefined) payload.owner_name = deviceData.owner_name;
+    if (deviceData.status !== undefined || deviceData.condition !== undefined) {
+      const rawStatus = deviceData.status ?? deviceData.condition;
+      payload.status = rawStatus === 'BORROWED' ? 'IN_USE' : rawStatus;
+    }
+    if (deviceData.specs !== undefined) payload.specs = deviceData.specs;
+    if (deviceData.notes !== undefined) payload.notes = deviceData.notes;
+
+    return deviceRepository.updateDeviceById(id, payload);
   },
 
   delete: async (id: string): Promise<void> => {
@@ -196,7 +201,7 @@ export const deviceController = {
       notes: payload.notes || null,
     });
 
-    await deviceRepository.updateDeviceById(payload.deviceId, { status: 'MAINTENANCE' }).catch(() => {});
+    await deviceRepository.updateDeviceById(payload.deviceId, { status: 'MAINTENANCE' });
     return created;
   },
 
@@ -221,7 +226,16 @@ export const deviceController = {
     }
 
     const updated = await deviceRepository.updateMaintenanceLogById(id, updatePayload);
-    const targetDeviceId = payload.deviceId || updated.deviceId;
+
+    if (payload.deviceId && updated.deviceId && payload.deviceId !== updated.deviceId) {
+      throw new AppError(
+        'Mã thiết bị không khớp với biên bản bảo trì',
+        'DEVICE_ID_MISMATCH',
+        400
+      );
+    }
+
+    const targetDeviceId = updated.deviceId || payload.deviceId;
     if (targetDeviceId && payload.status) {
       const nextStatus =
         payload.status === 'FIXED'
@@ -229,7 +243,7 @@ export const deviceController = {
           : payload.status === 'CANT_FIX'
           ? 'RETIRED'
           : 'MAINTENANCE';
-      await deviceRepository.updateDeviceById(targetDeviceId, { status: nextStatus }).catch(() => {});
+      await deviceRepository.updateDeviceById(targetDeviceId, { status: nextStatus });
     }
 
     return updated;

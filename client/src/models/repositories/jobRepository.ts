@@ -50,7 +50,7 @@ export const jobRepository = {
     query = query.order('date', { ascending: false });
 
     const { data, error } = await query;
-    if (error) return [];
+    if (error) throw error;
 
     let jobs = data || [];
     if (params?.userId) {

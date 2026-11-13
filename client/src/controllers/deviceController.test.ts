@@ -1,0 +1,314 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { deviceController, generateAutoDeviceCode } from './deviceController';
+import { deviceRepository } from '../models/repositories/deviceRepository';
+
+vi.mock('../models/repositories/deviceRepository', () => ({
+  deviceRepository: {
+    findAllDevices: vi.fn(),
+    insertDevice: vi.fn(),
+    updateDeviceById: vi.fn(),
+    deleteDeviceById: vi.fn(),
+    findAllAssignments: vi.fn(),
+    findActiveBorrowedByDeviceId: vi.fn(),
+    insertAssignment: vi.fn(),
+    updateAssignmentById: vi.fn(),
+    findMaintenanceLogs: vi.fn(),
+    insertMaintenanceLog: vi.fn(),
+    updateMaintenanceLogById: vi.fn(),
+    deleteMaintenanceLogById: vi.fn(),
+  },
+}));
+
+describe('deviceController', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('generateAutoDeviceCode', () => {
+    it('generates CAM prefix for CAMERA category', () => {
+      const code = generateAutoDeviceCode('CAMERA', []);
+      expect(code).toBe('CAM-01');
+    });
+
+    it('generates next incremented number from existing devices', () => {
+      const code = generateAutoDeviceCode('CAMERA', [
+        { code: 'CAM-01' },
+        { code: 'CAM-03' },
+      ]);
+      expect(code).toBe('CAM-04');
+    });
+
+    it('handles custom categories with 3-letter prefix', () => {
+      const code = generateAutoDeviceCode('LIGHTING', []);
+      expect(code).toBe('LED-01');
+    });
+
+    it('avoids collision with existing codes', () => {
+      const code = generateAutoDeviceCode('CAMERA', [
+        { code: 'CAM-01' },
+        { code: 'CAM-02' },
+      ]);
+      expect(code).toBe('CAM-03');
+    });
+  });
+
+  describe('getAll', () => {
+    it('calls deviceRepository.findAllDevices and returns list', async () => {
+      const mockList = [{ id: 'd1', name: 'Sony FX3' }] as any;
+      vi.mocked(deviceRepository.findAllDevices).mockResolvedValue(mockList);
+
+      const result = await deviceController.getAll();
+      expect(deviceRepository.findAllDevices).toHaveBeenCalledOnce();
+      expect(result).toBe(mockList);
+    });
+  });
+
+  describe('create', () => {
+    it('creates device with auto-generated code when not provided', async () => {
+      vi.mocked(deviceRepository.findAllDevices).mockResolvedValue([]);
+      vi.mocked(deviceRepository.insertDevice).mockImplementation(async (payload: any) => payload);
+
+      const result = await deviceController.create({
+        name: 'Sony A7S3',
+        category: 'CAMERA',
+      });
+
+      expect(deviceRepository.insertDevice).toHaveBeenCalledWith(
+        expect.objectContaining({
+          code: 'CAM-01',
+          name: 'Sony A7S3',
+          category: 'CAMERA',
+        })
+      );
+      expect(result.code).toBe('CAM-01');
+    });
+
+    it('normalizes BORROWED condition to IN_USE', async () => {
+      vi.mocked(deviceRepository.insertDevice).mockImplementation(async (payload: any) => payload);
+
+      await deviceController.create({
+        code: 'CAM-99',
+        name: 'Sony A74',
+        status: 'BORROWED',
+      });
+
+      expect(deviceRepository.insertDevice).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'IN_USE',
+        })
+      );
+    });
+  });
+
+  describe('update and BUG-04', () => {
+    it('updates device when all fields are provided', async () => {
+      vi.mocked(deviceRepository.updateDeviceById).mockImplementation(async (_id: any, payload: any) => payload);
+
+      await deviceController.update('d1', {
+        name: 'New Name',
+        category: 'AUDIO',
+        status: 'AVAILABLE',
+      });
+
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith(
+        'd1',
+        expect.objectContaining({
+          name: 'New Name',
+          category: 'AUDIO',
+          status: 'AVAILABLE',
+        })
+      );
+    });
+
+    it('BUG-04: partial update of device does not overwrite unrelated fields with null when undefined', async () => {
+      vi.mocked(deviceRepository.updateDeviceById).mockImplementation(async (_id: any, payload: any) => payload);
+
+      await deviceController.update('d1', {
+        name: 'Renamed Device',
+      });
+
+      const calledPayload = vi.mocked(deviceRepository.updateDeviceById).mock.calls[0][1];
+      expect(calledPayload).toEqual({ name: 'Renamed Device' });
+      expect(calledPayload).not.toHaveProperty('category_id');
+      expect(calledPayload).not.toHaveProperty('owner_id');
+      expect('owner_id' in calledPayload).toBe(false);
+      expect('category_id' in calledPayload).toBe(false);
+    });
+
+    it('allows explicitly passing null to clear owner_id or category_id', async () => {
+      vi.mocked(deviceRepository.updateDeviceById).mockImplementation(async (_id: any, payload: any) => payload);
+
+      await deviceController.update('d1', {
+        name: 'Device without owner',
+        ownerId: null,
+        categoryId: null,
+      });
+
+      const calledPayload = vi.mocked(deviceRepository.updateDeviceById).mock.calls[0][1];
+      expect(calledPayload.owner_id).toBeNull();
+      expect(calledPayload.category_id).toBeNull();
+    });
+  });
+
+  describe('delete', () => {
+    it('deletes device by id', async () => {
+      vi.mocked(deviceRepository.deleteDeviceById).mockResolvedValue(undefined);
+
+      await deviceController.delete('d1');
+      expect(deviceRepository.deleteDeviceById).toHaveBeenCalledWith('d1');
+    });
+  });
+
+  describe('getAssignments', () => {
+    it('fetches all device assignments', async () => {
+      const mockAssignments = [{ id: 'da1' }] as any;
+      vi.mocked(deviceRepository.findAllAssignments).mockResolvedValue(mockAssignments);
+
+      const res = await deviceController.getAssignments();
+      expect(res).toBe(mockAssignments);
+    });
+  });
+
+  describe('assignDevice', () => {
+    it('throws AppError 409 when device is already in active assignment', async () => {
+      vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue({
+        id: 'da1',
+        operator: { name: 'Thanh Vien B' },
+        job: { title: 'Job A' },
+      } as any);
+
+      await expect(
+        deviceController.assignDevice({ deviceId: 'd1', operatorId: 'u2' })
+      ).rejects.toThrow(/Một thiết bị chỉ có thể phân công cho 1 người/);
+    });
+
+    it('creates assignment and updates device status to IN_USE', async () => {
+      vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue(null);
+      vi.mocked(deviceRepository.insertAssignment).mockResolvedValue({ id: 'da2' } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      const res = await deviceController.assignDevice({
+        deviceId: 'd1',
+        operatorId: 'u1',
+        jobId: 'j1',
+        borrowDate: '2026-11-13',
+      });
+
+      expect(res.id).toBe('da2');
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('d1', { status: 'IN_USE' });
+    });
+  });
+
+  describe('returnDevice', () => {
+    it('updates assignment to RETURNED and sets device status to AVAILABLE', async () => {
+      vi.mocked(deviceRepository.updateAssignmentById).mockResolvedValue({
+        id: 'da1',
+        deviceId: 'd1',
+        status: 'RETURNED',
+      } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      const res = await deviceController.returnDevice('da1', {
+        returnNote: 'Tra day du',
+      });
+      expect(res.status).toBe('RETURNED');
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('d1', { status: 'AVAILABLE' });
+    });
+  });
+
+  describe('getMaintenanceLogs', () => {
+    it('calls findMaintenanceLogs with optional deviceId', async () => {
+      vi.mocked(deviceRepository.findMaintenanceLogs).mockResolvedValue([]);
+      await deviceController.getMaintenanceLogs('d1');
+      expect(deviceRepository.findMaintenanceLogs).toHaveBeenCalledWith('d1');
+    });
+  });
+
+  describe('reportMaintenance and BUG-06', () => {
+    it('creates maintenance log and updates device status to MAINTENANCE', async () => {
+      const mockLog = { id: 'm1', deviceId: 'd1' } as any;
+      vi.mocked(deviceRepository.insertMaintenanceLog).mockResolvedValue(mockLog);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      const res = await deviceController.reportMaintenance({
+        deviceId: 'd1',
+        issueDescription: 'Kẹt cò zoom',
+      });
+
+      expect(res).toBe(mockLog);
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('d1', { status: 'MAINTENANCE' });
+    });
+
+    it('BUG-06: propagates error if updating device status to MAINTENANCE fails', async () => {
+      vi.mocked(deviceRepository.insertMaintenanceLog).mockResolvedValue({ id: 'm1' } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockRejectedValue(
+        new Error('Database error on device update')
+      );
+
+      await expect(
+        deviceController.reportMaintenance({
+          deviceId: 'd1',
+          issueDescription: 'Rơi vỡ ống kính',
+        })
+      ).rejects.toThrow('Database error on device update');
+    });
+  });
+
+  describe('updateMaintenanceLog and BUG-05', () => {
+    it('updates device to AVAILABLE when status is FIXED', async () => {
+      vi.mocked(deviceRepository.updateMaintenanceLogById).mockResolvedValue({
+        id: 'm1',
+        deviceId: 'd1',
+        status: 'FIXED',
+      } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      const res = await deviceController.updateMaintenanceLog('m1', {
+        status: 'FIXED',
+      });
+
+      expect(res.status).toBe('FIXED');
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('d1', { status: 'AVAILABLE' });
+    });
+
+    it('updates device to RETIRED when status is CANT_FIX', async () => {
+      vi.mocked(deviceRepository.updateMaintenanceLogById).mockResolvedValue({
+        id: 'm1',
+        deviceId: 'd1',
+        status: 'CANT_FIX',
+      } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      await deviceController.updateMaintenanceLog('m1', {
+        status: 'CANT_FIX',
+      });
+
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('d1', { status: 'RETIRED' });
+    });
+
+    it('BUG-05: updateMaintenanceLog uses updated.deviceId and rejects when payload.deviceId does not match', async () => {
+      vi.mocked(deviceRepository.updateMaintenanceLogById).mockResolvedValue({
+        id: 'm1',
+        deviceId: 'd_actual',
+        status: 'FIXED',
+      } as any);
+
+      await expect(
+        deviceController.updateMaintenanceLog('m1', {
+          deviceId: 'd_wrong',
+          status: 'FIXED',
+        })
+      ).rejects.toThrow(/Mã thiết bị không khớp với biên bản bảo trì/);
+
+      expect(deviceRepository.updateDeviceById).not.toHaveBeenCalledWith('d_wrong', expect.anything());
+    });
+  });
+
+  describe('deleteMaintenanceLog', () => {
+    it('deletes maintenance log by id', async () => {
+      vi.mocked(deviceRepository.deleteMaintenanceLogById).mockResolvedValue(undefined);
+      await deviceController.deleteMaintenanceLog('m1');
+      expect(deviceRepository.deleteMaintenanceLogById).toHaveBeenCalledWith('m1');
+    });
+  });
+});

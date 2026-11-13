@@ -205,10 +205,10 @@ export const mapJob = (job: any): Job => {
     status: job.is_active === false ? 'INACTIVE' : 'ACTIVE',
     isActive: job.is_active ?? true,
     deviceAssignments: Array.isArray(job.device_assignments)
-      ? job.device_assignments.map(mapDeviceAssignment)
+      ? job.device_assignments.filter((da: any) => da.is_active !== false && da.isActive !== false).map(mapDeviceAssignment)
       : [],
     assignments: Array.isArray(job.assignments)
-      ? job.assignments.map(mapJobAssignment)
+      ? job.assignments.filter((a: any) => a.is_active !== false && a.isActive !== false).map(mapJobAssignment)
       : [],
     deliverables,
   };

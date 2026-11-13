@@ -3,6 +3,7 @@
   "version": "2.0.0",
   "description": "Hệ thống chấm công theo Job và quản lý thiết bị UTH-TV - Supabase Edition",
   "scripts": {
+    "test": "npm --prefix client test",
     "install": "npm --prefix client install",
     "dev": "npm --prefix client run dev",
     "build": "npm --prefix client run build",

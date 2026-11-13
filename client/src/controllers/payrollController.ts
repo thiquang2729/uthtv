@@ -37,15 +37,17 @@ const resolveRealPeriodId = async (periodId: string): Promise<string> => {
 export const payrollController = {
   getMatrix: async (month: number, year: number): Promise<MatrixResponse> => {
     const [users, jobs] = await Promise.all([
-      userRepository.findAllActive().catch(() => []),
-      jobRepository.findJobs({ month, year }).catch(() => []),
+      userRepository.findAllActive(),
+      jobRepository.findJobs({ month, year }),
     ]);
 
     let period = await payrollRepository.findPeriodByMonthYear(month, year);
     if (!period) {
-      period = await payrollRepository
-        .insertPeriod(month, year, `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`)
-        .catch(() => null);
+      period = await payrollRepository.insertPeriod(
+        month,
+        year,
+        `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
+      );
     }
 
     const [periodSalaries, directPayouts, payoutRoutings] = period?.id
@@ -70,12 +72,17 @@ export const payrollController = {
             jobDate: j.date,
           }))
         )
-        .filter((a) => a.userId === user.id && a.status !== 'REJECTED');
+        .filter(
+          (a) =>
+            a.userId === user.id &&
+            a.status !== 'REJECTED' &&
+            (a as any).isActive !== false &&
+            (a as any).is_active !== false
+        );
 
-      const totalVariablePay = userAssignments.reduce(
-        (sum, a) => sum + (Number(a.dailyPay) || 0),
-        0
-      );
+      const totalVariablePay = userAssignments
+        .filter((a) => a.status === 'APPROVED')
+        .reduce((sum, a) => sum + (Number(a.dailyPay) || 0), 0);
 
       const periodSalary = periodSalaries.find((ps: any) => ps.user_id === user.id);
       const defaultBase = user.role === 'SUPER_ADMIN' ? 10000000 : user.role === 'ADMIN' ? 8000000 : 0;
@@ -96,7 +103,10 @@ export const payrollController = {
           dailyData[day] = { amount: 0, jobs: [] };
         }
 
-        dailyData[day].amount += Number(assignment.dailyPay) || 0;
+        if (assignment.status === 'APPROVED') {
+          dailyData[day].amount += Number(assignment.dailyPay) || 0;
+        }
+
         dailyData[day].jobs.push({
           assignmentId: assignment.id,
           jobId: assignment.jobId,
