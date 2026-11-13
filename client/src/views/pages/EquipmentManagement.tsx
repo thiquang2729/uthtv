@@ -276,7 +276,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         <div>
           {own === 'PERSONAL' ? (
             <div>
-              <span className="eq-owner-pill personal">CÁ NHÂN HỖ TRỢ</span>
+              <span className="eq-owner-pill personal">Cá nhân</span>
               <div className="text-[11px] text-slate-600 mt-1">
                 Chủ máy:{' '}
                 <strong className="text-slate-800">
@@ -653,7 +653,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             </div>
           </div>
           <div className="rounded-lg p-3 bg-[#fffbeb] border border-[#fcd34d]">
-            <div className="text-[11px] text-amber-800 font-bold uppercase tracking-wide">Thiết Bị Cá Nhân Hỗ Trợ</div>
+            <div className="text-[11px] text-amber-800 font-bold uppercase tracking-wide">Thiết Bị Cá Nhân</div>
             <div className="text-xl font-black text-amber-900 mt-0.5">
               {devices.filter((d) => d.ownership === 'PERSONAL').length}
             </div>
@@ -679,8 +679,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                       className="w-full sm:w-52"
                       options={[
                         { value: 'ALL', label: 'Tất cả nguồn gốc sở hữu' },
-                        { value: 'UTH_MEDIA', label: 'CÔNG TY / MEDIA UTH' },
-                        { value: 'PERSONAL', label: 'CÁ NHÂN thành viên' },
+                        { value: 'UTH_MEDIA', label: 'Media UTH' },
+                        { value: 'PERSONAL', label: 'Cá nhân' },
                       ]}
                     />
 
@@ -866,8 +866,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             >
               <Select
                 options={[
-                  { value: 'UTH_MEDIA', label: 'CÔNG TY / MEDIA UTH' },
-                  { value: 'PERSONAL', label: 'CÁ NHÂN thành viên' },
+                  { value: 'UTH_MEDIA', label: 'Media UTH' },
+                  { value: 'PERSONAL', label: 'Cá nhân' },
                 ]}
               />
             </Form.Item>

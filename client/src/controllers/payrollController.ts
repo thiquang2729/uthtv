@@ -58,7 +58,7 @@ export const payrollController = {
 
     const lastDay = new Date(year, month, 0).getDate();
 
-    const payrollUsers = users.filter((u) => u.role !== 'SUPER_ADMIN');
+    const payrollUsers = users.filter((u) => u.isActive !== false);
 
     const rows = payrollUsers.map((user) => {
       const userAssignments = jobs
@@ -78,7 +78,8 @@ export const payrollController = {
       );
 
       const periodSalary = periodSalaries.find((ps: any) => ps.user_id === user.id);
-      const fixedSalary = Number(periodSalary?.fixed_salary ?? user.baseSalary) || 0;
+      const defaultBase = user.role === 'SUPER_ADMIN' ? 10000000 : user.role === 'ADMIN' ? 8000000 : 0;
+      const fixedSalary = Number(periodSalary?.fixed_salary ?? (user.baseSalary || defaultBase)) || 0;
 
       const userDirectPayouts = directPayouts.filter((dp: any) => dp.user_id === user.id);
       const totalDirectPayout = userDirectPayouts.reduce(
@@ -311,7 +312,7 @@ export const payrollController = {
     const monthStr = String(data.month).padStart(2, '0');
     const periodLabel = `${monthStr}/${data.year}`;
     const exportTime = new Date().toLocaleString('vi-VN');
-    const eligibleRows = (data.rows || []).filter((r) => r.role !== 'SUPER_ADMIN');
+    const eligibleRows = data.rows || [];
 
     const thinBorder = {
       top: { style: 'thin', color: { rgb: 'CBD5E1' } },

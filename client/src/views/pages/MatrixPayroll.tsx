@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Table,
   Button,
@@ -278,11 +278,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     return row.role !== 'ADMIN' && row.role !== 'SUPER_ADMIN';
   };
 
-  const eligibleRows = (data.rows || []).filter((row) => {
-    if (row.role === 'SUPER_ADMIN') return false;
-    if (currentUser?.role === 'EMPLOYEE' && row.userId !== currentUser.id) return false;
-    return true;
-  });
+  const eligibleRows = data.rows || [];
 
   const filteredRows = eligibleRows.filter((row) => {
     const matchesDept = filterDepartment === 'ALL' || row.department === filterDepartment;
@@ -332,10 +328,30 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     ? eligibleRows.find((r) => r.userId === payslipRow.userId) || payslipRow
     : null;
 
-  const grandTotal = Math.max(data.summary.grandTotal, 1);
-  const fixedPct = Math.round((data.summary.totalFixedSalary / grandTotal) * 100);
-  const varPct = Math.round((data.summary.totalVariableSalary / grandTotal) * 100);
-  const directPct = Math.round((data.summary.totalDirectSalary / grandTotal) * 100);
+  const summaryGrandTotal = useMemo(() => {
+    const total = eligibleRows.reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+    return Math.max(total, data.summary.grandTotal || 0);
+  }, [eligibleRows, data.summary.grandTotal]);
+
+  const summaryFixed = useMemo(() => {
+    const total = eligibleRows.reduce((sum, r) => sum + (r.fixedSalary || 0), 0);
+    return Math.max(total, data.summary.totalFixedSalary || 0);
+  }, [eligibleRows, data.summary.totalFixedSalary]);
+
+  const summaryVariable = useMemo(() => {
+    const total = eligibleRows.reduce((sum, r) => sum + (r.totalVariablePay || 0), 0);
+    return Math.max(total, data.summary.totalVariableSalary || 0);
+  }, [eligibleRows, data.summary.totalVariableSalary]);
+
+  const summaryDirect = useMemo(() => {
+    const total = eligibleRows.reduce((sum, r) => sum + (r.totalDirectPayout || 0), 0);
+    return Math.max(total, data.summary.totalDirectSalary || 0);
+  }, [eligibleRows, data.summary.totalDirectSalary]);
+
+  const safeGrandTotal = Math.max(summaryGrandTotal, 1);
+  const fixedPct = Math.round((summaryFixed / safeGrandTotal) * 100);
+  const varPct = Math.round((summaryVariable / safeGrandTotal) * 100);
+  const directPct = Math.round((summaryDirect / safeGrandTotal) * 100);
 
   const boardColumns: any[] = [
     {
@@ -1020,7 +1036,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </div>
           </div>
           <div className="mp-bento-amount" style={{ color: '#005f5a' }}>
-            {formatVND(data.summary.grandTotal)}
+            {formatVND(summaryGrandTotal)}
           </div>
           <div className="mp-bento-footer">
             <div className="mp-progress-track">
@@ -1040,7 +1056,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               <BankOutlined />
             </div>
           </div>
-          <div className="mp-bento-amount">{formatVND(data.summary.totalFixedSalary)}</div>
+          <div className="mp-bento-amount">{formatVND(summaryFixed)}</div>
           <div className="mp-bento-footer">
             <div className="mp-progress-track">
               <div
@@ -1063,7 +1079,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </div>
           </div>
           <div className="mp-bento-amount" style={{ color: '#047857' }}>
-            +{formatVND(data.summary.totalVariableSalary)}
+            +{formatVND(summaryVariable)}
           </div>
           <div className="mp-bento-footer">
             <div className="mp-progress-track">
@@ -1087,7 +1103,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </div>
           </div>
           <div className="mp-bento-amount" style={{ color: '#b45309' }}>
-            +{formatVND(data.summary.totalDirectSalary)}
+            +{formatVND(summaryDirect)}
           </div>
           <div className="mp-bento-footer">
             <div className="mp-progress-track">

@@ -238,15 +238,14 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     }
   };
 
-  const totalPayroll = users.reduce((s, u) => s + getUserMonthStats(u.id).totalMonthIncome, 0);
   const totalJobs = monthJobs.length;
   const activeMembers = users.filter((u) => getUserMonthStats(u.id).userJobCount > 0).length;
-  const topEarner = users.reduce(
+  const topJobMember = users.reduce(
     (top, u) => {
-      const v = getUserMonthStats(u.id).totalVariable;
-      return v > top.val ? { name: u.name, val: v } : top;
+      const count = getUserMonthStats(u.id).userJobCount;
+      return count > top.count ? { name: u.name, count } : top;
     },
-    { name: '', val: 0 }
+    { name: '', count: 0 }
   );
 
   const tableColumns = [
@@ -409,7 +408,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4">
           {[
             {
               icon: <TeamOutlined />,
@@ -426,17 +425,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               accent: '#0284c7',
             },
             {
-              icon: <WalletOutlined />,
-              label: 'Tổng Thù Lao Phát Sinh',
-              value: formatVND(totalPayroll),
-              sub: `Toàn bộ ekip T${selectedMonth}`,
-              accent: '#059669',
-            },
-            {
               icon: <TrophyOutlined />,
-              label: 'Top Thù Lao',
-              value: topEarner.name || '—',
-              sub: topEarner.val > 0 ? `+${formatVND(topEarner.val)}` : 'Chưa có dữ liệu',
+              label: 'Top Job',
+              value: topJobMember.name || '—',
+              sub: topJobMember.count > 0 ? `${topJobMember.count} Job trong tháng` : 'Chưa có dữ liệu',
               accent: '#d97706',
             },
           ].map((item, i) => (

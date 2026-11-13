@@ -627,10 +627,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                 <div className="ep-info-item">
                   <span className="text-slate-500 flex items-center gap-2 font-medium">
-                    <SafetyCertificateOutlined className="text-emerald-500" /> Phiên thiết bị (SRS 2.4)
+                    <SafetyCertificateOutlined className="text-emerald-500" /> Thiết bị đăng nhập
                   </span>
                   <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-[11px] border border-emerald-200">
-                    🟢 {currentUser?.deviceInfo || 'Thiết bị này'} (Duy nhất)
+                    🟢 {currentUser?.deviceInfo || 'Thiết bị này'}
                   </span>
                 </div>
               </div>
@@ -856,7 +856,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                       Phiếu Lương Điện Tử — Kỳ Tháng {String(selectedMonth).padStart(2, '0')}/{selectedYear}
                     </h3>
                     <div className="text-[11px] text-slate-500">
-                      Tự động đồng bộ từ Bảng Chấm Công Ma Trận & các ca quay đã nghiệm thu
+                      Đồng bộ từ Bảng Lương Ma Trận
                     </div>
                   </div>
                 </div>
@@ -1129,21 +1129,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                             </div>
                           </div>
 
-                          <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 flex-shrink-0">
-                            <div className="text-base font-black text-[#047857] bg-[#ecfdf5] border border-[#6ee7b7] px-3 py-1 rounded-lg">
-                              +{formatVND(job.dailyPay)}
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              {isApproved ? (
-                                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#ecfdf5] text-[#047857] border border-[#6ee7b7]">
-                                  ✓ Đã duyệt công
-                                </span>
-                              ) : (
-                                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#fffbeb] text-[#b45309] border border-[#fcd34d]">
-                                  ⏳ Chờ nghiệm thu
-                                </span>
-                              )}
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            {isApproved ? (
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#ecfdf5] text-[#047857] border border-[#6ee7b7]">
+                                ✓ Đã duyệt công
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#fffbeb] text-[#b45309] border border-[#fcd34d]">
+                                ⏳ Chờ nghiệm thu
+                              </span>
+                            )}
 
                               <Button
                                 size="small"
@@ -1168,7 +1163,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 Nộp sản phẩm
                               </Button>
                             </div>
-                          </div>
                         </div>
 
                         {job.deliverables && job.deliverables.length > 0 && (
