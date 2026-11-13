@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Table,
   Button,
@@ -72,6 +72,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [formCampaign] = Form.useForm();
   const [conflictAlert, setConflictAlert] = useState<string | null>(null);
 
+  const isSubmittingJobRef = useRef(false);
+  const [isSubmittingJob, setIsSubmittingJob] = useState(false);
+  const isSubmittingDeliverableRef = useRef(false);
+  const [isSubmittingDeliverable, setIsSubmittingDeliverable] = useState(false);
+  const isSubmittingAssignRef = useRef(false);
+  const [isSubmittingAssign, setIsSubmittingAssign] = useState(false);
+  const isSubmittingDeviceRef = useRef(false);
+  const [isSubmittingDevice, setIsSubmittingDevice] = useState(false);
+
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
   const isLeadOrAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
   const canEditPayrollJobs = isLeadOrAdmin && !isMonthLocked;
@@ -135,22 +144,26 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   };
 
   const handleCreateJob = async () => {
+    if (isSubmittingJobRef.current) return;
     try {
       const values = await form.validateFields();
+      isSubmittingJobRef.current = true;
+      setIsSubmittingJob(true);
+
       const newJob = await jobsApi.createJob({
-        title: values.title,
+        title: values.title.trim(),
         date: values.date.format('YYYY-MM-DD'),
         campaignId: values.campaignId,
-        location: values.location,
-        shiftTime: values.shiftTime,
-        description: values.description,
+        location: values.location?.trim() || undefined,
+        shiftTime: values.shiftTime?.trim() || undefined,
+        description: values.description?.trim() || undefined,
         createdById: currentUser?.id,
       });
 
       if (values.driveUrl && values.driveUrl.trim() && newJob?.id) {
         try {
           await jobsApi.addDeliverable(newJob.id, {
-            title: `Thư mục nộp sản phẩm: ${values.title}`,
+            title: `Thư mục nộp sản phẩm: ${values.title.trim()}`,
             driveUrl: values.driveUrl.trim(),
             editorId: currentUser?.id,
             status: 'RAW',
@@ -166,8 +179,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       form.resetFields();
       loadData();
       onDataChanged();
-    } catch {
-      message.error('Thêm Job thất bại!');
+    } catch (err: any) {
+      if (err?.errorFields) return;
+      message.error(err?.message || 'Thêm Job thất bại!');
+    } finally {
+      isSubmittingJobRef.current = false;
+      setIsSubmittingJob(false);
     }
   };
 
@@ -183,9 +200,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   };
 
   const handleAddAssignment = async () => {
-    if (!selectedJob) return;
+    if (!selectedJob || isSubmittingAssignRef.current) return;
     try {
       const values = await formAssign.validateFields();
+      isSubmittingAssignRef.current = true;
+      setIsSubmittingAssign(true);
+
       const alreadyAssigned = (selectedJob.assignments || []).some(
         (a) => a.userId === values.userId
       );
@@ -207,7 +227,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       loadData();
       onDataChanged();
     } catch (err: any) {
+      if (err?.errorFields) return;
       message.error(err?.message || 'Phân công thất bại!');
+    } finally {
+      isSubmittingAssignRef.current = false;
+      setIsSubmittingAssign(false);
     }
   };
 
@@ -223,9 +247,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   };
 
   const handleAssignDevice = async () => {
-    if (!selectedJob) return;
+    if (!selectedJob || isSubmittingDeviceRef.current) return;
     try {
       const values = await formDevice.validateFields();
+      isSubmittingDeviceRef.current = true;
+      setIsSubmittingDevice(true);
+
       const isOperatorInJob = (selectedJob.assignments || []).some(
         (a) => a.userId === values.operatorId && a.status !== 'REJECTED'
       );
@@ -252,28 +279,45 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       }
       loadData();
     } catch (err: any) {
+      if (err?.errorFields) return;
       message.error(err.message || err.response?.data?.message || 'Gán thiết bị thất bại!');
+    } finally {
+      isSubmittingDeviceRef.current = false;
+      setIsSubmittingDevice(false);
     }
   };
 
   const handleAddDeliverable = async () => {
-    if (!selectedJob) return;
+    if (!selectedJob || isSubmittingDeliverableRef.current) return;
     try {
       const values = await formDeliverable.validateFields();
+      const finalDriveUrl = (selectedJob.driveFolderUrl || values.driveUrl || '').trim();
+      if (!finalDriveUrl) {
+        message.error('Vui lòng gắn link thư mục Google Drive cho Job!');
+        return;
+      }
+
+      isSubmittingDeliverableRef.current = true;
+      setIsSubmittingDeliverable(true);
+
       await jobsApi.addDeliverable(selectedJob.id, {
-        title: values.title,
-        driveUrl: values.driveUrl,
+        title: values.title.trim(),
+        driveUrl: finalDriveUrl,
         editorId: values.editorId || currentUser?.id,
         status: values.status || 'RAW',
-        publishedUrl: values.publishedUrl || undefined,
-        notes: values.notes || undefined,
+        publishedUrl: values.publishedUrl?.trim() || undefined,
+        notes: values.notes?.trim() || undefined,
       });
       message.success('Đã nộp sản phẩm Media bàn giao thành công!');
       setIsDeliverableModalVisible(false);
       formDeliverable.resetFields();
       loadData();
     } catch (err: any) {
+      if (err?.errorFields) return;
       message.error(err.message || 'Nộp sản phẩm Media thất bại!');
+    } finally {
+      isSubmittingDeliverableRef.current = false;
+      setIsSubmittingDeliverable(false);
     }
   };
 
@@ -953,10 +997,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         title="Tạo Job / Sự Kiện Mới Theo Ngày (Daily Job Entry)"
         open={isModalVisible}
         onOk={handleCreateJob}
-        onCancel={() => setIsModalVisible(false)}
-        okText="Tạo Job"
+        onCancel={() => {
+          if (!isSubmittingJob) {
+            setIsModalVisible(false);
+          }
+        }}
+        confirmLoading={isSubmittingJob}
+        okButtonProps={{ disabled: isSubmittingJob, loading: isSubmittingJob }}
+        cancelButtonProps={{ disabled: isSubmittingJob }}
+        okText={isSubmittingJob ? 'Đang tạo...' : 'Tạo Job'}
         cancelText="Hủy"
         width={580}
+        maskClosable={!isSubmittingJob}
+        closable={!isSubmittingJob}
       >
         <Form form={form} layout="vertical">
           <Form.Item
@@ -1028,9 +1081,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         title={`Phân công Ekip Thực Hiện: ${selectedJob?.title}`}
         open={isAssignModalVisible}
         onOk={handleAddAssignment}
-        onCancel={() => setIsAssignModalVisible(false)}
-        okText="Xác Nhận Phân Công"
+        onCancel={() => {
+          if (!isSubmittingAssign) {
+            setIsAssignModalVisible(false);
+          }
+        }}
+        confirmLoading={isSubmittingAssign}
+        okButtonProps={{ disabled: isSubmittingAssign, loading: isSubmittingAssign }}
+        cancelButtonProps={{ disabled: isSubmittingAssign }}
+        okText={isSubmittingAssign ? 'Đang lưu...' : 'Xác Nhận Phân Công'}
         cancelText="Hủy"
+        maskClosable={!isSubmittingAssign}
+        closable={!isSubmittingAssign}
       >
         <div className="mb-3 p-2.5 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-xs text-[#005f5a]">
           <strong>Quy trình chấm công:</strong> Tại đây chỉ phân công nhân sự vào Ekip thực hiện. Sau khi nhân sự hoàn thành Job (bấm <strong>Xong</strong>), Thống Trị và Admin sẽ nhập mức thù lao trực tiếp tại <strong>Bảng Lương</strong>.
@@ -1100,11 +1162,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         open={isDeviceModalVisible}
         onOk={handleAssignDevice}
         onCancel={() => {
-          setIsDeviceModalVisible(false);
-          setConflictAlert(null);
+          if (!isSubmittingDevice) {
+            setIsDeviceModalVisible(false);
+            setConflictAlert(null);
+          }
         }}
-        okText="Gán Thiết Bị"
+        confirmLoading={isSubmittingDevice}
+        okButtonProps={{ disabled: isSubmittingDevice, loading: isSubmittingDevice }}
+        cancelButtonProps={{ disabled: isSubmittingDevice }}
+        okText={isSubmittingDevice ? 'Đang gán...' : 'Gán Thiết Bị'}
         cancelText="Đóng"
+        maskClosable={!isSubmittingDevice}
+        closable={!isSubmittingDevice}
       >
         {conflictAlert && (
           <Alert
@@ -1177,10 +1246,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         title={`Nộp Sản Phẩm Bàn Giao Media: ${selectedJob?.title}`}
         open={isDeliverableModalVisible}
         onOk={handleAddDeliverable}
-        onCancel={() => setIsDeliverableModalVisible(false)}
-        okText="Lưu Sản Phẩm"
+        onCancel={() => {
+          if (!isSubmittingDeliverable) {
+            setIsDeliverableModalVisible(false);
+          }
+        }}
+        confirmLoading={isSubmittingDeliverable}
+        okButtonProps={{ disabled: isSubmittingDeliverable, loading: isSubmittingDeliverable }}
+        cancelButtonProps={{ disabled: isSubmittingDeliverable }}
+        okText={isSubmittingDeliverable ? 'Đang lưu...' : 'Lưu Sản Phẩm'}
         cancelText="Hủy"
         width={560}
+        maskClosable={!isSubmittingDeliverable}
+        closable={!isSubmittingDeliverable}
       >
         <Form form={formDeliverable} layout="vertical">
           <Form.Item
@@ -1208,9 +1286,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             extra={
               selectedJob?.driveFolderUrl ? (
                 <div className="flex items-center justify-between text-xs text-[#007a73] mt-1.5 bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1.5 rounded-lg">
-                  <span className="flex items-center gap-1 font-medium">
-                    <CheckCircleOutlined className="text-emerald-600" />
-                    Đã tự động lấy link Google Drive từ thông tin Job
+                  <span className="flex items-center gap-1 font-semibold text-emerald-800">
+                    <LockOutlined className="text-amber-600" />
+                    Link Google Drive cố định theo Job (không được phép sửa)
                   </span>
                   <a
                     href={selectedJob.driveFolderUrl}
@@ -1218,13 +1296,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     rel="noreferrer"
                     className="font-bold underline text-[#007a73] hover:text-emerald-800"
                   >
-                    Mở Google Drive ↗
+                    Mở thư mục Drive để tải file lên ↗
                   </a>
                 </div>
               ) : null
             }
           >
-            <Input prefix={<LinkOutlined className="text-slate-400" />} placeholder="https://drive.google.com/..." />
+            <Input
+              disabled={Boolean(selectedJob?.driveFolderUrl)}
+              readOnly={Boolean(selectedJob?.driveFolderUrl)}
+              prefix={selectedJob?.driveFolderUrl ? <LockOutlined className="text-amber-600" /> : <LinkOutlined className="text-slate-400" />}
+              placeholder="https://drive.google.com/..."
+              className={selectedJob?.driveFolderUrl ? "!bg-slate-100 !text-slate-700 !cursor-not-allowed font-mono text-xs" : ""}
+            />
           </Form.Item>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Tag,
   Button,
@@ -83,6 +83,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [isBankEditModalVisible, setIsBankEditModalVisible] = useState(false);
   const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false);
   const [isDeliverableModalVisible, setIsDeliverableModalVisible] = useState(false);
+  const isSubmittingDeliverableRef = useRef(false);
+  const [isSubmittingDeliverable, setIsSubmittingDeliverable] = useState(false);
   const [selectedJobForDeliverable, setSelectedJobForDeliverable] = useState<any | null>(null);
   const [selectedDeviceAssignment, setSelectedDeviceAssignment] = useState<any | null>(null);
 
@@ -228,23 +230,36 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   };
 
   const handleSubmitDeliverable = async () => {
-    if (!selectedJobForDeliverable || !currentUser) return;
+    if (!selectedJobForDeliverable || !currentUser || isSubmittingDeliverableRef.current) return;
     try {
       const values = await formDeliverable.validateFields();
+      const finalDriveUrl = (selectedJobForDeliverable.driveFolderUrl || values.driveUrl || '').trim();
+      if (!finalDriveUrl) {
+        message.error('Job này chưa có link thư mục Google Drive để nộp bài!');
+        return;
+      }
+
+      isSubmittingDeliverableRef.current = true;
+      setIsSubmittingDeliverable(true);
+
       await jobsApi.addDeliverable(selectedJobForDeliverable.jobId, {
-        title: values.title,
-        driveUrl: values.driveUrl,
+        title: values.title.trim(),
+        driveUrl: finalDriveUrl,
         editorId: currentUser.id,
         status: values.status || 'RAW',
-        publishedUrl: values.publishedUrl || undefined,
-        notes: values.notes || undefined,
+        publishedUrl: values.publishedUrl?.trim() || undefined,
+        notes: values.notes?.trim() || undefined,
       });
       message.success('Đã nộp sản phẩm Media thành công!');
       setIsDeliverableModalVisible(false);
       formDeliverable.resetFields();
       loadPersonalData(selectedMonth, selectedYear);
-    } catch {
-      message.error('Nộp sản phẩm thất bại!');
+    } catch (err: any) {
+      if (err?.errorFields) return;
+      message.error(err?.message || 'Nộp sản phẩm thất bại!');
+    } finally {
+      isSubmittingDeliverableRef.current = false;
+      setIsSubmittingDeliverable(false);
     }
   };
 
@@ -1540,10 +1555,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         title={`Nộp Sản Phẩm Bàn Giao Media: ${selectedJobForDeliverable?.title}`}
         open={isDeliverableModalVisible}
         onOk={handleSubmitDeliverable}
-        onCancel={() => setIsDeliverableModalVisible(false)}
-        okText="Gửi Sản Phẩm"
+        onCancel={() => {
+          if (!isSubmittingDeliverable) {
+            setIsDeliverableModalVisible(false);
+          }
+        }}
+        confirmLoading={isSubmittingDeliverable}
+        okButtonProps={{ disabled: isSubmittingDeliverable, loading: isSubmittingDeliverable }}
+        cancelButtonProps={{ disabled: isSubmittingDeliverable }}
+        okText={isSubmittingDeliverable ? 'Đang gửi...' : 'Gửi Sản Phẩm'}
         cancelText="Hủy"
         width={520}
+        maskClosable={!isSubmittingDeliverable}
+        closable={!isSubmittingDeliverable}
       >
         <Form form={formDeliverable} layout="vertical" className="mt-3">
           <Form.Item
@@ -1571,9 +1595,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             extra={
               selectedJobForDeliverable?.driveFolderUrl ? (
                 <div className="flex items-center justify-between text-xs text-[#007a73] mt-1.5 bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1.5 rounded-lg">
-                  <span className="flex items-center gap-1 font-medium">
-                    <CheckCircleOutlined className="text-emerald-600" />
-                    Đã tự động lấy link Google Drive từ thông tin Job
+                  <span className="flex items-center gap-1 font-semibold text-emerald-800">
+                    <LockOutlined className="text-amber-600" />
+                    Link Google Drive cố định theo Job (không được phép sửa)
                   </span>
                   <a
                     href={selectedJobForDeliverable.driveFolderUrl}
@@ -1581,15 +1605,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     rel="noreferrer"
                     className="font-bold underline text-[#007a73] hover:text-emerald-800"
                   >
-                    Mở Google Drive ↗
+                    Mở thư mục Drive để tải file lên ↗
                   </a>
                 </div>
               ) : null
             }
           >
             <Input
-              prefix={<LinkOutlined className="text-slate-400" />}
+              disabled={Boolean(selectedJobForDeliverable?.driveFolderUrl)}
+              readOnly={Boolean(selectedJobForDeliverable?.driveFolderUrl)}
+              prefix={selectedJobForDeliverable?.driveFolderUrl ? <LockOutlined className="text-amber-600" /> : <LinkOutlined className="text-slate-400" />}
               placeholder="https://drive.google.com/..."
+              className={selectedJobForDeliverable?.driveFolderUrl ? "!bg-slate-100 !text-slate-700 !cursor-not-allowed font-mono text-xs" : ""}
             />
           </Form.Item>
 
