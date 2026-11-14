@@ -1106,16 +1106,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 <span className="font-bold text-sm text-slate-900">
                                   {job.title}
                                 </span>
-                                {job.level === 'LEVEL_1' && (
-                                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-300">
-                                    ⭐ Level 1
-                                  </span>
-                                )}
-                                {job.level === 'LEVEL_2' && (
-                                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                    🔷 Level 2
-                                  </span>
-                                )}
                                 <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#eff6ff] text-[#1d4ed8] border border-[#bfdbfe]">
                                   {job.role}
                                 </span>

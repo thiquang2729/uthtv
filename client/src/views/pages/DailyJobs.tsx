@@ -223,21 +223,39 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const jobLevel = !isEmployee ? (values.level || 'LEVEL_1') : 'OTHER';
       const maxParticipants = values.maxParticipants ? Number(values.maxParticipants) : null;
 
+      if (!maxParticipants || maxParticipants < 1) {
+        message.warning('Vui lòng nhập số lượng người tham gia Job trước!');
+        isSubmittingJobRef.current = false;
+        setIsSubmittingJob(false);
+        return;
+      }
+
       // Thu thập danh sách nhân sự được thêm ban đầu
       const initialCrew: Array<{ userId: string; role: string; roleTitle?: string }> = [];
+      const seenUserRole = new Set<string>();
       if (Array.isArray(values.initialAssignments)) {
-        values.initialAssignments.forEach((item: any) => {
+        for (const item of values.initialAssignments) {
           if (item?.userId && item?.role) {
+            const pairKey = `${item.userId}__${item.role}`;
+            if (seenUserRole.has(pairKey)) {
+              message.warning(
+                'Một nhân sự không thể nhận trùng 2 lần cùng 1 vai trò trong cùng Job! Vui lòng chọn vai trò khác.'
+              );
+              isSubmittingJobRef.current = false;
+              setIsSubmittingJob(false);
+              return;
+            }
+            seenUserRole.add(pairKey);
             initialCrew.push({
               userId: item.userId,
               role: item.role,
               roleTitle: item.roleTitle?.trim() || undefined,
             });
           }
-        });
+        }
       }
 
-      if (maxParticipants && initialCrew.length > maxParticipants) {
+      if (initialCrew.length > maxParticipants) {
         message.warning(
           `Số lượng nhân sự phân công ban đầu (${initialCrew.length}) vượt quá số lượng tối đa của Job (${maxParticipants} người)!`
         );
@@ -277,14 +295,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         }
       }
 
-      // Tự động gán người lập Job vào Ekip (nếu là nhân viên và chưa tự thêm mình)
-      if (currentUser && newJob?.id && !creatorWasAdded) {
-        if (!maxParticipants || initialCrew.length < maxParticipants) {
+      // Tự động gán người lập Job vào Ekip nếu là Nhân viên và chưa có trong danh sách phân công
+      if (isEmployee && currentUser && newJob?.id && !creatorWasAdded) {
+        if (initialCrew.length < maxParticipants) {
           try {
             await jobsApi.assignUser(newJob.id, {
               userId: currentUser.id,
               role: currentUser.department || 'TECHNICAL',
-              roleTitle: isEmployee ? 'Người lập Job (CTV)' : 'Điều phối',
+              roleTitle: 'Người lập Job (CTV)',
               dailyPay: 0,
               status: 'PENDING',
               notes: 'Tự động gán người lập Job',
@@ -346,10 +364,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       isSubmittingAssignRef.current = true;
       setIsSubmittingAssign(true);
 
+      const targetMaxParticipants = Number(
+        values.maxParticipants ?? selectedJob.maxParticipants ?? 0
+      );
+      if (!targetMaxParticipants || targetMaxParticipants < 1) {
+        message.warning('Phải có số lượng người tham gia Job trước khi phân công nhân sự!');
+        return;
+      }
+
       const currentCrewCount = (selectedJob.assignments || []).length;
-      if (selectedJob.maxParticipants && currentCrewCount >= selectedJob.maxParticipants) {
+      if (currentCrewCount >= targetMaxParticipants) {
         message.warning(
-          `Job này đã đủ số lượng người tham gia tối đa (${selectedJob.maxParticipants} người)!`
+          `Job này đã đủ số lượng người tham gia (${currentCrewCount}/${targetMaxParticipants} người)! Vui lòng tăng giới hạn số lượng người nếu muốn phân công thêm.`
         );
         return;
       }
@@ -363,6 +389,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         );
         return;
       }
+
+      if (targetMaxParticipants !== selectedJob.maxParticipants) {
+        await jobsApi.updateJob(selectedJob.id, {
+          maxParticipants: targetMaxParticipants,
+        });
+      }
+
       await jobsApi.assignUser(selectedJob.id, {
         userId: values.userId,
         role: values.role,
@@ -567,17 +600,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           <div>
             <div className="dj-job-title-row flex items-center flex-wrap gap-1.5">
               <span className="dj-job-title">{title}</span>
-              {record.level === 'LEVEL_1' && (
+              {!isEmployee && record.level === 'LEVEL_1' && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1 shadow-sm">
                   ⭐ Level 1
                 </span>
               )}
-              {record.level === 'LEVEL_2' && (
+              {!isEmployee && record.level === 'LEVEL_2' && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1 shadow-sm">
                   🔷 Level 2
                 </span>
               )}
-              {(!record.level || record.level === 'OTHER') && (
+              {!isEmployee && (!record.level || record.level === 'OTHER') && (
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                   Khác
                 </span>
@@ -753,13 +786,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 type="button"
                 onClick={() => {
                   setSelectedJob(record);
-                  formAssign.setFieldsValue({ role: 'TECHNICAL' });
+                  formAssign.setFieldsValue({
+                    role: 'TECHNICAL',
+                    maxParticipants: record.maxParticipants || undefined,
+                  });
                   setIsAssignModalVisible(true);
                 }}
                 className={`dj-panel-btn crew ${isFull ? 'opacity-90' : ''}`}
               >
                 <PlusOutlined style={{ fontSize: 11 }} />
-                <span>{isFull ? 'Phân công thêm vị trí' : 'Phân công Ekip nhân sự'}</span>
+                <span>
+                  {!maxCrew
+                    ? 'Nhập số lượng & Phân công Ekip'
+                    : isFull
+                    ? `Đã đủ người (${totalCrew}/${maxCrew}) · Điều chỉnh`
+                    : `Phân công Ekip (${totalCrew}/${maxCrew})`}
+                </span>
               </button>
             )}
           </div>
@@ -1170,17 +1212,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               ]}
             />
 
-            <Select
-              value={selectedLevelFilter}
-              onChange={setSelectedLevelFilter}
-              className="w-full sm:w-36"
-              options={[
-                { value: 'ALL', label: '⭐ Tất cả level' },
-                { value: 'LEVEL_1', label: '⭐ Level 1' },
-                { value: 'LEVEL_2', label: '🔷 Level 2' },
-                { value: 'OTHER', label: '⚪ Khác' },
-              ]}
-            />
+            {!isEmployee && (
+              <Select
+                value={selectedLevelFilter}
+                onChange={setSelectedLevelFilter}
+                className="w-full sm:w-36"
+                options={[
+                  { value: 'ALL', label: '⭐ Tất cả level' },
+                  { value: 'LEVEL_1', label: '⭐ Level 1' },
+                  { value: 'LEVEL_2', label: '🔷 Level 2' },
+                  { value: 'OTHER', label: '⚪ Khác' },
+                ]}
+              />
+            )}
 
             <DatePicker
               placeholder="Lọc theo ngày cụ thể"
@@ -1235,6 +1279,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           onValuesChange={(changed, all) => {
             if ('title' in changed || 'date' in changed) {
               checkDuplicateJob(all.title, all.date);
+            }
+            if ('maxParticipants' in changed) {
+              const maxVal = Number(changed.maxParticipants) || 0;
+              const currentInitial = Array.isArray(all.initialAssignments)
+                ? all.initialAssignments
+                : [];
+              if (maxVal <= 0 && currentInitial.length > 0) {
+                form.setFieldValue('initialAssignments', []);
+              } else if (maxVal > 0 && currentInitial.length > maxVal) {
+                form.setFieldValue('initialAssignments', currentInitial.slice(0, maxVal));
+                message.info(
+                  `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
+                );
+              }
             }
           }}
         >
@@ -1298,8 +1356,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </Form.Item>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {!isEmployee ? (
+          <div className={`grid grid-cols-1 ${!isEmployee ? 'sm:grid-cols-2' : ''} gap-3`}>
+            {!isEmployee && (
               <Form.Item
                 name="level"
                 label="Phân cấp độ Job"
@@ -1314,31 +1372,25 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   ]}
                 />
               </Form.Item>
-            ) : (
-              <Form.Item
-                name="level"
-                label="Phân cấp độ Job"
-                initialValue="OTHER"
-                tooltip="Nhân viên tạo Job mặc định cấp độ Khác. Thống Trị và Admin sẽ duyệt nâng cấp nếu là Job trọng điểm."
-              >
-                <Select
-                  disabled
-                  options={[
-                    { value: 'OTHER', label: '⚪ Khác (Mặc định cho Nhân viên)' },
-                  ]}
-                />
-              </Form.Item>
             )}
 
             <Form.Item
               name="maxParticipants"
-              label="Số lượng người tham gia tối đa"
-              tooltip="Giới hạn số vị trí trong Ekip. Để trống nếu không giới hạn."
+              label="Số lượng người tham gia Job"
+              rules={[
+                { required: true, message: 'Vui lòng nhập số lượng người tham gia Job!' },
+                {
+                  type: 'number',
+                  min: 1,
+                  message: 'Số lượng người tham gia phải từ 1 người trở lên!',
+                },
+              ]}
+              tooltip="Bắt buộc nhập số lượng người tham gia Job trước khi phân công thành viên vào Ekip."
             >
               <InputNumber
                 className="w-full"
                 min={1}
-                placeholder="VD: 3 (để trống: không giới hạn)"
+                placeholder="Nhập số lượng người tham gia (VD: 2, 3, 5...)"
               />
             </Form.Item>
           </div>
@@ -1384,99 +1436,152 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             <Input.TextArea rows={2} placeholder="Nội dung kịch bản, quy cách bàn giao sản phẩm..." />
           </Form.Item>
 
-          <div className="mt-2 mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                <TeamOutlined className="text-[#007a73]" />
-                Phân công người tham gia ngay khi tạo Job (Tùy chọn)
-              </span>
-            </div>
+          <Form.Item
+            noStyle
+            shouldUpdate={(prev, curr) =>
+              prev.maxParticipants !== curr.maxParticipants ||
+              prev.initialAssignments !== curr.initialAssignments
+            }
+          >
+            {({ getFieldValue }) => {
+              const maxParticipantsVal = Number(getFieldValue('maxParticipants')) || 0;
+              const hasValidMax = maxParticipantsVal >= 1;
+              const currentInitialCount = (getFieldValue('initialAssignments') || []).length;
 
-            <Form.List name="initialAssignments">
-              {(fields, { add, remove }) => (
-                <div className="space-y-2">
-                  {fields.map(({ key, name, ...restField }) => (
-                    <div
-                      key={key}
-                      className="p-2.5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row items-center gap-2"
-                    >
-                      <Form.Item
-                        {...restField}
-                        name={[name, 'userId']}
-                        className="mb-0 flex-1 w-full sm:w-auto"
-                        rules={[{ required: true, message: 'Chọn nhân sự' }]}
-                      >
-                        <Select
-                          showSearch
-                          placeholder="Chọn nhân sự tham gia"
-                          optionFilterProp="label"
-                          options={users
-                            .filter((u) => u.role !== 'SUPER_ADMIN')
-                            .map((u) => ({
-                              value: u.id,
-                              label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                                u.department ? ` - ${u.department}` : ''
-                              })`,
-                            }))}
-                        />
-                      </Form.Item>
+              return (
+                <div className="mt-2 mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                      <TeamOutlined className="text-[#007a73]" />
+                      Phân công người tham gia Job
+                    </span>
+                    {hasValidMax ? (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
+                        Đã chọn: {currentInitialCount} / {maxParticipantsVal} người
+                      </span>
+                    ) : (
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                        Chưa nhập số lượng người
+                      </span>
+                    )}
+                  </div>
 
-                      <Form.Item
-                        {...restField}
-                        name={[name, 'role']}
-                        className="mb-0 w-full sm:w-44"
-                        rules={[{ required: true, message: 'Chọn vai trò' }]}
-                      >
-                        <Select
-                          placeholder="Khối / Vai trò"
-                          options={
-                            specializations.length > 0
-                              ? specializations.map((s) => ({
-                                  value: s.code,
-                                  label: s.name,
-                                }))
-                              : [
-                                  { value: 'TECHNICAL', label: 'Quay Dựng' },
-                                  { value: 'CONTENT', label: 'Biên Tập' },
-                                  { value: 'MC', label: 'Dẫn Chương Trình' },
-                                  { value: 'LOGISTICS', label: 'Hậu Cần' },
-                                  { value: 'DESIGN', label: 'Thiết Kế' },
-                                ]
-                          }
-                        />
-                      </Form.Item>
-
-                      <Form.Item
-                        {...restField}
-                        name={[name, 'roleTitle']}
-                        className="mb-0 w-full sm:w-36"
-                      >
-                        <Input placeholder="Vị trí cụ thể" />
-                      </Form.Item>
-
-                      <Button
-                        type="text"
-                        danger
-                        icon={<DeleteOutlined />}
-                        onClick={() => remove(name)}
-                        className="flex-shrink-0"
-                      />
+                  {!hasValidMax && (
+                    <div className="mb-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                      <WarningOutlined className="text-amber-600 flex-shrink-0" />
+                      <span>
+                        Phải nhập <strong>Số lượng người tham gia Job</strong> ở trên trước thì mới được phân công người tham gia!
+                      </span>
                     </div>
-                  ))}
+                  )}
 
-                  <Button
-                    type="dashed"
-                    onClick={() => add()}
-                    block
-                    icon={<PlusOutlined />}
-                    className="text-xs text-[#007a73] border-[#99f6e4] hover:border-[#007a73]"
-                  >
-                    + Thêm thành viên vào Ekip
-                  </Button>
+                  <Form.List name="initialAssignments">
+                    {(fields, { add, remove }) => {
+                      const isMaxReached = hasValidMax && fields.length >= maxParticipantsVal;
+                      return (
+                        <div className="space-y-2">
+                          {hasValidMax &&
+                            fields.map(({ key, name, ...restField }) => (
+                              <div
+                                key={key}
+                                className="p-2.5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row items-center gap-2"
+                              >
+                                <Form.Item
+                                  {...restField}
+                                  name={[name, 'userId']}
+                                  className="mb-0 flex-1 w-full sm:w-auto"
+                                  rules={[{ required: true, message: 'Chọn nhân sự' }]}
+                                >
+                                  <Select
+                                    showSearch
+                                    placeholder="Chọn nhân sự tham gia"
+                                    optionFilterProp="label"
+                                    options={users
+                                      .filter((u) => u.role !== 'SUPER_ADMIN')
+                                      .map((u) => ({
+                                        value: u.id,
+                                        label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
+                                          u.department ? ` - ${u.department}` : ''
+                                        })`,
+                                      }))}
+                                  />
+                                </Form.Item>
+
+                                <Form.Item
+                                  {...restField}
+                                  name={[name, 'role']}
+                                  className="mb-0 w-full sm:w-44"
+                                  rules={[{ required: true, message: 'Chọn vai trò' }]}
+                                >
+                                  <Select
+                                    placeholder="Khối / Vai trò"
+                                    options={
+                                      specializations.length > 0
+                                        ? specializations.map((s) => ({
+                                            value: s.code,
+                                            label: s.name,
+                                          }))
+                                        : [
+                                            { value: 'TECHNICAL', label: 'Quay Dựng' },
+                                            { value: 'CONTENT', label: 'Biên Tập' },
+                                            { value: 'MC', label: 'Dẫn Chương Trình' },
+                                            { value: 'LOGISTICS', label: 'Hậu Cần' },
+                                            { value: 'DESIGN', label: 'Thiết Kế' },
+                                          ]
+                                    }
+                                  />
+                                </Form.Item>
+
+                                <Form.Item
+                                  {...restField}
+                                  name={[name, 'roleTitle']}
+                                  className="mb-0 w-full sm:w-36"
+                                >
+                                  <Input placeholder="Vị trí cụ thể" />
+                                </Form.Item>
+
+                                <Button
+                                  type="text"
+                                  danger
+                                  icon={<DeleteOutlined />}
+                                  onClick={() => remove(name)}
+                                  className="flex-shrink-0"
+                                />
+                              </div>
+                            ))}
+
+                          <Button
+                            type="dashed"
+                            disabled={!hasValidMax || isMaxReached}
+                            onClick={() => {
+                              if (!hasValidMax) {
+                                message.warning('Vui lòng nhập số lượng người tham gia Job trước!');
+                                return;
+                              }
+                              if (fields.length >= maxParticipantsVal) {
+                                message.warning(`Đã đạt tối đa ${maxParticipantsVal} người tham gia!`);
+                                return;
+                              }
+                              add();
+                            }}
+                            block
+                            icon={<PlusOutlined />}
+                            className="text-xs text-[#007a73] border-[#99f6e4] hover:border-[#007a73]"
+                          >
+                            {!hasValidMax
+                              ? 'Nhập số lượng người tham gia ở trên để mở khóa phân công'
+                              : isMaxReached
+                              ? `Đã đủ số lượng người tham gia (${fields.length}/${maxParticipantsVal} người)`
+                              : `+ Thêm thành viên vào Ekip (${fields.length}/${maxParticipantsVal})`}
+                          </Button>
+                        </div>
+                      );
+                    }}
+                  </Form.List>
                 </div>
-              )}
-            </Form.List>
-          </div>
+              );
+            }}
+          </Form.Item>
         </Form>
       </Modal>
 
@@ -1497,86 +1602,139 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         maskClosable={!isSubmittingAssign}
         closable={!isSubmittingAssign}
       >
-        {selectedJob?.maxParticipants && (
-          <div className="mb-3 p-2.5 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-900 flex items-center justify-between">
-            <span>
-              <strong>Giới hạn Ekip:</strong> {(selectedJob.assignments || []).length} / {selectedJob.maxParticipants} người
-            </span>
-            {(selectedJob.assignments || []).length >= selectedJob.maxParticipants ? (
-              <span className="font-bold text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                Đã đạt số lượng tối đa ({selectedJob.maxParticipants} người)
-              </span>
-            ) : (
-              <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                Còn {selectedJob.maxParticipants - (selectedJob.assignments || []).length} chỗ
-              </span>
-            )}
-          </div>
-        )}
-
         <div className="mb-3 p-2.5 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-xs text-[#005f5a]">
-          <strong>Quy trình chấm công:</strong> Tại đây chỉ phân công nhân sự vào Ekip thực hiện. Một nhân sự có thể đảm nhận nhiều vai trò trong cùng 1 Job (được tính theo từng vai trò). Sau khi hoàn thành Job (bấm <strong>Xong</strong>), Thống Trị và Admin sẽ nhập mức thù lao trực tiếp tại <strong>Bảng Lương</strong>.
+          <strong>Quy trình chấm công:</strong> Phải có số lượng người tham gia Job mới được phân công nhân sự vào Ekip. Một nhân sự có thể đảm nhận nhiều vai trò khác nhau trong cùng 1 Job (mỗi vai trò được tính là 1 người).
         </div>
         <Form form={formAssign} layout="vertical">
           <Form.Item
-            name="userId"
-            label="Thành viên / Cộng tác viên"
-            rules={[{ required: true, message: 'Vui lòng chọn nhân sự!' }]}
+            name="maxParticipants"
+            label="Số lượng người tham gia Job"
+            rules={[
+              { required: true, message: 'Phải nhập số lượng người tham gia Job trước khi phân công!' },
+              {
+                type: 'number',
+                min: Math.max(1, (selectedJob?.assignments || []).length),
+                message: `Số lượng không được nhỏ hơn số người đã có (${(selectedJob?.assignments || []).length} người)!`,
+              },
+            ]}
           >
-            <Select
-              placeholder="Chọn nhân sự tham gia"
-              showSearch
-              optionFilterProp="label"
-              options={users
-                .filter((u) => u.role !== 'SUPER_ADMIN')
-                .map((u) => {
-                  const existingAssignments = (selectedJob?.assignments || []).filter(
-                    (a) => a.userId === u.id
-                  );
-                  const isAlreadyInJob = existingAssignments.length > 0;
-                  const currentRolesText = isAlreadyInJob
-                    ? ` — [Đã nhận: ${existingAssignments.map((a) => a.roleTitle || a.role).join(', ')}]`
-                    : '';
-                  return {
-                    value: u.id,
-                    disabled: false,
-                    label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                      u.department ? ` - ${u.department}` : ''
-                    })${currentRolesText}`,
-                  };
-                })}
+            <InputNumber
+              className="w-full"
+              min={Math.max(1, (selectedJob?.assignments || []).length)}
+              placeholder="Nhập số lượng người tham gia Job (VD: 2, 3, 5...)"
             />
           </Form.Item>
 
           <Form.Item
-            name="role"
-            label="Khối chuyên môn"
-            rules={[{ required: true, message: 'Vui lòng chọn khối chuyên môn!' }]}
+            noStyle
+            shouldUpdate={(prev, curr) => prev.maxParticipants !== curr.maxParticipants}
           >
-            <Select
-              options={
-                specializations.length > 0
-                  ? specializations.map((s) => ({
-                      value: s.code,
-                      label: `${s.name} (${s.code})`,
-                    }))
-                  : [
-                      { value: 'KY_THUAT', label: 'Kỹ thuật / Quay dựng' },
-                      { value: 'MC', label: 'Dẫn chương trình (MC)' },
-                      { value: 'CONTENT', label: 'Biên tập / Content' },
-                      { value: 'HAU_CAN', label: 'Hậu cần / Sản xuất' },
-                      { value: 'THIET_KE', label: 'Thiết kế ấn phẩm' },
-                    ]
-              }
-            />
-          </Form.Item>
+            {({ getFieldValue }) => {
+              const maxVal = Number(getFieldValue('maxParticipants')) || 0;
+              const currentCrewCount = (selectedJob?.assignments || []).length;
+              const hasMax = maxVal >= 1;
+              const isCrewFull = hasMax && currentCrewCount >= maxVal;
+              const canSelectMember = hasMax && !isCrewFull;
 
-          <Form.Item name="roleTitle" label="Chi tiết nhiệm vụ đảm nhận">
-            <Input placeholder="VD: Quay clip ngắn TikTok, Dựng hopecore, MC phỏng vấn..." />
-          </Form.Item>
+              return (
+                <>
+                  {!hasMax ? (
+                    <div className="mb-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                      <WarningOutlined className="text-amber-600 flex-shrink-0" />
+                      <span>
+                        Vui lòng nhập <strong>Số lượng người tham gia Job</strong> ở trên trước khi chọn nhân sự phân công!
+                      </span>
+                    </div>
+                  ) : isCrewFull ? (
+                    <div className="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between">
+                      <span>
+                        <strong>Đã đủ người:</strong> Ekip hiện tại đã đạt {currentCrewCount}/{maxVal} người.
+                      </span>
+                      <span className="font-semibold">Tăng số lượng ở trên nếu muốn thêm người</span>
+                    </div>
+                  ) : (
+                    <div className="mb-3 p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between">
+                      <span>
+                        <strong>Tiến độ Ekip:</strong> Đang có {currentCrewCount}/{maxVal} người
+                      </span>
+                      <span className="font-bold">Còn {maxVal - currentCrewCount} chỗ trống</span>
+                    </div>
+                  )}
 
-          <Form.Item name="notes" label="Ghi chú thêm">
-            <Input placeholder="Yêu cầu riêng..." />
+                  <Form.Item
+                    name="userId"
+                    label="Thành viên / Cộng tác viên"
+                    rules={[{ required: true, message: 'Vui lòng chọn nhân sự!' }]}
+                  >
+                    <Select
+                      disabled={!canSelectMember}
+                      placeholder={
+                        !hasMax
+                          ? 'Nhập số lượng người tham gia Job ở trên trước...'
+                          : isCrewFull
+                          ? 'Job đã đủ số lượng người tham gia'
+                          : 'Chọn nhân sự tham gia'
+                      }
+                      showSearch
+                      optionFilterProp="label"
+                      options={users
+                        .filter((u) => u.role !== 'SUPER_ADMIN')
+                        .map((u) => {
+                          const existingAssignments = (selectedJob?.assignments || []).filter(
+                            (a) => a.userId === u.id
+                          );
+                          const isAlreadyInJob = existingAssignments.length > 0;
+                          const currentRolesText = isAlreadyInJob
+                            ? ` — [Đã nhận: ${existingAssignments.map((a) => a.roleTitle || a.role).join(', ')}]`
+                            : '';
+                          return {
+                            value: u.id,
+                            disabled: false,
+                            label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
+                              u.department ? ` - ${u.department}` : ''
+                            })${currentRolesText}`,
+                          };
+                        })}
+                    />
+                  </Form.Item>
+
+                  <Form.Item
+                    name="role"
+                    label="Khối chuyên môn / Vị trí"
+                    rules={[{ required: true, message: 'Vui lòng chọn khối chuyên môn!' }]}
+                  >
+                    <Select
+                      disabled={!canSelectMember}
+                      options={
+                        specializations.length > 0
+                          ? specializations.map((s) => ({
+                              value: s.code,
+                              label: `${s.name} (${s.code})`,
+                            }))
+                          : [
+                              { value: 'KY_THUAT', label: 'Kỹ thuật / Quay dựng' },
+                              { value: 'MC', label: 'Dẫn chương trình (MC)' },
+                              { value: 'CONTENT', label: 'Biên tập / Content' },
+                              { value: 'HAU_CAN', label: 'Hậu cần / Sản xuất' },
+                              { value: 'THIET_KE', label: 'Thiết kế ấn phẩm' },
+                            ]
+                      }
+                    />
+                  </Form.Item>
+
+                  <Form.Item name="roleTitle" label="Chi tiết nhiệm vụ đảm nhận">
+                    <Input
+                      disabled={!canSelectMember}
+                      placeholder="VD: Quay clip ngắn TikTok, Dựng hopecore, MC phỏng vấn..."
+                    />
+                  </Form.Item>
+
+                  <Form.Item name="notes" label="Ghi chú thêm">
+                    <Input disabled={!canSelectMember} placeholder="Yêu cầu riêng..." />
+                  </Form.Item>
+                </>
+              );
+            }}
           </Form.Item>
         </Form>
       </Modal>
