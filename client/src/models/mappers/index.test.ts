@@ -256,5 +256,27 @@ describe('models/mappers', () => {
       expect(job.deliverables).toHaveLength(1);
       expect(job.deliverables[0].id).toBe('d1');
     });
+    it('maps level and max_participants correctly', () => {
+      const job = mapJob({
+        id: 'j-lvl',
+        date: '2026-11-14',
+        title: 'Sự kiện lớn',
+        level: 'LEVEL_1',
+        max_participants: 5,
+        assignments: [],
+        deliverables: [],
+      });
+      expect(job.level).toBe('LEVEL_1');
+      expect(job.maxParticipants).toBe(5);
+
+      const jobDefault = mapJob({
+        id: 'j-def',
+        date: '2026-11-14',
+        title: 'Job thường',
+        assignments: [],
+      });
+      expect(jobDefault.level).toBe('OTHER');
+      expect(jobDefault.maxParticipants).toBeNull();
+    });
   });
 });

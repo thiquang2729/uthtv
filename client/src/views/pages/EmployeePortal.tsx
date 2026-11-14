@@ -117,22 +117,25 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
       const myJobs: any[] = [];
       jobs.forEach((j) => {
-        const myAssignment = j.assignments.find((a) => a.userId === currentUser.id);
-        if (myAssignment) {
+        const myAssignments = j.assignments.filter((a) => a.userId === currentUser.id);
+        myAssignments.forEach((myAssignment) => {
           myJobs.push({
+            assignmentId: myAssignment.id,
             jobId: j.id,
             date: j.date,
             title: j.title,
             location: j.location,
             shiftTime: j.shiftTime,
             campaignName: j.campaign?.name,
+            level: j.level,
+            maxParticipants: j.maxParticipants,
             role: myAssignment.roleTitle || myAssignment.role,
             dailyPay: myAssignment.dailyPay,
             status: myAssignment.status,
             deliverables: j.deliverables || [],
             driveFolderUrl: j.driveFolderUrl || (j.deliverables && j.deliverables.length > 0 ? j.deliverables[0].driveUrl : undefined),
           });
-        }
+        });
       });
       setPersonalJobs(myJobs.sort((a, b) => b.date.localeCompare(a.date)));
 
@@ -1084,7 +1087,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                     return (
                       <div
-                        key={job.jobId}
+                        key={job.assignmentId || `${job.jobId}-${job.role}`}
                         className="ep-job-item"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -1103,6 +1106,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 <span className="font-bold text-sm text-slate-900">
                                   {job.title}
                                 </span>
+                                {job.level === 'LEVEL_1' && (
+                                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-300">
+                                    ⭐ Level 1
+                                  </span>
+                                )}
+                                {job.level === 'LEVEL_2' && (
+                                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                    🔷 Level 2
+                                  </span>
+                                )}
                                 <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#eff6ff] text-[#1d4ed8] border border-[#bfdbfe]">
                                   {job.role}
                                 </span>

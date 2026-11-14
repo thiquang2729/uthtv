@@ -136,6 +136,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   };
 
   const getDeptLabel = (dept?: string) => {
+    if (!dept) return 'Đa nhiệm / Tổng hợp';
     const specMatch = specializations.find((s) => s.code === dept);
     if (specMatch) return specMatch.name;
     const map: Record<string, string> = {
@@ -147,8 +148,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       KY_THUAT: 'Kỹ Thuật / Quay Dựng',
       HAU_CAN: 'Hậu Cần / Sản Xuất',
       THIET_KE: 'Thiết Kế Ấn Phẩm',
+      GENERAL: 'Đa nhiệm / Tổng hợp',
     };
-    return dept ? (map[dept] || dept) : 'Tổng Hợp';
+    return map[dept] || dept;
   };
 
   const isEmployee = currentUser?.role === 'EMPLOYEE';
@@ -207,7 +209,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         password: values.password,
         name: values.name,
         role: values.role,
-        department: values.department,
+        department: values.department || '',
         specializationId: matchedSpec?.id || null,
         phone: values.phone || null,
         bankId: matchedBank?.id || null,
@@ -975,7 +977,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               ) : (
                 <div className="space-y-3">
                   {userJobs.map((job, jobIdx) => {
-                    const myAssign = job.assignments.find((a) => a.userId === selectedUser.id);
+                    const myAssigns = job.assignments.filter((a) => a.userId === selectedUser.id);
+                    const myTotalPay = myAssigns.reduce((sum, a) => sum + (Number(a.dailyPay) || 0), 0);
+                    const myRolesText = myAssigns
+                      .map((a) => a.roleTitle || getDeptLabel(a.role))
+                      .join(' & ');
                     const crewCount = job.assignments.length;
                     const pal = JOB_PALETTES[jobIdx % JOB_PALETTES.length];
 
@@ -1031,10 +1037,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                               style={{ background: pal.payBg, border: `1px solid ${pal.divider}` }}
                             >
                               <div className="text-[9px] font-semibold mb-0.5" style={{ color: pal.payText, opacity: 0.7 }}>
-                                THÙ LAO
+                                THÙ LAO {myAssigns.length > 1 ? `(${myAssigns.length} vai trò)` : ''}
                               </div>
                               <div className="font-black text-sm leading-none" style={{ color: pal.payText }}>
-                                +{formatVND(myAssign?.dailyPay || 0)}
+                                +{formatVND(myTotalPay)}
                               </div>
                             </div>
                           </div>
@@ -1049,7 +1055,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                 className="font-bold px-2 py-0.5 rounded-full text-[11px]"
                                 style={{ background: pal.dateBg, color: pal.dateText, border: `1px solid ${pal.divider}` }}
                               >
-                                {myAssign?.roleTitle || myAssign?.role}
+                                {myRolesText || 'Thành viên'}
                               </span>
                             </div>
 
@@ -1399,13 +1405,15 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
               <Form.Item
                 name="department"
-                label="Khối Chuyên Môn"
-                rules={[{ required: true, message: 'Vui lòng chọn khối!' }]}
+                label="Khối Chuyên Môn / Ban"
+                tooltip="Không bắt buộc. Nếu để trống, nhân sự sẽ thuộc diện 'Đa nhiệm / Linh hoạt' và có thể tác nghiệp ở nhiều ban/vị trí khác nhau."
               >
                 <Select
-                  placeholder="Chọn khối chuyên môn"
-                  options={
-                    specializations.length > 0
+                  allowClear
+                  placeholder="Chọn khối chuyên môn (hoặc để trống nếu Đa nhiệm)"
+                  options={[
+                    { value: '', label: '🌐 Đa nhiệm / Không cố định ban' },
+                    ...(specializations.length > 0
                       ? specializations.map((s) => ({
                           value: s.code,
                           label: `${s.name} (${s.code})`,
@@ -1417,8 +1425,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           { value: 'LOGISTICS', label: 'Hậu Cần / Sản Xuất' },
                           { value: 'DESIGN', label: 'Thiết Kế Ấn Phẩm' },
                           { value: 'MANAGEMENT', label: 'Quản Lý' },
-                        ]
-                  }
+                        ]),
+                  ]}
                 />
               </Form.Item>
 

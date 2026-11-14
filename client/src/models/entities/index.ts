@@ -192,6 +192,8 @@ export interface Job {
   shiftTime?: string;
   description?: string;
   driveFolderUrl?: string;
+  level?: 'LEVEL_1' | 'LEVEL_2' | 'OTHER' | string;
+  maxParticipants?: number | null;
   status: string;
   isActive?: boolean;
   campaign?: { id: string; name: string };

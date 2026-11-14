@@ -202,6 +202,13 @@ export const mapJob = (job: any): Job => {
     campaignId: job.campaign_id ?? undefined,
     campaign: job.campaign ?? undefined,
     driveFolderUrl,
+    level: job.level || 'OTHER',
+    maxParticipants:
+      job.max_participants != null
+        ? Number(job.max_participants)
+        : job.maxParticipants != null
+        ? Number(job.maxParticipants)
+        : null,
     status: job.is_active === false ? 'INACTIVE' : 'ACTIVE',
     isActive: job.is_active ?? true,
     deviceAssignments: Array.isArray(job.device_assignments)

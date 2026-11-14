@@ -77,6 +77,11 @@ export const jobController = {
       shift_time: jobData.shiftTime || null,
       campaign_id: jobData.campaignId || null,
       drive_folder_url: jobData.driveFolderUrl || null,
+      level: jobData.level || 'OTHER',
+      max_participants:
+        jobData.maxParticipants != null && Number(jobData.maxParticipants) > 0
+          ? Number(jobData.maxParticipants)
+          : null,
     });
   },
 
@@ -86,6 +91,14 @@ export const jobController = {
       location: jobData.location,
       shift_time: jobData.shiftTime,
       campaign_id: jobData.campaignId,
+      drive_folder_url: jobData.driveFolderUrl,
+      level: jobData.level,
+      max_participants:
+        jobData.maxParticipants !== undefined
+          ? jobData.maxParticipants
+            ? Number(jobData.maxParticipants)
+            : null
+          : undefined,
     });
   },
 

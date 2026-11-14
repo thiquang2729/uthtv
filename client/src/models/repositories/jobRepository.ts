@@ -130,6 +130,8 @@ export const jobRepository = {
     shift_time?: string | null;
     campaign_id?: string | null;
     drive_folder_url?: string | null;
+    level?: string | null;
+    max_participants?: number | null;
   }): Promise<Job> => {
     const { data, error } = await supabase
       .from('jobs')
@@ -161,6 +163,9 @@ export const jobRepository = {
       location?: string | null;
       shift_time?: string | null;
       campaign_id?: string | null;
+      drive_folder_url?: string | null;
+      level?: string | null;
+      max_participants?: number | null;
       is_active?: boolean;
     }
   ): Promise<Job> => {

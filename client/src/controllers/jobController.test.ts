@@ -126,5 +126,32 @@ describe('jobController', () => {
       expect(result.id).toBe('job-3');
       expect(jobRepository.insertJob).toHaveBeenCalledTimes(1);
     });
+
+    it('passes level and max_participants to jobRepository.insertJob', async () => {
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+
+      vi.mocked(jobRepository.insertJob).mockResolvedValue({
+        id: 'job-4',
+        title: 'Chung kết Robocon',
+        date: '2026-11-20',
+        level: 'LEVEL_1',
+        maxParticipants: 4,
+        isActive: true,
+      } as any);
+
+      await jobController.createJob({
+        title: 'Chung kết Robocon',
+        date: '2026-11-20',
+        level: 'LEVEL_1',
+        maxParticipants: 4,
+      });
+
+      expect(jobRepository.insertJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          level: 'LEVEL_1',
+          max_participants: 4,
+        })
+      );
+    });
   });
 });
