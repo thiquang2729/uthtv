@@ -4,6 +4,46 @@ import { userRepository } from './userRepository';
 import type { Job, JobAssignment, JobMediaDeliverable, Campaign } from '../entities';
 import { AppError } from '../../core/errors';
 
+const JOB_META_STORAGE_KEY = 'uth_job_meta_fallback_v1';
+
+const getLocalJobMetaMap = (): Record<string, { level?: string; maxParticipants?: number | null }> => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return {};
+    const raw = window.localStorage.getItem(JOB_META_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const saveLocalJobMeta = (jobId: string, meta: { level?: string | null; maxParticipants?: number | null }) => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage || !jobId) return;
+    const map = getLocalJobMetaMap();
+    map[jobId] = {
+      level: meta.level ?? map[jobId]?.level ?? 'OTHER',
+      maxParticipants:
+        meta.maxParticipants !== undefined ? meta.maxParticipants : (map[jobId]?.maxParticipants ?? null),
+    };
+    window.localStorage.setItem(JOB_META_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const applyLocalJobMeta = (mapped: Job): Job => {
+  const localMeta = getLocalJobMetaMap()[mapped.id];
+  if (localMeta) {
+    if ((!mapped.level || mapped.level === 'OTHER') && localMeta.level) {
+      mapped.level = localMeta.level;
+    }
+    if (mapped.maxParticipants == null && localMeta.maxParticipants != null) {
+      mapped.maxParticipants = localMeta.maxParticipants;
+    }
+  }
+  return mapped;
+};
+
 export const jobRepository = {
   findJobs: async (params?: {
     month?: number;
@@ -87,7 +127,7 @@ export const jobRepository = {
           }));
         }
       }
-      return mapped;
+      return applyLocalJobMeta(mapped);
     });
   },
 
@@ -133,11 +173,28 @@ export const jobRepository = {
     level?: string | null;
     max_participants?: number | null;
   }): Promise<Job> => {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('jobs')
       .insert({ ...payload, is_active: true })
       .select()
       .single();
+
+    if (
+      error &&
+      ((error as any).code === 'PGRST204' ||
+        error.message?.includes('level') ||
+        error.message?.includes('max_participants') ||
+        error.message?.includes('drive_folder_url'))
+    ) {
+      const { level: _lvl, max_participants: _maxP, drive_folder_url: _drv, ...safePayload } = payload;
+      const retry = await supabase
+        .from('jobs')
+        .insert({ ...safePayload, is_active: true })
+        .select()
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       if (
@@ -153,7 +210,14 @@ export const jobRepository = {
       }
       throw error;
     }
-    return mapJob(data);
+
+    if (data?.id) {
+      saveLocalJobMeta(data.id, {
+        level: payload.level,
+        maxParticipants: payload.max_participants,
+      });
+    }
+    return applyLocalJobMeta(mapJob(data));
   },
 
   updateJobById: async (
@@ -169,15 +233,44 @@ export const jobRepository = {
       is_active?: boolean;
     }
   ): Promise<Job> => {
-    const { data, error } = await supabase
+    saveLocalJobMeta(id, {
+      level: payload.level,
+      maxParticipants: payload.max_participants,
+    });
+
+    let { data, error } = await supabase
       .from('jobs')
       .update(payload)
       .eq('id', id)
       .select()
       .single();
 
+    if (
+      error &&
+      ((error as any).code === 'PGRST204' ||
+        error.message?.includes('level') ||
+        error.message?.includes('max_participants') ||
+        error.message?.includes('drive_folder_url'))
+    ) {
+      const { level: _lvl, max_participants: _maxP, drive_folder_url: _drv, ...safePayload } = payload;
+      if (Object.keys(safePayload).length > 0) {
+        const retry = await supabase
+          .from('jobs')
+          .update(safePayload)
+          .eq('id', id)
+          .select()
+          .single();
+        data = retry.data;
+        error = retry.error;
+      } else {
+        const fetchRes = await supabase.from('jobs').select().eq('id', id).single();
+        data = fetchRes.data;
+        error = fetchRes.error;
+      }
+    }
+
     if (error) throw error;
-    return mapJob(data);
+    return applyLocalJobMeta(mapJob(data));
   },
 
   deleteJobById: async (id: string): Promise<void> => {
@@ -198,12 +291,13 @@ export const jobRepository = {
       .select('id')
       .eq('job_id', payload.job_id)
       .eq('user_id', payload.user_id)
+      .eq('role', payload.role)
       .eq('is_active', true)
       .maybeSingle();
 
     if (existing) {
       throw new Error(
-        'Nhân sự này đã được phân công trong Job này rồi! Mỗi người chỉ được phân công 1 lần cho mỗi Job.'
+        'Nhân sự này đã đảm nhận vai trò này trong Job rồi! Một người có thể nhận các vai trò khác nhau.'
       );
     }
 

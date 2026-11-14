@@ -255,6 +255,21 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         }
       }
 
+      // Nếu là Nhân viên tạo Job, bắt buộc người tạo luôn phải có mặt trong Ekip của Job đó
+      if (
+        isEmployee &&
+        currentUser &&
+        !initialCrew.some((member) => member.userId === currentUser.id)
+      ) {
+        const defaultRole =
+          currentUser.department || specializations[0]?.code || 'TECHNICAL';
+        initialCrew.unshift({
+          userId: currentUser.id,
+          role: defaultRole,
+          roleTitle: 'Người lập Job (CTV)',
+        });
+      }
+
       if (initialCrew.length > maxParticipants) {
         message.warning(
           `Số lượng nhân sự phân công ban đầu (${initialCrew.length}) vượt quá số lượng tối đa của Job (${maxParticipants} người)!`
@@ -276,13 +291,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         createdById: currentUser?.id,
       });
 
-      // Thêm các thành viên được chọn vào Ekip ngay khi tạo Job
-      let creatorWasAdded = false;
+      // Thêm các thành viên (bao gồm nhân viên tạo Job) vào Ekip ngay khi tạo Job
       for (const member of initialCrew) {
         try {
-          if (member.userId === currentUser?.id) {
-            creatorWasAdded = true;
-          }
           await jobsApi.assignUser(newJob.id, {
             userId: member.userId,
             role: member.role,
@@ -292,24 +303,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           });
         } catch (assignErr) {
           console.warn('Không thể gán thành viên ban đầu:', assignErr);
-        }
-      }
-
-      // Tự động gán người lập Job vào Ekip nếu là Nhân viên và chưa có trong danh sách phân công
-      if (isEmployee && currentUser && newJob?.id && !creatorWasAdded) {
-        if (initialCrew.length < maxParticipants) {
-          try {
-            await jobsApi.assignUser(newJob.id, {
-              userId: currentUser.id,
-              role: currentUser.department || 'TECHNICAL',
-              roleTitle: 'Người lập Job (CTV)',
-              dailyPay: 0,
-              status: 'PENDING',
-              notes: 'Tự động gán người lập Job',
-            });
-          } catch (assignErr) {
-            console.warn('Không thể tự động gán người tạo vào Ekip:', assignErr);
-          }
         }
       }
 
@@ -1085,6 +1078,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     location: '',
                     driveUrl: '',
                     description: '',
+                    maxParticipants: undefined,
+                    initialAssignments:
+                      isEmployee && currentUser
+                        ? [
+                            {
+                              userId: currentUser.id,
+                              role:
+                                currentUser.department ||
+                                specializations[0]?.code ||
+                                'TECHNICAL',
+                              roleTitle: 'Người lập Job (CTV)',
+                            },
+                          ]
+                        : [],
                   });
                   setIsModalVisible(true);
                 }}
@@ -1285,13 +1292,50 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               const currentInitial = Array.isArray(all.initialAssignments)
                 ? all.initialAssignments
                 : [];
-              if (maxVal <= 0 && currentInitial.length > 0) {
-                form.setFieldValue('initialAssignments', []);
-              } else if (maxVal > 0 && currentInitial.length > maxVal) {
-                form.setFieldValue('initialAssignments', currentInitial.slice(0, maxVal));
-                message.info(
-                  `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
-                );
+              if (isEmployee && currentUser) {
+                const defaultCreatorRow = {
+                  userId: currentUser.id,
+                  role:
+                    currentUser.department ||
+                    specializations[0]?.code ||
+                    'TECHNICAL',
+                  roleTitle: 'Người lập Job (CTV)',
+                };
+                const ensuredList =
+                  currentInitial.length > 0 &&
+                  currentInitial[0]?.userId === currentUser.id
+                    ? currentInitial
+                    : [
+                        defaultCreatorRow,
+                        ...currentInitial.filter(
+                          (item: any) => item?.userId !== currentUser.id
+                        ),
+                      ];
+                if (maxVal <= 0) {
+                  form.setFieldValue('initialAssignments', [ensuredList[0]]);
+                } else if (ensuredList.length > maxVal) {
+                  form.setFieldValue(
+                    'initialAssignments',
+                    ensuredList.slice(0, maxVal)
+                  );
+                  message.info(
+                    `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
+                  );
+                } else if (currentInitial.length === 0) {
+                  form.setFieldValue('initialAssignments', [defaultCreatorRow]);
+                }
+              } else {
+                if (maxVal <= 0 && currentInitial.length > 0) {
+                  form.setFieldValue('initialAssignments', []);
+                } else if (maxVal > 0 && currentInitial.length > maxVal) {
+                  form.setFieldValue(
+                    'initialAssignments',
+                    currentInitial.slice(0, maxVal)
+                  );
+                  message.info(
+                    `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
+                  );
+                }
               }
             }
           }}
@@ -1480,11 +1524,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       const isMaxReached = hasValidMax && fields.length >= maxParticipantsVal;
                       return (
                         <div className="space-y-2">
-                          {hasValidMax &&
-                            fields.map(({ key, name, ...restField }) => (
+                          {fields.map(({ key, name, ...restField }, index) => {
+                            const isLockedCreator = isEmployee && index === 0;
+                            if (!hasValidMax && !isLockedCreator) {
+                              return null;
+                            }
+                            return (
                               <div
                                 key={key}
-                                className="p-2.5 rounded-lg bg-white border border-slate-200 flex flex-col sm:flex-row items-center gap-2"
+                                className={`p-2.5 rounded-lg border flex flex-col sm:flex-row items-center gap-2 ${
+                                  isLockedCreator
+                                    ? 'bg-[#f0fdfa] border-[#99f6e4]'
+                                    : 'bg-white border-slate-200'
+                                }`}
                               >
                                 <Form.Item
                                   {...restField}
@@ -1494,15 +1546,23 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 >
                                   <Select
                                     showSearch
+                                    disabled={isLockedCreator}
                                     placeholder="Chọn nhân sự tham gia"
                                     optionFilterProp="label"
                                     options={users
-                                      .filter((u) => u.role !== 'SUPER_ADMIN')
+                                      .filter(
+                                        (u) =>
+                                          u.role !== 'SUPER_ADMIN' ||
+                                          (isLockedCreator && u.id === currentUser?.id)
+                                      )
                                       .map((u) => ({
                                         value: u.id,
-                                        label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                                          u.department ? ` - ${u.department}` : ''
-                                        })`,
+                                        label:
+                                          isLockedCreator && u.id === currentUser?.id
+                                            ? `👤 ${u.name} (Bạn - Người lập Job)`
+                                            : `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
+                                                u.department ? ` - ${u.department}` : ''
+                                              })`,
                                       }))}
                                   />
                                 </Form.Item>
@@ -1540,15 +1600,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   <Input placeholder="Vị trí cụ thể" />
                                 </Form.Item>
 
-                                <Button
-                                  type="text"
-                                  danger
-                                  icon={<DeleteOutlined />}
-                                  onClick={() => remove(name)}
-                                  className="flex-shrink-0"
-                                />
+                                {isLockedCreator ? (
+                                  <span className="text-[10px] font-bold px-2 py-1 rounded bg-teal-100 text-teal-800 border border-teal-300 flex-shrink-0">
+                                    Mặc định
+                                  </span>
+                                ) : (
+                                  <Button
+                                    type="text"
+                                    danger
+                                    icon={<DeleteOutlined />}
+                                    onClick={() => remove(name)}
+                                    className="flex-shrink-0"
+                                  />
+                                )}
                               </div>
-                            ))}
+                            );
+                          })}
 
                           <Button
                             type="dashed"
