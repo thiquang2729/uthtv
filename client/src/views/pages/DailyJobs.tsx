@@ -15,6 +15,7 @@ import {
   Card,
   Space,
   Alert,
+  Tooltip,
 } from 'antd';
 import {
   PlusOutlined,
@@ -33,10 +34,13 @@ import {
   LockOutlined,
   FolderOpenOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
+  AimOutlined,
+  CameraOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { Job, User, Device, Campaign, JobMediaDeliverable } from '../../models/entities';
-import { jobsApi, devicesApi, payrollApi } from '../../controllers';
+import { Job, User, Device, Campaign, JobMediaDeliverable, JobAssignment, DeviceAssignment } from '../../models/entities';
+import { jobsApi, devicesApi, payrollApi, evaluateAssignmentCompletionReadiness } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import './DailyJobs.css';
 
@@ -66,6 +70,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [selectedDateFilter, setSelectedDateFilter] = useState<string>('');
   const [selectedCampaignFilter, setSelectedCampaignFilter] = useState<string>('ALL');
   const [selectedLevelFilter, setSelectedLevelFilter] = useState<string>('ALL');
+  const [selectedParticipationFilter, setSelectedParticipationFilter] = useState<'ALL' | 'OPEN' | 'MINE'>('ALL');
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [form] = Form.useForm();
@@ -73,7 +78,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [formDevice] = Form.useForm();
   const [formDeliverable] = Form.useForm();
   const [formCampaign] = Form.useForm();
+  const [formCheckInOut] = Form.useForm();
   const [conflictAlert, setConflictAlert] = useState<string | null>(null);
+
+  const [checkInOutModalState, setCheckInOutModalState] = useState<{
+    open: boolean;
+    mode: 'EVENT_CHECKIN' | 'EVENT_CHECKOUT' | 'DEVICE_CHECKIN' | 'DEVICE_CHECKOUT';
+    job: Job | null;
+    assignment?: JobAssignment;
+    deviceAssignment?: DeviceAssignment;
+  }>({
+    open: false,
+    mode: 'EVENT_CHECKIN',
+    job: null,
+  });
+  const [isSubmittingCheckInOut, setIsSubmittingCheckInOut] = useState(false);
+  const [isFetchingGps, setIsFetchingGps] = useState(false);
 
   const isSubmittingJobRef = useRef(false);
   const [isSubmittingJob, setIsSubmittingJob] = useState(false);
@@ -89,20 +109,42 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const isEmployee = currentUser?.role === 'EMPLOYEE';
   const canEditPayrollJobs = isLeadOrAdmin && !isMonthLocked;
 
+  const myJobsCount = useMemo(() => {
+    return jobs.filter(
+      (j) =>
+        j.assignments?.some((a) => a.userId === currentUser?.id && a.isActive !== false) ||
+        j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id)
+    ).length;
+  }, [jobs, currentUser?.id]);
+
+  const openJobsCount = useMemo(() => {
+    return jobs.filter(
+      (j) =>
+        j.status !== 'COMPLETED' &&
+        (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants)
+    ).length;
+  }, [jobs]);
+
   const filteredJobs = useMemo(() => {
     let list = jobs;
-    if (isEmployee) {
+    if (selectedParticipationFilter === 'MINE') {
       list = list.filter(
         (j) =>
           j.assignments?.some((a) => a.userId === currentUser?.id && a.isActive !== false) ||
           j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id)
+      );
+    } else if (selectedParticipationFilter === 'OPEN') {
+      list = list.filter(
+        (j) =>
+          j.status !== 'COMPLETED' &&
+          (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants)
       );
     }
     if (selectedLevelFilter !== 'ALL') {
       list = list.filter((j) => (j.level || 'OTHER') === selectedLevelFilter);
     }
     return list;
-  }, [jobs, isEmployee, currentUser?.id, selectedLevelFilter]);
+  }, [jobs, selectedParticipationFilter, currentUser?.id, selectedLevelFilter]);
 
   const [duplicateJobWarning, setDuplicateJobWarning] = useState<Job | null>(null);
   const checkDebounceRef = useRef<any>(null);
@@ -159,7 +201,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           year: selectedYear,
           date: selectedDateFilter || undefined,
           campaignId: selectedCampaignFilter !== 'ALL' ? selectedCampaignFilter : undefined,
-          userId: isEmployee ? currentUser?.id : undefined,
         }),
         devicesApi.getAll(),
         jobsApi.getCampaigns(),
@@ -350,6 +391,36 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     }
   };
 
+  const openEmployeeJoinModal = (job: Job) => {
+    if (!currentUser) return;
+    const takenRoles = new Set(
+      (job.assignments || [])
+        .filter((a) => a.userId === currentUser.id)
+        .map((a) => a.role)
+    );
+    const availableRoleCodes =
+      specializations.length > 0
+        ? specializations.map((s) => s.code)
+        : ['TECHNICAL', 'CONTENT', 'MC', 'LOGISTICS', 'DESIGN'];
+    const preferredRole =
+      currentUser.department && !takenRoles.has(currentUser.department)
+        ? currentUser.department
+        : availableRoleCodes.find((code) => !takenRoles.has(code)) ||
+          currentUser.department ||
+          availableRoleCodes[0] ||
+          'TECHNICAL';
+
+    setSelectedJob(job);
+    formAssign.setFieldsValue({
+      userId: currentUser.id,
+      role: preferredRole,
+      roleTitle: '',
+      notes: '',
+      maxParticipants: job.maxParticipants || Math.max(1, (job.assignments || []).length + 1),
+    });
+    setIsAssignModalVisible(true);
+  };
+
   const handleAddAssignment = async () => {
     if (!selectedJob || isSubmittingAssignRef.current) return;
     try {
@@ -357,40 +428,58 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       isSubmittingAssignRef.current = true;
       setIsSubmittingAssign(true);
 
-      const targetMaxParticipants = Number(
-        values.maxParticipants ?? selectedJob.maxParticipants ?? 0
-      );
-      if (!targetMaxParticipants || targetMaxParticipants < 1) {
-        message.warning('Phải có số lượng người tham gia Job trước khi phân công nhân sự!');
+      const targetUserId = isEmployee ? currentUser?.id : values.userId;
+      if (!targetUserId) {
+        message.warning('Không xác định được thông tin nhân sự!');
         return;
       }
 
       const currentCrewCount = (selectedJob.assignments || []).length;
-      if (currentCrewCount >= targetMaxParticipants) {
-        message.warning(
-          `Job này đã đủ số lượng người tham gia (${currentCrewCount}/${targetMaxParticipants} người)! Vui lòng tăng giới hạn số lượng người nếu muốn phân công thêm.`
+
+      if (isEmployee) {
+        if (selectedJob.maxParticipants && currentCrewCount >= selectedJob.maxParticipants) {
+          message.warning(
+            `Dự án này đã đủ số lượng người tham gia (${currentCrewCount}/${selectedJob.maxParticipants} người)!`
+          );
+          return;
+        }
+      } else {
+        const targetMaxParticipants = Number(
+          values.maxParticipants ?? selectedJob.maxParticipants ?? 0
         );
-        return;
+        if (!targetMaxParticipants || targetMaxParticipants < 1) {
+          message.warning('Phải có số lượng người tham gia Job trước khi phân công nhân sự!');
+          return;
+        }
+
+        if (currentCrewCount >= targetMaxParticipants) {
+          message.warning(
+            `Job này đã đủ số lượng người tham gia (${currentCrewCount}/${targetMaxParticipants} người)! Vui lòng tăng giới hạn số lượng người nếu muốn phân công thêm.`
+          );
+          return;
+        }
+
+        if (targetMaxParticipants !== selectedJob.maxParticipants) {
+          await jobsApi.updateJob(selectedJob.id, {
+            maxParticipants: targetMaxParticipants,
+          });
+        }
       }
 
       const alreadyHasSameRole = (selectedJob.assignments || []).some(
-        (a) => a.userId === values.userId && a.role === values.role
+        (a) => a.userId === targetUserId && a.role === values.role
       );
       if (alreadyHasSameRole) {
         message.warning(
-          'Nhân sự này đã đảm nhận vai trò này trong Job rồi! Một người có thể đảm nhận nhiều vai trò khác nhau trong cùng 1 Job.'
+          isEmployee
+            ? 'Bạn đã đăng ký vai trò này trong dự án rồi! Bạn có thể chọn vai trò khác nếu đảm nhận thêm nhiệm vụ.'
+            : 'Nhân sự này đã đảm nhận vai trò này trong Job rồi! Một người có thể đảm nhận nhiều vai trò khác nhau trong cùng 1 Job.'
         );
         return;
       }
 
-      if (targetMaxParticipants !== selectedJob.maxParticipants) {
-        await jobsApi.updateJob(selectedJob.id, {
-          maxParticipants: targetMaxParticipants,
-        });
-      }
-
       await jobsApi.assignUser(selectedJob.id, {
-        userId: values.userId,
+        userId: targetUserId,
         role: values.role,
         roleTitle: values.roleTitle,
         dailyPay: 0,
@@ -398,7 +487,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         notes: values.notes,
       });
       message.success(
-        'Đã phân công nhân sự vào Ekip! Khi hoàn thành Job, Thống Trị / Admin sẽ nhập thù lao tại Bảng Lương.'
+        isEmployee
+          ? `Bạn đã tham gia dự án "${selectedJob.title}" thành công! Khi hoàn thành, Ban Quản Lý sẽ nghiệm thu và nhập thù lao tại Bảng Lương.`
+          : 'Đã phân công nhân sự vào Ekip! Khi hoàn thành Job, Thống Trị / Admin sẽ nhập thù lao tại Bảng Lương.'
       );
       setIsAssignModalVisible(false);
       formAssign.resetFields();
@@ -406,21 +497,161 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       onDataChanged();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Phân công thất bại!');
+      message.error(err?.message || (isEmployee ? 'Tham gia dự án thất bại!' : 'Phân công thất bại!'));
     } finally {
       isSubmittingAssignRef.current = false;
       setIsSubmittingAssign(false);
     }
   };
 
-  const handleDeleteAssignment = async (assignmentId: string) => {
+  const handleDeleteAssignment = async (assignmentId: string, isSelfLeave = false) => {
     try {
       await jobsApi.removeAssignment(assignmentId);
-      message.success('Đã xóa phân công!');
+      message.success(isSelfLeave ? 'Đã hủy tham gia vai trò trong dự án!' : 'Đã xóa phân công!');
       loadData();
       onDataChanged();
     } catch {
-      message.error('Xóa phân công thất bại!');
+      message.error(isSelfLeave ? 'Hủy tham gia thất bại!' : 'Xóa phân công thất bại!');
+    }
+  };
+
+  const fetchCurrentGpsLocation = (fallbackLocation?: string) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      if (fallbackLocation) formCheckInOut.setFieldsValue({ location: fallbackLocation });
+      return;
+    }
+    setIsFetchingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const locPrefix = fallbackLocation ? `${fallbackLocation} ` : '';
+        formCheckInOut.setFieldsValue({
+          location: `${locPrefix}(GPS: ${lat}, ${lng})`,
+        });
+        setIsFetchingGps(false);
+      },
+      () => {
+        if (fallbackLocation && !formCheckInOut.getFieldValue('location')) {
+          formCheckInOut.setFieldsValue({ location: fallbackLocation });
+        }
+        setIsFetchingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 6000 }
+    );
+  };
+
+  const openCheckInOutModal = (
+    mode: 'EVENT_CHECKIN' | 'EVENT_CHECKOUT' | 'DEVICE_CHECKIN' | 'DEVICE_CHECKOUT',
+    job: Job,
+    target: { assignment?: JobAssignment; deviceAssignment?: DeviceAssignment }
+  ) => {
+    const defaultDriveUrl =
+      job.driveFolderUrl ||
+      job.deliverables?.find((d) => d.driveUrl)?.driveUrl ||
+      '';
+
+    formCheckInOut.resetFields();
+    formCheckInOut.setFieldsValue({
+      proofUrl:
+        mode === 'EVENT_CHECKIN'
+          ? target.assignment?.checkInProofUrl || defaultDriveUrl
+          : mode === 'EVENT_CHECKOUT'
+          ? target.assignment?.checkOutProofUrl || defaultDriveUrl
+          : mode === 'DEVICE_CHECKIN'
+          ? target.deviceAssignment?.checkInProofUrl || defaultDriveUrl
+          : target.deviceAssignment?.checkOutProofUrl || defaultDriveUrl,
+      checkInProofUrl: target.deviceAssignment?.checkInProofUrl || defaultDriveUrl,
+      location:
+        mode === 'EVENT_CHECKIN'
+          ? target.assignment?.checkInLocation || job.location || ''
+          : mode === 'EVENT_CHECKOUT'
+          ? target.assignment?.checkOutLocation || job.location || ''
+          : mode === 'DEVICE_CHECKIN'
+          ? target.deviceAssignment?.checkInLocation || job.location || ''
+          : target.deviceAssignment?.checkOutLocation || job.location || '',
+      deviceCondition: 'AVAILABLE',
+      returnNote: target.deviceAssignment?.returnNote || '',
+    });
+
+    setCheckInOutModalState({
+      open: true,
+      mode,
+      job,
+      assignment: target.assignment,
+      deviceAssignment: target.deviceAssignment,
+    });
+
+    fetchCurrentGpsLocation(job.location);
+  };
+
+  const handleSubmitCheckInOut = async () => {
+    if (!checkInOutModalState.open || isSubmittingCheckInOut) return;
+    try {
+      const values = await formCheckInOut.validateFields();
+      setIsSubmittingCheckInOut(true);
+      const { mode, assignment, deviceAssignment } = checkInOutModalState;
+
+      if (mode === 'EVENT_CHECKIN' && assignment) {
+        await jobsApi.checkInAssignment(assignment.id, {
+          proofUrl: values.proofUrl,
+          location: values.location,
+        });
+        message.success('📍 Đã Check-in có mặt tại sự kiện kèm minh chứng Timemark!');
+      } else if (mode === 'EVENT_CHECKOUT' && assignment) {
+        await jobsApi.checkOutAssignment(assignment.id, {
+          proofUrl: values.proofUrl,
+          location: values.location,
+        });
+        message.success('🏁 Đã Check-out kết thúc sự kiện kèm minh chứng Timemark!');
+      } else if (mode === 'DEVICE_CHECKIN' && deviceAssignment) {
+        await devicesApi.checkInDevice(deviceAssignment.id, {
+          proofUrl: values.proofUrl,
+          location: values.location,
+        });
+        message.success(`📷 Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
+      } else if (mode === 'DEVICE_CHECKOUT' && deviceAssignment) {
+        await devicesApi.returnDevice(deviceAssignment.id, {
+          checkOutProofUrl: values.proofUrl,
+          checkOutLocation: values.location,
+          checkInProofUrl: !deviceAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
+          checkInLocation: !deviceAssignment.checkInProofUrl ? values.location : undefined,
+          deviceCondition: values.deviceCondition || 'AVAILABLE',
+          returnNote: values.returnNote,
+        });
+        message.success(`📷 Đã Check-out & hoàn trả thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
+      }
+
+      setCheckInOutModalState((prev) => ({ ...prev, open: false }));
+      formCheckInOut.resetFields();
+      loadData();
+      onDataChanged();
+    } catch (err: any) {
+      if (err?.errorFields) return;
+      message.error(err?.message || 'Lưu thông tin Check-in / Check-out thất bại!');
+    } finally {
+      setIsSubmittingCheckInOut(false);
+    }
+  };
+
+  const handleCompleteJobAssignment = async (
+    job: Job,
+    assignment: JobAssignment,
+    isSuperAdminOverride = false
+  ) => {
+    try {
+      await jobsApi.completeAssignment(assignment, job.deviceAssignments || [], {
+        isSuperAdminOverride,
+      });
+      message.success(
+        isSuperAdminOverride
+          ? `⚡ Đã duyệt đặc cách hoàn thành Job cho ${assignment.user?.name || 'nhân sự'}! Đã mở khóa nhập lương.`
+          : `✅ Đã xác nhận hoàn thành Job cho ${assignment.user?.name || 'bạn'}! Thống Trị đã có thể điền mức lương.`
+      );
+      loadData();
+      onDataChanged();
+    } catch (err: any) {
+      message.error(err?.message || 'Chưa đủ điều kiện Check-in / Check-out để hoàn thành Job!');
     }
   };
 
@@ -663,6 +894,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         const maxCrew = record.maxParticipants;
         const isFull = Boolean(maxCrew && totalCrew >= maxCrew);
         const completedCount = record.assignments.filter((a) => a.status === 'APPROVED').length;
+        const myAssignments = record.assignments.filter(
+          (a) => a.userId === currentUser?.id && a.status !== 'REJECTED'
+        );
+        const isMyJoined = myAssignments.length > 0;
+        const isJobCompleted = record.status === 'COMPLETED';
 
         return (
           <div className="dj-col-panel">
@@ -691,86 +927,258 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
             <div className="dj-col-body">
               {totalCrew > 0 ? (
-                record.assignments.map((a) => (
-                  <div
-                    key={a.id}
-                    className="dj-item-card flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-bold text-slate-800 text-xs truncate">
-                        {a.user?.name}
-                      </div>
-                      <div className="text-[11px] font-medium text-[#007a73] truncate">
-                        {a.roleTitle || a.role}
-                      </div>
-                    </div>
+                record.assignments.map((a) => {
+                  const isMe = a.userId === currentUser?.id;
+                  const readiness = evaluateAssignmentCompletionReadiness(
+                    a,
+                    record.deviceAssignments || []
+                  );
+                  const canActOnCheckInOut = !isMonthLocked && (isMe || isLeadOrAdmin);
+                  const canClickComplete = !isMonthLocked && (isMe || canEditPayrollJobs);
 
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      {a.status === 'APPROVED' ? (
-                        <>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Đã xong
-                          </span>
-                          {a.dailyPay > 0 ? (
-                            <span className="font-bold text-emerald-700 text-[11px]">
-                              +{formatVND(a.dailyPay)}
+                  return (
+                    <div
+                      key={a.id}
+                      className={`dj-item-card space-y-1.5 ${
+                        isMe ? 'border-[#99f6e4] bg-[#f0fdfa]' : ''
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-800 text-xs truncate flex items-center gap-1">
+                            <span className="truncate">{a.user?.name}</span>
+                            {isMe && (
+                              <span className="px-1.5 py-0.2 rounded bg-teal-100 text-[#005f5a] border border-teal-300 text-[10px] font-bold flex-shrink-0">
+                                Bạn
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-medium text-[#007a73] truncate">
+                            {a.roleTitle || a.role}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {a.status === 'APPROVED' ? (
+                            <>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                {a.isSuperAdminOverride ? '⚡ Đặc cách' : '✅ Đã xong'}
+                              </span>
+                              {!isEmployee &&
+                                (a.dailyPay > 0 ? (
+                                  <span className="font-bold text-emerald-700 text-[11px]">
+                                    +{formatVND(a.dailyPay)}
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                    Chờ nhập lương
+                                  </span>
+                                ))}
+                            </>
+                          ) : a.status === 'REJECTED' ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                              Từ chối
                             </span>
                           ) : (
-                            <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
-                              Chờ nhập lương
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                              Đang làm
                             </span>
                           )}
-                        </>
-                      ) : a.status === 'REJECTED' ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
-                          Từ chối
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                          Đang làm
-                        </span>
-                      )}
 
-                      {canEditPayrollJobs && (
-                        <>
-                          {a.status !== 'APPROVED' && (
-                            <Button
-                              size="small"
-                              type="primary"
-                              icon={<CheckCircleOutlined />}
-                              className="text-[11px] h-6 px-2"
-                              title="Xác nhận nhân sự đã hoàn thành Job để mở nhập thù lao bên Bảng Lương"
-                              onClick={async () => {
-                                try {
-                                  await jobsApi.updateAssignment(a.id, { status: 'APPROVED' });
-                                  message.success(
-                                    `Đã xác nhận ${a.user?.name || 'nhân sự'} hoàn thành Job! Có thể nhập thù lao bên Bảng Lương.`
-                                  );
-                                  loadData();
-                                  onDataChanged();
-                                } catch {
-                                  message.error('Xác nhận hoàn thành thất bại!');
-                                }
-                              }}
+                          {canEditPayrollJobs && (
+                            <Popconfirm
+                              title="Xóa phân công này?"
+                              onConfirm={() => handleDeleteAssignment(a.id)}
+                              okText="Xóa"
+                              cancelText="Hủy"
                             >
-                              Xong
-                            </Button>
+                              <DeleteOutlined className="text-slate-400 hover:text-red-500 cursor-pointer text-xs ml-0.5" />
+                            </Popconfirm>
                           )}
-                          <Popconfirm
-                            title="Xóa phân công này?"
-                            onConfirm={() => handleDeleteAssignment(a.id)}
-                            okText="Xóa"
-                            cancelText="Hủy"
-                          >
-                            <DeleteOutlined className="text-slate-400 hover:text-red-500 cursor-pointer text-xs ml-0.5" />
-                          </Popconfirm>
-                        </>
-                      )}
+
+                          {isEmployee && !isMonthLocked && isMe && a.status !== 'APPROVED' && (
+                            <Popconfirm
+                              title="Hủy tham gia vai trò này trong dự án?"
+                              onConfirm={() => handleDeleteAssignment(a.id, true)}
+                              okText="Rời dự án"
+                              cancelText="Giữ lại"
+                            >
+                              <DeleteOutlined
+                                title="Rời khỏi vai trò này"
+                                className="text-slate-400 hover:text-red-500 cursor-pointer text-xs ml-0.5"
+                              />
+                            </Popconfirm>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Thanh trạng thái Check-in / Check-out sự kiện & nút Hoàn thành Job */}
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-200/70">
+                        <div className="flex flex-wrap items-center gap-1">
+                          {readiness.hasEventCheckIn ? (
+                            <Tooltip
+                              title={
+                                <div className="text-xs">
+                                  <div>
+                                    <strong>Check-in:</strong>{' '}
+                                    {a.checkInAt ? dayjs(a.checkInAt).format('HH:mm DD/MM/YYYY') : 'Đã ghi nhận'}
+                                  </div>
+                                  {a.checkInLocation && (
+                                    <div>
+                                      <strong>Vị trí:</strong> {a.checkInLocation}
+                                    </div>
+                                  )}
+                                  <div className="text-emerald-300 mt-0.5">Bấm để mở link Timemark Drive</div>
+                                </div>
+                              }
+                            >
+                              <a
+                                href={a.checkInProofUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100"
+                              >
+                                <EnvironmentOutlined /> Đã Check-in
+                              </a>
+                            </Tooltip>
+                          ) : canActOnCheckInOut && a.status !== 'APPROVED' ? (
+                            <button
+                              type="button"
+                              onClick={() => openCheckInOutModal('EVENT_CHECKIN', record, { assignment: a })}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-300 hover:bg-sky-100 cursor-pointer"
+                            >
+                              <AimOutlined /> Check-in Sự Kiện
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-slate-400 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
+                              Chưa Check-in
+                            </span>
+                          )}
+
+                          {readiness.hasEventCheckOut ? (
+                            <Tooltip
+                              title={
+                                <div className="text-xs">
+                                  <div>
+                                    <strong>Check-out:</strong>{' '}
+                                    {a.checkOutAt ? dayjs(a.checkOutAt).format('HH:mm DD/MM/YYYY') : 'Đã ghi nhận'}
+                                  </div>
+                                  {a.checkOutLocation && (
+                                    <div>
+                                      <strong>Vị trí:</strong> {a.checkOutLocation}
+                                    </div>
+                                  )}
+                                  <div className="text-emerald-300 mt-0.5">Bấm để mở link Timemark Drive</div>
+                                </div>
+                              }
+                            >
+                              <a
+                                href={a.checkOutProofUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                              >
+                                <CheckCircleOutlined /> Đã Check-out
+                              </a>
+                            </Tooltip>
+                          ) : canActOnCheckInOut && readiness.hasEventCheckIn && a.status !== 'APPROVED' ? (
+                            <button
+                              type="button"
+                              onClick={() => openCheckInOutModal('EVENT_CHECKOUT', record, { assignment: a })}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 cursor-pointer"
+                            >
+                              <FlagOutlined /> Check-out Sự Kiện
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-slate-400 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
+                              Chưa Check-out
+                            </span>
+                          )}
+
+                          {readiness.userDevices.length > 0 && (
+                            <Tooltip
+                              title={
+                                readiness.allDevicesReady
+                                  ? `Đã Check-in & Check-out đủ ${readiness.userDevices.length} thiết bị bằng Timemark`
+                                  : `Cần Check-in nhận máy & Check-out trả máy bằng Timemark ở cột Thiết bị (${readiness.userDevices.length} máy)`
+                              }
+                            >
+                              <span
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${
+                                  readiness.allDevicesReady
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                }`}
+                              >
+                                📷 TB: {readiness.allDevicesReady ? 'Đủ Timemark' : 'Thiếu Timemark'}
+                              </span>
+                            </Tooltip>
+                          )}
+                        </div>
+
+                        {a.status !== 'APPROVED' && canClickComplete && (
+                          <div className="flex items-center gap-1">
+                            {readiness.canComplete ? (
+                              <Button
+                                size="small"
+                                type="primary"
+                                icon={<CheckCircleOutlined />}
+                                className="!text-[10px] !h-6 !px-2 !bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 font-bold"
+                                onClick={() => handleCompleteJobAssignment(record, a, false)}
+                              >
+                                Hoàn thành Job
+                              </Button>
+                            ) : (
+                              <Tooltip
+                                title={
+                                  <div className="text-xs space-y-1">
+                                    <div className="font-bold text-amber-300">
+                                      🔒 Cần hoàn tất trước khi ấn Hoàn thành Job:
+                                    </div>
+                                    {readiness.missingReasons.map((reason, idx) => (
+                                      <div key={idx}>• {reason}</div>
+                                    ))}
+                                  </div>
+                                }
+                              >
+                                <Button
+                                  size="small"
+                                  disabled
+                                  icon={<LockOutlined />}
+                                  className="!text-[10px] !h-6 !px-2"
+                                >
+                                  Hoàn thành
+                                </Button>
+                              </Tooltip>
+                            )}
+
+                            {isSuperAdmin && !readiness.canComplete && (
+                              <Popconfirm
+                                title="Duyệt đặc cách hoàn thành Job?"
+                                description="Nhân sự này chưa đủ Check-in/Check-out Timemark. Thống Trị xác nhận mở khóa để điền mức lương?"
+                                onConfirm={() => handleCompleteJobAssignment(record, a, true)}
+                                okText="Duyệt đặc cách"
+                                cancelText="Hủy"
+                              >
+                                <Tooltip title="Quyền Thống Trị: Duyệt đặc cách nếu quên chụp Timemark">
+                                  <Button
+                                    size="small"
+                                    icon={<ThunderboltOutlined />}
+                                    className="!text-[10px] !h-6 !px-1.5 !bg-amber-50 !text-amber-800 !border-amber-300 hover:!bg-amber-100 font-bold"
+                                  />
+                                </Tooltip>
+                              </Popconfirm>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               ) : (
-                <div className="dj-empty-slot">Chưa phân công nhân sự</div>
+                <div className="dj-empty-slot">
+                  {isEmployee ? 'Chưa có thành viên · Hãy đăng ký tham gia!' : 'Chưa phân công nhân sự'}
+                </div>
               )}
             </div>
 
@@ -797,6 +1205,43 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 </span>
               </button>
             )}
+
+            {isEmployee && !isMonthLocked && (
+              isJobCompleted ? (
+                <button
+                  type="button"
+                  disabled
+                  className="dj-panel-btn crew opacity-60 !cursor-not-allowed"
+                >
+                  <span>Dự án đã nghiệm thu</span>
+                </button>
+              ) : isFull ? (
+                <button
+                  type="button"
+                  disabled
+                  className="dj-panel-btn crew opacity-60 !cursor-not-allowed"
+                >
+                  <span>
+                    {isMyJoined
+                      ? `✓ Bạn đã tham gia · Đủ người (${totalCrew}/${maxCrew})`
+                      : `Đã đủ người (${totalCrew}/${maxCrew})`}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openEmployeeJoinModal(record)}
+                  className="dj-panel-btn crew"
+                >
+                  <PlusOutlined style={{ fontSize: 11 }} />
+                  <span>
+                    {isMyJoined
+                      ? `✓ Đã tham gia · + Nhận thêm vai trò`
+                      : `Tham gia dự án (${totalCrew}${maxCrew ? `/${maxCrew}` : ''})`}
+                  </span>
+                </button>
+              )
+            )}
           </div>
         );
       },
@@ -819,28 +1264,109 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
             <div className="dj-col-body">
               {devList.length > 0 ? (
-                devList.map((da) => (
-                  <div key={da.id} className="dj-item-card">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="font-bold text-slate-800 text-xs truncate">
-                        {da.device?.name}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0 ${
-                          da.device?.ownership === 'PERSONAL'
-                            ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                            : 'bg-sky-50 text-sky-700 border border-sky-200'
-                        }`}
-                      >
-                        {da.device?.ownership === 'PERSONAL' ? 'Cá nhân' : 'Media UTH'}
-                      </span>
+                devList.map((da) => {
+                  const isMyDevice = da.operatorId === currentUser?.id;
+                  const canActDevice = !isMonthLocked && (isMyDevice || isLeadOrAdmin);
+                  const hasDeviceCheckIn = Boolean(da.checkInAt && da.checkInProofUrl?.trim());
+                  const hasDeviceCheckOut =
+                    (da.status === 'RETURNED' || da.status === 'ISSUE') &&
+                    Boolean(da.checkOutProofUrl?.trim());
+
+                  return (
+                    <div key={da.id} className="dj-item-card space-y-1.5">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="font-bold text-slate-800 text-xs truncate">
+                          {da.device?.name}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0 ${
+                            da.status === 'RETURNED'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : da.status === 'ISSUE'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : 'bg-sky-50 text-sky-700 border border-sky-200'
+                          }`}
+                        >
+                          {da.status === 'RETURNED'
+                            ? 'Đã trả'
+                            : da.status === 'ISSUE'
+                            ? 'Báo hỏng'
+                            : 'Đang mượn'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Phụ trách:{' '}
+                        <span className="font-semibold text-slate-700">{da.operator?.name}</span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-100">
+                        {hasDeviceCheckIn ? (
+                          <Tooltip
+                            title={`Đã Check-in nhận máy lúc ${
+                              da.checkInAt ? dayjs(da.checkInAt).format('HH:mm DD/MM') : ''
+                            } · Bấm xem Timemark Drive`}
+                          >
+                            <a
+                              href={da.checkInProofUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100"
+                            >
+                              <CameraOutlined /> In: Timemark
+                            </a>
+                          </Tooltip>
+                        ) : canActDevice ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openCheckInOutModal('DEVICE_CHECKIN', record, { deviceAssignment: da })
+                            }
+                            className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-300 hover:bg-sky-100 cursor-pointer"
+                          >
+                            <CameraOutlined /> Check-in máy
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
+                            Chưa Check-in máy
+                          </span>
+                        )}
+
+                        {hasDeviceCheckOut ? (
+                          <Tooltip
+                            title={`Đã Check-out trả máy lúc ${
+                              da.checkOutAt || da.returnDate
+                                ? dayjs(da.checkOutAt || da.returnDate).format('HH:mm DD/MM')
+                                : ''
+                            } · Bấm xem Timemark Drive`}
+                          >
+                            <a
+                              href={da.checkOutProofUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                            >
+                              <CheckCircleOutlined /> Out: Timemark
+                            </a>
+                          </Tooltip>
+                        ) : canActDevice ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openCheckInOutModal('DEVICE_CHECKOUT', record, { deviceAssignment: da })
+                            }
+                            className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 cursor-pointer"
+                          >
+                            <CheckCircleOutlined /> Check-out trả máy
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
+                            Chưa trả máy
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-1">
-                      Phụ trách:{' '}
-                      <span className="font-semibold text-slate-700">{da.operator?.name}</span>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               ) : (
                 <div className="dj-empty-slot">Chưa gán máy móc</div>
               )}
@@ -1044,11 +1570,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="text-base font-bold text-slate-900 m-0" style={{ fontFamily: 'var(--font-display)' }}>
-                {isEmployee ? 'Lịch Tác Nghiệp & Job Của Bạn' : 'Quản Lý Job & Ghi Nhận Công Việc Theo Ngày'}
+                {isEmployee ? 'Danh Sách Dự Án / Job & Lịch Tác Nghiệp' : 'Quản Lý Job & Ghi Nhận Công Việc Theo Ngày'}
               </h2>
               <p className="text-xs text-slate-600 m-0 mt-1">
                 {isEmployee
-                  ? 'Danh sách các Job bạn được phân công tham gia, phụ trách thiết bị và nộp sản phẩm Media.'
+                  ? 'Xem toàn bộ dự án trong tháng, tự đăng ký tham gia vào Ekip còn chỗ trống và nộp sản phẩm Media.'
                   : 'Phân công Ekip thực hiện và xác nhận hoàn thành Job (Thù lao sẽ được Thống Trị / Admin nhập tại Bảng Lương).'}
               </p>
             </div>
@@ -1110,16 +1636,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
           <div className="rounded-lg p-3 bg-slate-50 border border-slate-300">
             <div className="text-[11px] font-bold text-slate-600 uppercase tracking-wide">
-              {isEmployee ? 'Job Được Phân Công' : 'Tổng Sự Kiện / Job'}
+              {isEmployee ? 'Dự Án / Job Trong Tháng' : 'Tổng Sự Kiện / Job'}
             </div>
-            <div className="text-lg font-black text-slate-900 mt-0.5">{filteredJobs.length} ca quay</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Kỳ Tháng {selectedMonth}/{selectedYear}</div>
+            <div className="text-lg font-black text-slate-900 mt-0.5">{jobs.length} ca quay</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {isEmployee ? `Còn ${openJobsCount} dự án nhận người` : `Kỳ Tháng ${selectedMonth}/${selectedYear}`}
+            </div>
           </div>
           <div className="rounded-lg p-3 bg-[#f0f9ff] border border-[#bae6fd]">
             <div className="text-[11px] font-bold text-sky-800 uppercase tracking-wide">
-              {isEmployee ? 'Ekip Cùng Tham Gia' : 'Lượt Phân Công Ekip'}
+              {isEmployee ? 'Dự Án Bạn Đã Tham Gia' : 'Lượt Phân Công Ekip'}
             </div>
-            <div className="text-lg font-black text-sky-900 mt-0.5">{totalMonthCrew} lượt nhân sự</div>
+            <div className="text-lg font-black text-sky-900 mt-0.5">
+              {isEmployee ? `${myJobsCount} dự án` : `${totalMonthCrew} lượt nhân sự`}
+            </div>
             <div className="text-[11px] text-sky-700 mt-0.5">Quay dựng, MC, Content, Hậu cần</div>
           </div>
           <div className="rounded-lg p-3 bg-[#ecfdf5] border border-[#6ee7b7]">
@@ -1128,7 +1658,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </div>
             <div className="text-lg font-black text-emerald-900 mt-0.5">
               {isEmployee
-                ? `${filteredJobs.filter((j) => j.assignments?.some((a) => a.userId === currentUser?.id && a.status === 'APPROVED')).length}/${filteredJobs.length} ca xong`
+                ? `${jobs.filter((j) => j.assignments?.some((a) => a.userId === currentUser?.id && a.status === 'APPROVED')).length}/${myJobsCount} ca xong`
                 : `${totalCompletedCrew}/${totalMonthCrew} lượt xong`}
             </div>
             <div className="text-[11px] text-emerald-700 mt-0.5">
@@ -1203,6 +1733,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 { value: '10/2027', label: 'Tháng 10/2027' },
                 { value: '11/2027', label: 'Tháng 11/2027' },
                 { value: '12/2027', label: 'Tháng 12/2027' },
+              ]}
+            />
+
+            <Select
+              value={selectedParticipationFilter}
+              onChange={setSelectedParticipationFilter}
+              className="w-full sm:w-52"
+              options={[
+                { value: 'ALL', label: `📋 Tất cả dự án (${jobs.length})` },
+                { value: 'OPEN', label: `🟢 Dự án còn chỗ (${openJobsCount})` },
+                { value: 'MINE', label: `👤 Dự án của tôi (${myJobsCount})` },
               ]}
             />
 
@@ -1363,8 +1904,39 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   {duplicateJobWarning.shiftTime && (
                     <div><strong>Khung giờ:</strong> {duplicateJobWarning.shiftTime}</div>
                   )}
-                  <div className="mt-1.5 text-rose-700 font-semibold">
-                    🚫 Hệ thống khóa nút tạo để tránh trùng lặp. Vui lòng tham gia Job hiện có hoặc đổi tên phân biệt!
+                  <div className="mt-1">
+                    <strong>Ekip hiện tại:</strong> {(duplicateJobWarning.assignments || []).length}
+                    {duplicateJobWarning.maxParticipants ? `/${duplicateJobWarning.maxParticipants}` : ''} người
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-rose-700 font-semibold">
+                      🚫 Hệ thống khóa nút tạo để tránh trùng lặp. Vui lòng tham gia dự án hiện có!
+                    </span>
+                    {(!duplicateJobWarning.maxParticipants ||
+                      (duplicateJobWarning.assignments || []).length < duplicateJobWarning.maxParticipants) && (
+                      <Button
+                        size="small"
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={() => {
+                          const targetJob = duplicateJobWarning;
+                          setIsModalVisible(false);
+                          setDuplicateJobWarning(null);
+                          if (isEmployee) {
+                            openEmployeeJoinModal(targetJob);
+                          } else {
+                            setSelectedJob(targetJob);
+                            formAssign.setFieldsValue({
+                              role: 'TECHNICAL',
+                              maxParticipants: targetJob.maxParticipants || undefined,
+                            });
+                            setIsAssignModalVisible(true);
+                          }
+                        }}
+                      >
+                        Tham gia ngay dự án này
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1420,7 +1992,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
             <Form.Item
               name="maxParticipants"
-              label="Số lượng người tham gia Job"
+              label="Số lượng người tham gia Job (Tối đa)"
               rules={[
                 { required: true, message: 'Vui lòng nhập số lượng người tham gia Job!' },
                 {
@@ -1429,12 +2001,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   message: 'Số lượng người tham gia phải từ 1 người trở lên!',
                 },
               ]}
-              tooltip="Bắt buộc nhập số lượng người tham gia Job trước khi phân công thành viên vào Ekip."
+              tooltip="Nhập tổng số lượng thành viên tối đa của dự án để nhân viên tự đăng ký tham gia."
             >
               <InputNumber
                 className="w-full"
                 min={1}
-                placeholder="Nhập số lượng người tham gia (VD: 2, 3, 5...)"
+                placeholder="Nhập số lượng người tối đa (VD: 2, 3, 5...)"
               />
             </Form.Item>
           </div>
@@ -1497,7 +2069,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                       <TeamOutlined className="text-[#007a73]" />
-                      Phân công người tham gia Job
+                      {isEmployee
+                        ? 'Vai trò của bạn trong dự án (Các chỗ trống còn lại nhân viên khác sẽ tự tham gia)'
+                        : 'Phân công trước (Tùy chọn — Nhân viên có thể tự đăng ký tham gia sau khi tạo)'}
                     </span>
                     {hasValidMax ? (
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
@@ -1514,7 +2088,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     <div className="mb-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
                       <WarningOutlined className="text-amber-600 flex-shrink-0" />
                       <span>
-                        Phải nhập <strong>Số lượng người tham gia Job</strong> ở trên trước thì mới được phân công người tham gia!
+                        Nhập <strong>Số lượng người tham gia Job</strong> ở trên để mở cổng cho nhân viên tự đăng ký tham gia dự án!
                       </span>
                     </div>
                   )}
@@ -1617,30 +2191,32 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             );
                           })}
 
-                          <Button
-                            type="dashed"
-                            disabled={!hasValidMax || isMaxReached}
-                            onClick={() => {
-                              if (!hasValidMax) {
-                                message.warning('Vui lòng nhập số lượng người tham gia Job trước!');
-                                return;
-                              }
-                              if (fields.length >= maxParticipantsVal) {
-                                message.warning(`Đã đạt tối đa ${maxParticipantsVal} người tham gia!`);
-                                return;
-                              }
-                              add();
-                            }}
-                            block
-                            icon={<PlusOutlined />}
-                            className="text-xs text-[#007a73] border-[#99f6e4] hover:border-[#007a73]"
-                          >
-                            {!hasValidMax
-                              ? 'Nhập số lượng người tham gia ở trên để mở khóa phân công'
-                              : isMaxReached
-                              ? `Đã đủ số lượng người tham gia (${fields.length}/${maxParticipantsVal} người)`
-                              : `+ Thêm thành viên vào Ekip (${fields.length}/${maxParticipantsVal})`}
-                          </Button>
+                          {!isEmployee && (
+                            <Button
+                              type="dashed"
+                              disabled={!hasValidMax || isMaxReached}
+                              onClick={() => {
+                                if (!hasValidMax) {
+                                  message.warning('Vui lòng nhập số lượng người tham gia Job trước!');
+                                  return;
+                                }
+                                if (fields.length >= maxParticipantsVal) {
+                                  message.warning(`Đã đạt tối đa ${maxParticipantsVal} người tham gia!`);
+                                  return;
+                                }
+                                add();
+                              }}
+                              block
+                              icon={<PlusOutlined />}
+                              className="text-xs text-[#007a73] border-[#99f6e4] hover:border-[#007a73]"
+                            >
+                              {!hasValidMax
+                                ? 'Nhập số lượng người tham gia ở trên nếu muốn phân công trước'
+                                : isMaxReached
+                                ? `Đã đủ số lượng người tham gia (${fields.length}/${maxParticipantsVal} người)`
+                                : `+ Phân công trước thành viên (${fields.length}/${maxParticipantsVal}) · Hoặc để trống cho nhân viên tự tham gia`}
+                            </Button>
+                          )}
                         </div>
                       );
                     }}
@@ -1653,7 +2229,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       </Modal>
 
       <Modal
-        title={`Phân công Ekip Thực Hiện: ${selectedJob?.title}`}
+        title={
+          isEmployee
+            ? `Tham Gia Dự Án / Job: ${selectedJob?.title}`
+            : `Phân công Ekip Thực Hiện: ${selectedJob?.title}`
+        }
         open={isAssignModalVisible}
         onOk={handleAddAssignment}
         onCancel={() => {
@@ -1664,44 +2244,66 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         confirmLoading={isSubmittingAssign}
         okButtonProps={{ disabled: isSubmittingAssign, loading: isSubmittingAssign }}
         cancelButtonProps={{ disabled: isSubmittingAssign }}
-        okText={isSubmittingAssign ? 'Đang lưu...' : 'Xác Nhận Phân Công'}
+        okText={
+          isSubmittingAssign
+            ? 'Đang lưu...'
+            : isEmployee
+            ? 'Xác Nhận Tham Gia'
+            : 'Xác Nhận Phân Công'
+        }
         cancelText="Hủy"
         maskClosable={!isSubmittingAssign}
         closable={!isSubmittingAssign}
       >
         <div className="mb-3 p-2.5 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-xs text-[#005f5a]">
-          <strong>Quy trình chấm công:</strong> Phải có số lượng người tham gia Job mới được phân công nhân sự vào Ekip. Một nhân sự có thể đảm nhận nhiều vai trò khác nhau trong cùng 1 Job (mỗi vai trò được tính là 1 người).
+          {isEmployee ? (
+            <>
+              <strong>Đăng ký tự tham gia dự án:</strong> Chọn khối chuyên môn và ghi rõ nhiệm vụ bạn đảm nhận trong dự án này. Sau khi hoàn thành công việc, Ban Quản Lý sẽ nghiệm thu và nhập thù lao tại Bảng Lương.
+            </>
+          ) : (
+            <>
+              <strong>Quy trình chấm công:</strong> Phải có số lượng người tham gia Job mới được phân công nhân sự vào Ekip. Một nhân sự có thể đảm nhận nhiều vai trò khác nhau trong cùng 1 Job (mỗi vai trò được tính là 1 người).
+            </>
+          )}
         </div>
         <Form form={formAssign} layout="vertical">
-          <Form.Item
-            name="maxParticipants"
-            label="Số lượng người tham gia Job"
-            rules={[
-              { required: true, message: 'Phải nhập số lượng người tham gia Job trước khi phân công!' },
-              {
-                type: 'number',
-                min: Math.max(1, (selectedJob?.assignments || []).length),
-                message: `Số lượng không được nhỏ hơn số người đã có (${(selectedJob?.assignments || []).length} người)!`,
-              },
-            ]}
-          >
-            <InputNumber
-              className="w-full"
-              min={Math.max(1, (selectedJob?.assignments || []).length)}
-              placeholder="Nhập số lượng người tham gia Job (VD: 2, 3, 5...)"
-            />
-          </Form.Item>
+          {!isEmployee && (
+            <Form.Item
+              name="maxParticipants"
+              label="Số lượng người tham gia Job"
+              rules={[
+                { required: true, message: 'Phải nhập số lượng người tham gia Job trước khi phân công!' },
+                {
+                  type: 'number',
+                  min: Math.max(1, (selectedJob?.assignments || []).length),
+                  message: `Số lượng không được nhỏ hơn số người đã có (${(selectedJob?.assignments || []).length} người)!`,
+                },
+              ]}
+            >
+              <InputNumber
+                className="w-full"
+                min={Math.max(1, (selectedJob?.assignments || []).length)}
+                placeholder="Nhập số lượng người tham gia Job (VD: 2, 3, 5...)"
+              />
+            </Form.Item>
+          )}
 
           <Form.Item
             noStyle
             shouldUpdate={(prev, curr) => prev.maxParticipants !== curr.maxParticipants}
           >
             {({ getFieldValue }) => {
-              const maxVal = Number(getFieldValue('maxParticipants')) || 0;
               const currentCrewCount = (selectedJob?.assignments || []).length;
-              const hasMax = maxVal >= 1;
-              const isCrewFull = hasMax && currentCrewCount >= maxVal;
+              const jobMax = selectedJob?.maxParticipants;
+              const maxVal = isEmployee
+                ? Number(jobMax || 0)
+                : Number(getFieldValue('maxParticipants')) || 0;
+              const hasMax = isEmployee ? true : maxVal >= 1;
+              const isCrewFull = maxVal > 0 && currentCrewCount >= maxVal;
               const canSelectMember = hasMax && !isCrewFull;
+              const myExistingRoles = (selectedJob?.assignments || [])
+                .filter((a) => a.userId === currentUser?.id)
+                .map((a) => a.role);
 
               return (
                 <>
@@ -1717,24 +2319,29 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       <span>
                         <strong>Đã đủ người:</strong> Ekip hiện tại đã đạt {currentCrewCount}/{maxVal} người.
                       </span>
-                      <span className="font-semibold">Tăng số lượng ở trên nếu muốn thêm người</span>
+                      {!isEmployee && (
+                        <span className="font-semibold">Tăng số lượng ở trên nếu muốn thêm người</span>
+                      )}
                     </div>
                   ) : (
                     <div className="mb-3 p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center justify-between">
                       <span>
-                        <strong>Tiến độ Ekip:</strong> Đang có {currentCrewCount}/{maxVal} người
+                        <strong>Tiến độ Ekip:</strong> Đang có {currentCrewCount}
+                        {maxVal > 0 ? `/${maxVal}` : ''} người tham gia
                       </span>
-                      <span className="font-bold">Còn {maxVal - currentCrewCount} chỗ trống</span>
+                      <span className="font-bold">
+                        {maxVal > 0 ? `Còn ${maxVal - currentCrewCount} chỗ trống` : 'Đang mở đăng ký'}
+                      </span>
                     </div>
                   )}
 
                   <Form.Item
                     name="userId"
-                    label="Thành viên / Cộng tác viên"
+                    label={isEmployee ? 'Thành viên đăng ký tham gia' : 'Thành viên / Cộng tác viên'}
                     rules={[{ required: true, message: 'Vui lòng chọn nhân sự!' }]}
                   >
                     <Select
-                      disabled={!canSelectMember}
+                      disabled={isEmployee || !canSelectMember}
                       placeholder={
                         !hasMax
                           ? 'Nhập số lượng người tham gia Job ở trên trước...'
@@ -1744,35 +2351,45 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       }
                       showSearch
                       optionFilterProp="label"
-                      options={users
-                        .filter((u) => u.role !== 'SUPER_ADMIN')
-                        .map((u) => {
-                          const existingAssignments = (selectedJob?.assignments || []).filter(
-                            (a) => a.userId === u.id
-                          );
-                          const isAlreadyInJob = existingAssignments.length > 0;
-                          const currentRolesText = isAlreadyInJob
-                            ? ` — [Đã nhận: ${existingAssignments.map((a) => a.roleTitle || a.role).join(', ')}]`
-                            : '';
-                          return {
-                            value: u.id,
-                            disabled: false,
-                            label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                              u.department ? ` - ${u.department}` : ''
-                            })${currentRolesText}`,
-                          };
-                        })}
+                      options={
+                        isEmployee && currentUser
+                          ? [
+                              {
+                                value: currentUser.id,
+                                disabled: false,
+                                label: `👤 ${currentUser.name} (Bạn - Tự đăng ký tham gia)`,
+                              },
+                            ]
+                          : users
+                              .filter((u) => u.role !== 'SUPER_ADMIN')
+                              .map((u) => {
+                                const existingAssignments = (selectedJob?.assignments || []).filter(
+                                  (a) => a.userId === u.id
+                                );
+                                const isAlreadyInJob = existingAssignments.length > 0;
+                                const currentRolesText = isAlreadyInJob
+                                  ? ` — [Đã nhận: ${existingAssignments.map((a) => a.roleTitle || a.role).join(', ')}]`
+                                  : '';
+                                return {
+                                  value: u.id,
+                                  disabled: false,
+                                  label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
+                                    u.department ? ` - ${u.department}` : ''
+                                  })${currentRolesText}`,
+                                };
+                              })
+                      }
                     />
                   </Form.Item>
 
                   <Form.Item
                     name="role"
-                    label="Khối chuyên môn / Vị trí"
+                    label="Khối chuyên môn / Vị trí đảm nhận"
                     rules={[{ required: true, message: 'Vui lòng chọn khối chuyên môn!' }]}
                   >
                     <Select
                       disabled={!canSelectMember}
-                      options={
+                      options={(
                         specializations.length > 0
                           ? specializations.map((s) => ({
                               value: s.code,
@@ -1785,7 +2402,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               { value: 'HAU_CAN', label: 'Hậu cần / Sản xuất' },
                               { value: 'THIET_KE', label: 'Thiết kế ấn phẩm' },
                             ]
-                      }
+                      ).map((opt) => {
+                        const isTakenByMe = isEmployee && myExistingRoles.includes(opt.value);
+                        return {
+                          ...opt,
+                          disabled: isTakenByMe,
+                          label: isTakenByMe ? `${opt.label} — [Bạn đã tham gia vai trò này]` : opt.label,
+                        };
+                      })}
                     />
                   </Form.Item>
 
@@ -2075,6 +2699,164 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             ))}
           </div>
         </div>
+      </Modal>
+
+      {/* Modal Check-in / Check-out Sự Kiện & Thiết Bị bằng Timemark Google Drive */}
+      <Modal
+        title={
+          checkInOutModalState.mode === 'EVENT_CHECKIN'
+            ? `📍 Check-in Có Mặt Tại Sự Kiện: ${checkInOutModalState.job?.title || ''}`
+            : checkInOutModalState.mode === 'EVENT_CHECKOUT'
+            ? `🏁 Check-out Kết Thúc Sự Kiện: ${checkInOutModalState.job?.title || ''}`
+            : checkInOutModalState.mode === 'DEVICE_CHECKIN'
+            ? `📷 Check-in Nhận Thiết Bị: ${checkInOutModalState.deviceAssignment?.device?.name || ''}`
+            : `📷 Check-out & Trả Thiết Bị: ${checkInOutModalState.deviceAssignment?.device?.name || ''}`
+        }
+        open={checkInOutModalState.open}
+        onOk={handleSubmitCheckInOut}
+        onCancel={() => {
+          if (isSubmittingCheckInOut) return;
+          setCheckInOutModalState((prev) => ({ ...prev, open: false }));
+        }}
+        confirmLoading={isSubmittingCheckInOut}
+        okText={
+          checkInOutModalState.mode === 'EVENT_CHECKIN'
+            ? 'Xác Nhận Check-in Sự Kiện'
+            : checkInOutModalState.mode === 'EVENT_CHECKOUT'
+            ? 'Xác Nhận Check-out Sự Kiện'
+            : checkInOutModalState.mode === 'DEVICE_CHECKIN'
+            ? 'Xác Nhận Check-in Nhận Máy'
+            : 'Xác Nhận Check-out & Trả Máy'
+        }
+        cancelText="Hủy"
+      >
+        <div className="mb-3 p-3 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-900 space-y-1">
+          <div>
+            <strong>Nhân sự thực hiện:</strong>{' '}
+            {checkInOutModalState.assignment?.user?.name ||
+              checkInOutModalState.deviceAssignment?.operator?.name ||
+              currentUser?.name}
+          </div>
+          <div>
+            <strong>Thời gian hệ thống ghi nhận:</strong> {dayjs().format('HH:mm:ss - DD/MM/YYYY')}
+          </div>
+          <div className="text-slate-600">
+            Hãy chụp ảnh bằng ứng dụng <strong>Timemark</strong> (hiển thị rõ giờ & địa điểm/thiết bị), tải lên Google Drive của dự án và dán link minh chứng vào bên dưới.
+          </div>
+          {checkInOutModalState.job?.driveFolderUrl && (
+            <div className="pt-1">
+              <a
+                href={checkInOutModalState.job.driveFolderUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-bold text-[#007a73] hover:underline"
+              >
+                <FolderOpenOutlined /> Mở nhanh thư mục Google Drive của Job để tải ảnh Timemark lên
+              </a>
+            </div>
+          )}
+        </div>
+
+        <Form form={formCheckInOut} layout="vertical">
+          {checkInOutModalState.mode === 'DEVICE_CHECKOUT' &&
+            !checkInOutModalState.deviceAssignment?.checkInProofUrl && (
+              <Form.Item
+                name="checkInProofUrl"
+                label="Link ảnh Timemark lúc NHẬN thiết bị (bổ sung do chưa Check-in lúc nhận)"
+                rules={[
+                  {
+                    required: true,
+                    message: 'Vui lòng dán link ảnh/thư mục Timemark lúc nhận thiết bị trên Google Drive!',
+                  },
+                ]}
+              >
+                <Input
+                  prefix={<LinkOutlined className="text-slate-400" />}
+                  placeholder="https://drive.google.com/..."
+                />
+              </Form.Item>
+            )}
+
+          <Form.Item
+            name="proofUrl"
+            label={
+              checkInOutModalState.mode === 'EVENT_CHECKIN'
+                ? 'Link ảnh / thư mục Timemark Check-in có mặt tại sự kiện (Google Drive)'
+                : checkInOutModalState.mode === 'EVENT_CHECKOUT'
+                ? 'Link ảnh / thư mục Timemark Check-out kết thúc sự kiện (Google Drive)'
+                : checkInOutModalState.mode === 'DEVICE_CHECKIN'
+                ? 'Link ảnh / thư mục Timemark Check-in nhận thiết bị (Google Drive)'
+                : 'Link ảnh / thư mục Timemark Check-out bàn giao trả thiết bị (Google Drive)'
+            }
+            rules={[
+              {
+                required: true,
+                message: 'Bắt buộc phải dán link minh chứng Timemark trên Google Drive!',
+              },
+            ]}
+          >
+            <Input
+              prefix={<LinkOutlined className="text-slate-400" />}
+              placeholder="https://drive.google.com/drive/folders/... hoặc link file ảnh Timemark"
+            />
+          </Form.Item>
+
+          <Form.Item
+            name="location"
+            label={
+              <div className="flex items-center justify-between w-full gap-2">
+                <span>Vị trí có mặt tại sự kiện / Tọa độ GPS</span>
+                <Button
+                  type="link"
+                  size="small"
+                  loading={isFetchingGps}
+                  icon={<AimOutlined />}
+                  onClick={() => fetchCurrentGpsLocation(checkInOutModalState.job?.location)}
+                  className="!p-0 !h-auto text-xs"
+                >
+                  Lấy lại tọa độ GPS
+                </Button>
+              </div>
+            }
+            rules={[
+              {
+                required:
+                  checkInOutModalState.mode === 'EVENT_CHECKIN' ||
+                  checkInOutModalState.mode === 'EVENT_CHECKOUT',
+                message: 'Vui lòng xác nhận vị trí có mặt tại sự kiện!',
+              },
+            ]}
+          >
+            <Input
+              prefix={<EnvironmentOutlined className="text-teal-600" />}
+              placeholder="VD: Hội trường A UTH (GPS: 10.8012, 106.7145)..."
+            />
+          </Form.Item>
+
+          {checkInOutModalState.mode === 'DEVICE_CHECKOUT' && (
+            <>
+              <Form.Item
+                name="deviceCondition"
+                label="Tình trạng thiết bị khi bàn giao trả kho"
+                initialValue="AVAILABLE"
+              >
+                <Select
+                  options={[
+                    { value: 'AVAILABLE', label: '✅ Hoạt động tốt (Sẵn sàng cho ca tiếp theo)' },
+                    { value: 'MAINTENANCE', label: '⚠️ Phát sinh lỗi / Cần bảo trì (Báo hỏng)' },
+                  ]}
+                />
+              </Form.Item>
+
+              <Form.Item name="returnNote" label="Ghi chú tình trạng máy / pin / thẻ nhớ">
+                <Input.TextArea
+                  rows={2}
+                  placeholder="VD: Đủ 2 pin, 1 thẻ nhớ 64GB, đã cất vào tủ chống ẩm..."
+                />
+              </Form.Item>
+            </>
+          )}
+        </Form>
       </Modal>
     </div>
   );

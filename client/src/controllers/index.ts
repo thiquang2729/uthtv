@@ -1,6 +1,6 @@
 import { authController } from './authController';
 import { userController } from './userController';
-import { jobController } from './jobController';
+import { jobController, evaluateAssignmentCompletionReadiness } from './jobController';
 import { deviceController } from './deviceController';
 import { payrollController } from './payrollController';
 import { catalogController } from './catalogController';
@@ -11,6 +11,7 @@ export {
   authController,
   userController,
   jobController,
+  evaluateAssignmentCompletionReadiness,
   deviceController,
   payrollController,
   catalogController,

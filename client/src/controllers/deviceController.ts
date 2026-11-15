@@ -142,18 +142,59 @@ export const deviceController = {
     }
   },
 
+  checkInDevice: async (
+    assignmentId: string,
+    data: { proofUrl: string; location?: string; checkInAt?: string }
+  ): Promise<DeviceAssignment> => {
+    const cleanUrl = (data.proofUrl || '').trim();
+    if (!cleanUrl) {
+      throw new AppError(
+        'Vui lòng nhập link ảnh / thư mục Timemark Check-in nhận thiết bị trên Google Drive!',
+        'MISSING_PROOF_URL',
+        400
+      );
+    }
+    return deviceRepository.updateAssignmentById(assignmentId, {
+      check_in_at: data.checkInAt || new Date().toISOString(),
+      check_in_location: data.location?.trim() || null,
+      check_in_proof_url: cleanUrl,
+    });
+  },
+
   returnDevice: async (
     assignmentId: string,
-    returnData: { returnNote?: string; deviceCondition?: string }
+    returnData: {
+      returnNote?: string;
+      deviceCondition?: string;
+      checkOutProofUrl?: string;
+      checkOutLocation?: string;
+      checkInProofUrl?: string;
+      checkInLocation?: string;
+    }
   ): Promise<DeviceAssignment> => {
     const isIssue = returnData.deviceCondition === 'MAINTENANCE';
     const assignmentStatus: 'RETURNED' | 'ISSUE' = isIssue ? 'ISSUE' : 'RETURNED';
+    const nowIso = new Date().toISOString();
 
-    const updated = await deviceRepository.updateAssignmentById(assignmentId, {
+    const updatePayload: Record<string, any> = {
       status: assignmentStatus,
-      return_date: new Date().toISOString(),
+      return_date: nowIso,
       return_note: returnData.returnNote || null,
-    });
+    };
+
+    if (returnData.checkOutProofUrl?.trim()) {
+      updatePayload.check_out_at = nowIso;
+      updatePayload.check_out_proof_url = returnData.checkOutProofUrl.trim();
+      updatePayload.check_out_location = returnData.checkOutLocation?.trim() || null;
+    }
+
+    if (returnData.checkInProofUrl?.trim()) {
+      updatePayload.check_in_at = nowIso;
+      updatePayload.check_in_proof_url = returnData.checkInProofUrl.trim();
+      updatePayload.check_in_location = returnData.checkInLocation?.trim() || null;
+    }
+
+    const updated = await deviceRepository.updateAssignmentById(assignmentId, updatePayload);
 
     if (updated.deviceId) {
       const nextDeviceStatus = isIssue ? 'MAINTENANCE' : 'AVAILABLE';

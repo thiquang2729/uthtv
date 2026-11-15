@@ -1,6 +1,66 @@
 import { jobRepository } from '../models/repositories/jobRepository';
-import type { Job, JobAssignment, JobMediaDeliverable } from '../models/entities';
+import type { Job, JobAssignment, JobMediaDeliverable, DeviceAssignment } from '../models/entities';
 import { AppError } from '../core/errors';
+
+export interface AssignmentCompletionReadiness {
+  hasEventCheckIn: boolean;
+  hasEventCheckOut: boolean;
+  userDevices: DeviceAssignment[];
+  allDevicesCheckedIn: boolean;
+  allDevicesCheckedOut: boolean;
+  allDevicesReady: boolean;
+  canComplete: boolean;
+  missingReasons: string[];
+}
+
+export const evaluateAssignmentCompletionReadiness = (
+  assignment: JobAssignment,
+  jobDeviceAssignments: DeviceAssignment[] = []
+): AssignmentCompletionReadiness => {
+  const hasEventCheckIn = Boolean(assignment.checkInAt && assignment.checkInProofUrl?.trim());
+  const hasEventCheckOut = Boolean(assignment.checkOutAt && assignment.checkOutProofUrl?.trim());
+
+  const userDevices = (jobDeviceAssignments || []).filter(
+    (da) => da.operatorId === assignment.userId && da.isActive !== false
+  );
+
+  const allDevicesCheckedIn = userDevices.every((da) =>
+    Boolean(da.checkInAt && da.checkInProofUrl?.trim())
+  );
+  const allDevicesCheckedOut = userDevices.every(
+    (da) =>
+      (da.status === 'RETURNED' || da.status === 'ISSUE') &&
+      Boolean(da.checkOutProofUrl?.trim())
+  );
+
+  const allDevicesReady =
+    userDevices.length === 0 || (allDevicesCheckedIn && allDevicesCheckedOut);
+
+  const missingReasons: string[] = [];
+  if (!hasEventCheckIn) {
+    missingReasons.push('Chưa Check-in vị trí có mặt tại sự kiện (kèm link Timemark Drive)');
+  }
+  if (!hasEventCheckOut) {
+    missingReasons.push('Chưa Check-out rời sự kiện (kèm link Timemark Drive)');
+  }
+  if (userDevices.length > 0 && !allDevicesCheckedIn) {
+    missingReasons.push('Chưa Check-in nhận thiết bị bằng Timemark Drive');
+  }
+  if (userDevices.length > 0 && !allDevicesCheckedOut) {
+    missingReasons.push('Chưa Check-out hoàn trả thiết bị bằng Timemark Drive');
+  }
+
+  return {
+    hasEventCheckIn,
+    hasEventCheckOut,
+    userDevices,
+    allDevicesCheckedIn,
+    allDevicesCheckedOut,
+    allDevicesReady,
+    canComplete: hasEventCheckIn && hasEventCheckOut && allDevicesReady,
+    missingReasons,
+  };
+};
 
 export const normalizeJobTitle = (str: string = ''): string => {
   return str
@@ -12,6 +72,7 @@ export const normalizeJobTitle = (str: string = ''): string => {
 };
 
 export const jobController = {
+  evaluateAssignmentCompletionReadiness,
   getJobs: async (params?: {
     month?: number;
     year?: number;
@@ -123,8 +184,69 @@ export const jobController = {
     if (assignmentData.roleTitle !== undefined) payload.role_title = assignmentData.roleTitle;
     if (assignmentData.dailyPay !== undefined) payload.daily_pay = Number(assignmentData.dailyPay) || 0;
     if (assignmentData.status !== undefined) payload.status = assignmentData.status;
+    if (assignmentData.checkInAt !== undefined) payload.check_in_at = assignmentData.checkInAt;
+    if (assignmentData.checkInLocation !== undefined) payload.check_in_location = assignmentData.checkInLocation;
+    if (assignmentData.checkInProofUrl !== undefined) payload.check_in_proof_url = assignmentData.checkInProofUrl;
+    if (assignmentData.checkOutAt !== undefined) payload.check_out_at = assignmentData.checkOutAt;
+    if (assignmentData.checkOutLocation !== undefined) payload.check_out_location = assignmentData.checkOutLocation;
+    if (assignmentData.checkOutProofUrl !== undefined) payload.check_out_proof_url = assignmentData.checkOutProofUrl;
+    if (assignmentData.completedAt !== undefined) payload.completed_at = assignmentData.completedAt;
+    if (assignmentData.isSuperAdminOverride !== undefined) {
+      payload.is_super_admin_override = Boolean(assignmentData.isSuperAdminOverride);
+    }
 
     return jobRepository.updateAssignmentById(id, payload);
+  },
+
+  checkInAssignment: async (
+    assignmentId: string,
+    data: { proofUrl: string; location?: string; checkInAt?: string }
+  ): Promise<JobAssignment> => {
+    const cleanUrl = (data.proofUrl || '').trim();
+    if (!cleanUrl) {
+      throw new AppError('Vui lòng nhập link ảnh / thư mục Timemark Check-in trên Google Drive!', 'MISSING_PROOF_URL', 400);
+    }
+    return jobRepository.updateAssignmentById(assignmentId, {
+      check_in_at: data.checkInAt || new Date().toISOString(),
+      check_in_location: data.location?.trim() || null,
+      check_in_proof_url: cleanUrl,
+    });
+  },
+
+  checkOutAssignment: async (
+    assignmentId: string,
+    data: { proofUrl: string; location?: string; checkOutAt?: string }
+  ): Promise<JobAssignment> => {
+    const cleanUrl = (data.proofUrl || '').trim();
+    if (!cleanUrl) {
+      throw new AppError('Vui lòng nhập link ảnh / thư mục Timemark Check-out trên Google Drive!', 'MISSING_PROOF_URL', 400);
+    }
+    return jobRepository.updateAssignmentById(assignmentId, {
+      check_out_at: data.checkOutAt || new Date().toISOString(),
+      check_out_location: data.location?.trim() || null,
+      check_out_proof_url: cleanUrl,
+    });
+  },
+
+  completeAssignment: async (
+    assignment: JobAssignment,
+    jobDeviceAssignments: DeviceAssignment[] = [],
+    options?: { isSuperAdminOverride?: boolean }
+  ): Promise<JobAssignment> => {
+    const readiness = evaluateAssignmentCompletionReadiness(assignment, jobDeviceAssignments);
+    if (!readiness.canComplete && !options?.isSuperAdminOverride) {
+      throw new AppError(
+        `Chưa đủ điều kiện hoàn thành Job: ${readiness.missingReasons.join('; ')}`,
+        'INCOMPLETE_CHECKIN_CHECKOUT',
+        400
+      );
+    }
+
+    return jobRepository.updateAssignmentById(assignment.id, {
+      status: 'APPROVED',
+      completed_at: new Date().toISOString(),
+      is_super_admin_override: Boolean(options?.isSuperAdminOverride && !readiness.canComplete),
+    });
   },
 
   removeAssignment: async (id: string): Promise<void> => {

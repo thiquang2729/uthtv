@@ -1,6 +1,7 @@
 import { supabase } from '../../core/supabaseClient';
 import { mapDevice, mapDeviceAssignment, mapMaintenanceLog } from '../mappers';
 import { userRepository } from './userRepository';
+import { saveLocalDeviceCheckIn, applyLocalDeviceCheckIn } from './jobRepository';
 import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../entities';
 
 export const deviceRepository = {
@@ -87,7 +88,7 @@ export const deviceRepository = {
     const dirMap = needsDir ? await userRepository.getDirectoryMap() : new Map();
 
     return rows.map((da: any) => {
-      const mapped = mapDeviceAssignment(da);
+      const mapped = applyLocalDeviceCheckIn(mapDeviceAssignment(da));
       if (!mapped.operator && mapped.operatorId && dirMap.has(mapped.operatorId)) {
         mapped.operator = dirMap.get(mapped.operatorId);
       }
@@ -139,26 +140,80 @@ export const deviceRepository = {
       .single();
 
     if (error) throw error;
-    return mapDeviceAssignment(data);
+    return applyLocalDeviceCheckIn(mapDeviceAssignment(data));
   },
 
   updateAssignmentById: async (
     assignmentId: string,
     payload: {
-      status: 'RETURNED' | 'ISSUE';
-      return_date: string;
+      status?: 'BORROWED' | 'RETURNED' | 'ISSUE';
+      return_date?: string;
       return_note?: string | null;
+      check_in_at?: string | null;
+      check_in_location?: string | null;
+      check_in_proof_url?: string | null;
+      check_out_at?: string | null;
+      check_out_location?: string | null;
+      check_out_proof_url?: string | null;
     }
   ): Promise<DeviceAssignment> => {
-    const { data, error } = await supabase
+    saveLocalDeviceCheckIn(assignmentId, {
+      checkInAt: payload.check_in_at ?? undefined,
+      checkInLocation: payload.check_in_location ?? undefined,
+      checkInProofUrl: payload.check_in_proof_url ?? undefined,
+      checkOutAt: payload.check_out_at ?? undefined,
+      checkOutLocation: payload.check_out_location ?? undefined,
+      checkOutProofUrl: payload.check_out_proof_url ?? undefined,
+    });
+
+    let { data, error } = await supabase
       .from('device_assignments')
       .update(payload)
       .eq('id', assignmentId)
       .select()
       .single();
 
+    if (
+      error &&
+      ((error as any).code === 'PGRST204' ||
+        error.message?.includes('check_in') ||
+        error.message?.includes('check_out'))
+    ) {
+      const {
+        check_in_at: _ciAt,
+        check_in_location: _ciLoc,
+        check_in_proof_url: _ciUrl,
+        check_out_at: _coAt,
+        check_out_location: _coLoc,
+        check_out_proof_url: _coUrl,
+        ...safePayload
+      } = payload;
+
+      if (Object.keys(safePayload).length > 0) {
+        const retry = await supabase
+          .from('device_assignments')
+          .update(safePayload)
+          .eq('id', assignmentId)
+          .select()
+          .single();
+        data = retry.data;
+        error = retry.error;
+      } else {
+        const fetchRes = await supabase.from('device_assignments').select().eq('id', assignmentId).single();
+        data = fetchRes.data;
+        error = fetchRes.error;
+      }
+    }
+
+    if (error && ((error as any).code === '42501' || (error as any).code === 'PGRST116')) {
+      const fetchRes = await supabase.from('device_assignments').select().eq('id', assignmentId).maybeSingle();
+      if (fetchRes.data) {
+        return applyLocalDeviceCheckIn(mapDeviceAssignment(fetchRes.data));
+      }
+    }
+
     if (error) throw error;
-    return mapDeviceAssignment(data);
+    return applyLocalDeviceCheckIn(mapDeviceAssignment(data));
   },
 
   findMaintenanceLogs: async (deviceId?: string): Promise<DeviceMaintenanceLog[]> => {

@@ -2,6 +2,7 @@ import XLSXStyle from 'xlsx-js-style';
 import { userRepository } from '../models/repositories/userRepository';
 import { jobRepository } from '../models/repositories/jobRepository';
 import { payrollRepository } from '../models/repositories/payrollRepository';
+import { evaluateAssignmentCompletionReadiness } from './jobController';
 import type { MatrixResponse, MatrixRow, SalaryPeriod, PayoutRouting } from '../models/entities';
 
 const DEPT_LABELS: Record<string, string> = {
@@ -65,15 +66,20 @@ export const payrollController = {
     const rows = payrollUsers.map((user) => {
       const userAssignments = jobs
         .flatMap((j) =>
-          (j.assignments || []).map((a) => ({
-            ...a,
-            jobId: j.id,
-            jobTitle: j.title,
-            jobDate: j.date,
-            jobLocation: j.location,
-            jobShiftTime: j.shiftTime,
-            jobDriveUrl: j.driveFolderUrl,
-          }))
+          (j.assignments || []).map((a) => {
+            const readiness = evaluateAssignmentCompletionReadiness(a, j.deviceAssignments || []);
+            return {
+              ...a,
+              jobId: j.id,
+              jobTitle: j.title,
+              jobDate: j.date,
+              jobLocation: j.location,
+              jobShiftTime: j.shiftTime,
+              jobDriveUrl: j.driveFolderUrl,
+              canComplete: readiness.canComplete,
+              missingReasons: readiness.missingReasons,
+            };
+          })
         )
         .filter(
           (a) =>
@@ -122,6 +128,16 @@ export const payrollController = {
           role: assignment.role,
           roleTitle: assignment.roleTitle,
           status: assignment.status,
+          checkInAt: assignment.checkInAt,
+          checkInLocation: assignment.checkInLocation,
+          checkInProofUrl: assignment.checkInProofUrl,
+          checkOutAt: assignment.checkOutAt,
+          checkOutLocation: assignment.checkOutLocation,
+          checkOutProofUrl: assignment.checkOutProofUrl,
+          completedAt: assignment.completedAt,
+          isSuperAdminOverride: assignment.isSuperAdminOverride,
+          canComplete: assignment.canComplete,
+          missingReasons: assignment.missingReasons,
         });
       });
 
@@ -201,6 +217,14 @@ export const payrollController = {
           roleTitle: a.roleTitle,
           role: a.role,
           status: a.status,
+          checkInAt: a.checkInAt,
+          checkInLocation: a.checkInLocation,
+          checkInProofUrl: a.checkInProofUrl,
+          checkOutAt: a.checkOutAt,
+          checkOutLocation: a.checkOutLocation,
+          checkOutProofUrl: a.checkOutProofUrl,
+          completedAt: a.completedAt,
+          isSuperAdminOverride: a.isSuperAdminOverride,
         })),
       })),
     };

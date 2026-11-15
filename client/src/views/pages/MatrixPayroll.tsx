@@ -51,6 +51,13 @@ interface SelectedJobForPay {
   role: string;
   dailyPay: number;
   status: string;
+  checkInAt?: string;
+  checkInLocation?: string;
+  checkInProofUrl?: string;
+  checkOutAt?: string;
+  checkOutLocation?: string;
+  checkOutProofUrl?: string;
+  isSuperAdminOverride?: boolean;
 }
 
 interface MatrixPayrollProps {
@@ -338,6 +345,15 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       role: string;
       dailyPay: number;
       status: string;
+      checkInAt?: string;
+      checkInLocation?: string;
+      checkInProofUrl?: string;
+      checkOutAt?: string;
+      checkOutLocation?: string;
+      checkOutProofUrl?: string;
+      isSuperAdminOverride?: boolean;
+      canComplete?: boolean;
+      missingReasons?: string[];
     }> = [];
 
     Object.entries(record.dailyData || {}).forEach(([dayKey, cell]) => {
@@ -357,6 +373,15 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             role: j.roleTitle || j.role || 'Thành viên',
             dailyPay: Number(j.dailyPay) || 0,
             status: j.status || 'APPROVED',
+            checkInAt: j.checkInAt,
+            checkInLocation: j.checkInLocation,
+            checkInProofUrl: j.checkInProofUrl,
+            checkOutAt: j.checkOutAt,
+            checkOutLocation: j.checkOutLocation,
+            checkOutProofUrl: j.checkOutProofUrl,
+            isSuperAdminOverride: j.isSuperAdminOverride,
+            canComplete: j.canComplete,
+            missingReasons: j.missingReasons,
           });
         });
       }
@@ -459,32 +484,36 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         );
       },
     },
-    {
-      title: 'Thù Lao Job',
-      key: 'dailyPay',
-      width: 160,
-      align: 'right' as const,
-      render: (item: any) => {
-        const isApproved = item.status === 'APPROVED';
-        return (
-          <div className="text-right">
-            {isApproved && item.dailyPay > 0 ? (
-              <span className="font-extrabold text-xs text-emerald-700">
-                +{formatVND(item.dailyPay)}
-              </span>
-            ) : item.dailyPay > 0 ? (
-              <span className="font-semibold text-xs text-amber-600" title="Chờ Ban Quản Lý duyệt công">
-                +{formatVND(item.dailyPay)} (chờ duyệt)
-              </span>
-            ) : (
-              <span className="text-xs text-slate-400 italic">
-                Chờ nghiệm thu
-              </span>
-            )}
-          </div>
-        );
-      },
-    },
+    ...(!isEmployee
+      ? [
+          {
+            title: 'Thù Lao Job',
+            key: 'dailyPay',
+            width: 160,
+            align: 'right' as const,
+            render: (item: any) => {
+              const isApproved = item.status === 'APPROVED';
+              return (
+                <div className="text-right">
+                  {isApproved && item.dailyPay > 0 ? (
+                    <span className="font-extrabold text-xs text-emerald-700">
+                      +{formatVND(item.dailyPay)}
+                    </span>
+                  ) : item.dailyPay > 0 ? (
+                    <span className="font-semibold text-xs text-amber-600" title="Chờ Ban Quản Lý duyệt công">
+                      +{formatVND(item.dailyPay)} (chờ duyệt)
+                    </span>
+                  ) : (
+                    <span className="text-xs text-slate-400 italic">
+                      Chờ nghiệm thu
+                    </span>
+                  )}
+                </div>
+              );
+            },
+          },
+        ]
+      : []),
   ];
 
   const boardColumns: any[] = [
@@ -624,12 +653,16 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       <div className="font-bold text-slate-800 pb-1 border-b border-slate-100 flex justify-between items-center gap-2">
                         <span>{item.jobTitle}</span>
                         {isJobDone ? (
-                          hasPay ? (
-                            <span className="text-emerald-600 font-extrabold">
-                              +{formatVND(item.dailyPay)}
-                            </span>
+                          !isEmployee ? (
+                            hasPay ? (
+                              <span className="text-emerald-600 font-extrabold">
+                                +{formatVND(item.dailyPay)}
+                              </span>
+                            ) : (
+                              <span className="text-amber-600 font-bold">Chờ nhập lương</span>
+                            )
                           ) : (
-                            <span className="text-amber-600 font-bold">Chờ nhập lương</span>
+                            <span className="text-emerald-600 font-bold">Đã hoàn thành</span>
                           )
                         ) : (
                           <span className="text-slate-500 font-semibold">Đang thực hiện</span>
@@ -647,13 +680,41 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       <div className="text-slate-500">
                         Trạng thái Job:{' '}
                         {isJobDone ? (
-                          <strong className="text-emerald-700">Đã hoàn thành</strong>
+                          <strong className="text-emerald-700">
+                            {item.isSuperAdminOverride ? '⚡ Đã duyệt đặc cách' : '✅ Đã hoàn thành'}
+                          </strong>
                         ) : (
                           <strong className="text-amber-600">
-                            Đang làm (Chưa xác nhận xong)
+                            Đang làm (Chưa ấn Hoàn thành)
                           </strong>
                         )}
                       </div>
+
+                      {(item.checkInProofUrl || item.checkOutProofUrl) && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          {item.checkInProofUrl && (
+                            <a
+                              href={item.checkInProofUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:underline"
+                            >
+                              📍 Timemark Check-in ↗
+                            </a>
+                          )}
+                          {item.checkOutProofUrl && (
+                            <a
+                              href={item.checkOutProofUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:underline"
+                            >
+                              🏁 Timemark Check-out ↗
+                            </a>
+                          )}
+                        </div>
+                      )}
+
                       {editable && isJobDone && (
                         <div className="pt-1 border-t border-slate-100">
                           <Button
@@ -668,8 +729,51 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         </div>
                       )}
                       {editable && !isJobDone && (
-                        <div className="pt-1 border-t border-slate-100 text-[11px] text-amber-700">
-                          Chỉ khi hoàn thành Job mới có thể nhập thù lao tại bảng lương.
+                        <div className="pt-1.5 border-t border-slate-100 space-y-1.5">
+                          <div className="text-[11px] text-amber-700">
+                            🔒 Cần hoàn tất Check-in/Check-out Timemark & ấn <strong>Hoàn thành Job</strong> mới mở khóa nhập lương.
+                            {item.missingReasons && item.missingReasons.length > 0 && (
+                              <ul className="list-disc pl-4 mt-1 text-[10px] text-rose-600 space-y-0.5">
+                                {item.missingReasons.map((r, i) => (
+                                  <li key={i}>{r}</li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                          {isSuperAdmin && item.assignmentId && (
+                            <Popconfirm
+                              title="Duyệt đặc cách hoàn thành Job?"
+                              description="Mở khóa đặc cách cho nhân sự này và nhập mức lương ngay?"
+                              onConfirm={async () => {
+                                try {
+                                  await jobsApi.updateAssignment(item.assignmentId, {
+                                    status: 'APPROVED',
+                                    completedAt: new Date().toISOString(),
+                                    isSuperAdminOverride: true,
+                                  });
+                                  message.success('⚡ Đã duyệt đặc cách hoàn thành Job! Mời nhập mức lương.');
+                                  onRefresh();
+                                  handleOpenJobPayModal(record, {
+                                    ...item,
+                                    status: 'APPROVED',
+                                  });
+                                } catch (err: any) {
+                                  message.error(err?.message || 'Duyệt đặc cách thất bại!');
+                                }
+                              }}
+                              okText="Duyệt đặc cách"
+                              cancelText="Hủy"
+                            >
+                              <Button
+                                size="small"
+                                block
+                                icon={<ThunderboltOutlined />}
+                                className="!text-[11px] !bg-amber-50 !text-amber-800 !border-amber-300 hover:!bg-amber-100 font-bold"
+                              >
+                                ⚡ Duyệt đặc cách & Nhập lương
+                              </Button>
+                            </Popconfirm>
+                          )}
                         </div>
                       )}
                     </div>
@@ -701,6 +805,10 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     {!isJobDone ? (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
                         Đang làm
+                      </span>
+                    ) : isEmployee ? (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Đã xong
                       </span>
                     ) : hasPay ? (
                       <span className="mp-job-chip-pay">+{formatShort(item.dailyPay)}</span>
@@ -1622,7 +1730,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
                         <div className="flex items-center gap-2 flex-shrink-0">
                           {isDone ? (
-                            hasPay ? (
+                            isEmployee ? (
+                              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                                ✓ Đã tính công
+                              </span>
+                            ) : hasPay ? (
                               <span className="font-extrabold text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                                 +{formatVND(j.dailyPay)}
                               </span>
@@ -1681,8 +1793,35 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 <strong className="text-[#007a73]">{selectedJobForPay.role}</strong>
               </div>
               <div className="text-emerald-700 font-semibold">
-                Trạng thái: Đã hoàn thành Job (Đủ điều kiện nhập thù lao)
+                Trạng thái:{' '}
+                {selectedJobForPay.isSuperAdminOverride
+                  ? '⚡ Đã duyệt đặc cách bởi Thống Trị (Mở khóa nhập thù lao)'
+                  : '✅ Đã hoàn thành Job đủ Check-in / Check-out Timemark'}
               </div>
+              {(selectedJobForPay.checkInProofUrl || selectedJobForPay.checkOutProofUrl) && (
+                <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200 mt-1.5">
+                  {selectedJobForPay.checkInProofUrl && (
+                    <a
+                      href={selectedJobForPay.checkInProofUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:underline"
+                    >
+                      📍 Xem Timemark Check-in ↗
+                    </a>
+                  )}
+                  {selectedJobForPay.checkOutProofUrl && (
+                    <a
+                      href={selectedJobForPay.checkOutProofUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:underline"
+                    >
+                      🏁 Xem Timemark Check-out ↗
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             <Form form={formJobPay} layout="vertical">

@@ -121,11 +121,21 @@ export interface MatrixResponse {
     shiftTime?: string;
     location?: string;
     assignments: {
+      id?: string;
+      assignmentId?: string;
       userId: string;
       dailyPay: number;
       roleTitle?: string;
       role?: string;
       status: string;
+      checkInAt?: string;
+      checkInLocation?: string;
+      checkInProofUrl?: string;
+      checkOutAt?: string;
+      checkOutLocation?: string;
+      checkOutProofUrl?: string;
+      completedAt?: string;
+      isSuperAdminOverride?: boolean;
     }[];
   }[];
 }
@@ -138,6 +148,14 @@ export interface JobAssignment {
   roleTitle?: string;
   dailyPay: number;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  checkInAt?: string;
+  checkInLocation?: string;
+  checkInProofUrl?: string;
+  checkOutAt?: string;
+  checkOutLocation?: string;
+  checkOutProofUrl?: string;
+  completedAt?: string;
+  isSuperAdminOverride?: boolean;
   isActive?: boolean;
   user?: User;
 }
@@ -177,6 +195,12 @@ export interface DeviceAssignment {
   status: 'BORROWED' | 'RETURNED' | 'ISSUE';
   handoverNote?: string;
   returnNote?: string;
+  checkInAt?: string;
+  checkInLocation?: string;
+  checkInProofUrl?: string;
+  checkOutAt?: string;
+  checkOutLocation?: string;
+  checkOutProofUrl?: string;
   isActive?: boolean;
   device?: Device | null;
   operator?: User;

@@ -154,4 +154,135 @@ describe('jobController', () => {
       );
     });
   });
+
+  describe('Check-in / Check-out Timemark & Job Completion Gate', () => {
+    it('blocks completing job when event check-in or check-out is missing', async () => {
+      const assignment: any = {
+        id: 'assign-1',
+        jobId: 'job-1',
+        userId: 'user-1',
+        role: 'TECHNICAL',
+        dailyPay: 0,
+        status: 'PENDING',
+      };
+
+      const readiness = jobController.evaluateAssignmentCompletionReadiness(assignment, []);
+      expect(readiness.canComplete).toBe(false);
+      expect(readiness.missingReasons.length).toBe(2);
+
+      await expect(jobController.completeAssignment(assignment, [])).rejects.toThrow(
+        /Chưa đủ điều kiện hoàn thành Job/
+      );
+    });
+
+    it('blocks completing job when user borrowed a device but has not checked in/out device with Timemark', async () => {
+      const assignment: any = {
+        id: 'assign-1',
+        jobId: 'job-1',
+        userId: 'user-1',
+        role: 'TECHNICAL',
+        dailyPay: 0,
+        status: 'PENDING',
+        checkInAt: '2026-11-15T08:00:00Z',
+        checkInProofUrl: 'https://drive.google.com/checkin',
+        checkOutAt: '2026-11-15T12:00:00Z',
+        checkOutProofUrl: 'https://drive.google.com/checkout',
+      };
+
+      const deviceAssignments: any[] = [
+        {
+          id: 'da-1',
+          jobId: 'job-1',
+          deviceId: 'dev-1',
+          operatorId: 'user-1',
+          status: 'BORROWED',
+          isActive: true,
+        },
+      ];
+
+      const readiness = jobController.evaluateAssignmentCompletionReadiness(assignment, deviceAssignments);
+      expect(readiness.hasEventCheckIn).toBe(true);
+      expect(readiness.hasEventCheckOut).toBe(true);
+      expect(readiness.allDevicesReady).toBe(false);
+      expect(readiness.canComplete).toBe(false);
+
+      await expect(jobController.completeAssignment(assignment, deviceAssignments)).rejects.toThrow(
+        /Chưa Check-in nhận thiết bị/
+      );
+    });
+
+    it('allows completing job when event check-in/out and device check-in/out Timemark are all completed', async () => {
+      const assignment: any = {
+        id: 'assign-1',
+        jobId: 'job-1',
+        userId: 'user-1',
+        role: 'TECHNICAL',
+        dailyPay: 0,
+        status: 'PENDING',
+        checkInAt: '2026-11-15T08:00:00Z',
+        checkInProofUrl: 'https://drive.google.com/checkin',
+        checkOutAt: '2026-11-15T12:00:00Z',
+        checkOutProofUrl: 'https://drive.google.com/checkout',
+      };
+
+      const deviceAssignments: any[] = [
+        {
+          id: 'da-1',
+          jobId: 'job-1',
+          deviceId: 'dev-1',
+          operatorId: 'user-1',
+          status: 'RETURNED',
+          checkInAt: '2026-11-15T07:50:00Z',
+          checkInProofUrl: 'https://drive.google.com/dev-in',
+          checkOutAt: '2026-11-15T12:10:00Z',
+          checkOutProofUrl: 'https://drive.google.com/dev-out',
+          isActive: true,
+        },
+      ];
+
+      vi.mocked(jobRepository.updateAssignmentById).mockResolvedValue({
+        ...assignment,
+        status: 'APPROVED',
+      });
+
+      const res = await jobController.completeAssignment(assignment, deviceAssignments);
+      expect(res.status).toBe('APPROVED');
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith(
+        'assign-1',
+        expect.objectContaining({
+          status: 'APPROVED',
+          is_super_admin_override: false,
+        })
+      );
+    });
+
+    it('allows SUPER_ADMIN override even when Timemark proof is missing', async () => {
+      const assignment: any = {
+        id: 'assign-2',
+        jobId: 'job-1',
+        userId: 'user-2',
+        role: 'MC',
+        dailyPay: 0,
+        status: 'PENDING',
+      };
+
+      vi.mocked(jobRepository.updateAssignmentById).mockResolvedValue({
+        ...assignment,
+        status: 'APPROVED',
+        isSuperAdminOverride: true,
+      });
+
+      const res = await jobController.completeAssignment(assignment, [], {
+        isSuperAdminOverride: true,
+      });
+      expect(res.status).toBe('APPROVED');
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith(
+        'assign-2',
+        expect.objectContaining({
+          status: 'APPROVED',
+          is_super_admin_override: true,
+        })
+      );
+    });
+  });
 });

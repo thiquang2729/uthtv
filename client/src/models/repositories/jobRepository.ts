@@ -1,10 +1,117 @@
 import { supabase } from '../../core/supabaseClient';
 import { mapJob, mapJobAssignment, mapJobDeliverable, mapCampaign } from '../mappers';
 import { userRepository } from './userRepository';
-import type { Job, JobAssignment, JobMediaDeliverable, Campaign } from '../entities';
+import type { Job, JobAssignment, JobMediaDeliverable, Campaign, DeviceAssignment } from '../entities';
 import { AppError } from '../../core/errors';
 
 const JOB_META_STORAGE_KEY = 'uth_job_meta_fallback_v1';
+const ASSIGNMENT_CHECKIN_STORAGE_KEY = 'uth_assignment_checkin_fallback_v1';
+export const DEVICE_CHECKIN_STORAGE_KEY = 'uth_device_checkin_fallback_v1';
+
+interface CheckInOutLocalMeta {
+  checkInAt?: string;
+  checkInLocation?: string;
+  checkInProofUrl?: string;
+  checkOutAt?: string;
+  checkOutLocation?: string;
+  checkOutProofUrl?: string;
+  completedAt?: string;
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  isSuperAdminOverride?: boolean;
+}
+
+const getLocalAssignmentCheckInMap = (): Record<string, CheckInOutLocalMeta> => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return {};
+    const raw = window.localStorage.getItem(ASSIGNMENT_CHECKIN_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+export const saveLocalAssignmentCheckIn = (assignmentId: string, meta: Partial<CheckInOutLocalMeta>) => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage || !assignmentId) return;
+    const map = getLocalAssignmentCheckInMap();
+    const prev = map[assignmentId] || {};
+    map[assignmentId] = {
+      checkInAt: meta.checkInAt !== undefined ? meta.checkInAt : prev.checkInAt,
+      checkInLocation: meta.checkInLocation !== undefined ? meta.checkInLocation : prev.checkInLocation,
+      checkInProofUrl: meta.checkInProofUrl !== undefined ? meta.checkInProofUrl : prev.checkInProofUrl,
+      checkOutAt: meta.checkOutAt !== undefined ? meta.checkOutAt : prev.checkOutAt,
+      checkOutLocation: meta.checkOutLocation !== undefined ? meta.checkOutLocation : prev.checkOutLocation,
+      checkOutProofUrl: meta.checkOutProofUrl !== undefined ? meta.checkOutProofUrl : prev.checkOutProofUrl,
+      completedAt: meta.completedAt !== undefined ? meta.completedAt : prev.completedAt,
+      status: meta.status !== undefined ? meta.status : prev.status,
+      isSuperAdminOverride:
+        meta.isSuperAdminOverride !== undefined ? meta.isSuperAdminOverride : prev.isSuperAdminOverride,
+    };
+    window.localStorage.setItem(ASSIGNMENT_CHECKIN_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+export const applyLocalAssignmentCheckIn = (a: JobAssignment): JobAssignment => {
+  const local = getLocalAssignmentCheckInMap()[a.id];
+  if (!local) return a;
+  return {
+    ...a,
+    checkInAt: a.checkInAt || local.checkInAt,
+    checkInLocation: a.checkInLocation || local.checkInLocation,
+    checkInProofUrl: a.checkInProofUrl || local.checkInProofUrl,
+    checkOutAt: a.checkOutAt || local.checkOutAt,
+    checkOutLocation: a.checkOutLocation || local.checkOutLocation,
+    checkOutProofUrl: a.checkOutProofUrl || local.checkOutProofUrl,
+    completedAt: a.completedAt || local.completedAt,
+    status: a.status === 'APPROVED' ? 'APPROVED' : (local.status || a.status),
+    isSuperAdminOverride: Boolean(a.isSuperAdminOverride || local.isSuperAdminOverride),
+  };
+};
+
+export const getLocalDeviceCheckInMap = (): Record<string, CheckInOutLocalMeta> => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return {};
+    const raw = window.localStorage.getItem(DEVICE_CHECKIN_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+export const saveLocalDeviceCheckIn = (deviceAssignmentId: string, meta: Partial<CheckInOutLocalMeta>) => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage || !deviceAssignmentId) return;
+    const map = getLocalDeviceCheckInMap();
+    const prev = map[deviceAssignmentId] || {};
+    map[deviceAssignmentId] = {
+      checkInAt: meta.checkInAt !== undefined ? meta.checkInAt : prev.checkInAt,
+      checkInLocation: meta.checkInLocation !== undefined ? meta.checkInLocation : prev.checkInLocation,
+      checkInProofUrl: meta.checkInProofUrl !== undefined ? meta.checkInProofUrl : prev.checkInProofUrl,
+      checkOutAt: meta.checkOutAt !== undefined ? meta.checkOutAt : prev.checkOutAt,
+      checkOutLocation: meta.checkOutLocation !== undefined ? meta.checkOutLocation : prev.checkOutLocation,
+      checkOutProofUrl: meta.checkOutProofUrl !== undefined ? meta.checkOutProofUrl : prev.checkOutProofUrl,
+    };
+    window.localStorage.setItem(DEVICE_CHECKIN_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+export const applyLocalDeviceCheckIn = (da: DeviceAssignment): DeviceAssignment => {
+  const local = getLocalDeviceCheckInMap()[da.id];
+  if (!local) return da;
+  return {
+    ...da,
+    checkInAt: da.checkInAt || local.checkInAt,
+    checkInLocation: da.checkInLocation || local.checkInLocation,
+    checkInProofUrl: da.checkInProofUrl || local.checkInProofUrl,
+    checkOutAt: da.checkOutAt || local.checkOutAt,
+    checkOutLocation: da.checkOutLocation || local.checkOutLocation,
+    checkOutProofUrl: da.checkOutProofUrl || local.checkOutProofUrl,
+  };
+};
 
 const getLocalJobMetaMap = (): Record<string, { level?: string; maxParticipants?: number | null }> => {
   try {
@@ -41,6 +148,8 @@ const applyLocalJobMeta = (mapped: Job): Job => {
       mapped.maxParticipants = localMeta.maxParticipants;
     }
   }
+  mapped.assignments = (mapped.assignments || []).map(applyLocalAssignmentCheckIn);
+  mapped.deviceAssignments = (mapped.deviceAssignments || []).map(applyLocalDeviceCheckIn);
   return mapped;
 };
 
@@ -312,15 +421,70 @@ export const jobRepository = {
   },
 
   updateAssignmentById: async (id: string, payload: Record<string, any>): Promise<JobAssignment> => {
-    const { data, error } = await supabase
+    saveLocalAssignmentCheckIn(id, {
+      checkInAt: payload.check_in_at,
+      checkInLocation: payload.check_in_location,
+      checkInProofUrl: payload.check_in_proof_url,
+      checkOutAt: payload.check_out_at,
+      checkOutLocation: payload.check_out_location,
+      checkOutProofUrl: payload.check_out_proof_url,
+      completedAt: payload.completed_at,
+      status: payload.status,
+      isSuperAdminOverride: payload.is_super_admin_override,
+    });
+
+    let { data, error } = await supabase
       .from('job_assignments')
       .update(payload)
       .eq('id', id)
       .select()
       .single();
 
+    if (
+      error &&
+      ((error as any).code === 'PGRST204' ||
+        error.message?.includes('check_in') ||
+        error.message?.includes('check_out') ||
+        error.message?.includes('completed_at') ||
+        error.message?.includes('is_super_admin_override'))
+    ) {
+      const {
+        check_in_at: _ciAt,
+        check_in_location: _ciLoc,
+        check_in_proof_url: _ciUrl,
+        check_out_at: _coAt,
+        check_out_location: _coLoc,
+        check_out_proof_url: _coUrl,
+        completed_at: _compAt,
+        is_super_admin_override: _ovr,
+        ...safePayload
+      } = payload;
+
+      if (Object.keys(safePayload).length > 0) {
+        const retry = await supabase
+          .from('job_assignments')
+          .update(safePayload)
+          .eq('id', id)
+          .select()
+          .single();
+        data = retry.data;
+        error = retry.error;
+      } else {
+        const fetchRes = await supabase.from('job_assignments').select().eq('id', id).single();
+        data = fetchRes.data;
+        error = fetchRes.error;
+      }
+    }
+
+    if (error && ((error as any).code === '42501' || (error as any).code === 'PGRST116')) {
+      const fetchRes = await supabase.from('job_assignments').select().eq('id', id).maybeSingle();
+      if (fetchRes.data) {
+        return applyLocalAssignmentCheckIn(mapJobAssignment(fetchRes.data));
+      }
+    }
+
     if (error) throw error;
-    return mapJobAssignment(data);
+    return applyLocalAssignmentCheckIn(mapJobAssignment(data));
   },
 
   deleteAssignmentById: async (id: string): Promise<void> => {
