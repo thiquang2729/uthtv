@@ -225,12 +225,26 @@ export const mapJob = (job: any): Job => {
     (!maxParticipants || assignments.length >= maxParticipants) &&
     assignments.every((a) => a.status === 'APPROVED');
 
+  let rawShiftTime: string | undefined = job.shift_time ?? job.shiftTime ?? undefined;
+  let parsedEndDate: string | undefined = job.end_date ?? job.endDate ?? undefined;
+
+  if (rawShiftTime) {
+    const endMatch = /\s*·\s*Đến\s+(\d{2})\/(\d{2})\/(\d{4})/i.exec(rawShiftTime);
+    if (endMatch) {
+      if (!parsedEndDate) {
+        parsedEndDate = `${endMatch[3]}-${endMatch[2]}-${endMatch[1]}`;
+      }
+      rawShiftTime = rawShiftTime.replace(endMatch[0], '').trim() || undefined;
+    }
+  }
+
   return {
     id: job.id,
     date: job.date,
+    endDate: parsedEndDate || job.date,
     title: job.title,
     location: job.location ?? undefined,
-    shiftTime: job.shift_time ?? undefined,
+    shiftTime: rawShiftTime,
     campaignId: job.campaign_id ?? undefined,
     campaign: job.campaign ?? undefined,
     driveFolderUrl,

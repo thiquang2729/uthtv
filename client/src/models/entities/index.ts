@@ -211,6 +211,7 @@ export interface Job {
   id: string;
   campaignId?: string;
   date: string;
+  endDate?: string;
   title: string;
   location?: string;
   shiftTime?: string;

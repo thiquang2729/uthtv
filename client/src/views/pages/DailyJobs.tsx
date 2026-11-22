@@ -8,6 +8,8 @@ import {
   Input,
   InputNumber,
   DatePicker,
+  TimePicker,
+  AutoComplete,
   Select,
   message,
   Popconfirm,
@@ -94,6 +96,53 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   });
   const [isSubmittingCheckInOut, setIsSubmittingCheckInOut] = useState(false);
   const [isFetchingGps, setIsFetchingGps] = useState(false);
+  const [isFetchingJobLocationGps, setIsFetchingJobLocationGps] = useState(false);
+
+  const fetchJobLocationGps = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      message.warning('Trình duyệt không hỗ trợ lấy vị trí GPS!');
+      return;
+    }
+    setIsFetchingJobLocationGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lng = pos.coords.longitude.toFixed(6);
+        const currentLoc = (form.getFieldValue('location') || '').replace(/\s*\(GPS:[^)]+\)/g, '').trim();
+        form.setFieldsValue({
+          location: currentLoc ? `${currentLoc} (GPS: ${lat}, ${lng})` : `Vị trí GPS (${lat}, ${lng})`,
+        });
+        setIsFetchingJobLocationGps(false);
+      },
+      () => {
+        message.warning('Không thể lấy vị trí GPS hiện tại. Bạn có thể chọn hoặc nhập địa điểm trực tiếp.');
+        setIsFetchingJobLocationGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 6000 }
+    );
+  };
+
+  const jobLocationOptions = useMemo(() => {
+    const presets = [
+      'Hội trường A - Cơ sở chính UTH',
+      'Hội trường B - Cơ sở UTH',
+      'Sân trường UTH - Cơ sở chính (Số 2 Võ Oanh, Bình Thạnh)',
+      'Cơ sở 1 - Bình Thạnh (Số 2 Võ Oanh)',
+      'Cơ sở 2 - Quận 12 (70 Tô Ký)',
+      'Cơ sở 3 - Thủ Đức / Viện IEC',
+      'Phòng Studio / Media Hub UTH-TV',
+      'Phòng Họp / Hội thảo UTH',
+      'Online / Làm việc từ xa',
+    ];
+    const fromExisting = jobs
+      .map((j) => (j.location || '').trim())
+      .filter(Boolean);
+    const unique = Array.from(new Set([...presets, ...fromExisting]));
+    return unique.map((loc) => ({
+      value: loc,
+      label: `📍 ${loc}`,
+    }));
+  }, [jobs]);
 
   const isSubmittingJobRef = useRef(false);
   const [isSubmittingJob, setIsSubmittingJob] = useState(false);
@@ -121,7 +170,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const openJobsCount = useMemo(() => {
     return jobs.filter(
       (j) =>
-        j.date >= todayStr &&
+        (j.endDate || j.date) >= todayStr &&
         j.status !== 'COMPLETED' &&
         (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants)
     ).length;
@@ -138,7 +187,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     } else if (selectedParticipationFilter === 'OPEN') {
       list = list.filter(
         (j) =>
-          j.date >= todayStr &&
+          (j.endDate || j.date) >= todayStr &&
           j.status !== 'COMPLETED' &&
           (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants)
       );
@@ -323,12 +372,40 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         return;
       }
 
+      const startDateStr = values.date.format('YYYY-MM-DD');
+      const endDateStr = (values.endDate || values.date).format('YYYY-MM-DD');
+      if (endDateStr < startDateStr) {
+        message.warning('Ngày kết thúc không được nhỏ hơn ngày bắt đầu!');
+        isSubmittingJobRef.current = false;
+        setIsSubmittingJob(false);
+        return;
+      }
+
+      const startTimeStr = values.startTime ? values.startTime.format('HH:mm') : '';
+      if (!startTimeStr) {
+        message.warning('Vui lòng chọn hoặc nhập giờ bắt đầu tác nghiệp!');
+        isSubmittingJobRef.current = false;
+        setIsSubmittingJob(false);
+        return;
+      }
+      const endTimeStr = values.endTime ? values.endTime.format('HH:mm') : '';
+      const computedShiftTime = endTimeStr ? `${startTimeStr} - ${endTimeStr}` : `Từ ${startTimeStr}`;
+
+      const cleanLocation = (values.location || '').trim();
+      if (!cleanLocation) {
+        message.warning('Vui lòng chọn hoặc nhập địa điểm diễn ra!');
+        isSubmittingJobRef.current = false;
+        setIsSubmittingJob(false);
+        return;
+      }
+
       const newJob = await jobsApi.createJob({
         title: values.title.trim(),
-        date: values.date.format('YYYY-MM-DD'),
+        date: startDateStr,
+        endDate: endDateStr,
         campaignId: values.campaignId || undefined,
-        location: values.location?.trim() || undefined,
-        shiftTime: values.shiftTime?.trim() || undefined,
+        location: cleanLocation,
+        shiftTime: computedShiftTime,
         description: values.description?.trim() || undefined,
         driveFolderUrl: values.driveUrl?.trim() || undefined,
         level: jobLevel,
@@ -791,14 +868,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       key: 'date',
       width: 118,
       align: 'center' as const,
-      render: (dateStr: string) => {
+      render: (dateStr: string, record: Job) => {
         const d = dayjs(dateStr);
+        const endD = record.endDate && record.endDate !== dateStr ? dayjs(record.endDate) : null;
         const weekdayLabel = d.day() === 0 ? 'Chủ Nhật' : `Thứ ${d.day() + 1}`;
         return (
           <div className="dj-date-tile">
-            <div className="dj-date-day">{d.format('DD')}</div>
+            <div className="dj-date-day">
+              {endD ? `${d.format('DD')}→${endD.format('DD')}` : d.format('DD')}
+            </div>
             <div className="dj-date-month">T{d.format('MM/YYYY')}</div>
-            <div className="dj-date-weekday">{weekdayLabel}</div>
+            <div className="dj-date-weekday">
+              {endD ? `${d.format('DD/MM')} - ${endD.format('DD/MM')}` : weekdayLabel}
+            </div>
           </div>
         );
       },
@@ -810,7 +892,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       width: 245,
       render: (title: string, record: Job) => {
         const isCompleted = record.status === 'COMPLETED';
-        const isPastDate = record.date < todayStr;
+        const effectiveEndDate = record.endDate || record.date;
+        const isPastDate = effectiveEndDate < todayStr;
+        const hasDateRange = Boolean(record.endDate && record.endDate !== record.date);
         return (
           <div>
             <div className="dj-job-title-row flex items-center flex-wrap gap-1.5">
@@ -836,6 +920,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </div>
 
             <div className="dj-meta-list">
+              {hasDateRange && (
+                <span className="dj-meta-chip">
+                  <CalendarOutlined className="text-teal-600" />
+                  {dayjs(record.date).format('DD/MM/YYYY')} → {dayjs(record.endDate).format('DD/MM/YYYY')}
+                </span>
+              )}
               {record.shiftTime && (
                 <span className="dj-meta-chip">
                   <ClockCircleOutlined className="text-sky-600" />
@@ -890,7 +980,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         );
         const isMyJoined = myAssignments.length > 0;
         const isJobCompleted = record.status === 'COMPLETED';
-        const isPastJob = record.date < todayStr;
+        const isPastJob = (record.endDate || record.date) < todayStr;
 
         return (
           <div className="dj-col-panel">
@@ -1598,11 +1688,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 icon={<PlusOutlined />}
                 onClick={() => {
                   setDuplicateJobWarning(null);
+                  const nowDay = dayjs();
                   form.setFieldsValue({
-                    date: dayjs(),
+                    date: nowDay,
+                    endDate: nowDay,
+                    startTime: undefined,
+                    endTime: undefined,
                     campaignId: undefined,
                     title: '',
-                    shiftTime: '',
                     location: '',
                     driveUrl: '',
                     description: '',
@@ -1831,6 +1924,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             if ('title' in changed || 'date' in changed) {
               checkDuplicateJob(all.title, all.date);
             }
+            if ('date' in changed && changed.date) {
+              const currentEnd = all.endDate;
+              if (!currentEnd || dayjs(currentEnd).startOf('day').isBefore(dayjs(changed.date).startOf('day'))) {
+                form.setFieldValue('endDate', changed.date);
+              }
+            }
             if ('maxParticipants' in changed) {
               const maxVal = Number(changed.maxParticipants) || 0;
               const currentInitial = Array.isArray(all.initialAssignments)
@@ -1970,22 +2069,80 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               />
             </Form.Item>
 
-            <Form.Item
-              name="date"
-              label="Ngày thực hiện cụ thể"
-              className="mb-3"
-              rules={[{ required: true, message: 'Vui lòng chọn ngày!' }]}
-            >
-              <DatePicker
-                className="w-full"
-                format="DD/MM/YYYY"
-                onChange={(d) => checkDuplicateJob(form.getFieldValue('title'), d)}
-              />
-            </Form.Item>
+            <div className="grid grid-cols-2 gap-3">
+              <Form.Item
+                name="date"
+                label="Ngày bắt đầu"
+                className="mb-3"
+                rules={[{ required: true, message: 'Chọn ngày bắt đầu!' }]}
+              >
+                <DatePicker
+                  className="w-full"
+                  format="DD/MM/YYYY"
+                  placeholder="Ngày bắt đầu"
+                  onChange={(d) => checkDuplicateJob(form.getFieldValue('title'), d)}
+                />
+              </Form.Item>
 
-            <Form.Item name="shiftTime" label="Khung giờ tác nghiệp" className="mb-3">
-              <Input placeholder="VD: 08:00 - 11:30" />
-            </Form.Item>
+              <Form.Item
+                name="endDate"
+                label="Ngày kết thúc"
+                className="mb-3"
+                dependencies={['date']}
+                rules={[
+                  { required: true, message: 'Chọn ngày kết thúc!' },
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      const startVal = getFieldValue('date');
+                      if (!value || !startVal) return Promise.resolve();
+                      if (dayjs(value).startOf('day').isBefore(dayjs(startVal).startOf('day'))) {
+                        return Promise.reject(new Error('Không nhỏ hơn ngày bắt đầu!'));
+                      }
+                      return Promise.resolve();
+                    },
+                  }),
+                ]}
+              >
+                <DatePicker
+                  className="w-full"
+                  format="DD/MM/YYYY"
+                  placeholder="Ngày kết thúc"
+                  disabledDate={(current) => {
+                    const startVal = form.getFieldValue('date');
+                    return Boolean(current && startVal && current.startOf('day').isBefore(dayjs(startVal).startOf('day')));
+                  }}
+                />
+              </Form.Item>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Form.Item
+                name="startTime"
+                label="Giờ tác nghiệp (Bắt đầu)"
+                className="mb-3"
+                rules={[{ required: true, message: 'Nhập giờ bắt đầu!' }]}
+              >
+                <TimePicker
+                  className="w-full"
+                  format="HH:mm"
+                  needConfirm={false}
+                  placeholder="VD: 08:00"
+                />
+              </Form.Item>
+
+              <Form.Item
+                name="endTime"
+                label="Giờ kết thúc (Tùy chọn)"
+                className="mb-3"
+              >
+                <TimePicker
+                  className="w-full"
+                  format="HH:mm"
+                  needConfirm={false}
+                  placeholder="VD: 11:30"
+                />
+              </Form.Item>
+            </div>
 
             {!isEmployee && (
               <Form.Item
@@ -2026,8 +2183,46 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               />
             </Form.Item>
 
-            <Form.Item name="location" label="Địa điểm diễn ra" className="mb-3">
-              <Input placeholder="VD: Hội trường A, Sân trường UTH, Cơ sở IEC..." />
+            <Form.Item
+              name="location"
+              label="Địa điểm diễn ra"
+              className="mb-3"
+              rules={[
+                { required: true, message: 'Vui lòng chọn hoặc nhập địa điểm diễn ra!' },
+                { whitespace: true, message: 'Địa điểm không được chỉ chứa khoảng trắng!' },
+              ]}
+            >
+              <AutoComplete
+                options={jobLocationOptions}
+                filterOption={(inputValue, option) =>
+                  String(option?.value || '')
+                    .toLowerCase()
+                    .includes(inputValue.toLowerCase())
+                }
+              >
+                <Input
+                  placeholder="Chọn vị trí có sẵn hoặc tự gõ địa điểm..."
+                  allowClear
+                  suffix={
+                    <Tooltip title="Lấy tọa độ vị trí GPS hiện tại">
+                      <Button
+                        type="text"
+                        size="small"
+                        loading={isFetchingJobLocationGps}
+                        icon={<AimOutlined className="text-[#007a73]" />}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          fetchJobLocationGps();
+                        }}
+                        className="!px-1.5 !h-6 text-[11px] font-semibold text-[#007a73] hover:!bg-teal-50"
+                      >
+                        Vị trí GPS
+                      </Button>
+                    </Tooltip>
+                  }
+                />
+              </AutoComplete>
             </Form.Item>
 
             <Form.Item

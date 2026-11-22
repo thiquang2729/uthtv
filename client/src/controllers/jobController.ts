@@ -131,11 +131,23 @@ export const jobController = {
       );
     }
 
+    let finalShiftTime: string | null = jobData.shiftTime ? String(jobData.shiftTime).trim() : null;
+    if (jobData.endDate && jobData.endDate !== targetDate) {
+      const [y, m, d] = String(jobData.endDate).split('-');
+      const formattedEnd = d && m && y ? `${d}/${m}/${y}` : String(jobData.endDate);
+      const endSuffix = `· Đến ${formattedEnd}`;
+      if (finalShiftTime && !finalShiftTime.includes('· Đến')) {
+        finalShiftTime = `${finalShiftTime} ${endSuffix}`;
+      } else if (!finalShiftTime) {
+        finalShiftTime = endSuffix;
+      }
+    }
+
     return jobRepository.insertJob({
       date: targetDate,
       title: cleanTitle,
       location: jobData.location || null,
-      shift_time: jobData.shiftTime || null,
+      shift_time: finalShiftTime,
       campaign_id: jobData.campaignId || null,
       drive_folder_url: jobData.driveFolderUrl || null,
       level: jobData.level || 'OTHER',
