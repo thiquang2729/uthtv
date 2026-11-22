@@ -8,6 +8,7 @@ import {
   Drawer,
   Select,
   Input,
+  InputNumber,
   Badge,
   Spin,
   Tooltip,
@@ -274,6 +275,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   const openEditUserModal = (targetUser: User) => {
     formEditUser.setFieldsValue({
       name: targetUser.name,
+      email: targetUser.email,
       phone: targetUser.phone || '',
       role: targetUser.role,
       department: targetUser.department || undefined,
@@ -625,7 +627,14 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
-                onClick={() => setIsAddUserModalVisible(true)}
+                onClick={() => {
+                  formAddUser.resetFields();
+                  formAddUser.setFieldsValue({
+                    role: 'EMPLOYEE',
+                    baseSalary: 0,
+                  });
+                  setIsAddUserModalVisible(true);
+                }}
                 className="font-semibold"
               >
                 Thêm Nhân Viên
@@ -1628,84 +1637,95 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           form={formAddUser}
           layout="vertical"
           className="mt-4"
+          autoComplete="off"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-4">
-              <Form.Item
-                name="name"
-                label="Họ và Tên"
-                rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
-              >
-                <Input placeholder="VD: Nguyễn Văn A" />
-              </Form.Item>
+          {/* Khối 1: Thông tin cá nhân & tài khoản (Bố cục cân đối 3 hàng x 2 cột) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+            <Form.Item
+              name="name"
+              label="Họ và Tên"
+              rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
+            >
+              <Input placeholder="VD: Nguyễn Văn A" autoComplete="off" />
+            </Form.Item>
 
-              <Form.Item
-                name="email"
-                label="Email"
-                rules={[
-                  { required: true, message: 'Vui lòng nhập email!' },
-                  { type: 'email', message: 'Email không hợp lệ!' }
+            <Form.Item
+              name="phone"
+              label="Số Điện Thoại"
+            >
+              <Input placeholder="VD: 0901234567" autoComplete="off" />
+            </Form.Item>
+
+            <Form.Item
+              name="email"
+              label="Email Đăng Nhập"
+              rules={[
+                { required: true, message: 'Vui lòng nhập email!' },
+                { type: 'email', message: 'Email không hợp lệ!' },
+              ]}
+            >
+              <Input placeholder="VD: nguyenvana@uth.edu.vn" autoComplete="new-password" />
+            </Form.Item>
+
+            <Form.Item
+              name="password"
+              label="Mật Khẩu Khởi Tạo"
+              rules={[
+                { required: true, message: 'Vui lòng nhập mật khẩu!' },
+                { min: 6, message: 'Mật khẩu tối thiểu 6 ký tự!' },
+              ]}
+            >
+              <Input.Password placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)" autoComplete="new-password" />
+            </Form.Item>
+
+            <Form.Item
+              name="role"
+              label="Vai Trò Hệ Thống"
+              initialValue="EMPLOYEE"
+              rules={[{ required: true, message: 'Vui lòng chọn vai trò!' }]}
+            >
+              <Select
+                placeholder="Chọn vai trò"
+                options={[
+                  { value: 'EMPLOYEE', label: 'Nhân Viên / CTV' },
+                  ...(currentUser?.role === 'SUPER_ADMIN'
+                    ? [
+                        { value: 'ADMIN', label: 'Ban Quản Lý (Admin)' },
+                        { value: 'SUPER_ADMIN', label: 'Thống Trị (Super Admin - Không nhận lương)' },
+                      ]
+                    : []),
                 ]}
-              >
-                <Input placeholder="VD: nguyenvana@uth.edu.vn" />
-              </Form.Item>
+              />
+            </Form.Item>
 
-              <Form.Item
-                name="password"
-                label="Mật khẩu"
-                rules={[{ required: true, message: 'Vui lòng nhập mật khẩu!' }]}
-              >
-                <Input.Password placeholder="Mật khẩu đăng nhập" />
-              </Form.Item>
-
-              <Form.Item
-                name="phone"
-                label="Số Điện Thoại"
-              >
-                <Input placeholder="VD: 0901234567" />
-              </Form.Item>
-            </div>
-
-            <div className="space-y-4">
-              <Form.Item
-                name="role"
-                label="Vai Trò"
-                rules={[{ required: true, message: 'Vui lòng chọn vai trò!' }]}
-              >
-                <Select
-                  placeholder="Chọn vai trò"
-                  options={[
-                    { value: 'EMPLOYEE', label: 'Nhân Viên / CTV' },
-                    ...(currentUser?.role === 'SUPER_ADMIN'
-                      ? [
-                          { value: 'ADMIN', label: 'Ban Quản Lý (Admin)' },
-                          { value: 'SUPER_ADMIN', label: 'Thống Trị (Super Admin - Không nhận lương)' },
-                        ]
-                      : []),
-                  ]}
-                />
-              </Form.Item>
-
-              <Form.Item
-                noStyle
-                shouldUpdate={(prev, curr) => prev.role !== curr.role}
-              >
-                {({ getFieldValue }) =>
-                  getFieldValue('role') !== 'SUPER_ADMIN' && (
-                    <Form.Item
-                      name="baseSalary"
-                      label="Lương Cứng (VNĐ)"
-                      initialValue={0}
-                    >
-                      <Input type="number" placeholder="VD: 1500000" />
-                    </Form.Item>
-                  )
-                }
-              </Form.Item>
-            </div>
+            <Form.Item
+              noStyle
+              shouldUpdate={(prev, curr) => prev.role !== curr.role}
+            >
+              {({ getFieldValue }) => {
+                const isSuperRole = getFieldValue('role') === 'SUPER_ADMIN';
+                return (
+                  <Form.Item
+                    name="baseSalary"
+                    label="Lương Cứng Mặc Định (VNĐ)"
+                    initialValue={0}
+                  >
+                    <InputNumber
+                      className="w-full"
+                      disabled={isSuperRole}
+                      min={0}
+                      step={100000}
+                      formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                      parser={(val) => (val ? val.replace(/\$\s?|(,*)/g, '') : '') as any}
+                      placeholder="VD: 1,500,000"
+                    />
+                  </Form.Item>
+                );
+              }}
+            </Form.Item>
           </div>
 
-          <div className="border-t pt-4 mt-2">
+          <div className="border-t pt-4 mt-1">
             <div className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
               <BankOutlined className="text-blue-600" />
               Thông Tin Ngân Hàng (Tùy chọn)
@@ -1714,6 +1734,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Form.Item
                 name="bankName"
                 label="Ngân Hàng"
+                className="mb-1"
               >
                 <Select
                   showSearch
@@ -1739,15 +1760,22 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Form.Item
                 name="bankNumber"
                 label="Số Tài Khoản"
+                className="mb-1"
               >
                 <Input placeholder="VD: 0123456789" />
               </Form.Item>
 
               <Form.Item
                 name="bankHolder"
-                label="Tên Chủ TK"
+                label="Tên Chủ TK (IN HOA)"
+                className="mb-1"
               >
-                <Input placeholder="VD: NGUYEN VAN A" />
+                <Input
+                  placeholder="VD: NGUYEN VAN A"
+                  onChange={(e) =>
+                    formAddUser.setFieldsValue({ bankHolder: e.target.value.toUpperCase() })
+                  }
+                />
               </Form.Item>
             </div>
           </div>
@@ -1770,7 +1798,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         width={680}
       >
         <Form form={formEditUser} layout="vertical" className="mt-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Bố cục cân đối 3 hàng x 2 cột */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
             <Form.Item
               name="name"
               label="Họ và Tên"
@@ -1781,6 +1810,20 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
             <Form.Item name="phone" label="Số Điện Thoại">
               <Input placeholder="VD: 0901234567" />
+            </Form.Item>
+
+            <Form.Item name="email" label="Email Công Vụ (Cố định)">
+              <Input disabled className="bg-slate-50 text-slate-500" />
+            </Form.Item>
+
+            <Form.Item name="isActive" label="Trạng Thái Tài Khoản">
+              <Select
+                disabled={selectedUser?.id === currentUser?.id}
+                options={[
+                  { value: true, label: '🟢 Đang hoạt động' },
+                  { value: false, label: '🔴 Đã khóa (Ngừng hoạt động)' },
+                ]}
+              />
             </Form.Item>
 
             <Form.Item
@@ -1799,30 +1842,24 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             </Form.Item>
 
             <Form.Item name="baseSalary" label="Lương Cứng Mặc Định (VNĐ)">
-              <Input
-                type="number"
+              <InputNumber
+                className="w-full"
+                min={0}
+                step={100000}
+                formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                parser={(val) => (val ? val.replace(/\$\s?|(,*)/g, '') : '') as any}
                 disabled={currentUser?.role !== 'SUPER_ADMIN' && selectedUser?.role === 'ADMIN'}
-              />
-            </Form.Item>
-
-            <Form.Item name="isActive" label="Trạng Thái Tài Khoản">
-              <Select
-                disabled={selectedUser?.id === currentUser?.id}
-                options={[
-                  { value: true, label: '🟢 Đang hoạt động' },
-                  { value: false, label: '🔴 Tạm khóa tài khoản' },
-                ]}
               />
             </Form.Item>
           </div>
 
-          <div className="border-t pt-4 mt-2">
+          <div className="border-t pt-4 mt-1">
             <div className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
               <BankOutlined className="text-blue-600" />
               Thông Tin Ngân Hàng Nhận Lương
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <Form.Item name="bankName" label="Ngân Hàng">
+              <Form.Item name="bankName" label="Ngân Hàng" className="mb-1">
                 <Select
                   showSearch
                   allowClear
@@ -1841,12 +1878,17 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 />
               </Form.Item>
 
-              <Form.Item name="bankNumber" label="Số Tài Khoản">
+              <Form.Item name="bankNumber" label="Số Tài Khoản" className="mb-1">
                 <Input placeholder="VD: 0123456789" />
               </Form.Item>
 
-              <Form.Item name="bankHolder" label="Tên Chủ TK (IN HOA)">
-                <Input placeholder="VD: NGUYEN VAN A" />
+              <Form.Item name="bankHolder" label="Tên Chủ TK (IN HOA)" className="mb-1">
+                <Input
+                  placeholder="VD: NGUYEN VAN A"
+                  onChange={(e) =>
+                    formEditUser.setFieldsValue({ bankHolder: e.target.value.toUpperCase() })
+                  }
+                />
               </Form.Item>
             </div>
           </div>
