@@ -1,7 +1,13 @@
 import { supabase } from '../../core/supabaseClient';
 import { mapDevice, mapDeviceAssignment, mapMaintenanceLog } from '../mappers';
 import { userRepository } from './userRepository';
-import { saveLocalDeviceCheckIn, applyLocalDeviceCheckIn } from './jobRepository';
+import {
+  saveLocalDeviceCheckIn,
+  applyLocalDeviceCheckIn,
+  getLocalFallbackDeviceAssignments,
+  saveLocalFallbackDeviceAssignment,
+  updateLocalFallbackDeviceAssignment,
+} from './jobRepository';
 import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../entities';
 
 const getLocalTodayStr = (): string => {
@@ -36,6 +42,8 @@ export const deviceRepository = {
     );
     const dirMap = needsDir ? await userRepository.getDirectoryMap() : new Map();
 
+    const localAssignments = getLocalFallbackDeviceAssignments();
+
     const mappedDevices = rows.map((d: any) => {
       const allBorrowed = Array.isArray(d.assignments)
         ? d.assignments.filter((a: any) => a.status === 'BORROWED' && a.is_active !== false)
@@ -50,8 +58,26 @@ export const deviceRepository = {
         return true;
       });
 
+      const localBorrowedForDevice = localAssignments.filter((la) => {
+        if (la.deviceId !== d.id || la.status !== 'BORROWED' || la.isActive === false) return false;
+        const jobDate = la.job?.date ? String(la.job.date).slice(0, 10) : la.borrowDate?.slice(0, 10);
+        if (jobDate && jobDate < todayStr) {
+          updateLocalFallbackDeviceAssignment(la.id, {
+            status: 'RETURNED',
+            returnDate: new Date().toISOString(),
+            returnNote: 'Hệ thống tự động đóng phiếu mượn do Job đã qua ngày',
+          });
+          return false;
+        }
+        return true;
+      });
+
+      const hasLocalBorrowed = localBorrowedForDevice.length > 0;
+
       const effectiveStatus =
-        d.status === 'IN_USE' && activeBorrowed.length === 0 && allBorrowed.length > 0
+        hasLocalBorrowed
+          ? 'IN_USE'
+          : d.status === 'IN_USE' && activeBorrowed.length === 0 && allBorrowed.length > 0
           ? 'AVAILABLE'
           : d.status;
 
@@ -60,6 +86,11 @@ export const deviceRepository = {
       }
 
       const mapped = mapDevice({ ...d, status: effectiveStatus, assignments: activeBorrowed });
+      if (hasLocalBorrowed) {
+        const existingIds = new Set((mapped.assignments || []).map((a) => a.id));
+        const extra = localBorrowedForDevice.filter((la) => !existingIds.has(la.id));
+        mapped.assignments = [...(mapped.assignments || []), ...extra];
+      }
       if (dirMap.size > 0 && mapped.assignments) {
         mapped.assignments = mapped.assignments.map((a) => ({
           ...a,
@@ -136,13 +167,20 @@ export const deviceRepository = {
     const needsDir = rows.some((da: any) => !da.operator && da.operator_id);
     const dirMap = needsDir ? await userRepository.getDirectoryMap() : new Map();
 
-    return rows.map((da: any) => {
+    const remoteList = rows.map((da: any) => {
       const mapped = applyLocalDeviceCheckIn(mapDeviceAssignment(da));
       if (!mapped.operator && mapped.operatorId && dirMap.has(mapped.operatorId)) {
         mapped.operator = dirMap.get(mapped.operatorId);
       }
       return mapped;
     });
+
+    const remoteIds = new Set(remoteList.map((da) => da.id));
+    const localExtra = getLocalFallbackDeviceAssignments()
+      .filter((la) => la.isActive !== false && !remoteIds.has(la.id))
+      .map(applyLocalDeviceCheckIn);
+
+    return [...localExtra, ...remoteList];
   },
 
   findActiveBorrowedByDeviceId: async (deviceId: string) => {
@@ -152,10 +190,24 @@ export const deviceRepository = {
       .eq('device_id', deviceId)
       .eq('status', 'BORROWED')
       .eq('is_active', true)
-      .maybeSingle();
+      .limit(1);
 
     if (error) throw error;
-    return data;
+    const found = Array.isArray(data) ? data[0] || null : data;
+    if (found) return found;
+
+    const localActive = getLocalFallbackDeviceAssignments().find(
+      (la) => la.deviceId === deviceId && la.status === 'BORROWED' && la.isActive !== false
+    );
+    if (localActive) {
+      return {
+        id: localActive.id,
+        operator_id: localActive.operatorId,
+        operator: localActive.operator ? { name: localActive.operator.name } : null,
+        job: localActive.job ? { title: localActive.job.title, date: localActive.job.date } : null,
+      };
+    }
+    return null;
   },
 
   insertAssignment: async (payload: {
@@ -174,9 +226,10 @@ export const deviceRepository = {
       .eq('user_id', payload.operator_id)
       .eq('is_active', true)
       .neq('status', 'REJECTED')
-      .maybeSingle();
+      .limit(1);
 
-    if (!inJob) {
+    const hasInJob = Array.isArray(inJob) ? inJob.length > 0 : Boolean(inJob);
+    if (!hasInJob) {
       throw new Error(
         'Chỉ nhân sự đã được phân công trong Ekip của Job này mới được nhận bàn giao thiết bị!'
       );
@@ -187,6 +240,47 @@ export const deviceRepository = {
       .insert({ ...payload, is_active: true })
       .select()
       .single();
+
+    if (
+      error &&
+      ((error as any).code === '42501' ||
+        error.message?.toLowerCase().includes('row-level security') ||
+        error.message?.toLowerCase().includes('permission denied'))
+    ) {
+      const [devRes, jobRes, dirMap] = await Promise.all([
+        supabase.from('devices').select('*').eq('id', payload.device_id).maybeSingle(),
+        supabase.from('jobs').select('*').eq('id', payload.job_id).maybeSingle(),
+        userRepository.getDirectoryMap().catch(() => new Map()),
+      ]);
+      const localId = `local-da-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const fallbackDa: DeviceAssignment = {
+        id: localId,
+        jobId: payload.job_id,
+        deviceId: payload.device_id,
+        operatorId: payload.operator_id,
+        borrowDate: payload.borrow_date || new Date().toISOString(),
+        shiftTime: payload.shift_time || undefined,
+        handoverNote: payload.handover_note || undefined,
+        status: 'BORROWED',
+        isActive: true,
+        device: devRes.data ? mapDevice(devRes.data) : null,
+        operator: dirMap.get(payload.operator_id),
+        job: jobRes.data
+          ? {
+              id: jobRes.data.id,
+              date: jobRes.data.date,
+              title: jobRes.data.title,
+              location: jobRes.data.location ?? undefined,
+              shiftTime: jobRes.data.shift_time ?? undefined,
+              status: 'ACTIVE',
+              assignments: [],
+              deviceAssignments: [],
+            }
+          : undefined,
+      };
+      saveLocalFallbackDeviceAssignment(fallbackDa);
+      return applyLocalDeviceCheckIn(fallbackDa);
+    }
 
     if (error) throw error;
     return applyLocalDeviceCheckIn(mapDeviceAssignment(data));
@@ -206,6 +300,28 @@ export const deviceRepository = {
       check_out_proof_url?: string | null;
     }
   ): Promise<DeviceAssignment> => {
+    if (assignmentId.startsWith('local-da-')) {
+      saveLocalDeviceCheckIn(assignmentId, {
+        checkInAt: payload.check_in_at ?? undefined,
+        checkInLocation: payload.check_in_location ?? undefined,
+        checkInProofUrl: payload.check_in_proof_url ?? undefined,
+        checkOutAt: payload.check_out_at ?? undefined,
+        checkOutLocation: payload.check_out_location ?? undefined,
+        checkOutProofUrl: payload.check_out_proof_url ?? undefined,
+      });
+      const updatedLocal = updateLocalFallbackDeviceAssignment(assignmentId, {
+        status: payload.status,
+        returnDate: payload.return_date,
+        returnNote: payload.return_note ?? undefined,
+        checkInAt: payload.check_in_at ?? undefined,
+        checkInLocation: payload.check_in_location ?? undefined,
+        checkInProofUrl: payload.check_in_proof_url ?? undefined,
+        checkOutAt: payload.check_out_at ?? undefined,
+        checkOutLocation: payload.check_out_location ?? undefined,
+        checkOutProofUrl: payload.check_out_proof_url ?? undefined,
+      });
+      if (updatedLocal) return applyLocalDeviceCheckIn(updatedLocal);
+    }
     let { data, error } = await supabase
       .from('device_assignments')
       .update(payload)

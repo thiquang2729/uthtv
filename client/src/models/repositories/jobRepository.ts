@@ -7,6 +7,49 @@ import { AppError } from '../../core/errors';
 const JOB_META_STORAGE_KEY = 'uth_job_meta_fallback_v1';
 const ASSIGNMENT_CHECKIN_STORAGE_KEY = 'uth_assignment_checkin_fallback_v1';
 export const DEVICE_CHECKIN_STORAGE_KEY = 'uth_device_checkin_fallback_v1';
+export const LOCAL_DEVICE_ASSIGNMENTS_KEY = 'uth_local_device_assignments_v1';
+
+export const getLocalFallbackDeviceAssignments = (): DeviceAssignment[] => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem(LOCAL_DEVICE_ASSIGNMENTS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const saveLocalFallbackDeviceAssignment = (da: DeviceAssignment) => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const list = getLocalFallbackDeviceAssignments().filter((item) => item.id !== da.id);
+    list.unshift(da);
+    window.localStorage.setItem(LOCAL_DEVICE_ASSIGNMENTS_KEY, JSON.stringify(list));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+export const updateLocalFallbackDeviceAssignment = (
+  assignmentId: string,
+  patch: Partial<DeviceAssignment>
+): DeviceAssignment | null => {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const list = getLocalFallbackDeviceAssignments();
+    const idx = list.findIndex((item) => item.id === assignmentId);
+    if (idx === -1) return null;
+    const updated: DeviceAssignment = {
+      ...list[idx],
+      ...patch,
+    };
+    list[idx] = updated;
+    window.localStorage.setItem(LOCAL_DEVICE_ASSIGNMENTS_KEY, JSON.stringify(list));
+    return updated;
+  } catch {
+    return null;
+  }
+};
 
 interface CheckInOutLocalMeta {
   checkInAt?: string;
@@ -149,7 +192,13 @@ const applyLocalJobMeta = (mapped: Job): Job => {
     }
   }
   mapped.assignments = (mapped.assignments || []).map(applyLocalAssignmentCheckIn);
-  mapped.deviceAssignments = (mapped.deviceAssignments || []).map(applyLocalDeviceCheckIn);
+  const existingDaIds = new Set((mapped.deviceAssignments || []).map((da) => da.id));
+  const localDasForJob = getLocalFallbackDeviceAssignments().filter(
+    (da) => da.jobId === mapped.id && da.isActive !== false && !existingDaIds.has(da.id)
+  );
+  mapped.deviceAssignments = [...(mapped.deviceAssignments || []), ...localDasForJob].map(
+    applyLocalDeviceCheckIn
+  );
   return mapped;
 };
 

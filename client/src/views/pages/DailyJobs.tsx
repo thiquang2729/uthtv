@@ -372,10 +372,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         return;
       }
 
+      const now = dayjs();
+      const nowDateStr = now.format('YYYY-MM-DD');
       const startDateStr = values.date.format('YYYY-MM-DD');
       const endDateStr = (values.endDate || values.date).format('YYYY-MM-DD');
-      if (endDateStr < startDateStr) {
-        message.warning('Ngày kết thúc không được nhỏ hơn ngày bắt đầu!');
+
+      if (startDateStr < nowDateStr) {
+        message.warning('Không thể chọn ngày bắt đầu thấp hơn ngày hiện tại!');
+        isSubmittingJobRef.current = false;
+        setIsSubmittingJob(false);
+        return;
+      }
+      if (endDateStr < nowDateStr || endDateStr < startDateStr) {
+        message.warning('Ngày kết thúc không được nhỏ hơn ngày hiện tại và ngày bắt đầu!');
         isSubmittingJobRef.current = false;
         setIsSubmittingJob(false);
         return;
@@ -388,7 +397,32 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         setIsSubmittingJob(false);
         return;
       }
+
+      const curMinutes = now.hour() * 60 + now.minute();
+      const startMinutes = dayjs(values.startTime).hour() * 60 + dayjs(values.startTime).minute();
+      if (startDateStr === nowDateStr && startMinutes < curMinutes) {
+        message.warning(`Không thể chọn giờ bắt đầu thấp hơn giờ hiện tại (${now.format('HH:mm')})!`);
+        isSubmittingJobRef.current = false;
+        setIsSubmittingJob(false);
+        return;
+      }
+
       const endTimeStr = values.endTime ? values.endTime.format('HH:mm') : '';
+      if (values.endTime) {
+        const endMinutes = dayjs(values.endTime).hour() * 60 + dayjs(values.endTime).minute();
+        if (endDateStr === startDateStr && endMinutes < startMinutes) {
+          message.warning('Giờ kết thúc không được thấp hơn giờ bắt đầu!');
+          isSubmittingJobRef.current = false;
+          setIsSubmittingJob(false);
+          return;
+        }
+        if (endDateStr === nowDateStr && endMinutes < curMinutes) {
+          message.warning(`Không thể chọn giờ kết thúc thấp hơn giờ hiện tại (${now.format('HH:mm')})!`);
+          isSubmittingJobRef.current = false;
+          setIsSubmittingJob(false);
+          return;
+        }
+      }
       const computedShiftTime = endTimeStr ? `${startTimeStr} - ${endTimeStr}` : `Từ ${startTimeStr}`;
 
       const cleanLocation = (values.location || '').trim();
@@ -482,6 +516,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       userId: currentUser.id,
       role: preferredRole,
       roleTitle: '',
+      deviceIds: [],
       notes: '',
       maxParticipants: job.maxParticipants || Math.max(1, (job.assignments || []).length + 1),
     });
@@ -553,9 +588,29 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         status: 'PENDING',
         notes: values.notes,
       });
+
+      const selectedDeviceIds: string[] = Array.isArray(values.deviceIds)
+        ? values.deviceIds.filter(Boolean)
+        : [];
+      for (const devId of selectedDeviceIds) {
+        try {
+          await devicesApi.assignDevice({
+            jobId: selectedJob.id,
+            deviceId: devId,
+            operatorId: targetUserId,
+            borrowDate: selectedJob.date,
+            shiftTime: selectedJob.shiftTime,
+          });
+        } catch (devErr: any) {
+          message.warning(devErr?.message || 'Không thể mượn một thiết bị đã chọn!');
+        }
+      }
+
       message.success(
         isEmployee
-          ? `Bạn đã tham gia dự án "${selectedJob.title}" thành công! Khi hoàn thành, Ban Quản Lý sẽ nghiệm thu và nhập thù lao tại Bảng Lương.`
+          ? `Bạn đã tham gia dự án "${selectedJob.title}"${
+              selectedDeviceIds.length > 0 ? ` và chọn ${selectedDeviceIds.length} thiết bị` : ''
+            } thành công! Khi hoàn thành, Ban Quản Lý sẽ nghiệm thu và nhập thù lao tại Bảng Lương.`
           : 'Đã phân công nhân sự vào Ekip! Khi hoàn thành Job, Thống Trị / Admin sẽ nhập thù lao tại Bảng Lương.'
       );
       setIsAssignModalVisible(false);
@@ -729,34 +784,48 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       isSubmittingDeviceRef.current = true;
       setIsSubmittingDevice(true);
 
+      const targetOperatorId = isEmployee && currentUser ? currentUser.id : values.operatorId;
       const isOperatorInJob = (selectedJob.assignments || []).some(
-        (a) => a.userId === values.operatorId && a.status !== 'REJECTED'
+        (a) => a.userId === targetOperatorId && a.status !== 'REJECTED'
       );
       if (!isOperatorInJob) {
-        message.warning('Chỉ nhân sự đã được phân công trong Ekip của Job này mới được nhận thiết bị!');
+        message.warning('Chỉ nhân sự đã tham gia trong Ekip của Job này mới được chọn / nhận thiết bị!');
         return;
       }
-      const res = await devicesApi.assignDevice({
-        jobId: selectedJob.id,
-        deviceId: values.deviceId,
-        operatorId: values.operatorId,
-        borrowDate: selectedJob.date,
-        shiftTime: values.shiftTime || selectedJob.shiftTime,
-        handoverNote: values.handoverNote,
-      });
 
-      if (res.hasConflict) {
-        message.warning('Phát hiện trùng lịch thiết bị!');
-        setConflictAlert(res.conflictWarning);
-      } else {
-        message.success('Đã bàn giao thiết bị cho nhân sự trong Ekip phụ trách!');
+      const rawDeviceIds = Array.isArray(values.deviceId) ? values.deviceId : [values.deviceId];
+      const deviceIds = rawDeviceIds.filter(Boolean);
+      let hasAnyConflict = false;
+
+      for (const devId of deviceIds) {
+        const res = await devicesApi.assignDevice({
+          jobId: selectedJob.id,
+          deviceId: devId,
+          operatorId: targetOperatorId,
+          borrowDate: selectedJob.date,
+          shiftTime: values.shiftTime || selectedJob.shiftTime,
+          handoverNote: values.handoverNote,
+        });
+        if (res?.hasConflict) {
+          hasAnyConflict = true;
+          message.warning('Phát hiện trùng lịch thiết bị!');
+          setConflictAlert(res.conflictWarning);
+        }
+      }
+
+      if (!hasAnyConflict) {
+        message.success(
+          isEmployee
+            ? 'Đã chọn mượn thiết bị thành công! Hãy nhớ Check-in Timemark khi nhận máy.'
+            : 'Đã bàn giao thiết bị cho nhân sự trong Ekip phụ trách!'
+        );
         setIsDeviceModalVisible(false);
         formDevice.resetFields();
       }
       loadData();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err.message || err.response?.data?.message || 'Gán thiết bị thất bại!');
+      message.error(err.message || err.response?.data?.message || 'Chọn / gán thiết bị thất bại!');
     } finally {
       isSubmittingDeviceRef.current = false;
       setIsSubmittingDevice(false);
@@ -1344,6 +1413,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       width: 245,
       render: (_: any, record: Job) => {
         const devList = record.deviceAssignments || [];
+        const isMyJoinedJob = (record.assignments || []).some(
+          (a) => a.userId === currentUser?.id && a.status !== 'REJECTED'
+        );
+        const isPastJob = (record.endDate || record.date) < todayStr;
+        const isJobCompleted = record.status === 'COMPLETED';
+        const canSelectOrAssignDevice =
+          !isMonthLocked && !isPastJob && !isJobCompleted && (isLeadOrAdmin || isMyJoinedJob);
+
         return (
           <div className="dj-col-panel">
             <div className="dj-col-header">
@@ -1460,11 +1537,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   );
                 })
               ) : (
-                <div className="dj-empty-slot">Chưa gán máy móc</div>
+                <div className="dj-empty-slot">
+                  {isEmployee && !isMyJoinedJob
+                    ? 'Tham gia Job để tự chọn thiết bị'
+                    : 'Chưa chọn máy móc'}
+                </div>
               )}
             </div>
 
-            {isLeadOrAdmin && (
+            {canSelectOrAssignDevice && (
               <button
                 type="button"
                 onClick={() => {
@@ -1473,14 +1554,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   );
                   if (activeCrew.length === 0) {
                     message.warning(
-                      'Vui lòng phân công nhân sự vào Ekip của Job này trước khi bàn giao thiết bị!'
+                      'Vui lòng tham gia vào Ekip của Job này trước khi chọn thiết bị!'
                     );
                     return;
                   }
                   setSelectedJob(record);
                   setConflictAlert(null);
                   formDevice.resetFields();
-                  if (activeCrew.length === 1) {
+                  if (isMyJoinedJob && currentUser) {
+                    formDevice.setFieldsValue({ operatorId: currentUser.id });
+                  } else if (activeCrew.length === 1) {
                     formDevice.setFieldsValue({ operatorId: activeCrew[0].userId });
                   }
                   setIsDeviceModalVisible(true);
@@ -1488,7 +1571,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 className="dj-panel-btn device"
               >
                 <VideoCameraOutlined style={{ fontSize: 11 }} />
-                <span>Gán thiết bị & máy móc</span>
+                <span>{isEmployee ? 'Chọn / Mượn thiết bị' : 'Chọn / Gán thiết bị'}</span>
               </button>
             )}
           </div>
@@ -1929,6 +2012,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               if (!currentEnd || dayjs(currentEnd).startOf('day').isBefore(dayjs(changed.date).startOf('day'))) {
                 form.setFieldValue('endDate', changed.date);
               }
+              form.validateFields(['endDate', 'startTime', 'endTime']).catch(() => {});
+            }
+            if ('endDate' in changed || 'startTime' in changed) {
+              form.validateFields(['endTime']).catch(() => {});
             }
             if ('maxParticipants' in changed) {
               const maxVal = Number(changed.maxParticipants) || 0;
@@ -2074,12 +2161,26 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 name="date"
                 label="Ngày bắt đầu"
                 className="mb-3"
-                rules={[{ required: true, message: 'Chọn ngày bắt đầu!' }]}
+                rules={[
+                  { required: true, message: 'Chọn ngày bắt đầu!' },
+                  {
+                    validator(_, value) {
+                      if (!value) return Promise.resolve();
+                      if (dayjs(value).startOf('day').isBefore(dayjs().startOf('day'))) {
+                        return Promise.reject(new Error('Không nhỏ hơn ngày hiện tại!'));
+                      }
+                      return Promise.resolve();
+                    },
+                  },
+                ]}
               >
                 <DatePicker
                   className="w-full"
                   format="DD/MM/YYYY"
                   placeholder="Ngày bắt đầu"
+                  disabledDate={(current) =>
+                    Boolean(current && current.startOf('day').isBefore(dayjs().startOf('day')))
+                  }
                   onChange={(d) => checkDuplicateJob(form.getFieldValue('title'), d)}
                 />
               </Form.Item>
@@ -2093,9 +2194,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   { required: true, message: 'Chọn ngày kết thúc!' },
                   ({ getFieldValue }) => ({
                     validator(_, value) {
+                      if (!value) return Promise.resolve();
+                      const todayStart = dayjs().startOf('day');
+                      if (dayjs(value).startOf('day').isBefore(todayStart)) {
+                        return Promise.reject(new Error('Không nhỏ hơn ngày hiện tại!'));
+                      }
                       const startVal = getFieldValue('date');
-                      if (!value || !startVal) return Promise.resolve();
-                      if (dayjs(value).startOf('day').isBefore(dayjs(startVal).startOf('day'))) {
+                      if (startVal && dayjs(value).startOf('day').isBefore(dayjs(startVal).startOf('day'))) {
                         return Promise.reject(new Error('Không nhỏ hơn ngày bắt đầu!'));
                       }
                       return Promise.resolve();
@@ -2108,8 +2213,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   format="DD/MM/YYYY"
                   placeholder="Ngày kết thúc"
                   disabledDate={(current) => {
+                    if (!current) return false;
+                    const todayStart = dayjs().startOf('day');
                     const startVal = form.getFieldValue('date');
-                    return Boolean(current && startVal && current.startOf('day').isBefore(dayjs(startVal).startOf('day')));
+                    const minDay =
+                      startVal && dayjs(startVal).startOf('day').isAfter(todayStart)
+                        ? dayjs(startVal).startOf('day')
+                        : todayStart;
+                    return current.startOf('day').isBefore(minDay);
                   }}
                 />
               </Form.Item>
@@ -2120,13 +2231,51 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 name="startTime"
                 label="Giờ tác nghiệp (Bắt đầu)"
                 className="mb-3"
-                rules={[{ required: true, message: 'Nhập giờ bắt đầu!' }]}
+                dependencies={['date']}
+                rules={[
+                  { required: true, message: 'Nhập giờ bắt đầu!' },
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      if (!value) return Promise.resolve();
+                      const startVal = getFieldValue('date');
+                      const isToday = !startVal || dayjs(startVal).isSame(dayjs(), 'day');
+                      if (isToday) {
+                        const now = dayjs();
+                        const pickedMin = dayjs(value).hour() * 60 + dayjs(value).minute();
+                        const curMin = now.hour() * 60 + now.minute();
+                        if (pickedMin < curMin) {
+                          return Promise.reject(
+                            new Error(`Không thấp hơn giờ hiện tại (${now.format('HH:mm')})!`)
+                          );
+                        }
+                      }
+                      return Promise.resolve();
+                    },
+                  }),
+                ]}
               >
                 <TimePicker
                   className="w-full"
                   format="HH:mm"
                   needConfirm={false}
                   placeholder="VD: 08:00"
+                  disabledTime={() => {
+                    const startVal = form.getFieldValue('date');
+                    const isToday = !startVal || dayjs(startVal).isSame(dayjs(), 'day');
+                    if (!isToday) return {};
+                    const now = dayjs();
+                    const curHour = now.hour();
+                    const curMin = now.minute();
+                    return {
+                      disabledHours: () => Array.from({ length: curHour }, (_, i) => i),
+                      disabledMinutes: (selectedHour: number) =>
+                        selectedHour < curHour
+                          ? Array.from({ length: 60 }, (_, i) => i)
+                          : selectedHour === curHour
+                          ? Array.from({ length: curMin }, (_, i) => i)
+                          : [],
+                    };
+                  }}
                 />
               </Form.Item>
 
@@ -2134,12 +2283,77 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 name="endTime"
                 label="Giờ kết thúc (Tùy chọn)"
                 className="mb-3"
+                dependencies={['date', 'endDate', 'startTime']}
+                rules={[
+                  ({ getFieldValue }) => ({
+                    validator(_, value) {
+                      if (!value) return Promise.resolve();
+                      const startVal = getFieldValue('date');
+                      const endVal = getFieldValue('endDate') || startVal;
+                      const startTimeVal = getFieldValue('startTime');
+                      const pickedMin = dayjs(value).hour() * 60 + dayjs(value).minute();
+
+                      if (!endVal || dayjs(endVal).isSame(dayjs(), 'day')) {
+                        const now = dayjs();
+                        const curMin = now.hour() * 60 + now.minute();
+                        if (pickedMin < curMin) {
+                          return Promise.reject(
+                            new Error(`Không thấp hơn giờ hiện tại (${now.format('HH:mm')})!`)
+                          );
+                        }
+                      }
+                      if (
+                        startTimeVal &&
+                        (!startVal || !endVal || dayjs(endVal).isSame(dayjs(startVal), 'day'))
+                      ) {
+                        const startMin = dayjs(startTimeVal).hour() * 60 + dayjs(startTimeVal).minute();
+                        if (pickedMin < startMin) {
+                          return Promise.reject(new Error('Không thấp hơn giờ bắt đầu!'));
+                        }
+                      }
+                      return Promise.resolve();
+                    },
+                  }),
+                ]}
               >
                 <TimePicker
                   className="w-full"
                   format="HH:mm"
                   needConfirm={false}
                   placeholder="VD: 11:30"
+                  disabledTime={() => {
+                    const startVal = form.getFieldValue('date');
+                    const endVal = form.getFieldValue('endDate') || startVal;
+                    const startTimeVal = form.getFieldValue('startTime');
+                    const isEndToday = !endVal || dayjs(endVal).isSame(dayjs(), 'day');
+                    const isSameDay = !startVal || !endVal || dayjs(endVal).isSame(dayjs(startVal), 'day');
+
+                    let minHour = 0;
+                    let minMin = 0;
+                    if (isEndToday) {
+                      const now = dayjs();
+                      minHour = now.hour();
+                      minMin = now.minute();
+                    }
+                    if (isSameDay && startTimeVal) {
+                      const sh = dayjs(startTimeVal).hour();
+                      const sm = dayjs(startTimeVal).minute();
+                      if (sh > minHour || (sh === minHour && sm > minMin)) {
+                        minHour = sh;
+                        minMin = sm;
+                      }
+                    }
+                    if (minHour === 0 && minMin === 0) return {};
+                    return {
+                      disabledHours: () => Array.from({ length: minHour }, (_, i) => i),
+                      disabledMinutes: (selectedHour: number) =>
+                        selectedHour < minHour
+                          ? Array.from({ length: 60 }, (_, i) => i)
+                          : selectedHour === minHour
+                          ? Array.from({ length: minMin }, (_, i) => i)
+                          : [],
+                    };
+                  }}
                 />
               </Form.Item>
             </div>
@@ -2613,6 +2827,33 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     />
                   </Form.Item>
 
+                  <Form.Item
+                    name="deviceIds"
+                    label="Chọn thiết bị Media cần sử dụng trong Job (Tùy chọn — có thể chọn nhiều máy)"
+                  >
+                    <Select
+                      mode="multiple"
+                      allowClear
+                      disabled={!canSelectMember}
+                      placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho (nếu cần)..."
+                      options={devices.map((d) => {
+                        const statusLabel =
+                          d.status === 'AVAILABLE'
+                            ? 'Sẵn sàng'
+                            : d.status === 'IN_USE'
+                            ? 'Đang được mượn'
+                            : 'Đang bảo trì';
+                        return {
+                          value: d.id,
+                          disabled: d.status !== 'AVAILABLE',
+                          label: `[${d.code}] ${d.name} (${
+                            d.ownership === 'PERSONAL' ? 'Cá nhân' : 'Media UTH'
+                          }) — [${statusLabel}]`,
+                        };
+                      })}
+                    />
+                  </Form.Item>
+
                   <Form.Item name="notes" label="Ghi chú thêm">
                     <Input disabled={!canSelectMember} placeholder="Yêu cầu riêng..." />
                   </Form.Item>
@@ -2624,7 +2865,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       </Modal>
 
       <Modal
-        title={`Bàn Giao Thiết Bị: ${selectedJob?.title} (Ngày ${selectedJob?.date})`}
+        title={
+          isEmployee
+            ? `Chọn / Mượn Thiết Bị Tác Nghiệp: ${selectedJob?.title}`
+            : `Chọn / Bàn Giao Thiết Bị: ${selectedJob?.title} (Ngày ${selectedJob?.date})`
+        }
         open={isDeviceModalVisible}
         onOk={handleAssignDevice}
         onCancel={() => {
@@ -2636,7 +2881,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         confirmLoading={isSubmittingDevice}
         okButtonProps={{ disabled: isSubmittingDevice, loading: isSubmittingDevice }}
         cancelButtonProps={{ disabled: isSubmittingDevice }}
-        okText={isSubmittingDevice ? 'Đang gán...' : 'Gán Thiết Bị'}
+        okText={
+          isSubmittingDevice
+            ? 'Đang lưu...'
+            : isEmployee
+            ? 'Xác Nhận Mượn Thiết Bị'
+            : 'Xác Nhận Chọn / Gán Thiết Bị'
+        }
         cancelText="Đóng"
         maskClosable={!isSubmittingDevice}
         closable={!isSubmittingDevice}
@@ -2654,10 +2905,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         <Form form={formDevice} layout="vertical">
           <Form.Item
             name="deviceId"
-            label="Thiết bị Media cần dùng"
-            rules={[{ required: true, message: 'Vui lòng chọn máy móc!' }]}
+            label="Thiết bị Media cần dùng (Có thể chọn nhiều máy)"
+            rules={[{ required: true, message: 'Vui lòng chọn ít nhất 1 thiết bị!' }]}
           >
             <Select
+              mode="multiple"
+              allowClear
               placeholder="Chọn thiết bị sẵn sàng trong kho"
               options={devices.map((d) => {
                 const statusLabel =
@@ -2683,6 +2936,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             rules={[{ required: true, message: 'Vui lòng chỉ định nhân sự trong Ekip phụ trách!' }]}
           >
             <Select
+              disabled={isEmployee}
               placeholder="Chọn thành viên trong Ekip của Job này"
               options={Array.from(
                 new Map(
@@ -2694,13 +2948,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         .filter((oa) => oa.userId === a.userId && oa.status !== 'REJECTED')
                         .map((oa) => oa.roleTitle || oa.role)
                         .join(', ');
+                      const isSelf = isEmployee && a.userId === currentUser?.id;
                       return [
                         a.userId,
                         {
                           value: a.userId,
-                          label: `${matchedUser?.name || 'Thành viên'} (${userRoles}${
-                            matchedUser?.phone ? ` · ${matchedUser.phone}` : ''
-                          })`,
+                          label: isSelf
+                            ? `👤 ${matchedUser?.name || currentUser?.name} (Bạn - Tự chọn thiết bị tác nghiệp)`
+                            : `${matchedUser?.name || 'Thành viên'} (${userRoles}${
+                                matchedUser?.phone ? ` · ${matchedUser.phone}` : ''
+                              })`,
                         },
                       ];
                     })
@@ -2713,8 +2970,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             <Input placeholder={selectedJob?.shiftTime || '08:00 - 12:00'} />
           </Form.Item>
 
-          <Form.Item name="handoverNote" label="Tình trạng bàn giao máy">
-            <Input placeholder="Pin, thẻ nhớ, tình trạng thân máy trước khi giao..." />
+          <Form.Item name="handoverNote" label="Tình trạng máy khi nhận / bàn giao">
+            <Input placeholder="Pin, thẻ nhớ, tình trạng thân máy trước khi nhận..." />
           </Form.Item>
         </Form>
       </Modal>
