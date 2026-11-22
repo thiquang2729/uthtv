@@ -326,7 +326,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const newJob = await jobsApi.createJob({
         title: values.title.trim(),
         date: values.date.format('YYYY-MM-DD'),
-        campaignId: values.campaignId,
+        campaignId: values.campaignId || undefined,
         location: values.location?.trim() || undefined,
         shiftTime: values.shiftTime?.trim() || undefined,
         description: values.description?.trim() || undefined,
@@ -1600,7 +1600,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   setDuplicateJobWarning(null);
                   form.setFieldsValue({
                     date: dayjs(),
-                    campaignId: campaigns[0]?.id,
+                    campaignId: undefined,
                     title: '',
                     shiftTime: '',
                     location: '',
