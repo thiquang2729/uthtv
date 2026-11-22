@@ -1201,21 +1201,15 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     }
   );
 
-  const visibleBoardColumns = useMemo(() => {
-    if (isEmployee) {
-      return boardColumns.filter((c) => c.key !== 'fixedSalary');
-    }
-    return boardColumns;
-  }, [boardColumns, isEmployee]);
+  const visibleBoardColumns = isEmployee
+    ? boardColumns.filter((c) => c.key !== 'fixedSalary')
+    : boardColumns;
 
-  const visibleGridColumns = useMemo(() => {
-    if (isEmployee) {
-      return gridColumns.filter((c) => c.key !== 'fixedSalary');
-    }
-    return gridColumns;
-  }, [gridColumns, isEmployee]);
+  const visibleGridColumns = isEmployee
+    ? gridColumns.filter((c) => c.key !== 'fixedSalary')
+    : gridColumns;
 
-  const eventMatrixColumns = useMemo(() => {
+  const eventMatrixColumns: any[] = (() => {
     if (!data) return [];
 
     const cols: any[] = [
@@ -1420,7 +1414,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     );
 
     return cols;
-  }, [data, isEmployee, jobsByDate, canEditPayroll, isSuperAdmin]);
+  })();
 
   return (
     <div className="mp-container">
