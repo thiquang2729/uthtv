@@ -276,7 +276,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       name: targetUser.name,
       phone: targetUser.phone || '',
       role: targetUser.role,
-      department: targetUser.department || '',
+      department: targetUser.department || undefined,
       baseSalary: targetUser.baseSalary || 0,
       bankName: targetUser.bankName || undefined,
       bankNumber: targetUser.bankNumber || '',
@@ -1710,27 +1710,24 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Form.Item
                 name="department"
                 label="Khối Chuyên Môn / Ban"
-                tooltip="Không bắt buộc. Nếu để trống, nhân sự sẽ thuộc diện 'Đa nhiệm / Linh hoạt' và có thể tác nghiệp ở nhiều ban/vị trí khác nhau."
               >
                 <Select
                   allowClear
-                  placeholder="Chọn khối chuyên môn (hoặc để trống nếu Đa nhiệm)"
-                  options={[
-                    { value: '', label: '🌐 Đa nhiệm / Không cố định ban' },
-                    ...(specializations.length > 0
+                  placeholder="Chọn khối chuyên môn"
+                  options={
+                    specializations.length > 0
                       ? specializations.map((s) => ({
                           value: s.code,
                           label: `${s.name} (${s.code})`,
                         }))
                       : [
-                          { value: 'CONTENT', label: 'Biên Tập / Content' },
+                          { value: 'CONTENT', label: 'Biên Tập / Content (CONTENT)' },
                           { value: 'MC', label: 'Dẫn Chương Trình (MC)' },
-                          { value: 'TECHNICAL', label: 'Kỹ Thuật / Quay Dựng' },
-                          { value: 'LOGISTICS', label: 'Hậu Cần / Sản Xuất' },
-                          { value: 'DESIGN', label: 'Thiết Kế Ấn Phẩm' },
-                          { value: 'MANAGEMENT', label: 'Quản Lý' },
-                        ]),
-                  ]}
+                          { value: 'TECHNICAL', label: 'Kỹ Thuật / Quay Dựng (TECHNICAL)' },
+                          { value: 'LOGISTICS', label: 'Hậu Cần / Sản Xuất (LOGISTICS)' },
+                          { value: 'DESIGN', label: 'Thiết Kế Ấn Phẩm (DESIGN)' },
+                        ]
+                  }
                 />
               </Form.Item>
 
@@ -1850,21 +1847,20 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Select
                 allowClear
                 placeholder="Chọn khối chuyên môn"
-                options={[
-                  { value: '', label: '🌐 Đa nhiệm / Không cố định ban' },
-                  ...(specializations.length > 0
+                options={
+                  specializations.length > 0
                     ? specializations.map((s) => ({
                         value: s.code,
                         label: `${s.name} (${s.code})`,
                       }))
                     : [
-                        { value: 'CONTENT', label: 'Biên Tập / Content' },
+                        { value: 'CONTENT', label: 'Biên Tập / Content (CONTENT)' },
                         { value: 'MC', label: 'Dẫn Chương Trình (MC)' },
-                        { value: 'TECHNICAL', label: 'Kỹ Thuật / Quay Dựng' },
-                        { value: 'LOGISTICS', label: 'Hậu Cần / Sản Xuất' },
-                        { value: 'DESIGN', label: 'Thiết Kế Ấn Phẩm' },
-                      ]),
-                ]}
+                        { value: 'TECHNICAL', label: 'Kỹ Thuật / Quay Dựng (TECHNICAL)' },
+                        { value: 'LOGISTICS', label: 'Hậu Cần / Sản Xuất (LOGISTICS)' },
+                        { value: 'DESIGN', label: 'Thiết Kế Ấn Phẩm (DESIGN)' },
+                      ]
+                }
               />
             </Form.Item>
 
