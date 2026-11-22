@@ -704,31 +704,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       <div className="bg-white rounded-xl border border-slate-300 px-3.5 sm:px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
           <Select
-            value={filterDepartment}
-            onChange={setFilterDepartment}
-            size="middle"
-            className="w-full sm:w-52"
-            options={[
-              { value: 'ALL', label: 'Tất cả khối chuyên môn' },
-              ...(specializations.length > 0
-                ? specializations.map((s) => ({
-                    value: s.code,
-                    label: `${s.name} (${s.code})`,
-                  }))
-                : [
-                    { value: 'CONTENT', label: 'Biên tập / Content' },
-                    { value: 'MC', label: 'Dẫn chương trình (MC)' },
-                    { value: 'TECHNICAL', label: 'Kỹ thuật / Quay dựng' },
-                    { value: 'LOGISTICS', label: 'Hậu cần / Sản xuất' },
-                    { value: 'DESIGN', label: 'Thiết kế ấn phẩm' },
-                  ]),
-            ]}
-          />
-          <Select
             value={filterRole}
             onChange={setFilterRole}
             size="middle"
-            className="w-full sm:w-40"
+            className="w-full sm:w-44"
             options={[
               { value: 'ALL', label: 'Tất cả vai trò' },
               { value: 'ADMIN', label: 'Ban Quản Lý' },
@@ -749,7 +728,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               ]}
             />
           )}
-          {(filterDepartment !== 'ALL' || filterRole !== 'ALL' || filterStatus !== 'ACTIVE' || searchText) && (
+          {(filterRole !== 'ALL' || filterStatus !== 'ACTIVE' || searchText) && (
             <Button
               size="middle"
               onClick={() => {
@@ -1708,30 +1687,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               </Form.Item>
 
               <Form.Item
-                name="department"
-                label="Khối Chuyên Môn / Ban"
-              >
-                <Select
-                  allowClear
-                  placeholder="Chọn khối chuyên môn"
-                  options={
-                    specializations.length > 0
-                      ? specializations.map((s) => ({
-                          value: s.code,
-                          label: `${s.name} (${s.code})`,
-                        }))
-                      : [
-                          { value: 'CONTENT', label: 'Biên Tập / Content (CONTENT)' },
-                          { value: 'MC', label: 'Dẫn Chương Trình (MC)' },
-                          { value: 'TECHNICAL', label: 'Kỹ Thuật / Quay Dựng (TECHNICAL)' },
-                          { value: 'LOGISTICS', label: 'Hậu Cần / Sản Xuất (LOGISTICS)' },
-                          { value: 'DESIGN', label: 'Thiết Kế Ấn Phẩm (DESIGN)' },
-                        ]
-                  }
-                />
-              </Form.Item>
-
-              <Form.Item
                 noStyle
                 shouldUpdate={(prev, curr) => prev.role !== curr.role}
               >
@@ -1840,27 +1795,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   { value: 'ADMIN', label: 'Ban Quản Lý (ADMIN)' },
                   { value: 'SUPER_ADMIN', label: 'Thống Trị (SUPER_ADMIN)' },
                 ]}
-              />
-            </Form.Item>
-
-            <Form.Item name="department" label="Khối Chuyên Môn / Ban">
-              <Select
-                allowClear
-                placeholder="Chọn khối chuyên môn"
-                options={
-                  specializations.length > 0
-                    ? specializations.map((s) => ({
-                        value: s.code,
-                        label: `${s.name} (${s.code})`,
-                      }))
-                    : [
-                        { value: 'CONTENT', label: 'Biên Tập / Content (CONTENT)' },
-                        { value: 'MC', label: 'Dẫn Chương Trình (MC)' },
-                        { value: 'TECHNICAL', label: 'Kỹ Thuật / Quay Dựng (TECHNICAL)' },
-                        { value: 'LOGISTICS', label: 'Hậu Cần / Sản Xuất (LOGISTICS)' },
-                        { value: 'DESIGN', label: 'Thiết Kế Ấn Phẩm (DESIGN)' },
-                      ]
-                }
               />
             </Form.Item>
 
