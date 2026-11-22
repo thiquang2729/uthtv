@@ -342,11 +342,6 @@ export const jobRepository = {
       is_active?: boolean;
     }
   ): Promise<Job> => {
-    saveLocalJobMeta(id, {
-      level: payload.level,
-      maxParticipants: payload.max_participants,
-    });
-
     let { data, error } = await supabase
       .from('jobs')
       .update(payload)
@@ -375,6 +370,12 @@ export const jobRepository = {
         const fetchRes = await supabase.from('jobs').select().eq('id', id).single();
         data = fetchRes.data;
         error = fetchRes.error;
+      }
+      if (!error) {
+        saveLocalJobMeta(id, {
+          level: payload.level,
+          maxParticipants: payload.max_participants,
+        });
       }
     }
 
@@ -421,18 +422,6 @@ export const jobRepository = {
   },
 
   updateAssignmentById: async (id: string, payload: Record<string, any>): Promise<JobAssignment> => {
-    saveLocalAssignmentCheckIn(id, {
-      checkInAt: payload.check_in_at,
-      checkInLocation: payload.check_in_location,
-      checkInProofUrl: payload.check_in_proof_url,
-      checkOutAt: payload.check_out_at,
-      checkOutLocation: payload.check_out_location,
-      checkOutProofUrl: payload.check_out_proof_url,
-      completedAt: payload.completed_at,
-      status: payload.status,
-      isSuperAdminOverride: payload.is_super_admin_override,
-    });
-
     let { data, error } = await supabase
       .from('job_assignments')
       .update(payload)
@@ -474,12 +463,19 @@ export const jobRepository = {
         data = fetchRes.data;
         error = fetchRes.error;
       }
-    }
 
-    if (error && ((error as any).code === '42501' || (error as any).code === 'PGRST116')) {
-      const fetchRes = await supabase.from('job_assignments').select().eq('id', id).maybeSingle();
-      if (fetchRes.data) {
-        return applyLocalAssignmentCheckIn(mapJobAssignment(fetchRes.data));
+      if (!error) {
+        saveLocalAssignmentCheckIn(id, {
+          checkInAt: payload.check_in_at,
+          checkInLocation: payload.check_in_location,
+          checkInProofUrl: payload.check_in_proof_url,
+          checkOutAt: payload.check_out_at,
+          checkOutLocation: payload.check_out_location,
+          checkOutProofUrl: payload.check_out_proof_url,
+          completedAt: payload.completed_at,
+          status: payload.status,
+          isSuperAdminOverride: payload.is_super_admin_override,
+        });
       }
     }
 

@@ -32,6 +32,11 @@ export const App: React.FC = () => {
     loginTime: string;
   } | null>(null);
   const sessionCheckRef = useRef<number | null>(null);
+  const currentUserRef = useRef<User | null>(null);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
 
   useEffect(() => {
     const initAuth = async () => {
@@ -207,7 +212,7 @@ export const App: React.FC = () => {
 
     sessionCheckRef.current = window.setInterval(async () => {
       const sessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
-      const user = currentUser || JSON.parse(localStorage.getItem('uth_current_user') || 'null');
+      const user = currentUserRef.current || JSON.parse(localStorage.getItem('uth_current_user') || 'null');
 
       if (sessionToken && user) {
         try {
@@ -230,6 +235,7 @@ export const App: React.FC = () => {
             localStorage.removeItem('uth_current_user');
             localStorage.removeItem('uth_access_token');
             localStorage.removeItem('uth_remember_me');
+            await supabase.auth.signOut().catch(() => {});
           } else {
             await authApi.updateSessionActivity(sessionToken);
           }
@@ -288,6 +294,7 @@ export const App: React.FC = () => {
       localStorage.removeItem('uth_current_user');
       localStorage.removeItem('uth_access_token');
       localStorage.removeItem('uth_remember_me');
+      supabase.auth.signOut().catch(() => {});
     };
 
     channel.on('broadcast', { event: 'CONCURRENT_LOGIN_KICK' }, (msg) => {
@@ -358,8 +365,8 @@ export const App: React.FC = () => {
               Cấu hình 2 biến môi trường trên Vercel (hoặc file <code className="bg-zinc-100 px-2 py-1 rounded">client/.env.local</code>):
             </p>
             <pre className="bg-zinc-100 p-3 rounded-xl text-xs overflow-auto border border-zinc-200">
-              VITE_SUPABASE_URL=https://gyttsftsqxapggejnnel.supabase.co{'\n'}
-              VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1Ni...
+              VITE_SUPABASE_URL=https://your-project.supabase.co{'\n'}
+              VITE_SUPABASE_ANON_KEY=your-anon-key-here
             </pre>
             <button
               onClick={() => window.location.reload()}

@@ -126,14 +126,10 @@ export const authController = {
       }
 
       const storedToken = getStoredSessionToken();
-      if (profile.sessionToken && storedToken && profile.sessionToken !== storedToken) {
+      if (profile.sessionToken && (!storedToken || profile.sessionToken !== storedToken)) {
         await supabase.auth.signOut().catch(() => {});
         setStoredSessionToken(null);
         return null;
-      }
-
-      if (!storedToken && profile.sessionToken) {
-        setStoredSessionToken(profile.sessionToken);
       }
 
       return profile;

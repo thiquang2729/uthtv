@@ -119,10 +119,11 @@ describe('payrollController', () => {
       expect(result.period?.id).toBe('period-1');
     });
 
-    it('excludes inactive users from payroll rows', async () => {
+    it('excludes inactive users and SUPER_ADMIN from payroll rows', async () => {
       vi.mocked(userRepository.findAllActive).mockResolvedValue([
         ...mockUsers,
         { id: 'u3', name: 'User nghi viec', role: 'EMPLOYEE', isActive: false },
+        { id: 'u_super', name: 'Thong Tri', role: 'SUPER_ADMIN', baseSalary: 0, isActive: true },
       ] as any);
       vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
       vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(mockPeriod);
@@ -133,6 +134,20 @@ describe('payrollController', () => {
       const result = await payrollController.getMatrix(11, 2026);
       expect(result.rows).toHaveLength(2);
       expect(result.rows.some((r) => r.userId === 'u3')).toBe(false);
+      expect(result.rows.some((r) => r.userId === 'u_super')).toBe(false);
+      expect(result.summary.totalFixedSalary).toBe(8000000);
+    });
+
+    it('falls back to virtual safePeriod when insertPeriod fails due to RLS for EMPLOYEE', async () => {
+      vi.mocked(userRepository.findAllActive).mockResolvedValue(mockUsers);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(null);
+      vi.mocked(payrollRepository.insertPeriod).mockRejectedValue(new Error('42501: row-level security'));
+
+      const result = await payrollController.getMatrix(12, 2026);
+      expect(result.period?.id).toBe('2026-12');
+      expect(result.period?.status).toBe('DRAFT');
+      expect(result.rows).toHaveLength(2);
     });
 
     it('generates dailyData for worked days and counts work days', async () => {

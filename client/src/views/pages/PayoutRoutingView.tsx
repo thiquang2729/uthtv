@@ -97,6 +97,16 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
   const routings = data.payoutRoutings || [];
   const totalRoutedAmount = routings.reduce((sum, r) => sum + r.totalAmount, 0);
 
+  const sourceBreakdown = (data.rows || [])
+    .filter((r) => r.role !== 'SUPER_ADMIN' && (r.totalSalary || 0) > 0)
+    .reduce<Record<string, { total: number; count: number }>>((acc, row) => {
+      const src = row.payoutSource || 'Tâm chuyển';
+      if (!acc[src]) acc[src] = { total: 0, count: 0 };
+      acc[src].total += row.totalSalary || 0;
+      acc[src].count += 1;
+      return acc;
+    }, {});
+
   const columns = [
     {
       title: 'STT',
@@ -261,6 +271,44 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
             </div>
           </div>
         </div>
+
+        {Object.keys(sourceBreakdown).length > 0 && (
+          <div className="mt-4 pt-3 border-t border-slate-200">
+            <div className="text-xs font-bold text-slate-700 mb-2">
+              📊 Đối soát tự động từ Bảng Lương Ma Trận theo từng Nguồn Chi:
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {Object.entries(sourceBreakdown).map(([srcName, info]) => (
+                <div
+                  key={srcName}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-xs"
+                >
+                  <span className="font-bold text-slate-800">💳 {srcName}:</span>
+                  <span className="font-black text-[#007a73]">{formatVND(info.total)}</span>
+                  <span className="text-slate-500">({info.count} nhân sự)</span>
+                  {canEditRouting && (
+                    <Button
+                      size="small"
+                      type="link"
+                      className="!p-0 !h-auto text-xs font-bold"
+                      onClick={() => {
+                        form.setFieldsValue({
+                          sourceName: srcName,
+                          totalAmount: info.total,
+                          delegateRecipient: '',
+                          note: `Gom chi trả kỳ lương T${data.month}/${data.year} (${info.count} nhân sự - nguồn ${srcName})`,
+                        });
+                        setIsModalVisible(true);
+                      }}
+                    >
+                      + Tạo lệnh nhanh
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="payout-table-card">
@@ -294,6 +342,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
                 { value: 'Tâm chuyển', label: 'Tâm chuyển' },
                 { value: 'Ngọc chuyển', label: 'Ngọc chuyển' },
                 { value: 'Nc', label: 'Nc' },
+                { value: 'Chủ nhiệm duyệt', label: 'Chủ nhiệm duyệt' },
                 { value: 'Quỹ UTH-TV', label: 'Quỹ UTH-TV' },
               ]}
             />

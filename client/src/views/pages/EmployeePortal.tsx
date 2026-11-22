@@ -359,9 +359,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     if (!selectedJobForDeliverable || !currentUser || isSubmittingDeliverableRef.current) return;
     try {
       const values = await formDeliverable.validateFields();
-      const finalDriveUrl = (selectedJobForDeliverable.driveFolderUrl || values.driveUrl || '').trim();
+      const finalDriveUrl = (values.driveUrl || selectedJobForDeliverable.driveFolderUrl || '').trim();
       if (!finalDriveUrl) {
-        message.error('Job này chưa có link thư mục Google Drive để nộp bài!');
+        message.error('Vui lòng đính kèm link thư mục / file Google Drive để nộp bài!');
         return;
       }
 
@@ -927,7 +927,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               Check-in Máy
                             </Button>
                           )}
-                          {da.status === 'BORROWED' && (
+                          {(da.status === 'BORROWED' || !da.checkOutProofUrl) && (
                             <Button
                               size="small"
                               type="primary"
@@ -936,7 +936,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 setSelectedDeviceAssignment(da);
                                 formReturn.resetFields();
                                 formReturn.setFieldsValue({
-                                  deviceCondition: 'AVAILABLE',
+                                  deviceCondition: da.status === 'ISSUE' ? 'MAINTENANCE' : 'AVAILABLE',
                                   checkInProofUrl: da.checkInProofUrl || '',
                                   checkOutProofUrl: da.checkOutProofUrl || '',
                                   location: location || da.job?.location || '',
@@ -947,7 +947,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               style={{ backgroundColor: '#059669', borderColor: '#047857' }}
                               className="!text-[10px] !h-5 !px-1.5"
                             >
-                              Check-out & Trả
+                              {da.status === 'BORROWED' ? 'Check-out & Trả' : 'Bổ sung Timemark'}
                             </Button>
                           )}
                         </div>
@@ -1283,7 +1283,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                         )}
                       </div>
 
-                      {da.status === 'BORROWED' ? (
+                      {da.status === 'BORROWED' || !da.checkOutProofUrl ? (
                         <Button
                           type="primary"
                           size="small"
@@ -1292,7 +1292,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                             setSelectedDeviceAssignment(da);
                             formReturn.resetFields();
                             formReturn.setFieldsValue({
-                              deviceCondition: 'AVAILABLE',
+                              deviceCondition: da.status === 'ISSUE' ? 'MAINTENANCE' : 'AVAILABLE',
                               checkInProofUrl: da.checkInProofUrl || '',
                               checkOutProofUrl: da.checkOutProofUrl || '',
                               location: da.job?.location || '',
@@ -1303,7 +1303,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           style={{ backgroundColor: '#059669', borderColor: '#047857' }}
                           className="text-xs"
                         >
-                          Check-out & Trả Máy
+                          {da.status === 'BORROWED' ? 'Check-out & Trả Máy' : 'Bổ sung Timemark trả máy'}
                         </Button>
                       ) : (
                         <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded">
@@ -1331,6 +1331,47 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </div>
 
         <div className="xl:col-span-8 space-y-5 ep-right-scroll">
+
+          {/* Khối 4 thẻ Tổng hợp thu nhập cá nhân kỳ lương */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                <span>LƯƠNG CỨNG (FIXED)</span>
+                <WalletOutlined className="text-sky-600" />
+              </div>
+              <div className="text-lg font-black text-sky-700 mt-1">{formatVND(fixedSalary)}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">Tỷ trọng: {fixedPct}% thu nhập</div>
+            </div>
+
+            <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                <span>THÙ LAO JOB ({approvedJobCount} CA)</span>
+                <ThunderboltOutlined className="text-emerald-600" />
+              </div>
+              <div className="text-lg font-black text-emerald-700 mt-1">+{formatVND(variablePay)}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">Tỷ trọng: {varPct}% thu nhập</div>
+            </div>
+
+            <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                <span>THƯỞNG / CHI KHÁC</span>
+                <GiftOutlined className="text-amber-600" />
+              </div>
+              <div className="text-lg font-black text-amber-700 mt-1">+{formatVND(directPayout)}</div>
+              <div className="text-[11px] text-slate-500 mt-0.5">Tỷ trọng: {directPct}% thu nhập</div>
+            </div>
+
+            <div className="rounded-xl p-3.5 bg-[#f0fdfa] border border-[#5eead4] shadow-xs">
+              <div className="flex items-center justify-between text-xs font-extrabold text-[#005f5a]">
+                <span>TỔNG THỰC LĨNH T{selectedMonth}/{selectedYear}</span>
+                <CheckCircleOutlined className="text-[#007a73]" />
+              </div>
+              <div className="text-lg font-black text-[#005f5a] mt-1">{formatVND(totalIncome)}</div>
+              <div className="text-[11px] font-semibold text-[#007a73] mt-0.5">
+                {periodLocked ? 'Đã chốt sổ kỳ lương' : 'Tạm tính kỳ hiện tại'}
+              </div>
+            </div>
+          </div>
 
           {/* Khối nổi bật: JOB ĐANG LÀM / CHUẨN BỊ THỰC HIỆN TRONG NGÀY */}
           {activeInProgressJobs.length > 0 && (
@@ -1917,9 +1958,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                           <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
                             {isApproved ? (
-                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#ecfdf5] text-[#047857] border border-[#6ee7b7]">
-                                ✓ Đã hoàn thành Job
-                              </span>
+                              <>
+                                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#ecfdf5] text-[#047857] border border-[#6ee7b7]">
+                                  ✓ Đã hoàn thành Job
+                                </span>
+                                {job.dailyPay > 0 && (
+                                  <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                    +{formatVND(job.dailyPay)}
+                                  </span>
+                                )}
+                              </>
                             ) : (
                               <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#fffbeb] text-[#b45309] border border-[#fcd34d]">
                                 ⏳ Đang thực hiện
@@ -2608,8 +2656,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               selectedJobForDeliverable?.driveFolderUrl ? (
                 <div className="flex items-center justify-between text-xs text-[#007a73] mt-1.5 bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1.5 rounded-lg">
                   <span className="flex items-center gap-1 font-semibold text-emerald-800">
-                    <LockOutlined className="text-amber-600" />
-                    Link Google Drive cố định theo Job (không được phép sửa)
+                    <FolderOpenOutlined className="text-emerald-600" />
+                    Mặc định theo thư mục Drive của Job (có thể dán link file/thư mục con cụ thể)
                   </span>
                   <a
                     href={selectedJobForDeliverable.driveFolderUrl}
@@ -2624,11 +2672,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             }
           >
             <Input
-              disabled={Boolean(selectedJobForDeliverable?.driveFolderUrl)}
-              readOnly={Boolean(selectedJobForDeliverable?.driveFolderUrl)}
-              prefix={selectedJobForDeliverable?.driveFolderUrl ? <LockOutlined className="text-amber-600" /> : <LinkOutlined className="text-slate-400" />}
+              prefix={<LinkOutlined className="text-slate-400" />}
               placeholder="https://drive.google.com/..."
-              className={selectedJobForDeliverable?.driveFolderUrl ? "!bg-slate-100 !text-slate-700 !cursor-not-allowed font-mono text-xs" : ""}
             />
           </Form.Item>
 
@@ -2700,11 +2745,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                       label: `${s.name} (${s.code})`,
                     }))
                   : [
-                      { value: 'KY_THUAT', label: 'Kỹ thuật / Quay dựng' },
+                      { value: 'TECHNICAL', label: 'Kỹ thuật / Quay dựng (TECHNICAL)' },
                       { value: 'MC', label: 'Dẫn chương trình (MC)' },
-                      { value: 'CONTENT', label: 'Biên tập / Content' },
-                      { value: 'HAU_CAN', label: 'Hậu cần / Sản xuất' },
-                      { value: 'THIET_KE', label: 'Thiết kế ấn phẩm' },
+                      { value: 'CONTENT', label: 'Biên tập / Content (CONTENT)' },
+                      { value: 'LOGISTICS', label: 'Hậu cần / Sản xuất (LOGISTICS)' },
+                      { value: 'DESIGN', label: 'Thiết kế ấn phẩm (DESIGN)' },
                     ]
               ).map((opt) => {
                 const isTakenByMe = (selectedJobForJoin?.assignments || []).some(

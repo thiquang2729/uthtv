@@ -103,7 +103,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const [formDirectPayout] = Form.useForm();
 
   const eligibleRows = useMemo(() => {
-    const rows = data?.rows || [];
+    const rows = (data?.rows || []).filter((r) => r.role !== 'SUPER_ADMIN');
     if (isEmployee) {
       return rows.filter((r) => r.userId === currentUser?.id);
     }
@@ -111,28 +111,20 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   }, [data?.rows, isEmployee, currentUser?.id]);
 
   const summaryGrandTotal = useMemo(() => {
-    const total = eligibleRows.reduce((sum, r) => sum + (r.totalSalary || 0), 0);
-    if (isEmployee) return total;
-    return Math.max(total, data?.summary?.grandTotal || 0);
-  }, [eligibleRows, data?.summary?.grandTotal, isEmployee]);
+    return eligibleRows.reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+  }, [eligibleRows]);
 
   const summaryFixed = useMemo(() => {
-    const total = eligibleRows.reduce((sum, r) => sum + (r.fixedSalary || 0), 0);
-    if (isEmployee) return total;
-    return Math.max(total, data?.summary?.totalFixedSalary || 0);
-  }, [eligibleRows, data?.summary?.totalFixedSalary, isEmployee]);
+    return eligibleRows.reduce((sum, r) => sum + (r.fixedSalary || 0), 0);
+  }, [eligibleRows]);
 
   const summaryVariable = useMemo(() => {
-    const total = eligibleRows.reduce((sum, r) => sum + (r.totalVariablePay || 0), 0);
-    if (isEmployee) return total;
-    return Math.max(total, data?.summary?.totalVariableSalary || 0);
-  }, [eligibleRows, data?.summary?.totalVariableSalary, isEmployee]);
+    return eligibleRows.reduce((sum, r) => sum + (r.totalVariablePay || 0), 0);
+  }, [eligibleRows]);
 
   const summaryDirect = useMemo(() => {
-    const total = eligibleRows.reduce((sum, r) => sum + (r.totalDirectPayout || 0), 0);
-    if (isEmployee) return total;
-    return Math.max(total, data?.summary?.totalDirectSalary || 0);
-  }, [eligibleRows, data?.summary?.totalDirectSalary, isEmployee]);
+    return eligibleRows.reduce((sum, r) => sum + (r.totalDirectPayout || 0), 0);
+  }, [eligibleRows]);
 
   const formatVND = (num: number = 0) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
@@ -484,36 +476,32 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         );
       },
     },
-    ...(!isEmployee
-      ? [
-          {
-            title: 'Thù Lao Job',
-            key: 'dailyPay',
-            width: 160,
-            align: 'right' as const,
-            render: (item: any) => {
-              const isApproved = item.status === 'APPROVED';
-              return (
-                <div className="text-right">
-                  {isApproved && item.dailyPay > 0 ? (
-                    <span className="font-extrabold text-xs text-emerald-700">
-                      +{formatVND(item.dailyPay)}
-                    </span>
-                  ) : item.dailyPay > 0 ? (
-                    <span className="font-semibold text-xs text-amber-600" title="Chờ Ban Quản Lý duyệt công">
-                      +{formatVND(item.dailyPay)} (chờ duyệt)
-                    </span>
-                  ) : (
-                    <span className="text-xs text-slate-400 italic">
-                      Chờ nghiệm thu
-                    </span>
-                  )}
-                </div>
-              );
-            },
-          },
-        ]
-      : []),
+    {
+      title: 'Thù Lao Job',
+      key: 'dailyPay',
+      width: 160,
+      align: 'right' as const,
+      render: (item: any) => {
+        const isApproved = item.status === 'APPROVED';
+        return (
+          <div className="text-right">
+            {isApproved && item.dailyPay > 0 ? (
+              <span className="font-extrabold text-xs text-emerald-700">
+                +{formatVND(item.dailyPay)}
+              </span>
+            ) : item.dailyPay > 0 ? (
+              <span className="font-semibold text-xs text-amber-600" title="Chờ Ban Quản Lý duyệt công">
+                +{formatVND(item.dailyPay)} (chờ duyệt)
+              </span>
+            ) : (
+              <span className="text-xs text-slate-400 italic">
+                Chờ nghiệm thu
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
   ];
 
   const boardColumns: any[] = [
@@ -653,16 +641,12 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       <div className="font-bold text-slate-800 pb-1 border-b border-slate-100 flex justify-between items-center gap-2">
                         <span>{item.jobTitle}</span>
                         {isJobDone ? (
-                          !isEmployee ? (
-                            hasPay ? (
-                              <span className="text-emerald-600 font-extrabold">
-                                +{formatVND(item.dailyPay)}
-                              </span>
-                            ) : (
-                              <span className="text-amber-600 font-bold">Chờ nhập lương</span>
-                            )
+                          hasPay ? (
+                            <span className="text-emerald-600 font-extrabold">
+                              +{formatVND(item.dailyPay)}
+                            </span>
                           ) : (
-                            <span className="text-emerald-600 font-bold">Đã hoàn thành</span>
+                            <span className="text-amber-600 font-bold">Chờ nhập lương</span>
                           )
                         ) : (
                           <span className="text-slate-500 font-semibold">Đang thực hiện</span>
@@ -806,12 +790,12 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
                         Đang làm
                       </span>
+                    ) : hasPay ? (
+                      <span className="mp-job-chip-pay">+{formatShort(item.dailyPay)}</span>
                     ) : isEmployee ? (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                         Đã xong
                       </span>
-                    ) : hasPay ? (
-                      <span className="mp-job-chip-pay">+{formatShort(item.dailyPay)}</span>
                     ) : (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
                         {editable ? '+ Nhập lương' : 'Chờ nhập'}
@@ -1167,9 +1151,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               variant="borderless"
               size="small"
               className="w-36 font-bold text-slate-800"
-              options={Array.from({ length: 24 }, (_, idx) => {
+              options={Array.from({ length: 48 }, (_, idx) => {
                 const m = (idx % 12) + 1;
-                const y = 2025 + Math.floor(idx / 12);
+                const y = 2024 + Math.floor(idx / 12);
                 return {
                   value: `${m}-${y}`,
                   label: `Tháng ${String(m).padStart(2, '0')}/${y}`,
@@ -1730,17 +1714,13 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
                         <div className="flex items-center gap-2 flex-shrink-0">
                           {isDone ? (
-                            isEmployee ? (
-                              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                                ✓ Đã tính công
-                              </span>
-                            ) : hasPay ? (
+                            hasPay ? (
                               <span className="font-extrabold text-xs text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                                 +{formatVND(j.dailyPay)}
                               </span>
                             ) : (
                               <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                Chờ nhập lương
+                                {isEmployee ? '✓ Đã tính công (Chờ nhập mức)' : 'Chờ nhập lương'}
                               </span>
                             )
                           ) : (
@@ -1873,6 +1853,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 { value: 'Ngọc chuyển', label: 'Ngọc chuyển' },
                 { value: 'Nc', label: 'Nc' },
                 { value: 'Chủ nhiệm duyệt', label: 'Chủ nhiệm duyệt' },
+                { value: 'Quỹ UTH-TV', label: 'Quỹ UTH-TV' },
               ]}
             />
           </Form.Item>

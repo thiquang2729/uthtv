@@ -327,6 +327,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         location: values.location?.trim() || undefined,
         shiftTime: values.shiftTime?.trim() || undefined,
         description: values.description?.trim() || undefined,
+        driveFolderUrl: values.driveUrl?.trim() || undefined,
         level: jobLevel,
         maxParticipants,
         createdById: currentUser?.id,
@@ -344,20 +345,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           });
         } catch (assignErr) {
           console.warn('Không thể gán thành viên ban đầu:', assignErr);
-        }
-      }
-
-      if (values.driveUrl && values.driveUrl.trim() && newJob?.id) {
-        try {
-          await jobsApi.addDeliverable(newJob.id, {
-            title: `Thư mục nộp sản phẩm: ${values.title.trim()}`,
-            driveUrl: values.driveUrl.trim(),
-            editorId: currentUser?.id,
-            status: 'RAW',
-            notes: 'Thư mục Google Drive nộp bài được gán khi tạo Job',
-          });
-        } catch (delivErr) {
-          console.warn('Không thể tự động tạo deliverable ban đầu:', delivErr);
         }
       }
 
@@ -700,9 +687,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     if (!selectedJob || isSubmittingDeliverableRef.current) return;
     try {
       const values = await formDeliverable.validateFields();
-      const finalDriveUrl = (selectedJob.driveFolderUrl || values.driveUrl || '').trim();
+      const finalDriveUrl = (values.driveUrl || selectedJob.driveFolderUrl || '').trim();
       if (!finalDriveUrl) {
-        message.error('Vui lòng gắn link thư mục Google Drive cho Job!');
+        message.error('Vui lòng gắn link thư mục / file Google Drive cho sản phẩm!');
         return;
       }
 
@@ -2396,11 +2383,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               label: `${s.name} (${s.code})`,
                             }))
                           : [
-                              { value: 'KY_THUAT', label: 'Kỹ thuật / Quay dựng' },
+                              { value: 'TECHNICAL', label: 'Kỹ thuật / Quay dựng (TECHNICAL)' },
                               { value: 'MC', label: 'Dẫn chương trình (MC)' },
-                              { value: 'CONTENT', label: 'Biên tập / Content' },
-                              { value: 'HAU_CAN', label: 'Hậu cần / Sản xuất' },
-                              { value: 'THIET_KE', label: 'Thiết kế ấn phẩm' },
+                              { value: 'CONTENT', label: 'Biên tập / Content (CONTENT)' },
+                              { value: 'LOGISTICS', label: 'Hậu cần / Sản xuất (LOGISTICS)' },
+                              { value: 'DESIGN', label: 'Thiết kế ấn phẩm (DESIGN)' },
                             ]
                       ).map((opt) => {
                         const isTakenByMe = isEmployee && myExistingRoles.includes(opt.value);
@@ -2571,8 +2558,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               selectedJob?.driveFolderUrl ? (
                 <div className="flex items-center justify-between text-xs text-[#007a73] mt-1.5 bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1.5 rounded-lg">
                   <span className="flex items-center gap-1 font-semibold text-emerald-800">
-                    <LockOutlined className="text-amber-600" />
-                    Link Google Drive cố định theo Job (không được phép sửa)
+                    <FolderOpenOutlined className="text-emerald-600" />
+                    Mặc định theo thư mục Drive của Job (có thể dán link file/thư mục con cụ thể)
                   </span>
                   <a
                     href={selectedJob.driveFolderUrl}
@@ -2587,11 +2574,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             }
           >
             <Input
-              disabled={Boolean(selectedJob?.driveFolderUrl)}
-              readOnly={Boolean(selectedJob?.driveFolderUrl)}
-              prefix={selectedJob?.driveFolderUrl ? <LockOutlined className="text-amber-600" /> : <LinkOutlined className="text-slate-400" />}
+              prefix={<LinkOutlined className="text-slate-400" />}
               placeholder="https://drive.google.com/..."
-              className={selectedJob?.driveFolderUrl ? "!bg-slate-100 !text-slate-700 !cursor-not-allowed font-mono text-xs" : ""}
             />
           </Form.Item>
 

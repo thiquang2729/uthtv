@@ -202,10 +202,28 @@ export const mapJob = (job: any): Job => {
   const deliverables = Array.isArray(job.deliverables)
     ? job.deliverables.filter((d: any) => d.is_active !== false).map(mapJobDeliverable)
     : [];
+  const folderDeliverable = deliverables.find((d) =>
+    d.notes?.includes('Thư mục Google Drive nộp bài được gán khi tạo Job')
+  );
   const driveFolderUrl =
     job.drive_folder_url ??
     job.driveFolderUrl ??
-    (deliverables.length > 0 ? deliverables[0].driveUrl : undefined);
+    folderDeliverable?.driveUrl ??
+    undefined;
+
+  const assignments = Array.isArray(job.assignments)
+    ? job.assignments.filter((a: any) => a.is_active !== false && a.isActive !== false).map(mapJobAssignment)
+    : [];
+  const maxParticipants =
+    job.max_participants != null
+      ? Number(job.max_participants)
+      : job.maxParticipants != null
+      ? Number(job.maxParticipants)
+      : null;
+  const allAssignmentsApproved =
+    assignments.length > 0 &&
+    (!maxParticipants || assignments.length >= maxParticipants) &&
+    assignments.every((a) => a.status === 'APPROVED');
 
   return {
     id: job.id,
@@ -217,20 +235,18 @@ export const mapJob = (job: any): Job => {
     campaign: job.campaign ?? undefined,
     driveFolderUrl,
     level: job.level || 'OTHER',
-    maxParticipants:
-      job.max_participants != null
-        ? Number(job.max_participants)
-        : job.maxParticipants != null
-        ? Number(job.maxParticipants)
-        : null,
-    status: job.is_active === false ? 'INACTIVE' : 'ACTIVE',
+    maxParticipants,
+    status:
+      job.is_active === false
+        ? 'INACTIVE'
+        : job.status === 'COMPLETED' || allAssignmentsApproved
+        ? 'COMPLETED'
+        : 'ACTIVE',
     isActive: job.is_active ?? true,
     deviceAssignments: Array.isArray(job.device_assignments)
       ? job.device_assignments.filter((da: any) => da.is_active !== false && da.isActive !== false).map(mapDeviceAssignment)
       : [],
-    assignments: Array.isArray(job.assignments)
-      ? job.assignments.filter((a: any) => a.is_active !== false && a.isActive !== false).map(mapJobAssignment)
-      : [],
+    assignments,
     deliverables,
   };
 };

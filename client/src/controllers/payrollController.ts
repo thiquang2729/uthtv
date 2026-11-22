@@ -20,6 +20,13 @@ const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: 'Thống trị',
 };
 
+const formatLocalDate = (d: Date = new Date()): string => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const resolveRealPeriodId = async (periodId: string): Promise<string> => {
   const virtualMatch = /^(\d{4})-(\d{2})$/.exec(periodId || '');
   if (!virtualMatch) return periodId;
@@ -44,11 +51,15 @@ export const payrollController = {
 
     let period = await payrollRepository.findPeriodByMonthYear(month, year);
     if (!period) {
-      period = await payrollRepository.insertPeriod(
-        month,
-        year,
-        `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
-      );
+      try {
+        period = await payrollRepository.insertPeriod(
+          month,
+          year,
+          `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
+        );
+      } catch {
+        period = null;
+      }
     }
 
     const [periodSalaries, directPayouts, payoutRoutings] = period?.id
@@ -61,7 +72,7 @@ export const payrollController = {
 
     const lastDay = new Date(year, month, 0).getDate();
 
-    const payrollUsers = users.filter((u) => u.isActive !== false);
+    const payrollUsers = users.filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN');
 
     const rows = payrollUsers.map((user) => {
       const userAssignments = jobs
@@ -94,8 +105,12 @@ export const payrollController = {
         .reduce((sum, a) => sum + (Number(a.dailyPay) || 0), 0);
 
       const periodSalary = periodSalaries.find((ps: any) => ps.user_id === user.id);
-      const defaultBase = user.role === 'SUPER_ADMIN' ? 10000000 : user.role === 'ADMIN' ? 8000000 : 0;
-      const fixedSalary = Number(periodSalary?.fixed_salary ?? (user.baseSalary || defaultBase)) || 0;
+      const defaultBase = user.role === 'ADMIN' ? 8000000 : 0;
+      const baseSal =
+        user.baseSalary !== undefined && user.baseSalary !== null
+          ? Number(user.baseSalary)
+          : defaultBase;
+      const fixedSalary = Number(periodSalary?.fixed_salary ?? baseSal) || 0;
 
       const userDirectPayouts = directPayouts.filter((dp: any) => dp.user_id === user.id);
       const totalDirectPayout = userDirectPayouts.reduce(
@@ -105,8 +120,9 @@ export const payrollController = {
 
       const dailyData: Record<number, { amount: number; jobs: any[] }> = {};
       userAssignments.forEach((assignment) => {
-        const date = new Date(assignment.jobDate);
-        const day = date.getDate();
+        const dateParts = String(assignment.jobDate || '').slice(0, 10).split('-');
+        const day =
+          dateParts.length === 3 ? Number(dateParts[2]) : new Date(assignment.jobDate).getDate();
 
         if (!dailyData[day]) {
           dailyData[day] = { amount: 0, jobs: [] };
@@ -305,7 +321,7 @@ export const payrollController = {
       user_id: userId,
       amount: Number(amount) || 0,
       reason,
-      date: date || new Date().toISOString().split('T')[0],
+      date: date || formatLocalDate(),
     });
   },
 

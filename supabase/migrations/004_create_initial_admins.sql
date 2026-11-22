@@ -6,8 +6,9 @@ declare
   v_admin_id uuid := '22222222-2222-4222-8222-222222222222';
   v_super_email text := 'thongtri@uth.edu.vn';
   v_admin_email text := 'admin@uth.edu.vn';
-  v_super_pass  text := 'ThongTri@2026';
-  v_admin_pass  text := 'Admin@2026';
+  -- Lưu ý: Thay mật khẩu thực tế khi chạy trực tiếp trên Supabase SQL Editor (không commit mật khẩu thật lên Git)
+  v_super_pass  text := 'CHANGE_ME_SUPER_ADMIN_PASSWORD';
+  v_admin_pass  text := 'CHANGE_ME_ADMIN_PASSWORD';
 begin
   delete from public.users where email in (v_super_email, v_admin_email);
   delete from auth.identities where user_id in (

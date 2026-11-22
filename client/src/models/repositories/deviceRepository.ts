@@ -157,15 +157,6 @@ export const deviceRepository = {
       check_out_proof_url?: string | null;
     }
   ): Promise<DeviceAssignment> => {
-    saveLocalDeviceCheckIn(assignmentId, {
-      checkInAt: payload.check_in_at ?? undefined,
-      checkInLocation: payload.check_in_location ?? undefined,
-      checkInProofUrl: payload.check_in_proof_url ?? undefined,
-      checkOutAt: payload.check_out_at ?? undefined,
-      checkOutLocation: payload.check_out_location ?? undefined,
-      checkOutProofUrl: payload.check_out_proof_url ?? undefined,
-    });
-
     let { data, error } = await supabase
       .from('device_assignments')
       .update(payload)
@@ -203,12 +194,16 @@ export const deviceRepository = {
         data = fetchRes.data;
         error = fetchRes.error;
       }
-    }
 
-    if (error && ((error as any).code === '42501' || (error as any).code === 'PGRST116')) {
-      const fetchRes = await supabase.from('device_assignments').select().eq('id', assignmentId).maybeSingle();
-      if (fetchRes.data) {
-        return applyLocalDeviceCheckIn(mapDeviceAssignment(fetchRes.data));
+      if (!error) {
+        saveLocalDeviceCheckIn(assignmentId, {
+          checkInAt: payload.check_in_at ?? undefined,
+          checkInLocation: payload.check_in_location ?? undefined,
+          checkInProofUrl: payload.check_in_proof_url ?? undefined,
+          checkOutAt: payload.check_out_at ?? undefined,
+          checkOutLocation: payload.check_out_location ?? undefined,
+          checkOutProofUrl: payload.check_out_proof_url ?? undefined,
+        });
       }
     }
 

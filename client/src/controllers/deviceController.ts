@@ -18,6 +18,13 @@ const CATEGORY_PREFIX_MAP: Record<string, string> = {
   ACCESSORY: 'ACC',
 };
 
+const formatLocalDate = (d: Date = new Date()): string => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export const generateAutoDeviceCode = (
   categoryCode: string = 'CAMERA',
   existingDevices: Array<{ code?: string }> = []
@@ -208,7 +215,7 @@ export const deviceController = {
             responsible_user_id: updated.operatorId || null,
             issue_description: returnData.returnNote || 'Phát hiện sự cố / hỏng hóc khi hoàn trả từ Job',
             status: 'IN_PROGRESS',
-            sent_date: new Date().toISOString().split('T')[0],
+            sent_date: formatLocalDate(),
           })
           .catch(() => {});
       }
@@ -238,7 +245,7 @@ export const deviceController = {
       issue_description: payload.issueDescription,
       repair_cost: payload.repairCost || 0,
       repair_vendor: payload.repairVendor || null,
-      sent_date: payload.sentDate || new Date().toISOString().split('T')[0],
+      sent_date: payload.sentDate || formatLocalDate(),
       notes: payload.notes || null,
     });
 
@@ -263,7 +270,7 @@ export const deviceController = {
     if (payload.repairVendor !== undefined) updatePayload.repair_vendor = payload.repairVendor || null;
     if (payload.notes !== undefined) updatePayload.notes = payload.notes || null;
     if (payload.status === 'FIXED') {
-      updatePayload.returned_date = payload.returnedDate || new Date().toISOString().split('T')[0];
+      updatePayload.returned_date = payload.returnedDate || formatLocalDate();
     }
 
     const updated = await deviceRepository.updateMaintenanceLogById(id, updatePayload);

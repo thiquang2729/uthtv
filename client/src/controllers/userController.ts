@@ -38,11 +38,15 @@ export const userController = {
     }
 
     const created = await userRepository.createViaEdgeFunction(userData, callerJwt);
-    if (created.id && (userData.bankId || userData.specializationId)) {
+    if (created.id) {
       const extraPayload: Record<string, any> = {};
-      if (userData.bankId) extraPayload.bank_id = userData.bankId;
-      if (userData.specializationId) extraPayload.specialization_id = userData.specializationId;
-      await userRepository.updateProfile(created.id, extraPayload).catch(() => {});
+      if (userData.bankId && !created.bankId) extraPayload.bank_id = userData.bankId;
+      if (userData.specializationId && !created.specializationId) {
+        extraPayload.specialization_id = userData.specializationId;
+      }
+      if (Object.keys(extraPayload).length > 0) {
+        await userRepository.updateProfile(created.id, extraPayload).catch(() => {});
+      }
     }
     return created;
   },
@@ -52,6 +56,7 @@ export const userController = {
 
     if (updateData.name !== undefined) payload.name = updateData.name;
     if (updateData.phone !== undefined) payload.phone = updateData.phone;
+    if (updateData.role !== undefined) payload.role = updateData.role;
     if (updateData.department !== undefined) payload.department = updateData.department;
     if (updateData.specializationId !== undefined) payload.specialization_id = updateData.specializationId;
     if (updateData.avatarUrl !== undefined) payload.avatar_url = updateData.avatarUrl;
@@ -61,6 +66,13 @@ export const userController = {
     if (updateData.bankHolder !== undefined) payload.bank_holder = updateData.bankHolder;
     if (updateData.bankQRCode !== undefined) payload.bank_qr_code = updateData.bankQRCode;
     if (updateData.baseSalary !== undefined) payload.base_salary = updateData.baseSalary;
+    if (updateData.isActive !== undefined) {
+      payload.is_active = updateData.isActive;
+      payload.active = updateData.isActive;
+    } else if (updateData.active !== undefined) {
+      payload.is_active = updateData.active;
+      payload.active = updateData.active;
+    }
 
     return userRepository.updateProfile(userId, payload);
   },
