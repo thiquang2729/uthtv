@@ -1819,7 +1819,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         cancelButtonProps={{ disabled: isSubmittingJob }}
         okText={isSubmittingJob ? 'Đang tạo...' : isEmployee ? 'Tạo & Tham Gia Job' : 'Tạo Job'}
         cancelText="Hủy"
-        width={680}
+        width={920}
+        centered
         maskClosable={!isSubmittingJob}
         closable={!isSubmittingJob}
       >
@@ -1945,21 +1946,36 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </div>
           )}
 
-          <Form.Item
-            name="title"
-            label="Tên Job / Sự kiện trong ngày"
-            rules={[{ required: true, message: 'Vui lòng nhập tên Job!' }]}
-          >
-            <Input
-              placeholder="VD: Không khí đầu buổi Honda, Họp nghiệm thu cấp bộ..."
-              onChange={(e) => checkDuplicateJob(e.target.value, form.getFieldValue('date'))}
-            />
-          </Form.Item>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4">
+            <Form.Item
+              name="title"
+              label="Tên Job / Sự kiện trong ngày"
+              className="sm:col-span-2 mb-3"
+              rules={[{ required: true, message: 'Vui lòng nhập tên Job!' }]}
+            >
+              <Input
+                placeholder="VD: Không khí đầu buổi Honda, Họp nghiệm thu cấp bộ..."
+                onChange={(e) => checkDuplicateJob(e.target.value, form.getFieldValue('date'))}
+              />
+            </Form.Item>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Form.Item name="campaignId" label="Thuộc Chiến dịch / Sự kiện lớn" className="mb-3">
+              <Select
+                placeholder="Chọn chiến dịch (nếu có)"
+                allowClear
+                options={campaigns.map((c) => ({
+                  value: c.id,
+                  label: `🎯 ${c.name}`,
+                }))}
+              />
+            </Form.Item>
+          </div>
+
+          <div className={`grid grid-cols-1 ${!isEmployee ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-x-4`}>
             <Form.Item
               name="date"
               label="Ngày thực hiện cụ thể"
+              className="mb-3"
               rules={[{ required: true, message: 'Vui lòng chọn ngày!' }]}
             >
               <DatePicker
@@ -1969,23 +1985,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               />
             </Form.Item>
 
-            <Form.Item name="shiftTime" label="Khung giờ tác nghiệp">
+            <Form.Item name="shiftTime" label="Khung giờ tác nghiệp" className="mb-3">
               <Input placeholder="VD: 08:00 - 11:30" />
             </Form.Item>
-          </div>
 
-          <div className={`grid grid-cols-1 ${!isEmployee ? 'sm:grid-cols-2' : ''} gap-3`}>
             {!isEmployee && (
               <Form.Item
                 name="level"
                 label="Phân cấp độ Job"
+                className="mb-3"
                 initialValue="LEVEL_1"
                 rules={[{ required: true, message: 'Vui lòng chọn cấp độ!' }]}
               >
                 <Select
                   options={[
-                    { value: 'LEVEL_1', label: '⭐ Level 1 (Sự kiện chính / Ưu tiên cao)' },
-                    { value: 'LEVEL_2', label: '🔷 Level 2 (Tiêu chuẩn / Phổ thông)' },
+                    { value: 'LEVEL_1', label: '⭐ Level 1 (Sự kiện chính)' },
+                    { value: 'LEVEL_2', label: '🔷 Level 2 (Tiêu chuẩn)' },
                     { value: 'OTHER', label: '⚪ Khác' },
                   ]}
                 />
@@ -1994,13 +2009,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
             <Form.Item
               name="maxParticipants"
-              label="Số lượng người tham gia Job (Tối đa)"
+              label="Số lượng tham gia (Tối đa)"
+              className="mb-3"
               rules={[
-                { required: true, message: 'Vui lòng nhập số lượng người tham gia Job!' },
+                { required: true, message: 'Vui lòng nhập số lượng người!' },
                 {
                   type: 'number',
                   min: 1,
-                  message: 'Số lượng người tham gia phải từ 1 người trở lên!',
+                  message: 'Số lượng phải từ 1 người trở lên!',
                 },
               ]}
               tooltip="Nhập tổng số lượng thành viên tối đa của dự án để nhân viên tự đăng ký tham gia."
@@ -2008,51 +2024,43 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               <InputNumber
                 className="w-full"
                 min={1}
-                placeholder="Nhập số lượng người tối đa (VD: 2, 3, 5...)"
+                placeholder="VD: 2, 3, 5..."
               />
             </Form.Item>
           </div>
 
-          <Form.Item name="campaignId" label="Thuộc Chiến dịch / Sự kiện lớn">
-            <Select
-              placeholder="Chọn chiến dịch (nếu có)"
-              allowClear
-              options={campaigns.map((c) => ({
-                value: c.id,
-                label: `🎯 ${c.name}`,
-              }))}
-            />
-          </Form.Item>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4">
+            <Form.Item name="location" label="Địa điểm diễn ra" className="mb-3">
+              <Input placeholder="VD: Hội trường A, Sân trường UTH..." />
+            </Form.Item>
 
-          <Form.Item name="location" label="Địa điểm diễn ra">
-            <Input placeholder="VD: Hội trường A, Sân trường UTH, Cơ sở IEC..." />
-          </Form.Item>
-
-          <Form.Item
-            name="driveUrl"
-            label="Link nộp dự án (Google Drive)"
-            rules={[
-              {
-                validator: (_, value) => {
-                  if (!value || /^https?:\/\//i.test(value.trim())) {
-                    return Promise.resolve();
-                  }
-                  return Promise.reject(new Error('Link Google Drive phải bắt đầu bằng https://'));
+            <Form.Item
+              name="driveUrl"
+              label="Link nộp dự án (Google Drive)"
+              className="mb-3"
+              tooltip="Dán link thư mục Google Drive để khi nộp sản phẩm sẽ tự động lưu vào đây."
+              rules={[
+                {
+                  validator: (_, value) => {
+                    if (!value || /^https?:\/\//i.test(value.trim())) {
+                      return Promise.resolve();
+                    }
+                    return Promise.reject(new Error('Link Google Drive phải bắt đầu bằng https://'));
+                  },
                 },
-              },
-            ]}
-            extra="Dán link thư mục Google Drive để khi nộp sản phẩm (Ảnh 2) sẽ tự động lưu vào đây."
-          >
-            <Input
-              prefix={<LinkOutlined className="text-[#007a73]" />}
-              placeholder="VD: https://drive.google.com/drive/folders/..."
-              allowClear
-            />
-          </Form.Item>
+              ]}
+            >
+              <Input
+                prefix={<LinkOutlined className="text-[#007a73]" />}
+                placeholder="https://drive.google.com/drive/folders/..."
+                allowClear
+              />
+            </Form.Item>
 
-          <Form.Item name="description" label="Mô tả yêu cầu sản xuất">
-            <Input.TextArea rows={2} placeholder="Nội dung kịch bản, quy cách bàn giao sản phẩm..." />
-          </Form.Item>
+            <Form.Item name="description" label="Mô tả yêu cầu sản xuất" className="mb-3">
+              <Input placeholder="Nội dung kịch bản, quy cách bàn giao..." />
+            </Form.Item>
+          </div>
 
           <Form.Item
             noStyle
@@ -2067,7 +2075,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               const currentInitialCount = (getFieldValue('initialAssignments') || []).length;
 
               return (
-                <div className="mt-2 mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div className="mt-1 mb-1 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
                       <TeamOutlined className="text-[#007a73]" />
@@ -2087,10 +2095,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   </div>
 
                   {!hasValidMax && (
-                    <div className="mb-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
+                    <div className="mb-2 p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
                       <WarningOutlined className="text-amber-600 flex-shrink-0" />
                       <span>
-                        Nhập <strong>Số lượng người tham gia Job</strong> ở trên để mở cổng cho nhân viên tự đăng ký tham gia dự án!
+                        Nhập <strong>Số lượng tham gia (Tối đa)</strong> ở trên để mở cổng cho nhân viên tự đăng ký tham gia dự án!
                       </span>
                     </div>
                   )}
