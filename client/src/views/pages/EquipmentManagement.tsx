@@ -1006,10 +1006,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               <Select
                 allowClear
                 placeholder="Chọn nhân sự (nếu có)"
-                options={users.map((u) => ({
-                  value: u.id,
-                  label: `${u.name} (${u.department})`,
-                }))}
+                options={users
+                  .filter((u) => u.isActive !== false)
+                  .map((u) => ({
+                    value: u.id,
+                    label: `${u.name} (${u.department})`,
+                  }))}
               />
             </Form.Item>
 

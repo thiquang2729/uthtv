@@ -391,6 +391,15 @@ export const auditRepository = {
         } else if (parsed?.role && typeof parsed.role === 'object' && 'new' in parsed.role) {
           mapped.actionLabel = 'Phân quyền nhân sự';
           mapped.summary = `Thay đổi vai trò của ${targetName}: ${parsed.role.old} → ${parsed.role.new}`;
+        } else if (
+          (parsed?.is_active && typeof parsed.is_active === 'object' && 'new' in parsed.is_active) ||
+          (parsed?.active && typeof parsed.active === 'object' && 'new' in parsed.active)
+        ) {
+          const isNowActive = Boolean(parsed?.is_active?.new ?? parsed?.active?.new);
+          mapped.actionLabel = isNowActive ? 'Mở khóa nhân sự' : 'Xóa / Khóa nhân sự';
+          mapped.summary = isNowActive
+            ? `Khôi phục trạng thái hoạt động tài khoản của ${targetName}`
+            : `Chuyển trạng thái khóa tài khoản (ngừng hoạt động) đối với ${targetName}`;
         } else {
           mapped.actionLabel = 'Cập nhật hồ sơ';
           const fields: string[] = [];

@@ -1,12 +1,15 @@
 import { supabase } from '../core/supabaseClient';
 import { AppError, normalizeErrorMessage } from '../core/errors';
 import { userRepository } from '../models/repositories/userRepository';
+import { authController } from './authController';
 import type { User } from '../models/entities';
 
 export const userController = {
-  getUsers: async (): Promise<User[]> => {
+  getUsers: async (includeInactive: boolean = true): Promise<User[]> => {
     try {
-      return await userRepository.findAllActive();
+      return includeInactive
+        ? await userRepository.findAllIncludingInactive()
+        : await userRepository.findAllActive();
     } catch (error) {
       throw new AppError(normalizeErrorMessage(error, 'Không thể tải danh sách nhân sự!'));
     }
@@ -69,11 +72,43 @@ export const userController = {
     if (updateData.isActive !== undefined) {
       payload.is_active = updateData.isActive;
       payload.active = updateData.isActive;
+      if (!updateData.isActive) {
+        payload.session_token = null;
+        payload.session_expires_at = null;
+      }
     } else if (updateData.active !== undefined) {
       payload.is_active = updateData.active;
       payload.active = updateData.active;
+      if (!updateData.active) {
+        payload.session_token = null;
+        payload.session_expires_at = null;
+      }
     }
 
-    return userRepository.updateProfile(userId, payload);
+    const updated = await userRepository.updateProfile(userId, payload);
+    if (payload.is_active === false) {
+      authController
+        .broadcastSessionSuperseded(userId, 'ACCOUNT_LOCKED', 'Quản trị viên đã khóa tài khoản')
+        .catch(() => {});
+    }
+    return updated;
+  },
+
+  setUserActiveStatus: async (userId: string, isActive: boolean): Promise<User> => {
+    const payload: Record<string, any> = {
+      is_active: isActive,
+      active: isActive,
+    };
+    if (!isActive) {
+      payload.session_token = null;
+      payload.session_expires_at = null;
+    }
+    const updated = await userRepository.updateProfile(userId, payload);
+    if (!isActive) {
+      authController
+        .broadcastSessionSuperseded(userId, 'ACCOUNT_LOCKED', 'Quản trị viên đã khóa tài khoản')
+        .catch(() => {});
+    }
+    return updated;
   },
 };

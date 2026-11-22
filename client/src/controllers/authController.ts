@@ -146,6 +146,14 @@ export const authController = {
     });
 
     if (error || !data.user) {
+      const errMsg = (error?.message || '').toLowerCase();
+      if (errMsg.includes('banned') || errMsg.includes('locked')) {
+        throw new AppError(
+          'Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động! Vui lòng liên hệ Ban Quản Lý.',
+          'USER_INACTIVE',
+          403
+        );
+      }
       throw new AppError('Email hoặc mật khẩu không đúng!', 'AUTH_INVALID', 401);
     }
 
@@ -162,10 +170,14 @@ export const authController = {
       throw new AppError('Không tìm thấy hồ sơ nhân sự cho tài khoản này!', 'USER_NOT_FOUND', 404);
     }
 
-    if (!userProfile.isActive) {
+    if (!userProfile.isActive || !userProfile.active) {
       await supabase.auth.signOut().catch(() => {});
       setStoredSessionToken(null);
-      throw new AppError('Tài khoản của bạn đã bị khóa!', 'USER_INACTIVE', 403);
+      throw new AppError(
+        'Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động! Vui lòng liên hệ Ban Quản Lý.',
+        'USER_INACTIVE',
+        403
+      );
     }
 
     const deviceInfo = await authController.createSession(userProfile.id, sessionToken);

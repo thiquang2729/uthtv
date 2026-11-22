@@ -14,6 +14,7 @@ import {
   Segmented,
   Statistic,
   Form,
+  Popconfirm,
   message,
 } from 'antd';
 import {
@@ -41,6 +42,9 @@ import {
   LinkOutlined,
   GlobalOutlined,
   EditOutlined,
+  DeleteOutlined,
+  LockOutlined,
+  UnlockOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { User, Job, MatrixResponse } from '../../models/entities';
@@ -79,6 +83,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [filterDepartment, setFilterDepartment] = useState<string>('ALL');
   const [filterRole, setFilterRole] = useState<string>('ALL');
+  const [filterStatus, setFilterStatus] = useState<'ACTIVE' | 'INACTIVE' | 'ALL'>('ACTIVE');
   const [searchText, setSearchText] = useState<string>('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
@@ -167,7 +172,23 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
   const isEmployee = currentUser?.role === 'EMPLOYEE';
 
+  const canLockOrEditUser = (targetUser?: User | null): boolean => {
+    if (!targetUser || !currentUser || targetUser.id === currentUser.id) return false;
+    if (currentUser.role === 'SUPER_ADMIN') return true;
+    if (currentUser.role === 'ADMIN') return targetUser.role === 'EMPLOYEE';
+    return false;
+  };
+
+  const activeUsersCount = users.filter((u) => u.isActive !== false).length;
+  const lockedUsersCount = users.filter((u) => u.isActive === false).length;
+
   const filteredUsers = users.filter((u) => {
+    const isUserActive = u.isActive !== false;
+    if (isEmployee && !isUserActive) return false;
+    if (!isEmployee) {
+      if (filterStatus === 'ACTIVE' && !isUserActive) return false;
+      if (filterStatus === 'INACTIVE' && isUserActive) return false;
+    }
     const matchesDept = filterDepartment === 'ALL' || u.department === filterDepartment;
     const matchesRole = filterRole === 'ALL' || u.role === filterRole;
     const term = searchText.toLowerCase();
@@ -311,6 +332,29 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     }
   };
 
+  const handleToggleUserStatus = async (targetUser: User, nextActive: boolean) => {
+    if (!canLockOrEditUser(targetUser)) {
+      message.warning('Bạn không có quyền thay đổi trạng thái tài khoản này!');
+      return;
+    }
+    try {
+      const updated = await authApi.setUserActiveStatus(targetUser.id, nextActive);
+      if (nextActive) {
+        message.success(`Đã mở khóa khôi phục hoạt động cho tài khoản "${targetUser.name}"!`);
+      } else {
+        message.success(
+          `Đã xóa (chuyển trạng thái khóa) tài khoản "${targetUser.name}"! Nhân sự này đã bị thu hồi phiên và không thể đăng nhập.`
+        );
+      }
+      if (selectedUser?.id === targetUser.id) {
+        setSelectedUser(updated);
+      }
+      onRefresh();
+    } catch (error: any) {
+      message.error(error?.message || 'Không thể thay đổi trạng thái tài khoản!');
+    }
+  };
+
   const totalJobs = monthJobs.length;
   const activeMembers = users.filter((u) => getUserMonthStats(u.id).userJobCount > 0).length;
   // Nhân viên chỉ thấy Top Job trong ban chuyên môn của mình
@@ -405,10 +449,16 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       title: 'Nhân Sự',
       key: 'name',
       render: (_: any, record: User) => {
-        const roleInfo = getRoleInfo(record.role);
+        const isLocked = record.isActive === false;
         return (
           <div className="flex items-center gap-3 cursor-pointer py-1" onClick={() => setSelectedUser(record)}>
-            <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
+            <div
+              className={`w-9 h-9 rounded-lg border flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden ${
+                isLocked
+                  ? 'bg-rose-50 text-rose-600 border-rose-200 opacity-75'
+                  : 'bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+            >
               {record.avatarUrl ? (
                 <img src={record.avatarUrl} alt={record.name} className="w-full h-full object-cover" />
               ) : (
@@ -416,7 +466,20 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               )}
             </div>
             <div>
-              <div className="font-bold text-slate-800 text-sm hover:text-blue-600 transition-colors">{record.name}</div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  className={`font-bold text-sm transition-colors ${
+                    isLocked ? 'text-slate-400 line-through' : 'text-slate-800 hover:text-blue-600'
+                  }`}
+                >
+                  {record.name}
+                </span>
+                {isLocked && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                    🔴 Đã khóa
+                  </span>
+                )}
+              </div>
               <div className="text-xs text-slate-400">{getDeptLabel(record.department)}</div>
             </div>
           </div>
@@ -477,20 +540,64 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       },
     },
     {
-      title: '',
+      title: 'Thao Tác',
       key: 'action',
-      width: 100,
-      render: (_: any, record: User) => (
-        <Button
-          type="primary"
-          size="small"
-          icon={<EyeOutlined />}
-          onClick={() => setSelectedUser(record)}
-          style={{ fontSize: 11 }}
-        >
-          Chi tiết
-        </Button>
-      ),
+      width: 195,
+      render: (_: any, record: User) => {
+        const isLocked = record.isActive === false;
+        const canManage = canLockOrEditUser(record);
+        return (
+          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            <Button
+              type="primary"
+              size="small"
+              icon={<EyeOutlined />}
+              onClick={() => setSelectedUser(record)}
+              style={{ fontSize: 11 }}
+            >
+              Chi tiết
+            </Button>
+            {canManage && (
+              isLocked ? (
+                <Popconfirm
+                  title="Mở khóa tài khoản nhân sự này?"
+                  description="Nhân sự sẽ có thể đăng nhập lại vào hệ thống."
+                  onConfirm={() => handleToggleUserStatus(record, true)}
+                  okText="Mở khóa"
+                  cancelText="Hủy"
+                >
+                  <Button
+                    size="small"
+                    icon={<UnlockOutlined />}
+                    className="!text-[11px] !text-emerald-700 !border-emerald-300 !bg-emerald-50 hover:!bg-emerald-100 font-semibold"
+                  >
+                    Mở khóa
+                  </Button>
+                </Popconfirm>
+              ) : (
+                <Popconfirm
+                  title={`Xóa (Khóa trạng thái) "${record.name}"?`}
+                  description="Tài khoản sẽ chuyển sang trạng thái Đã khóa và không thể đăng nhập hệ thống (dữ liệu lịch sử vẫn được giữ nguyên)."
+                  onConfirm={() => handleToggleUserStatus(record, false)}
+                  okText="Xóa (Khóa)"
+                  okButtonProps={{ danger: true }}
+                  cancelText="Hủy"
+                >
+                  <Button
+                    size="small"
+                    danger
+                    icon={<DeleteOutlined />}
+                    style={{ fontSize: 11 }}
+                    title="Xóa (Chuyển trạng thái khóa tài khoản)"
+                  >
+                    Xóa
+                  </Button>
+                </Popconfirm>
+              )
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -629,10 +736,28 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
             ]}
           />
-          {(filterDepartment !== 'ALL' || filterRole !== 'ALL' || searchText) && (
+          {!isEmployee && (
+            <Select
+              value={filterStatus}
+              onChange={setFilterStatus}
+              size="middle"
+              className="w-full sm:w-52"
+              options={[
+                { value: 'ACTIVE', label: `🟢 Đang hoạt động (${activeUsersCount})` },
+                { value: 'INACTIVE', label: `🔴 Đã khóa / Ngừng HĐ (${lockedUsersCount})` },
+                { value: 'ALL', label: `📋 Tất cả trạng thái (${users.length})` },
+              ]}
+            />
+          )}
+          {(filterDepartment !== 'ALL' || filterRole !== 'ALL' || filterStatus !== 'ACTIVE' || searchText) && (
             <Button
               size="middle"
-              onClick={() => { setFilterDepartment('ALL'); setFilterRole('ALL'); setSearchText(''); }}
+              onClick={() => {
+                setFilterDepartment('ALL');
+                setFilterRole('ALL');
+                setFilterStatus('ACTIVE');
+                setSearchText('');
+              }}
               className="text-xs text-slate-600"
             >
               Xoá bộ lọc
@@ -674,18 +799,29 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             const stats = getUserMonthStats(user.id);
             const roleInfo = getRoleInfo(user.role);
             const initials = user.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase();
-            const deptColor = getDeptColor(user.department);
+            const isLocked = user.isActive === false;
+            const canManage = canLockOrEditUser(user);
 
             return (
               <div
                 key={user.id}
                 onClick={() => setSelectedUser(user)}
-                className="group cursor-pointer rounded-xl bg-white border border-slate-300 hover:border-[#007a73] transition-colors duration-150 overflow-hidden flex flex-col min-w-0"
+                className={`group cursor-pointer rounded-xl bg-white border transition-colors duration-150 overflow-hidden flex flex-col min-w-0 ${
+                  isLocked
+                    ? 'border-rose-300 bg-rose-50/20 opacity-85'
+                    : 'border-slate-300 hover:border-[#007a73]'
+                }`}
               >
                 <div className="p-4 flex flex-col flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-lg bg-[#007a73] text-white border border-[#005f5a] flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
+                      <div
+                        className={`w-11 h-11 rounded-lg text-white border flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden ${
+                          isLocked
+                            ? 'bg-slate-400 border-slate-500'
+                            : 'bg-[#007a73] border-[#005f5a]'
+                        }`}
+                      >
                         {user.avatarUrl ? (
                           <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
                         ) : (
@@ -693,8 +829,21 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-slate-900 text-sm group-hover:text-[#007a73] transition-colors leading-tight truncate">
-                          {user.name}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <div
+                            className={`font-bold text-sm transition-colors leading-tight truncate ${
+                              isLocked
+                                ? 'text-slate-500 line-through'
+                                : 'text-slate-900 group-hover:text-[#007a73]'
+                            }`}
+                          >
+                            {user.name}
+                          </div>
+                          {isLocked && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-300">
+                              🔴 Đã khóa
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-600 mt-0.5 truncate">{getDeptLabel(user.department)}</div>
                         <span
@@ -773,7 +922,47 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
                       <div className="mt-3 pt-2.5 flex items-center justify-between text-xs font-bold text-slate-600 group-hover:text-[#007a73] transition-colors border-t border-slate-200">
                         <span>Xem các Job đã tham gia</span>
-                        <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          {canManage && (
+                            isLocked ? (
+                              <Popconfirm
+                                title="Mở khóa tài khoản nhân sự này?"
+                                description="Khôi phục quyền đăng nhập hệ thống cho nhân sự."
+                                onConfirm={() => handleToggleUserStatus(user, true)}
+                                okText="Mở khóa"
+                                cancelText="Hủy"
+                              >
+                                <Button
+                                  size="small"
+                                  icon={<UnlockOutlined />}
+                                  className="!text-[11px] !h-6 !px-2 !text-emerald-700 !border-emerald-300 !bg-emerald-50"
+                                >
+                                  Mở khóa
+                                </Button>
+                              </Popconfirm>
+                            ) : (
+                              <Popconfirm
+                                title={`Xóa (Khóa trạng thái) "${user.name}"?`}
+                                description="Chỉ chuyển trạng thái sang Đã khóa (không thể đăng nhập), giữ nguyên lịch sử dữ liệu."
+                                onConfirm={() => handleToggleUserStatus(user, false)}
+                                okText="Xóa (Khóa)"
+                                okButtonProps={{ danger: true }}
+                                cancelText="Hủy"
+                              >
+                                <Button
+                                  size="small"
+                                  danger
+                                  icon={<DeleteOutlined />}
+                                  className="!text-[11px] !h-6 !px-2"
+                                  title="Xóa (Chuyển trạng thái khóa tài khoản)"
+                                >
+                                  Xóa
+                                </Button>
+                              </Popconfirm>
+                            )
+                          )}
+                          <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+                        </div>
                       </div>
                     </>
                   )}
@@ -941,14 +1130,53 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     </div>
                     {(currentUser?.role === 'SUPER_ADMIN' ||
                       (currentUser?.role === 'ADMIN' && selectedUser.role === 'EMPLOYEE')) && (
-                      <Button
-                        size="middle"
-                        icon={<EditOutlined />}
-                        onClick={() => openEditUserModal(selectedUser)}
-                        className="font-semibold text-[#007a73] border-[#99f6e4] bg-[#f0fdfa]"
-                      >
-                        Chỉnh sửa hồ sơ
-                      </Button>
+                      <>
+                        <Button
+                          size="middle"
+                          icon={<EditOutlined />}
+                          onClick={() => openEditUserModal(selectedUser)}
+                          className="font-semibold text-[#007a73] border-[#99f6e4] bg-[#f0fdfa]"
+                        >
+                          Chỉnh sửa hồ sơ
+                        </Button>
+                        {canLockOrEditUser(selectedUser) && (
+                          selectedUser.isActive === false ? (
+                            <Popconfirm
+                              title="Mở khóa tài khoản nhân sự này?"
+                              description="Nhân sự này sẽ có thể đăng nhập lại vào hệ thống."
+                              onConfirm={() => handleToggleUserStatus(selectedUser, true)}
+                              okText="Mở khóa"
+                              cancelText="Hủy"
+                            >
+                              <Button
+                                size="middle"
+                                icon={<UnlockOutlined />}
+                                className="font-semibold text-emerald-700 border-emerald-300 bg-emerald-50"
+                              >
+                                Mở khóa tài khoản
+                              </Button>
+                            </Popconfirm>
+                          ) : (
+                            <Popconfirm
+                              title={`Xóa (Khóa trạng thái) "${selectedUser.name}"?`}
+                              description="Tài khoản sẽ chuyển sang trạng thái Đã khóa (ngừng hoạt động) và không thể đăng nhập, nhưng giữ nguyên lịch sử dữ liệu."
+                              onConfirm={() => handleToggleUserStatus(selectedUser, false)}
+                              okText="Xóa (Khóa tài khoản)"
+                              okButtonProps={{ danger: true }}
+                              cancelText="Hủy"
+                            >
+                              <Button
+                                size="middle"
+                                danger
+                                icon={<LockOutlined />}
+                                className="font-semibold"
+                              >
+                                Xóa (Khóa TK)
+                              </Button>
+                            </Popconfirm>
+                          )
+                        )}
+                      </>
                     )}
                   </div>
 

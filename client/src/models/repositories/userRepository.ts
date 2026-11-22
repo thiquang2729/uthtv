@@ -48,6 +48,28 @@ export const userRepository = {
     return rows.map(mapUser);
   },
 
+  findAllIncludingInactive: async (): Promise<User[]> => {
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .order('is_active', { ascending: false })
+      .order('role', { ascending: true })
+      .order('name', { ascending: true });
+
+    if (error) throw error;
+    const rows = data || [];
+
+    if (rows.length <= 1) {
+      const { data: dirData } = await supabase.rpc('get_user_directory');
+      if (Array.isArray(dirData) && dirData.length > rows.length) {
+        const selfMap = new Map(rows.map((r) => [r.id, r]));
+        return dirData.map((d: any) => mapUser(selfMap.get(d.id) || { ...d, is_active: true }));
+      }
+    }
+
+    return rows.map(mapUser);
+  },
+
   getDirectoryMap: async (): Promise<Map<string, User>> => {
     const map = new Map<string, User>();
     try {

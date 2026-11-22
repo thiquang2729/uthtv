@@ -2128,8 +2128,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     options={users
                                       .filter(
                                         (u) =>
-                                          u.role !== 'SUPER_ADMIN' ||
-                                          (isLockedCreator && u.id === currentUser?.id)
+                                          u.isActive !== false &&
+                                          (u.role !== 'SUPER_ADMIN' ||
+                                            (isLockedCreator && u.id === currentUser?.id))
                                       )
                                       .map((u) => ({
                                         value: u.id,
@@ -2363,7 +2364,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               },
                             ]
                           : users
-                              .filter((u) => u.role !== 'SUPER_ADMIN')
+                              .filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN')
                               .map((u) => {
                                 const existingAssignments = (selectedJob?.assignments || []).filter(
                                   (a) => a.userId === u.id
@@ -2599,10 +2600,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               <Select
                 placeholder="Chọn người thực hiện"
                 allowClear
-                options={users.map((u) => ({
-                  value: u.id,
-                  label: `${u.name} (${u.department})`,
-                }))}
+                options={users
+                  .filter((u) => u.isActive !== false)
+                  .map((u) => ({
+                    value: u.id,
+                    label: `${u.name} (${u.department})`,
+                  }))}
               />
             </Form.Item>
 
