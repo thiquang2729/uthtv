@@ -1,4 +1,5 @@
 import XLSXStyle from 'xlsx-js-style';
+import dayjs from 'dayjs';
 import { userRepository } from '../models/repositories/userRepository';
 import { jobRepository } from '../models/repositories/jobRepository';
 import { payrollRepository } from '../models/repositories/payrollRepository';
@@ -725,7 +726,263 @@ export const payrollController = {
     ws2['!rows'] = ws2RowsMeta;
 
     const wb = XLSXStyle.utils.book_new();
-    XLSXStyle.utils.book_append_sheet(wb, ws1, `Bang_Luong_T${monthStr}_${data.year}`);
+
+    // Sheet 1: Bảng Lương Chuẩn PDF (Theo mẫu PDF sự kiện UTH-TV)
+    const sortedJobs = [...(data.jobs || [])].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    if (sortedJobs.length > 0) {
+      const wsPdfData: any[][] = [];
+      const totalPdfCols = 3 + sortedJobs.length + 3;
+
+      wsPdfData.push([
+        {
+          v: `BẢNG LƯƠNG THÁNG ${periodLabel}`,
+          s: {
+            font: { name: 'Arial', sz: 14, bold: true, color: { rgb: 'FFFFFF' } },
+            fill: { fgColor: { rgb: '007A73' } },
+            alignment: { vertical: 'center', horizontal: 'center' },
+          },
+        },
+        ...Array(totalPdfCols - 1).fill({
+          v: '',
+          s: { fill: { fgColor: { rgb: '007A73' } } },
+        }),
+      ]);
+
+      const subHeaderStyle = {
+        font: { name: 'Arial', sz: 10, italic: true, bold: true, color: { rgb: '0F172A' } },
+        fill: { fgColor: { rgb: 'F0FDFA' } },
+        alignment: { vertical: 'center', horizontal: 'left' },
+        border: thinBorder,
+      };
+
+      wsPdfData.push([
+        {
+          v: `Tổng số chính: ${data.summary.totalFixedSalary.toLocaleString('vi-VN')} đ   |   Tổng số phát sinh: ${(data.summary.totalVariableSalary + data.summary.totalDirectSalary).toLocaleString('vi-VN')} đ   |   Tổng lương: ${data.summary.grandTotal.toLocaleString('vi-VN')} đ`,
+          s: subHeaderStyle,
+        },
+        ...Array(totalPdfCols - 1).fill({
+          v: '',
+          s: subHeaderStyle,
+        }),
+      ]);
+
+      // Row 1 Header: Date labels
+      const pdfHeaderRow1 = [
+        'STT',
+        'Họ và tên',
+        'Lương cứng',
+        ...sortedJobs.map((j) => {
+          const d = j.date ? dayjs(j.date).format('DD/MM/YYYY') : '';
+          return d || 'Sự kiện';
+        }),
+        'PHÁT SINH',
+        'TỔNG',
+        'NOTE',
+      ];
+      wsPdfData.push(pdfHeaderRow1.map((h) => ({ v: h, s: headerStyle })));
+
+      // Row 2 Header: Job Titles
+      const pdfHeaderRow2 = [
+        '',
+        '',
+        '',
+        ...sortedJobs.map((j) => j.title || 'Job'),
+        '',
+        '',
+        '',
+      ];
+      const jobHeaderStyle = {
+        font: { name: 'Arial', sz: 9, bold: true, color: { rgb: '1E293B' } },
+        fill: { fgColor: { rgb: 'E2E8F0' } },
+        alignment: { vertical: 'center', horizontal: 'center', wrapText: true },
+        border: thinBorder,
+      };
+      wsPdfData.push(
+        pdfHeaderRow2.map((h, i) =>
+          i >= 3 && i < 3 + sortedJobs.length
+            ? { v: h, s: jobHeaderStyle }
+            : { v: '', s: headerStyle }
+        )
+      );
+
+      const wsPdfRowsMeta: Array<{ hpt: number }> = [
+        { hpt: 32 },
+        { hpt: 24 },
+        { hpt: 26 },
+        { hpt: 36 },
+      ];
+
+      eligibleRows.forEach((r, idx) => {
+        const rowBg = idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
+        const cellS = (align: 'left' | 'center' | 'right' = 'center', bold = false, color = '1E293B') => ({
+          font: { name: 'Arial', sz: 10, bold, color: { rgb: color } },
+          fill: { fgColor: { rgb: rowBg } },
+          alignment: { vertical: 'center', horizontal: align },
+          border: thinBorder,
+        });
+
+        const jobCells = sortedJobs.map((j) => {
+          const a = (j.assignments || []).find((x: any) => x.userId === r.userId);
+          const pay = a && a.status === 'APPROVED' ? Number(a.dailyPay) || 0 : 0;
+          if (pay === 0) {
+            return { v: '', t: 's', s: cellS('center') };
+          }
+          return {
+            v: pay,
+            t: 'n',
+            z: '#,##0',
+            s: {
+              font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '047857' } },
+              fill: { fgColor: { rgb: 'ECFDF5' } },
+              alignment: { vertical: 'center', horizontal: 'right' },
+              border: thinBorder,
+            },
+          };
+        });
+
+        wsPdfData.push([
+          { v: idx + 1, t: 'n', s: cellS('center', true, '64748B') },
+          { v: r.name, t: 's', s: cellS('left', true, '0F172A') },
+          r.fixedSalary > 0
+            ? {
+                v: r.fixedSalary,
+                t: 'n',
+                z: '#,##0',
+                s: {
+                  font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '0284C7' } },
+                  fill: { fgColor: { rgb: rowBg } },
+                  alignment: { vertical: 'center', horizontal: 'right' },
+                  border: thinBorder,
+                },
+              }
+            : { v: 0, t: 'n', s: cellS('right') },
+          ...jobCells,
+          {
+            v: r.totalVariablePay || 0,
+            t: 'n',
+            z: '#,##0',
+            s: {
+              font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '047857' } },
+              fill: { fgColor: { rgb: rowBg } },
+              alignment: { vertical: 'center', horizontal: 'right' },
+              border: thinBorder,
+            },
+          },
+          {
+            v: r.totalSalary || 0,
+            t: 'n',
+            z: '#,##0',
+            s: {
+              font: { name: 'Arial', sz: 10, bold: true, color: { rgb: '006660' } },
+              fill: { fgColor: { rgb: 'F0FDFA' } },
+              alignment: { vertical: 'center', horizontal: 'right' },
+              border: thinBorder,
+            },
+          },
+          { v: r.payoutSource || 'Tâm chuyển', t: 's', s: cellS('center', true) },
+        ]);
+        wsPdfRowsMeta.push({ hpt: 24 });
+      });
+
+      // Total Row
+      const pdfTotalStyle = (align: 'center' | 'right' = 'right', color = '006660') => ({
+        font: { name: 'Arial', sz: 11, bold: true, color: { rgb: color } },
+        fill: { fgColor: { rgb: 'CCFBF1' } },
+        alignment: { vertical: 'center', horizontal: align },
+        border: thinBorder,
+      });
+
+      const jobTotals = sortedJobs.map((j) => {
+        const jSum = eligibleRows.reduce((s, r) => {
+          const a = (j.assignments || []).find((x: any) => x.userId === r.userId);
+          return s + (a && a.status === 'APPROVED' ? Number(a.dailyPay) || 0 : 0);
+        }, 0);
+        return {
+          v: jSum,
+          t: 'n',
+          z: '#,##0',
+          s: pdfTotalStyle('right', '047857'),
+        };
+      });
+
+      wsPdfData.push([
+        { v: '', s: pdfTotalStyle('center') },
+        { v: 'TỔNG CỘNG', s: pdfTotalStyle('center', '005F5A') },
+        { v: data.summary.totalFixedSalary, t: 'n', z: '#,##0', s: pdfTotalStyle('right', '0284C7') },
+        ...jobTotals,
+        { v: data.summary.totalVariableSalary, t: 'n', z: '#,##0', s: pdfTotalStyle('right', '047857') },
+        { v: data.summary.grandTotal, t: 'n', z: '#,##0', s: pdfTotalStyle('right', '005F5A') },
+        { v: '', s: pdfTotalStyle('center') },
+      ]);
+      wsPdfRowsMeta.push({ hpt: 30 });
+
+      // Routing breakdown rows
+      wsPdfData.push(Array(totalPdfCols).fill({ v: '' }));
+      wsPdfRowsMeta.push({ hpt: 16 });
+
+      const tamSum = eligibleRows
+        .filter((r) => (r.payoutSource || '').toLowerCase().includes('tâm'))
+        .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+      const ngocSum = eligibleRows
+        .filter((r) => {
+          const src = (r.payoutSource || '').toLowerCase();
+          return src.includes('ngọc') || src === 'nc';
+        })
+        .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+
+      const routeStyle = (bold = true, color = '0F172A') => ({
+        font: { name: 'Arial', sz: 10, bold, color: { rgb: color } },
+        alignment: { vertical: 'center', horizontal: 'left' },
+      });
+
+      wsPdfData.push([
+        { v: '', s: routeStyle() },
+        { v: 'ĐỐI SOÁT NGUỒN CHUYỂN KHOẢN:', s: routeStyle(true, '007A73') },
+        { v: '', s: routeStyle() },
+      ]);
+      wsPdfRowsMeta.push({ hpt: 20 });
+
+      wsPdfData.push([
+        { v: '', s: routeStyle() },
+        { v: `• Tâm chuyển: ${tamSum.toLocaleString('vi-VN')} đ`, s: routeStyle(true, '0284C7') },
+        { v: '', s: routeStyle() },
+      ]);
+      wsPdfRowsMeta.push({ hpt: 20 });
+
+      wsPdfData.push([
+        { v: '', s: routeStyle() },
+        { v: `• Ngọc chuyển: ${ngocSum.toLocaleString('vi-VN')} đ`, s: routeStyle(true, '7C3AED') },
+        { v: '', s: routeStyle() },
+      ]);
+      wsPdfRowsMeta.push({ hpt: 20 });
+
+      wsPdfData.push([
+        { v: '', s: routeStyle() },
+        { v: `• TỔNG LƯƠNG: ${data.summary.grandTotal.toLocaleString('vi-VN')} đ`, s: routeStyle(true, '005F5A') },
+        { v: '', s: routeStyle() },
+      ]);
+      wsPdfRowsMeta.push({ hpt: 24 });
+
+      const wsPdf = XLSXStyle.utils.aoa_to_sheet(wsPdfData);
+      wsPdf['!merges'] = [
+        { s: { r: 0, c: 0 }, e: { r: 0, c: totalPdfCols - 1 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: totalPdfCols - 1 } },
+      ];
+      wsPdf['!cols'] = [
+        { wch: 6 },
+        { wch: 25 },
+        { wch: 16 },
+        ...sortedJobs.map(() => ({ wch: 18 })),
+        { wch: 18 },
+        { wch: 20 },
+        { wch: 16 },
+      ];
+      wsPdf['!rows'] = wsPdfRowsMeta;
+
+      XLSXStyle.utils.book_append_sheet(wb, wsPdf, `Bang_Luong_PDF_T${monthStr}_${data.year}`);
+    }
+
+    XLSXStyle.utils.book_append_sheet(wb, ws1, `Bang_Tong_Hop_T${monthStr}_${data.year}`);
     XLSXStyle.utils.book_append_sheet(wb, ws2, `Ma_Tran_Ngay_T${monthStr}_${data.year}`);
 
     XLSXStyle.writeFile(

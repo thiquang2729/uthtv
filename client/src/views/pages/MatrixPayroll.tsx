@@ -35,6 +35,7 @@ import {
   ThunderboltOutlined,
   EnvironmentOutlined,
   ClockCircleOutlined,
+  PrinterOutlined,
 } from '@ant-design/icons';
 import { MatrixResponse, MatrixRow, User } from '../../models/entities';
 import dayjs from 'dayjs';
@@ -96,7 +97,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const [isDirectPayoutModalVisible, setIsDirectPayoutModalVisible] = useState(false);
   const [filterDepartment, setFilterDepartment] = useState<string>('ALL');
   const [searchText, setSearchText] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'daily' | 'board' | 'grid'>(isEmployee ? 'daily' : 'board');
+  const [viewMode, setViewMode] = useState<'matrix' | 'daily' | 'board' | 'grid'>(isEmployee ? 'daily' : 'matrix');
   const [filterActiveDaysOnly, setFilterActiveDaysOnly] = useState<boolean>(true);
   const [formSalary] = Form.useForm();
   const [formJobPay] = Form.useForm();
@@ -109,6 +110,78 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     }
     return rows;
   }, [data?.rows, isEmployee, currentUser?.id]);
+
+  // Nhóm các jobs theo ngày tăng dần để hiển thị bảng sự kiện chuẩn PDF
+  const jobsByDate = useMemo(() => {
+    const map: Record<string, any[]> = {};
+    (data?.jobs || []).forEach((j) => {
+      const dStr = j.date || '';
+      if (!map[dStr]) map[dStr] = [];
+      map[dStr].push(j);
+    });
+
+    return Object.keys(map)
+      .sort()
+      .map((dateKey) => ({
+        date: dateKey,
+        dateLabel: dayjs(dateKey).isValid() ? dayjs(dateKey).format('DD/MM/YYYY') : dateKey,
+        jobs: map[dateKey],
+      }));
+  }, [data?.jobs]);
+
+  const allJobsFlat = useMemo(() => {
+    return jobsByDate.flatMap((group) =>
+      group.jobs.map((job) => ({
+        ...job,
+        dateLabel: group.dateLabel,
+      }))
+    );
+  }, [jobsByDate]);
+
+  const tamTransferTotal = useMemo(() => {
+    return eligibleRows
+      .filter((r) => (r.payoutSource || '').toLowerCase().includes('tâm'))
+      .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+  }, [eligibleRows]);
+
+  const ngocTransferTotal = useMemo(() => {
+    return eligibleRows
+      .filter((r) => {
+        const src = (r.payoutSource || '').toLowerCase();
+        return src.includes('ngọc') || src === 'nc';
+      })
+      .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+  }, [eligibleRows]);
+
+  const otherTransferTotal = useMemo(() => {
+    return eligibleRows
+      .filter((r) => {
+        const src = (r.payoutSource || '').toLowerCase();
+        return !src.includes('tâm') && !src.includes('ngọc') && src !== 'nc';
+      })
+      .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+  }, [eligibleRows]);
+
+  const allDirectPayouts = useMemo(() => {
+    const list: { id: string; userId: string; userName: string; amount: number; reason: string; date?: string }[] = [];
+    eligibleRows.forEach((r) => {
+      (r.directPayouts || []).forEach((dp: any) => {
+        list.push({
+          id: dp.id,
+          userId: r.userId,
+          userName: r.name,
+          amount: Number(dp.amount) || 0,
+          reason: dp.reason || 'Thưởng / Phụ cấp',
+          date: dp.date,
+        });
+      });
+    });
+    return list;
+  }, [eligibleRows]);
+
+  const handlePrintPDF = () => {
+    window.print();
+  };
 
   const summaryGrandTotal = useMemo(() => {
     return eligibleRows.reduce((sum, r) => sum + (r.totalSalary || 0), 0);
@@ -1128,6 +1201,227 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     }
   );
 
+  const visibleBoardColumns = useMemo(() => {
+    if (isEmployee) {
+      return boardColumns.filter((c) => c.key !== 'fixedSalary');
+    }
+    return boardColumns;
+  }, [boardColumns, isEmployee]);
+
+  const visibleGridColumns = useMemo(() => {
+    if (isEmployee) {
+      return gridColumns.filter((c) => c.key !== 'fixedSalary');
+    }
+    return gridColumns;
+  }, [gridColumns, isEmployee]);
+
+  const eventMatrixColumns = useMemo(() => {
+    if (!data) return [];
+
+    const cols: any[] = [
+      {
+        title: '#',
+        key: 'index',
+        width: 44,
+        fixed: 'left' as const,
+        align: 'center' as const,
+        render: (_: any, __: any, idx: number) => (
+          <span className="text-slate-400 font-bold text-xs">{idx + 1}</span>
+        ),
+      },
+      {
+        title: 'Họ và tên',
+        dataIndex: 'name',
+        key: 'name',
+        width: 190,
+        fixed: 'left' as const,
+        render: (name: string, record: MatrixRow) => (
+          <div className="cursor-pointer" onClick={() => setPayslipRow(record)}>
+            <div className="font-bold text-slate-800 text-xs hover:text-[#007a73] transition-colors">{name}</div>
+            <div className="text-[10px] text-slate-400 truncate">
+              {record.bankNumber ? `${record.bankName} · ${record.bankNumber}` : 'Chưa có STK'}
+            </div>
+          </div>
+        ),
+      },
+    ];
+
+    if (!isEmployee) {
+      cols.push({
+        title: 'Lương cứng',
+        dataIndex: 'fixedSalary',
+        key: 'fixedSalary',
+        width: 110,
+        fixed: 'left' as const,
+        align: 'right' as const,
+        render: (val: number, record: MatrixRow) => {
+          const editable = canEditTargetRow(record);
+          return (
+            <div
+              className={`font-bold text-xs ${editable ? 'cursor-pointer hover:underline' : ''} ${val > 0 ? 'text-sky-700' : 'text-slate-300'}`}
+              onClick={() => {
+                if (editable) {
+                  setSelectedUserForSalary(record);
+                  formSalary.setFieldsValue({
+                    fixedSalary: record.fixedSalary,
+                    payoutSource: record.payoutSource,
+                    delegateNote: record.delegateNote,
+                  });
+                  setIsSalaryModalVisible(true);
+                }
+              }}
+              title={editable ? 'Nhấp để sửa lương cứng' : undefined}
+            >
+              {val > 0 ? formatVND(val) : '0'}
+            </div>
+          );
+        },
+      });
+    }
+
+    // Các cột theo sự kiện trong tháng (nhóm theo ngày như file PDF)
+    jobsByDate.forEach((group) => {
+      cols.push({
+        title: (
+          <div className="text-center font-bold text-slate-800 text-[11px] py-0.5">
+            {group.dateLabel}
+          </div>
+        ),
+        children: group.jobs.map((job) => ({
+          title: (
+            <Tooltip title={job.title}>
+              <div
+                className="text-[11px] font-semibold text-slate-700 max-w-[150px] whitespace-normal mx-auto text-center line-clamp-3 leading-tight"
+                title={job.title}
+              >
+                {job.title}
+              </div>
+            </Tooltip>
+          ),
+          key: `job_${job.id}`,
+          width: 140,
+          align: 'right' as const,
+          render: (_: any, record: MatrixRow) => {
+            const assignment = (job.assignments || []).find((a: any) => a.userId === record.userId);
+            if (!assignment) {
+              return <span className="text-slate-200 text-xs select-none">·</span>;
+            }
+            const pay = Number(assignment.dailyPay) || 0;
+            const isDone = assignment.status === 'APPROVED';
+            const editable = canEditTargetRow(record);
+
+            return (
+              <div
+                className={`flex items-center justify-end ${editable ? 'cursor-pointer' : ''}`}
+                onClick={() => {
+                  if (editable) {
+                    handleOpenJobPayModal(record, {
+                      assignmentId: assignment.id || assignment.assignmentId || '',
+                      jobId: job.id,
+                      jobTitle: job.title,
+                      dateLabel: group.dateLabel,
+                      role: assignment.roleTitle || assignment.role || 'Thành viên',
+                      dailyPay: pay,
+                      status: assignment.status || 'APPROVED',
+                    });
+                  }
+                }}
+                title={editable ? 'Nhấp để chỉnh thù lao' : undefined}
+              >
+                {isDone ? (
+                  pay > 0 ? (
+                    <span className="font-bold text-xs text-emerald-700 hover:underline">
+                      {formatVND(pay)}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300">
+                      Nhập lương
+                    </span>
+                  )
+                ) : (
+                  <span className="text-[10px] text-slate-400">Đang làm</span>
+                )}
+              </div>
+            );
+          },
+        })),
+      });
+    });
+
+    cols.push(
+      {
+        title: 'PHÁT SINH',
+        dataIndex: 'totalVariablePay',
+        key: 'totalVariablePay',
+        width: 125,
+        fixed: 'right' as const,
+        align: 'right' as const,
+        render: (val: number) => (
+          <span className={`font-bold text-xs ${val > 0 ? 'text-emerald-700' : 'text-slate-300'}`}>
+            {val > 0 ? formatVND(val) : '0'}
+          </span>
+        ),
+      },
+      {
+        title: 'TỔNG',
+        dataIndex: 'totalSalary',
+        key: 'totalSalary',
+        width: 135,
+        fixed: 'right' as const,
+        align: 'right' as const,
+        render: (val: number, record: MatrixRow) => {
+          const displayTotal = isEmployee
+            ? (record.totalVariablePay || 0) + (record.totalDirectPayout || 0)
+            : val;
+          return (
+            <span className="font-extrabold text-xs text-[#005f5a] bg-[#f0fdfa] px-2 py-1 rounded border border-[#99f6e4]">
+              {formatVND(displayTotal)}
+            </span>
+          );
+        },
+      },
+      {
+        title: 'NOTE',
+        dataIndex: 'payoutSource',
+        key: 'payoutSource',
+        width: 120,
+        fixed: 'right' as const,
+        align: 'center' as const,
+        render: (source: string, record: MatrixRow) => {
+          const isTam = (source || '').toLowerCase().includes('tâm');
+          const isNgoc = (source || '').toLowerCase().includes('ngọc') || (source || '').toLowerCase() === 'nc';
+          const badgeClass = isTam
+            ? 'bg-blue-50 text-blue-700 border-blue-200'
+            : isNgoc
+            ? 'bg-purple-50 text-purple-700 border-purple-200'
+            : 'bg-slate-50 text-slate-700 border-slate-200';
+          const editable = canEditTargetRow(record);
+          return (
+            <span
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${badgeClass} ${editable ? 'cursor-pointer hover:opacity-80' : ''}`}
+              onClick={() => {
+                if (editable) {
+                  setSelectedUserForSalary(record);
+                  formSalary.setFieldsValue({
+                    fixedSalary: record.fixedSalary,
+                    payoutSource: record.payoutSource,
+                    delegateNote: record.delegateNote,
+                  });
+                  setIsSalaryModalVisible(true);
+                }
+              }}
+              title={editable ? 'Nhấp để đổi nguồn chi trả / ghi chú' : undefined}
+            >
+              {source || 'Tâm chuyển'}
+            </span>
+          );
+        },
+      }
+    );
+
+    return cols;
+  }, [data, isEmployee, jobsByDate, canEditPayroll, isSuperAdmin]);
+
   return (
     <div className="mp-container">
 
@@ -1425,6 +1719,14 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               <>
                 <button
                   type="button"
+                  onClick={() => setViewMode('matrix')}
+                  className={`mp-view-btn ${viewMode === 'matrix' ? 'active' : ''}`}
+                >
+                  <FileTextOutlined />
+                  <span>Bảng Sự Kiện (PDF)</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setViewMode('board')}
                   className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
                 >
@@ -1465,7 +1767,212 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       </div>
 
       <div className="mp-board-card">
-        {viewMode === 'daily' ? (
+        {viewMode === 'matrix' ? (
+          <div className="mp-pdf-printable-area p-4 space-y-4">
+            {/* Header chuẩn PDF: BẢNG LƯƠNG THÁNG MM/YY, Tổng số chính, Tổng số phát sinh */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-lg sm:text-xl font-black text-[#005f5a] tracking-tight uppercase">
+                  BẢNG LƯƠNG THÁNG {String(data.month).padStart(2, '0')}/{String(data.year).slice(-2)}
+                </h2>
+                <div className="flex flex-wrap items-center gap-5 mt-1 text-xs">
+                  {!isEmployee && (
+                    <div>
+                      <span className="text-slate-500 font-semibold">Tổng số chính: </span>
+                      <strong className="text-sky-700 font-extrabold">{formatVND(summaryFixed)}</strong>
+                    </div>
+                  )}
+                  <div>
+                    <span className="text-slate-500 font-semibold">Tổng số phát sinh: </span>
+                    <strong className="text-emerald-700 font-extrabold">
+                      {formatVND(summaryVariable + summaryDirect)}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 font-semibold">Tổng số sự kiện / Job: </span>
+                    <strong className="text-slate-800 font-extrabold">{allJobsFlat.length} Job</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Nút In/Xuất PDF & Xuất Excel */}
+              <div className="flex items-center gap-2 no-print">
+                <Button
+                  type="primary"
+                  icon={<PrinterOutlined />}
+                  onClick={handlePrintPDF}
+                  className="bg-[#007a73] hover:bg-[#005f5a] font-bold"
+                >
+                  In / Xuất PDF
+                </Button>
+                <Button
+                  icon={<FileExcelOutlined />}
+                  onClick={handleExportExcel}
+                  className="font-bold border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                >
+                  Xuất Excel
+                </Button>
+              </div>
+            </div>
+
+            {/* Bảng Ma Trận Sự Kiện Theo Ngày (Chuẩn PDF) */}
+            <Table
+              bordered
+              dataSource={filteredRows}
+              columns={eventMatrixColumns}
+              rowKey="userId"
+              loading={loading}
+              pagination={false}
+              size="small"
+              className="mp-pdf-table"
+              scroll={{ x: 'max-content', y: 560 }}
+              summary={(pageData) => {
+                const totalFixed = pageData.reduce((s, r) => s + (r.fixedSalary || 0), 0);
+                const totalVar = pageData.reduce((s, r) => s + (r.totalVariablePay || 0), 0);
+                const totalGrand = isEmployee
+                  ? totalVar + pageData.reduce((s, r) => s + (r.totalDirectPayout || 0), 0)
+                  : pageData.reduce((s, r) => s + (r.totalSalary || 0), 0);
+
+                return (
+                  <Table.Summary fixed>
+                    <Table.Summary.Row className="bg-[#f0fdfa] font-bold text-xs">
+                      <Table.Summary.Cell index={0} align="center">
+                        ∑
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={1}>
+                        <span className="font-black text-[#005f5a] uppercase">TỔNG CỘNG</span>
+                      </Table.Summary.Cell>
+                      {!isEmployee && (
+                        <Table.Summary.Cell index={2} align="right">
+                          <span className="font-bold text-sky-700">{formatVND(totalFixed)}</span>
+                        </Table.Summary.Cell>
+                      )}
+                      {allJobsFlat.map((j, idx) => {
+                        const jobSum = pageData.reduce((s, r) => {
+                          const a = (j.assignments || []).find((x: any) => x.userId === r.userId);
+                          return s + (a && a.status === 'APPROVED' ? (Number(a.dailyPay) || 0) : 0);
+                        }, 0);
+                        return (
+                          <Table.Summary.Cell
+                            key={`sum_${j.id}`}
+                            index={(isEmployee ? 2 : 3) + idx}
+                            align="right"
+                          >
+                            <span className="font-semibold text-emerald-800">
+                              {jobSum > 0 ? formatVND(jobSum) : '—'}
+                            </span>
+                          </Table.Summary.Cell>
+                        );
+                      })}
+                      <Table.Summary.Cell
+                        index={(isEmployee ? 2 : 3) + allJobsFlat.length}
+                        align="right"
+                      >
+                        <span className="font-black text-emerald-700">{formatVND(totalVar)}</span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell
+                        index={(isEmployee ? 3 : 4) + allJobsFlat.length}
+                        align="right"
+                      >
+                        <span className="font-black text-[#005f5a] text-sm">{formatVND(totalGrand)}</span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell
+                        index={(isEmployee ? 4 : 5) + allJobsFlat.length}
+                        align="center"
+                      >
+                        —
+                      </Table.Summary.Cell>
+                    </Table.Summary.Row>
+                  </Table.Summary>
+                );
+              }}
+            />
+
+            {/* Khối Thông Tin Đối Soát Nguồn Chuyển Khoản & Phát Sinh Ngoài (Chuẩn PDF) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2.5">
+                  Đối Soát Nguồn Chuyển Khoản
+                </div>
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-blue-50/80 border border-blue-200">
+                    <span className="font-bold text-blue-900">Tâm chuyển</span>
+                    <span className="font-extrabold text-blue-800 text-sm">{formatVND(tamTransferTotal)}</span>
+                  </div>
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-purple-50/80 border border-purple-200">
+                    <span className="font-bold text-purple-900">Ngọc chuyển</span>
+                    <span className="font-extrabold text-purple-800 text-sm">{formatVND(ngocTransferTotal)}</span>
+                  </div>
+                  {otherTransferTotal > 0 && (
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-slate-100 border border-slate-200">
+                      <span className="font-bold text-slate-800">Nguồn khác</span>
+                      <span className="font-extrabold text-slate-700 text-sm">{formatVND(otherTransferTotal)}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#f0fdfa] border-2 border-[#5eead4]">
+                    <span className="font-black text-[#005f5a] uppercase">TỔNG LƯƠNG</span>
+                    <span className="font-black text-[#005f5a] text-base">{formatVND(summaryGrandTotal)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div className="flex items-center justify-between mb-2.5">
+                  <div className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                    Ghi Chú Phát Sinh Ngoài & Thưởng Riêng
+                  </div>
+                  {isAdmin && !isLocked && (
+                    <Button
+                      size="small"
+                      type="dashed"
+                      icon={<PlusOutlined />}
+                      className="text-xs no-print"
+                      onClick={() => {
+                        formDirectPayout.resetFields();
+                        setIsDirectPayoutModalVisible(true);
+                      }}
+                    >
+                      Thêm phát sinh
+                    </Button>
+                  )}
+                </div>
+                {allDirectPayouts.length === 0 ? (
+                  <div className="text-xs text-slate-400 italic p-3 text-center bg-white rounded-lg border border-slate-100">
+                    Chưa có khoản phụ cấp hoặc phát sinh ngoài nào trong tháng này.
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {allDirectPayouts.map((dp) => (
+                      <div
+                        key={dp.id}
+                        className="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-800">{dp.userName}</span>
+                          <span className="text-slate-400 mx-1.5">·</span>
+                          <span className="text-slate-600 italic">{dp.reason}</span>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <strong className="text-amber-700 font-bold">+{formatVND(dp.amount)}</strong>
+                          {isAdmin && !isLocked && (
+                            <Button
+                              type="text"
+                              danger
+                              size="small"
+                              icon={<DeleteOutlined style={{ fontSize: 10 }} />}
+                              onClick={() => handleDeleteDirectPayout(dp.id)}
+                              className="no-print h-5 w-5 p-0"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : viewMode === 'daily' ? (
           <div>
             <Table
               dataSource={myWorkedJobs}
@@ -1482,9 +1989,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             {myRow && (
               <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex flex-wrap items-center gap-4 text-slate-600">
-                  <div>
-                    Lương cứng: <strong className="text-slate-900 font-bold">{formatVND(myRow.fixedSalary)}</strong>
-                  </div>
+                  {!isEmployee && (
+                    <div>
+                      Lương cứng: <strong className="text-slate-900 font-bold">{formatVND(myRow.fixedSalary)}</strong>
+                    </div>
+                  )}
                   <div>
                     Thù lao Job ({myWorkedJobs.length} ca):{' '}
                     <strong className="text-emerald-700 font-bold">+{formatVND(myRow.totalVariablePay)}</strong>
@@ -1504,7 +2013,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   <div className="text-sm">
                     <span className="text-slate-500 font-semibold mr-1.5">Tổng thực lĩnh:</span>
                     <strong className="text-base font-black text-[#005f5a]" style={{ fontFamily: 'var(--font-display)' }}>
-                      {formatVND(myRow.totalSalary)}
+                      {isEmployee
+                        ? formatVND((myRow.totalVariablePay || 0) + (myRow.totalDirectPayout || 0))
+                        : formatVND(myRow.totalSalary)}
                     </strong>
                   </div>
                   <Button
@@ -1523,7 +2034,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         ) : viewMode === 'board' ? (
           <Table
             dataSource={filteredRows}
-            columns={boardColumns}
+            columns={visibleBoardColumns}
             rowKey="userId"
             loading={loading}
             pagination={false}
@@ -1564,7 +2075,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           <Table
             bordered
             dataSource={filteredRows}
-            columns={gridColumns}
+            columns={visibleGridColumns}
             rowKey="userId"
             loading={loading}
             pagination={false}
@@ -1605,7 +2116,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     Tổng Thực Lĩnh Tháng {data.month}/{data.year}
                   </div>
                   <div className="text-2xl font-black text-[#005f5a] mt-1" style={{ fontFamily: 'var(--font-display)' }}>
-                    {formatVND(activePayslipRow.totalSalary)}
+                    {isEmployee
+                      ? formatVND((activePayslipRow.totalVariablePay || 0) + (activePayslipRow.totalDirectPayout || 0))
+                      : formatVND(activePayslipRow.totalSalary)}
                   </div>
                 </div>
                 <span className="text-xs font-semibold px-3 py-1 rounded-full bg-white border border-[#99f6e4] text-[#007a73]">
@@ -1613,13 +2126,15 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4 pt-3 border-t border-[#ccfbf1]">
-                <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                  <div className="text-[10px] text-slate-500 font-semibold">Lương cứng</div>
-                  <div className="text-xs font-bold text-slate-800 mt-0.5">
-                    {formatVND(activePayslipRow.fixedSalary)}
+              <div className={`grid grid-cols-1 sm:grid-cols-${isEmployee ? '2' : '3'} gap-2.5 mt-4 pt-3 border-t border-[#ccfbf1]`}>
+                {!isEmployee && (
+                  <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                    <div className="text-[10px] text-slate-500 font-semibold">Lương cứng</div>
+                    <div className="text-xs font-bold text-slate-800 mt-0.5">
+                      {formatVND(activePayslipRow.fixedSalary)}
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="bg-white p-2.5 rounded-xl border border-slate-200">
                   <div className="text-[10px] text-slate-500 font-semibold">Thù lao Job</div>
                   <div className="text-xs font-bold text-emerald-700 mt-0.5">
@@ -1651,7 +2166,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   </div>
                 )}
               </div>
-              {canEditTargetRow(activePayslipRow) && (
+              {canEditTargetRow(activePayslipRow) && !isEmployee && (
                 <Button
                   size="small"
                   icon={<EditOutlined />}

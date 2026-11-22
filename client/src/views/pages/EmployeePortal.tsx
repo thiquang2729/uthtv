@@ -704,14 +704,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     activeMatrix?.period?.status === 'APPROVED' || activeMatrix?.period?.isLocked
   );
 
-  const fixedSalary = userRow ? userRow.fixedSalary : currentUser?.baseSalary || 0;
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
+  const fixedSalary = isEmployee ? 0 : (userRow ? userRow.fixedSalary : currentUser?.baseSalary || 0);
   const variablePay = userRow
     ? userRow.totalVariablePay
     : personalJobs
         .filter((j) => j.status === 'APPROVED')
         .reduce((s, j) => s + (j.dailyPay || 0), 0);
   const directPayout = userRow ? userRow.totalDirectPayout : 0;
-  const totalIncome = fixedSalary + variablePay + directPayout;
+  const totalIncome = isEmployee ? (variablePay + directPayout) : (fixedSalary + variablePay + directPayout);
 
   const approvedJobCount = personalJobs.filter((j) => j.status === 'APPROVED').length;
   const pendingJobCount = personalJobs.filter((j) => j.status !== 'APPROVED').length;
@@ -1103,16 +1104,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
         {/* CỘT PHẢI: THU NHẬP & CÔNG VIỆC CỦA TÔI */}
         <div className="xl:col-span-8 space-y-4 ep-right-scroll">
-          {/* 1. 4 Thẻ Tổng Hợp Thu Nhập Tháng */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                <span>LƯƠNG CỨNG</span>
-                <WalletOutlined className="text-sky-600" />
+          {/* 1. Thẻ Tổng Hợp Thu Nhập Tháng */}
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${isEmployee ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3`}>
+            {!isEmployee && (
+              <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                  <span>LƯƠNG CỨNG</span>
+                  <WalletOutlined className="text-sky-600" />
+                </div>
+                <div className="text-lg font-black text-sky-700 mt-1">{formatVND(fixedSalary)}</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Mức cố định hàng tháng</div>
               </div>
-              <div className="text-lg font-black text-sky-700 mt-1">{formatVND(fixedSalary)}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Mức cố định hàng tháng</div>
-            </div>
+            )}
 
             <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
               <div className="flex items-center justify-between text-xs font-bold text-slate-500">
@@ -1136,7 +1139,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
             <div className="rounded-xl p-3.5 bg-[#f0fdfa] border border-[#5eead4] shadow-xs">
               <div className="flex items-center justify-between text-xs font-extrabold text-[#005f5a]">
-                <span>TỔNG LƯƠNG T{selectedMonth}/{selectedYear}</span>
+                <span>TỔNG THỰC LĨNH T{selectedMonth}/{selectedYear}</span>
                 <CheckCircleOutlined className="text-[#007a73]" />
               </div>
               <div className="text-lg font-black text-[#005f5a] mt-1">{formatVND(totalIncome)}</div>

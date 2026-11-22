@@ -142,3 +142,88 @@
     max-width: 200px;
   }
 }
+
+/* Chuẩn giao diện Bảng Lương Sự Kiện & Print PDF theo mẫu UTH-TV */
+.mp-pdf-printable-area {
+  background: #ffffff;
+}
+
+.mp-pdf-table .ant-table-thead > tr > th {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+  font-weight: 700 !important;
+  border-color: #cbd5e1 !important;
+  padding: 6px 8px !important;
+}
+
+.mp-pdf-table .ant-table-tbody > tr > td {
+  border-color: #e2e8f0 !important;
+  padding: 6px 8px !important;
+}
+
+.mp-pdf-table .ant-table-summary > tr > td {
+  background-color: #f0fdfa !important;
+  border-color: #99f6e4 !important;
+  padding: 8px !important;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 6mm 6mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 9px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Ẩn các thành phần không thuộc tài liệu in */
+  .no-print,
+  .mp-command-bar,
+  .mp-toolbar,
+  .mp-bento-grid,
+  .ant-layout-sider,
+  .ant-layout-header,
+  header,
+  nav,
+  .ant-btn,
+  .mp-view-switcher,
+  .ant-drawer,
+  .ant-modal-root {
+    display: none !important;
+  }
+
+  .mp-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+
+  .mp-board-card {
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .mp-pdf-printable-area {
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  .mp-pdf-table .ant-table-thead > tr > th,
+  .mp-pdf-table .ant-table-tbody > tr > td,
+  .mp-pdf-table .ant-table-summary > tr > td {
+    border: 1px solid #94a3b8 !important;
+    padding: 3px 4px !important;
+    font-size: 8px !important;
+  }
+
+  .mp-pdf-table .ant-table-thead > tr > th {
+    background-color: #f1f5f9 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
