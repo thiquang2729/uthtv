@@ -2186,177 +2186,216 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               </Form.Item>
 
               <Form.Item
-                name="endDate"
-                label="Ngày kết thúc"
-                className="mb-3"
-                dependencies={['date']}
-                rules={[
-                  { required: true, message: 'Chọn ngày kết thúc!' },
-                  ({ getFieldValue }) => ({
-                    validator(_, value) {
-                      if (!value) return Promise.resolve();
-                      const todayStart = dayjs().startOf('day');
-                      if (dayjs(value).startOf('day').isBefore(todayStart)) {
-                        return Promise.reject(new Error('Không nhỏ hơn ngày hiện tại!'));
-                      }
-                      const startVal = getFieldValue('date');
-                      if (startVal && dayjs(value).startOf('day').isBefore(dayjs(startVal).startOf('day'))) {
-                        return Promise.reject(new Error('Không nhỏ hơn ngày bắt đầu!'));
-                      }
-                      return Promise.resolve();
-                    },
-                  }),
-                ]}
+                noStyle
+                shouldUpdate={(prev, curr) => prev.date !== curr.date}
               >
-                <DatePicker
-                  className="w-full"
-                  format="DD/MM/YYYY"
-                  placeholder="Ngày kết thúc"
-                  disabledDate={(current) => {
-                    if (!current) return false;
-                    const todayStart = dayjs().startOf('day');
-                    const startVal = form.getFieldValue('date');
-                    const minDay =
-                      startVal && dayjs(startVal).startOf('day').isAfter(todayStart)
-                        ? dayjs(startVal).startOf('day')
-                        : todayStart;
-                    return current.startOf('day').isBefore(minDay);
-                  }}
-                />
+                {({ getFieldValue }) => {
+                  const startVal = getFieldValue('date');
+                  const startKey = startVal ? dayjs(startVal).format('YYYY-MM-DD') : 'none';
+                  return (
+                    <Form.Item
+                      name="endDate"
+                      label="Ngày kết thúc"
+                      className="mb-3"
+                      dependencies={['date']}
+                      rules={[
+                        { required: true, message: 'Chọn ngày kết thúc!' },
+                        ({ getFieldValue: gfv }) => ({
+                          validator(_, value) {
+                            if (!value) return Promise.resolve();
+                            const todayStart = dayjs().startOf('day');
+                            if (dayjs(value).startOf('day').isBefore(todayStart)) {
+                              return Promise.reject(new Error('Không nhỏ hơn ngày hiện tại!'));
+                            }
+                            const sVal = gfv('date');
+                            if (sVal && dayjs(value).startOf('day').isBefore(dayjs(sVal).startOf('day'))) {
+                              return Promise.reject(new Error('Không nhỏ hơn ngày bắt đầu!'));
+                            }
+                            return Promise.resolve();
+                          },
+                        }),
+                      ]}
+                    >
+                      <DatePicker
+                        key={`end-date-${startKey}`}
+                        className="w-full"
+                        format="DD/MM/YYYY"
+                        placeholder="Ngày kết thúc"
+                        disabledDate={(current) => {
+                          if (!current) return false;
+                          const todayStart = dayjs().startOf('day');
+                          const minDay =
+                            startVal && dayjs(startVal).startOf('day').isAfter(todayStart)
+                              ? dayjs(startVal).startOf('day')
+                              : todayStart;
+                          return current.startOf('day').isBefore(minDay);
+                        }}
+                      />
+                    </Form.Item>
+                  );
+                }}
               </Form.Item>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Form.Item
-                name="startTime"
-                label="Giờ tác nghiệp (Bắt đầu)"
-                className="mb-3"
-                dependencies={['date']}
-                rules={[
-                  { required: true, message: 'Nhập giờ bắt đầu!' },
-                  ({ getFieldValue }) => ({
-                    validator(_, value) {
-                      if (!value) return Promise.resolve();
-                      const startVal = getFieldValue('date');
-                      const isToday = !startVal || dayjs(startVal).isSame(dayjs(), 'day');
-                      if (isToday) {
-                        const now = dayjs();
-                        const pickedMin = dayjs(value).hour() * 60 + dayjs(value).minute();
-                        const curMin = now.hour() * 60 + now.minute();
-                        if (pickedMin < curMin) {
-                          return Promise.reject(
-                            new Error(`Không thấp hơn giờ hiện tại (${now.format('HH:mm')})!`)
-                          );
-                        }
-                      }
-                      return Promise.resolve();
-                    },
-                  }),
-                ]}
-              >
-                <TimePicker
-                  className="w-full"
-                  format="HH:mm"
-                  needConfirm={false}
-                  placeholder="VD: 08:00"
-                  disabledTime={() => {
-                    const startVal = form.getFieldValue('date');
-                    const isToday = !startVal || dayjs(startVal).isSame(dayjs(), 'day');
-                    if (!isToday) return {};
-                    const now = dayjs();
-                    const curHour = now.hour();
-                    const curMin = now.minute();
-                    return {
-                      disabledHours: () => Array.from({ length: curHour }, (_, i) => i),
-                      disabledMinutes: (selectedHour: number) =>
-                        selectedHour < curHour
-                          ? Array.from({ length: 60 }, (_, i) => i)
-                          : selectedHour === curHour
-                          ? Array.from({ length: curMin }, (_, i) => i)
-                          : [],
-                    };
-                  }}
-                />
-              </Form.Item>
+            <Form.Item
+              noStyle
+              shouldUpdate={(prev, curr) =>
+                prev.date !== curr.date ||
+                prev.endDate !== curr.endDate ||
+                prev.startTime !== curr.startTime
+              }
+            >
+              {({ getFieldValue }) => {
+                const startVal = getFieldValue('date');
+                const endVal = getFieldValue('endDate') || startVal;
+                const startTimeVal = getFieldValue('startTime');
+                const nowDateKey = dayjs().format('YYYY-MM-DD');
+                const startDateKey = startVal ? dayjs(startVal).format('YYYY-MM-DD') : nowDateKey;
+                const endDateKey = endVal ? dayjs(endVal).format('YYYY-MM-DD') : startDateKey;
+                const startTimeKey = startTimeVal ? dayjs(startTimeVal).format('HH:mm') : 'none';
 
-              <Form.Item
-                name="endTime"
-                label="Giờ kết thúc (Tùy chọn)"
-                className="mb-3"
-                dependencies={['date', 'endDate', 'startTime']}
-                rules={[
-                  ({ getFieldValue }) => ({
-                    validator(_, value) {
-                      if (!value) return Promise.resolve();
-                      const startVal = getFieldValue('date');
-                      const endVal = getFieldValue('endDate') || startVal;
-                      const startTimeVal = getFieldValue('startTime');
-                      const pickedMin = dayjs(value).hour() * 60 + dayjs(value).minute();
+                const isStartToday = startDateKey <= nowDateKey;
+                const isEndToday = endDateKey <= nowDateKey;
+                const isSameDay = startDateKey === endDateKey;
 
-                      if (!endVal || dayjs(endVal).isSame(dayjs(), 'day')) {
-                        const now = dayjs();
-                        const curMin = now.hour() * 60 + now.minute();
-                        if (pickedMin < curMin) {
-                          return Promise.reject(
-                            new Error(`Không thấp hơn giờ hiện tại (${now.format('HH:mm')})!`)
-                          );
-                        }
-                      }
-                      if (
-                        startTimeVal &&
-                        (!startVal || !endVal || dayjs(endVal).isSame(dayjs(startVal), 'day'))
-                      ) {
-                        const startMin = dayjs(startTimeVal).hour() * 60 + dayjs(startTimeVal).minute();
-                        if (pickedMin < startMin) {
-                          return Promise.reject(new Error('Không thấp hơn giờ bắt đầu!'));
-                        }
-                      }
-                      return Promise.resolve();
-                    },
-                  }),
-                ]}
-              >
-                <TimePicker
-                  className="w-full"
-                  format="HH:mm"
-                  needConfirm={false}
-                  placeholder="VD: 11:30"
-                  disabledTime={() => {
-                    const startVal = form.getFieldValue('date');
-                    const endVal = form.getFieldValue('endDate') || startVal;
-                    const startTimeVal = form.getFieldValue('startTime');
-                    const isEndToday = !endVal || dayjs(endVal).isSame(dayjs(), 'day');
-                    const isSameDay = !startVal || !endVal || dayjs(endVal).isSame(dayjs(startVal), 'day');
+                return (
+                  <div className="grid grid-cols-2 gap-3">
+                    <Form.Item
+                      name="startTime"
+                      label="Giờ tác nghiệp (Bắt đầu)"
+                      className="mb-3"
+                      dependencies={['date']}
+                      rules={[
+                        { required: true, message: 'Nhập giờ bắt đầu!' },
+                        ({ getFieldValue: gfv }) => ({
+                          validator(_, value) {
+                            if (!value) return Promise.resolve();
+                            const sVal = gfv('date');
+                            const sKey = sVal ? dayjs(sVal).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD');
+                            if (sKey <= dayjs().format('YYYY-MM-DD')) {
+                              const now = dayjs();
+                              const pickedMin = dayjs(value).hour() * 60 + dayjs(value).minute();
+                              const curMin = now.hour() * 60 + now.minute();
+                              if (pickedMin < curMin) {
+                                return Promise.reject(
+                                  new Error(`Ngày hôm nay không được thấp hơn ${now.format('HH:mm')}!`)
+                                );
+                              }
+                            }
+                            return Promise.resolve();
+                          },
+                        }),
+                      ]}
+                    >
+                      <TimePicker
+                        key={`start-time-${startDateKey}`}
+                        className="w-full"
+                        format="HH:mm"
+                        needConfirm={false}
+                        placeholder="VD: 08:00"
+                        disabledTime={() => {
+                          if (!isStartToday) {
+                            return {
+                              disabledHours: () => [],
+                              disabledMinutes: () => [],
+                            };
+                          }
+                          const now = dayjs();
+                          const curHour = now.hour();
+                          const curMin = now.minute();
+                          return {
+                            disabledHours: () => Array.from({ length: curHour }, (_, i) => i),
+                            disabledMinutes: (selectedHour: number) =>
+                              selectedHour < curHour
+                                ? Array.from({ length: 60 }, (_, i) => i)
+                                : selectedHour === curHour
+                                ? Array.from({ length: curMin }, (_, i) => i)
+                                : [],
+                          };
+                        }}
+                      />
+                    </Form.Item>
 
-                    let minHour = 0;
-                    let minMin = 0;
-                    if (isEndToday) {
-                      const now = dayjs();
-                      minHour = now.hour();
-                      minMin = now.minute();
-                    }
-                    if (isSameDay && startTimeVal) {
-                      const sh = dayjs(startTimeVal).hour();
-                      const sm = dayjs(startTimeVal).minute();
-                      if (sh > minHour || (sh === minHour && sm > minMin)) {
-                        minHour = sh;
-                        minMin = sm;
-                      }
-                    }
-                    if (minHour === 0 && minMin === 0) return {};
-                    return {
-                      disabledHours: () => Array.from({ length: minHour }, (_, i) => i),
-                      disabledMinutes: (selectedHour: number) =>
-                        selectedHour < minHour
-                          ? Array.from({ length: 60 }, (_, i) => i)
-                          : selectedHour === minHour
-                          ? Array.from({ length: minMin }, (_, i) => i)
-                          : [],
-                    };
-                  }}
-                />
-              </Form.Item>
-            </div>
+                    <Form.Item
+                      name="endTime"
+                      label="Giờ kết thúc (Tùy chọn)"
+                      className="mb-3"
+                      dependencies={['date', 'endDate', 'startTime']}
+                      rules={[
+                        ({ getFieldValue: gfv }) => ({
+                          validator(_, value) {
+                            if (!value) return Promise.resolve();
+                            const sVal = gfv('date');
+                            const eVal = gfv('endDate') || sVal;
+                            const stVal = gfv('startTime');
+                            const sKey = sVal ? dayjs(sVal).format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD');
+                            const eKey = eVal ? dayjs(eVal).format('YYYY-MM-DD') : sKey;
+                            const pickedMin = dayjs(value).hour() * 60 + dayjs(value).minute();
+
+                            if (eKey <= dayjs().format('YYYY-MM-DD')) {
+                              const now = dayjs();
+                              const curMin = now.hour() * 60 + now.minute();
+                              if (pickedMin < curMin) {
+                                return Promise.reject(
+                                  new Error(`Không thấp hơn giờ hiện tại (${now.format('HH:mm')})!`)
+                                );
+                              }
+                            }
+                            if (stVal && sKey === eKey) {
+                              const startMin = dayjs(stVal).hour() * 60 + dayjs(stVal).minute();
+                              if (pickedMin < startMin) {
+                                return Promise.reject(new Error('Không thấp hơn giờ bắt đầu!'));
+                              }
+                            }
+                            return Promise.resolve();
+                          },
+                        }),
+                      ]}
+                    >
+                      <TimePicker
+                        key={`end-time-${startDateKey}-${endDateKey}-${startTimeKey}`}
+                        className="w-full"
+                        format="HH:mm"
+                        needConfirm={false}
+                        placeholder="VD: 11:30"
+                        disabledTime={() => {
+                          let minHour = 0;
+                          let minMin = 0;
+                          if (isEndToday) {
+                            const now = dayjs();
+                            minHour = now.hour();
+                            minMin = now.minute();
+                          }
+                          if (isSameDay && startTimeVal) {
+                            const sh = dayjs(startTimeVal).hour();
+                            const sm = dayjs(startTimeVal).minute();
+                            if (sh > minHour || (sh === minHour && sm > minMin)) {
+                              minHour = sh;
+                              minMin = sm;
+                            }
+                          }
+                          if (minHour === 0 && minMin === 0) {
+                            return {
+                              disabledHours: () => [],
+                              disabledMinutes: () => [],
+                            };
+                          }
+                          return {
+                            disabledHours: () => Array.from({ length: minHour }, (_, i) => i),
+                            disabledMinutes: (selectedHour: number) =>
+                              selectedHour < minHour
+                                ? Array.from({ length: 60 }, (_, i) => i)
+                                : selectedHour === minHour
+                                ? Array.from({ length: minMin }, (_, i) => i)
+                                : [],
+                          };
+                        }}
+                      />
+                    </Form.Item>
+                  </div>
+                );
+              }}
+            </Form.Item>
 
             {!isEmployee && (
               <Form.Item
