@@ -221,6 +221,26 @@ describe('deviceController', () => {
       expect(res.id).toBe('da2');
       expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('d1', { status: 'IN_USE' });
     });
+
+    it('allows borrowing a device on a different day even if borrowed on another day', async () => {
+      vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue({
+        id: 'da_day1',
+        operator: { name: 'Thanh Vien A' },
+        job: { title: 'Job Ngay 22', date: '2026-11-22' },
+      } as any);
+      vi.mocked(deviceRepository.insertAssignment).mockResolvedValue({ id: 'da_day2' } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      const res = await deviceController.assignDevice({
+        deviceId: 'd1',
+        operatorId: 'u2',
+        jobId: 'j_day2',
+        borrowDate: '2026-11-24',
+      });
+
+      expect(res.id).toBe('da_day2');
+      expect(deviceRepository.insertAssignment).toHaveBeenCalledOnce();
+    });
   });
 
   describe('returnDevice', () => {

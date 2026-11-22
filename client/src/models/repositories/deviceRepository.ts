@@ -183,31 +183,57 @@ export const deviceRepository = {
     return [...localExtra, ...remoteList];
   },
 
-  findActiveBorrowedByDeviceId: async (deviceId: string) => {
+  findActiveBorrowedByDeviceId: async (deviceId: string, targetDate?: string) => {
     const { data, error } = await supabase
       .from('device_assignments')
-      .select('id, operator_id, operator:users(name), job:jobs(title, date)')
+      .select('id, borrow_date, operator_id, operator:users(name), job:jobs(title, date)')
       .eq('device_id', deviceId)
       .eq('status', 'BORROWED')
-      .eq('is_active', true)
-      .limit(1);
+      .eq('is_active', true);
 
     if (error) throw error;
-    const found = Array.isArray(data) ? data[0] || null : data;
-    if (found) return found;
+    const remoteRows = Array.isArray(data) ? data : data ? [data] : [];
+    const localRows = getLocalFallbackDeviceAssignments()
+      .filter((la) => la.deviceId === deviceId && la.status === 'BORROWED' && la.isActive !== false)
+      .map((la) => ({
+        id: la.id,
+        borrow_date: la.borrowDate,
+        operator_id: la.operatorId,
+        operator: la.operator ? { name: la.operator.name } : null,
+        job: la.job ? { title: la.job.title, date: la.job.date } : null,
+      }));
 
-    const localActive = getLocalFallbackDeviceAssignments().find(
-      (la) => la.deviceId === deviceId && la.status === 'BORROWED' && la.isActive !== false
-    );
-    if (localActive) {
-      return {
-        id: localActive.id,
-        operator_id: localActive.operatorId,
-        operator: localActive.operator ? { name: localActive.operator.name } : null,
-        job: localActive.job ? { title: localActive.job.title, date: localActive.job.date } : null,
-      };
+    const allRows = [...remoteRows, ...localRows];
+    if (allRows.length === 0) return null;
+
+    const cleanTargetDate = targetDate ? String(targetDate).slice(0, 10) : '';
+    const todayStr = getLocalTodayStr();
+
+    if (cleanTargetDate) {
+      const sameDayRow = allRows.find((r: any) => {
+        const jDate = r.job?.date
+          ? String(r.job.date).slice(0, 10)
+          : r.borrow_date
+          ? String(r.borrow_date).slice(0, 10)
+          : '';
+        return jDate === cleanTargetDate;
+      });
+      if (sameDayRow) return sameDayRow;
+
+      const expiredRow = allRows.find((r: any) => {
+        const jDate = r.job?.date
+          ? String(r.job.date).slice(0, 10)
+          : r.borrow_date
+          ? String(r.borrow_date).slice(0, 10)
+          : '';
+        return Boolean(jDate && jDate < todayStr);
+      });
+      if (expiredRow) return expiredRow;
+
+      return null;
     }
-    return null;
+
+    return allRows[0] || null;
   },
 
   insertAssignment: async (payload: {
@@ -244,8 +270,11 @@ export const deviceRepository = {
     if (
       error &&
       ((error as any).code === '42501' ||
+        (error as any).code === '23505' ||
         error.message?.toLowerCase().includes('row-level security') ||
-        error.message?.toLowerCase().includes('permission denied'))
+        error.message?.toLowerCase().includes('permission denied') ||
+        error.message?.includes('idx_unique_active_device_borrowed') ||
+        error.message?.includes('không sẵn sàng'))
     ) {
       const [devRes, jobRes, dirMap] = await Promise.all([
         supabase.from('devices').select('*').eq('id', payload.device_id).maybeSingle(),

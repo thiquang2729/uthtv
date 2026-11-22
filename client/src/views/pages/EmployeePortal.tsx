@@ -759,6 +759,49 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     return deptLabel;
   };
 
+  const getDeviceOptionForDate = (d: Device, rawTargetDate?: string) => {
+    const isUnderMaintenance = d.status === 'MAINTENANCE' || d.status === 'RETIRED';
+    const targetDate = rawTargetDate ? String(rawTargetDate).slice(0, 10) : '';
+    const borrowedOnSameDay =
+      !isUnderMaintenance &&
+      Boolean(
+        targetDate &&
+          ((d.assignments || []).some((a) => {
+            if (a.status !== 'BORROWED' || a.isActive === false) return false;
+            const aDate = (a.job?.date || a.borrowDate || '').slice(0, 10);
+            return aDate === targetDate;
+          }) ||
+            allMonthJobs.some(
+              (j) =>
+                String(j.date).slice(0, 10) === targetDate &&
+                (j.deviceAssignments || []).some(
+                  (da) => da.deviceId === d.id && da.status === 'BORROWED' && da.isActive !== false
+                )
+            ))
+      );
+    const borrowedOnOtherDay =
+      !isUnderMaintenance &&
+      !borrowedOnSameDay &&
+      ((d.assignments || []).some((a) => a.status === 'BORROWED' && a.isActive !== false) ||
+        d.status === 'IN_USE');
+
+    const statusLabel = isUnderMaintenance
+      ? 'Đang bảo trì'
+      : borrowedOnSameDay
+      ? `Đã có người mượn ngày ${dayjs(targetDate).format('DD/MM')}`
+      : borrowedOnOtherDay
+      ? 'Sẵn sàng cho ngày này (Đang mượn ngày khác)'
+      : 'Sẵn sàng';
+
+    return {
+      value: d.id,
+      disabled: isUnderMaintenance || borrowedOnSameDay,
+      label: `[${d.code}] ${d.name} (${
+        d.ownership === 'PERSONAL' ? 'Cá nhân' : 'Media UTH'
+      }) — [${statusLabel}]`,
+    };
+  };
+
   const roleMeta = getRoleMeta(currentUser?.role);
   const initials =
     currentUser?.name
@@ -1796,21 +1839,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               mode="multiple"
               allowClear
               placeholder="Chọn máy ảnh, ống kính, mic, gimbal..."
-              options={allDevices.map((d) => {
-                const statusLabel =
-                  d.status === 'AVAILABLE'
-                    ? 'Sẵn sàng'
-                    : d.status === 'IN_USE'
-                    ? 'Đang được mượn'
-                    : 'Đang bảo trì';
-                return {
-                  value: d.id,
-                  disabled: d.status !== 'AVAILABLE',
-                  label: `[${d.code}] ${d.name} (${
-                    d.ownership === 'PERSONAL' ? 'Cá nhân' : 'Media UTH'
-                  }) — [${statusLabel}]`,
-                };
-              })}
+              options={allDevices.map((d) =>
+                getDeviceOptionForDate(d, selectedJobForBorrow?.date)
+              )}
             />
           </Form.Item>
 
@@ -2223,21 +2254,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               mode="multiple"
               allowClear
               placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
-              options={allDevices.map((d) => {
-                const statusLabel =
-                  d.status === 'AVAILABLE'
-                    ? 'Sẵn sàng'
-                    : d.status === 'IN_USE'
-                    ? 'Đang được mượn'
-                    : 'Đang bảo trì';
-                return {
-                  value: d.id,
-                  disabled: d.status !== 'AVAILABLE',
-                  label: `[${d.code}] ${d.name} (${
-                    d.ownership === 'PERSONAL' ? 'Cá nhân' : 'Media UTH'
-                  }) — [${statusLabel}]`,
-                };
-              })}
+              options={allDevices.map((d) =>
+                getDeviceOptionForDate(d, selectedJobForJoin?.date)
+              )}
             />
           </Form.Item>
 
