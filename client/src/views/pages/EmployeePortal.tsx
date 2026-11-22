@@ -2164,6 +2164,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         okText="Xác Nhận Tham Gia"
         cancelText="Hủy"
       >
+        <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div className="text-xs text-slate-700">
+            <span>Nhân sự đăng ký: </span>
+            <strong className="text-slate-900 font-bold">👤 {currentUser?.name}</strong>
+            {currentUser?.email ? (
+              <span className="text-slate-500"> ({currentUser.email})</span>
+            ) : null}
+          </div>
+          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 flex-shrink-0">
+            Tự đăng ký (Không nhập hộ)
+          </span>
+        </div>
+
         <Form form={formJoin} layout="vertical" className="mt-2">
           <Form.Item
             name="role"

@@ -154,9 +154,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [isSubmittingDevice, setIsSubmittingDevice] = useState(false);
 
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
-  const isLeadOrAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
-  const isEmployee = currentUser?.role === 'EMPLOYEE';
-  const canEditPayrollJobs = isLeadOrAdmin && !isMonthLocked;
+  const isLeadOrAdmin = isSuperAdmin;
+  const isEmployee = !isSuperAdmin;
+  const canEditPayrollJobs = isSuperAdmin && !isMonthLocked;
   const todayStr = dayjs().format('YYYY-MM-DD');
 
   const myJobsCount = useMemo(() => {
@@ -2518,35 +2518,40 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     : 'bg-white border-slate-200'
                                 }`}
                               >
-                                <Form.Item
-                                  {...restField}
-                                  name={[name, 'userId']}
-                                  className="mb-0 flex-1 w-full sm:w-auto"
-                                  rules={[{ required: true, message: 'Chọn nhân sự' }]}
-                                >
-                                  <Select
-                                    showSearch
-                                    disabled={isLockedCreator}
-                                    placeholder="Chọn nhân sự tham gia"
-                                    optionFilterProp="label"
-                                    options={users
-                                      .filter(
-                                        (u) =>
-                                          u.isActive !== false &&
-                                          (u.role !== 'SUPER_ADMIN' ||
-                                            (isLockedCreator && u.id === currentUser?.id))
-                                      )
-                                      .map((u) => ({
-                                        value: u.id,
-                                        label:
-                                          isLockedCreator && u.id === currentUser?.id
-                                            ? `👤 ${u.name} (Bạn - Người lập Job)`
-                                            : `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                                                u.department ? ` - ${u.department}` : ''
-                                              })`,
-                                      }))}
-                                  />
-                                </Form.Item>
+                                {isLockedCreator ? (
+                                  <>
+                                    <Form.Item {...restField} name={[name, 'userId']} hidden>
+                                      <Input />
+                                    </Form.Item>
+                                    <div className="flex-1 w-full sm:w-auto px-3 py-1.5 rounded-md bg-white border border-teal-200 text-xs font-bold text-slate-800 flex items-center justify-between gap-2">
+                                      <span>👤 {currentUser?.name} (Thông tin của bạn)</span>
+                                      <span className="text-[10px] font-semibold text-[#007a73]">
+                                        Không nhập hộ
+                                      </span>
+                                    </div>
+                                  </>
+                                ) : (
+                                  <Form.Item
+                                    {...restField}
+                                    name={[name, 'userId']}
+                                    className="mb-0 flex-1 w-full sm:w-auto"
+                                    rules={[{ required: true, message: 'Chọn nhân sự' }]}
+                                  >
+                                    <Select
+                                      showSearch
+                                      placeholder="Chọn nhân sự tham gia"
+                                      optionFilterProp="label"
+                                      options={users
+                                        .filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN')
+                                        .map((u) => ({
+                                          value: u.id,
+                                          label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
+                                            u.department ? ` - ${u.department}` : ''
+                                          })`,
+                                        }))}
+                                    />
+                                  </Form.Item>
+                                )}
 
                                 <Form.Item
                                   {...restField}
@@ -2742,52 +2747,64 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     </div>
                   )}
 
-                  <Form.Item
-                    name="userId"
-                    label={isEmployee ? 'Thành viên đăng ký tham gia' : 'Thành viên / Cộng tác viên'}
-                    rules={[{ required: true, message: 'Vui lòng chọn nhân sự!' }]}
-                  >
-                    <Select
-                      disabled={isEmployee || !canSelectMember}
-                      placeholder={
-                        !hasMax
-                          ? 'Nhập số lượng người tham gia Job ở trên trước...'
-                          : isCrewFull
-                          ? 'Job đã đủ số lượng người tham gia'
-                          : 'Chọn nhân sự tham gia'
-                      }
-                      showSearch
-                      optionFilterProp="label"
-                      options={
-                        isEmployee && currentUser
-                          ? [
-                              {
-                                value: currentUser.id,
-                                disabled: false,
-                                label: `👤 ${currentUser.name} (Bạn - Tự đăng ký tham gia)`,
-                              },
-                            ]
-                          : users
-                              .filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN')
-                              .map((u) => {
-                                const existingAssignments = (selectedJob?.assignments || []).filter(
-                                  (a) => a.userId === u.id
-                                );
-                                const isAlreadyInJob = existingAssignments.length > 0;
-                                const currentRolesText = isAlreadyInJob
-                                  ? ` — [Đã nhận: ${existingAssignments.map((a) => a.roleTitle || a.role).join(', ')}]`
-                                  : '';
-                                return {
-                                  value: u.id,
-                                  disabled: false,
-                                  label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                                    u.department ? ` - ${u.department}` : ''
-                                  })${currentRolesText}`,
-                                };
-                              })
-                      }
-                    />
-                  </Form.Item>
+                  {isEmployee ? (
+                    <>
+                      <Form.Item name="userId" hidden>
+                        <Input />
+                      </Form.Item>
+                      <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                        <div className="text-xs text-slate-700">
+                          <span>Nhân sự đăng ký: </span>
+                          <strong className="text-slate-900 font-bold">
+                            👤 {currentUser?.name}
+                          </strong>
+                          {currentUser?.email ? (
+                            <span className="text-slate-500"> ({currentUser.email})</span>
+                          ) : null}
+                        </div>
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 flex-shrink-0">
+                          Tự đăng ký (Không nhập hộ)
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <Form.Item
+                      name="userId"
+                      label="Thành viên / Cộng tác viên"
+                      rules={[{ required: true, message: 'Vui lòng chọn nhân sự!' }]}
+                    >
+                      <Select
+                        disabled={!canSelectMember}
+                        placeholder={
+                          !hasMax
+                            ? 'Nhập số lượng người tham gia Job ở trên trước...'
+                            : isCrewFull
+                            ? 'Job đã đủ số lượng người tham gia'
+                            : 'Chọn nhân sự tham gia'
+                        }
+                        showSearch
+                        optionFilterProp="label"
+                        options={users
+                          .filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN')
+                          .map((u) => {
+                            const existingAssignments = (selectedJob?.assignments || []).filter(
+                              (a) => a.userId === u.id
+                            );
+                            const isAlreadyInJob = existingAssignments.length > 0;
+                            const currentRolesText = isAlreadyInJob
+                              ? ` — [Đã nhận: ${existingAssignments.map((a) => a.roleTitle || a.role).join(', ')}]`
+                              : '';
+                            return {
+                              value: u.id,
+                              disabled: false,
+                              label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
+                                u.department ? ` - ${u.department}` : ''
+                              })${currentRolesText}`,
+                            };
+                          })}
+                      />
+                    </Form.Item>
+                  )}
 
                   <Form.Item
                     name="role"
@@ -2930,41 +2947,56 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             />
           </Form.Item>
 
-          <Form.Item
-            name="operatorId"
-            label="Nhân sự trong Ekip phụ trách bảo quản / vận hành"
-            rules={[{ required: true, message: 'Vui lòng chỉ định nhân sự trong Ekip phụ trách!' }]}
-          >
-            <Select
-              disabled={isEmployee}
-              placeholder="Chọn thành viên trong Ekip của Job này"
-              options={Array.from(
-                new Map(
-                  (selectedJob?.assignments || [])
-                    .filter((a) => a.status !== 'REJECTED')
-                    .map((a) => {
-                      const matchedUser = a.user || users.find((u) => u.id === a.userId);
-                      const userRoles = (selectedJob?.assignments || [])
-                        .filter((oa) => oa.userId === a.userId && oa.status !== 'REJECTED')
-                        .map((oa) => oa.roleTitle || oa.role)
-                        .join(', ');
-                      const isSelf = isEmployee && a.userId === currentUser?.id;
-                      return [
-                        a.userId,
-                        {
-                          value: a.userId,
-                          label: isSelf
-                            ? `👤 ${matchedUser?.name || currentUser?.name} (Bạn - Tự chọn thiết bị tác nghiệp)`
-                            : `${matchedUser?.name || 'Thành viên'} (${userRoles}${
-                                matchedUser?.phone ? ` · ${matchedUser.phone}` : ''
-                              })`,
-                        },
-                      ];
-                    })
-                ).values()
-              )}
-            />
-          </Form.Item>
+          {isEmployee ? (
+            <>
+              <Form.Item name="operatorId" hidden>
+                <Input />
+              </Form.Item>
+              <div className="mb-4 p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <div className="text-xs text-slate-700">
+                  <span>Người nhận & bảo quản máy: </span>
+                  <strong className="text-slate-900 font-bold">
+                    👤 {currentUser?.name}
+                  </strong>
+                </div>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 flex-shrink-0">
+                  Tự chọn máy (Không mượn hộ)
+                </span>
+              </div>
+            </>
+          ) : (
+            <Form.Item
+              name="operatorId"
+              label="Nhân sự trong Ekip phụ trách bảo quản / vận hành"
+              rules={[{ required: true, message: 'Vui lòng chỉ định nhân sự trong Ekip phụ trách!' }]}
+            >
+              <Select
+                placeholder="Chọn thành viên trong Ekip của Job này"
+                options={Array.from(
+                  new Map(
+                    (selectedJob?.assignments || [])
+                      .filter((a) => a.status !== 'REJECTED')
+                      .map((a) => {
+                        const matchedUser = a.user || users.find((u) => u.id === a.userId);
+                        const userRoles = (selectedJob?.assignments || [])
+                          .filter((oa) => oa.userId === a.userId && oa.status !== 'REJECTED')
+                          .map((oa) => oa.roleTitle || oa.role)
+                          .join(', ');
+                        return [
+                          a.userId,
+                          {
+                            value: a.userId,
+                            label: `${matchedUser?.name || 'Thành viên'} (${userRoles}${
+                              matchedUser?.phone ? ` · ${matchedUser.phone}` : ''
+                            })`,
+                          },
+                        ];
+                      })
+                  ).values()
+                )}
+              />
+            </Form.Item>
+          )}
 
           <Form.Item name="shiftTime" label="Khung giờ sử dụng">
             <Input placeholder={selectedJob?.shiftTime || '08:00 - 12:00'} />
