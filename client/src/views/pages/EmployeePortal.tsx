@@ -671,9 +671,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const activeBorrowedDevices = personalDevices.filter((d) => d.status === 'BORROWED');
   const returnedDevices = personalDevices.filter((d) => d.status !== 'BORROWED');
+  const todayStr = dayjs().format('YYYY-MM-DD');
 
+  // Chỉ liệt kê các dự án mở đăng ký chưa qua ngày thực hiện (j.date >= todayStr) để tránh đăng ký nhầm Job cũ
   const openProjects = allMonthJobs.filter(
     (j) =>
+      j.date >= todayStr &&
       j.status !== 'COMPLETED' &&
       (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants)
   );
@@ -705,8 +708,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     return true;
   });
 
-  const todayStr = dayjs().format('YYYY-MM-DD');
-
   const getRoleDisplayLabel = (roleCode?: string, roleTitle?: string) => {
     const deptLabel = getDeptLabel(roleCode);
     if (roleTitle && roleTitle.trim() && roleTitle.trim() !== roleCode) {
@@ -715,9 +716,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     return deptLabel;
   };
 
-  // Danh sách Job chuẩn bị làm trong ngày hoặc đang thực hiện (chưa hoàn thành / diễn ra hôm nay)
+  // Danh sách Job trong ngày hôm nay hoặc sắp tới (không báo các Job đã qua ngày để tránh xung đột)
   const activeInProgressJobs = [...personalJobs]
-    .filter((j) => j.status !== 'APPROVED' || j.date === todayStr)
+    .filter((j) => j.date >= todayStr && (j.status !== 'APPROVED' || j.date === todayStr))
     .sort((a, b) => {
       const aIsToday = a.date === todayStr ? 1 : 0;
       const bIsToday = b.date === todayStr ? 1 : 0;
@@ -1876,6 +1877,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   {filteredPersonalJobs.map((job) => {
                     const isApproved = job.status === 'APPROVED';
                     const isToday = job.date === todayStr;
+                    const isPastJob = job.date < todayStr;
                     const dObj = dayjs(job.date);
                     const readiness = job.assignment
                       ? evaluateAssignmentCompletionReadiness(job.assignment, job.deviceAssignments || [])
@@ -1901,15 +1903,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               <div className="flex items-center gap-2 flex-wrap">
                                 {!isApproved && (
                                   <span
-                                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded text-white ${
-                                      readiness?.hasEventCheckIn
-                                        ? 'bg-sky-600'
+                                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded ${
+                                      isPastJob
+                                        ? 'bg-slate-200 text-slate-600'
+                                        : readiness?.hasEventCheckIn
+                                        ? 'bg-sky-600 text-white'
                                         : isToday
-                                        ? 'bg-amber-500'
-                                        : 'bg-[#007a73]'
+                                        ? 'bg-amber-500 text-white'
+                                        : 'bg-[#007a73] text-white'
                                     }`}
                                   >
-                                    {readiness?.hasEventCheckIn
+                                    {isPastJob
+                                      ? '⚪ ĐÃ QUA NGÀY'
+                                      : readiness?.hasEventCheckIn
                                       ? '🔴 ĐANG LÀM'
                                       : isToday
                                       ? '🟠 LÀM HÔM NAY'
@@ -1968,6 +1974,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   </span>
                                 )}
                               </>
+                            ) : isPastJob ? (
+                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-300">
+                                ⚪ Đã qua ngày
+                              </span>
                             ) : (
                               <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#fffbeb] text-[#b45309] border border-[#fcd34d]">
                                 ⏳ Đang thực hiện
@@ -1997,7 +2007,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               Nộp sản phẩm
                             </Button>
 
-                            {!isApproved && !periodLocked && job.assignmentId && (
+                            {!isApproved && !isPastJob && !periodLocked && job.assignmentId && (
                               <Popconfirm
                                 title="Hủy tham gia vai trò này trong dự án?"
                                 onConfirm={() => handleSelfLeaveJob(job.assignmentId)}

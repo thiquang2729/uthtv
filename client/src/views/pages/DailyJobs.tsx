@@ -108,6 +108,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const isLeadOrAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
   const isEmployee = currentUser?.role === 'EMPLOYEE';
   const canEditPayrollJobs = isLeadOrAdmin && !isMonthLocked;
+  const todayStr = dayjs().format('YYYY-MM-DD');
 
   const myJobsCount = useMemo(() => {
     return jobs.filter(
@@ -120,10 +121,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const openJobsCount = useMemo(() => {
     return jobs.filter(
       (j) =>
+        j.date >= todayStr &&
         j.status !== 'COMPLETED' &&
         (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants)
     ).length;
-  }, [jobs]);
+  }, [jobs, todayStr]);
 
   const filteredJobs = useMemo(() => {
     let list = jobs;
@@ -136,6 +138,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     } else if (selectedParticipationFilter === 'OPEN') {
       list = list.filter(
         (j) =>
+          j.date >= todayStr &&
           j.status !== 'COMPLETED' &&
           (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants)
       );
@@ -144,7 +147,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       list = list.filter((j) => (j.level || 'OTHER') === selectedLevelFilter);
     }
     return list;
-  }, [jobs, selectedParticipationFilter, currentUser?.id, selectedLevelFilter]);
+  }, [jobs, selectedParticipationFilter, currentUser?.id, selectedLevelFilter, todayStr]);
 
   const [duplicateJobWarning, setDuplicateJobWarning] = useState<Job | null>(null);
   const checkDebounceRef = useRef<any>(null);
@@ -807,6 +810,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       width: 245,
       render: (title: string, record: Job) => {
         const isCompleted = record.status === 'COMPLETED';
+        const isPastDate = record.date < todayStr;
         return (
           <div>
             <div className="dj-job-title-row flex items-center flex-wrap gap-1.5">
@@ -826,8 +830,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   Khác
                 </span>
               )}
-              <span className={`dj-status-pill ${isCompleted ? 'completed' : 'active'}`}>
-                {isCompleted ? 'Đã nghiệm thu' : 'Đang triển khai'}
+              <span className={`dj-status-pill ${isCompleted ? 'completed' : isPastDate ? 'bg-slate-100 text-slate-600 border-slate-300' : 'active'}`}>
+                {isCompleted ? 'Đã nghiệm thu' : isPastDate ? 'Đã qua ngày' : 'Đang triển khai'}
               </span>
             </div>
 
@@ -886,6 +890,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         );
         const isMyJoined = myAssignments.length > 0;
         const isJobCompleted = record.status === 'COMPLETED';
+        const isPastJob = record.date < todayStr;
 
         return (
           <div className="dj-col-panel">
@@ -895,7 +900,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 Ekip ({totalCrew}{maxCrew ? `/${maxCrew}` : ''})
               </span>
               <div className="flex items-center gap-1.5">
-                {maxCrew && (
+                {maxCrew && !isPastJob && (
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                       isFull
@@ -983,7 +988,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             </Popconfirm>
                           )}
 
-                          {isEmployee && !isMonthLocked && isMe && a.status !== 'APPROVED' && (
+                          {isEmployee && !isMonthLocked && !isPastJob && isMe && a.status !== 'APPROVED' && (
                             <Popconfirm
                               title="Hủy tham gia vai trò này trong dự án?"
                               onConfirm={() => handleDeleteAssignment(a.id, true)}
@@ -1201,6 +1206,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   className="dj-panel-btn crew opacity-60 !cursor-not-allowed"
                 >
                   <span>Dự án đã nghiệm thu</span>
+                </button>
+              ) : isPastJob ? (
+                <button
+                  type="button"
+                  disabled
+                  className="dj-panel-btn crew opacity-60 !cursor-not-allowed"
+                >
+                  <span>
+                    {isMyJoined ? '✓ Bạn đã tham gia · Đã qua ngày' : 'Đã qua ngày thực hiện'}
+                  </span>
                 </button>
               ) : isFull ? (
                 <button

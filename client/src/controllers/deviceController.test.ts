@@ -170,7 +170,7 @@ describe('deviceController', () => {
   });
 
   describe('assignDevice', () => {
-    it('throws AppError 409 when device is already in active assignment', async () => {
+    it('throws AppError 409 when device is already in active assignment for current/future job', async () => {
       vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue({
         id: 'da1',
         operator: { name: 'Thanh Vien B' },
@@ -180,6 +180,30 @@ describe('deviceController', () => {
       await expect(
         deviceController.assignDevice({ deviceId: 'd1', operatorId: 'u2' })
       ).rejects.toThrow(/Một thiết bị chỉ có thể phân công cho 1 người/);
+    });
+
+    it('auto-closes expired past-date borrowed assignment and assigns device without conflict', async () => {
+      vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue({
+        id: 'da_old',
+        operator: { name: 'Thanh Vien Cu' },
+        job: { title: 'Job Cu', date: '2020-01-01' },
+      } as any);
+      vi.mocked(deviceRepository.updateAssignmentById).mockResolvedValue({} as any);
+      vi.mocked(deviceRepository.insertAssignment).mockResolvedValue({ id: 'da_new' } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      const res = await deviceController.assignDevice({
+        deviceId: 'd1',
+        operatorId: 'u2',
+        jobId: 'j_new',
+        borrowDate: '2026-11-22',
+      });
+
+      expect(deviceRepository.updateAssignmentById).toHaveBeenCalledWith(
+        'da_old',
+        expect.objectContaining({ status: 'RETURNED' })
+      );
+      expect(res.id).toBe('da_new');
     });
 
     it('creates assignment and updates device status to IN_USE', async () => {

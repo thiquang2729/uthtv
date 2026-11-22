@@ -4,6 +4,11 @@ import { userRepository } from './userRepository';
 import { saveLocalDeviceCheckIn, applyLocalDeviceCheckIn } from './jobRepository';
 import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../entities';
 
+const getLocalTodayStr = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
 export const deviceRepository = {
   findAllDevices: async (): Promise<Device[]> => {
     const { data, error } = await supabase
@@ -22,16 +27,39 @@ export const deviceRepository = {
     if (error) throw error;
 
     const rows = data || [];
+    const todayStr = getLocalTodayStr();
+    const expiredAssignmentIds: string[] = [];
+    const freedDeviceIds: string[] = [];
+
     const needsDir = rows.some((d: any) =>
       d.assignments?.some((a: any) => !a.operator && a.operator_id)
     );
     const dirMap = needsDir ? await userRepository.getDirectoryMap() : new Map();
 
-    return rows.map((d: any) => {
-      const activeBorrowed = Array.isArray(d.assignments)
+    const mappedDevices = rows.map((d: any) => {
+      const allBorrowed = Array.isArray(d.assignments)
         ? d.assignments.filter((a: any) => a.status === 'BORROWED' && a.is_active !== false)
         : [];
-      const mapped = mapDevice({ ...d, assignments: activeBorrowed });
+
+      const activeBorrowed = allBorrowed.filter((a: any) => {
+        const jobDate = a.job?.date ? String(a.job.date).slice(0, 10) : null;
+        if (jobDate && jobDate < todayStr) {
+          expiredAssignmentIds.push(a.id);
+          return false;
+        }
+        return true;
+      });
+
+      const effectiveStatus =
+        d.status === 'IN_USE' && activeBorrowed.length === 0 && allBorrowed.length > 0
+          ? 'AVAILABLE'
+          : d.status;
+
+      if (effectiveStatus === 'AVAILABLE' && d.status === 'IN_USE') {
+        freedDeviceIds.push(d.id);
+      }
+
+      const mapped = mapDevice({ ...d, status: effectiveStatus, assignments: activeBorrowed });
       if (dirMap.size > 0 && mapped.assignments) {
         mapped.assignments = mapped.assignments.map((a) => ({
           ...a,
@@ -40,6 +68,27 @@ export const deviceRepository = {
       }
       return mapped;
     });
+
+    if (expiredAssignmentIds.length > 0) {
+      supabase
+        .from('device_assignments')
+        .update({
+          status: 'RETURNED',
+          return_date: new Date().toISOString(),
+          return_note: 'Hệ thống tự động đóng phiếu mượn do Job đã qua ngày',
+        })
+        .in('id', expiredAssignmentIds)
+        .then(() => {});
+    }
+    if (freedDeviceIds.length > 0) {
+      supabase
+        .from('devices')
+        .update({ status: 'AVAILABLE' })
+        .in('id', freedDeviceIds)
+        .then(() => {});
+    }
+
+    return mappedDevices;
   },
 
   insertDevice: async (payload: Record<string, any>): Promise<Device> => {
@@ -99,7 +148,7 @@ export const deviceRepository = {
   findActiveBorrowedByDeviceId: async (deviceId: string) => {
     const { data, error } = await supabase
       .from('device_assignments')
-      .select('id, operator_id, operator:users(name), job:jobs(title)')
+      .select('id, operator_id, operator:users(name), job:jobs(title, date)')
       .eq('device_id', deviceId)
       .eq('status', 'BORROWED')
       .eq('is_active', true)

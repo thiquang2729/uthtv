@@ -38,6 +38,39 @@ export const useCatalogs = () => {
   };
 };
 
+const getLocalTodayStr = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+const isExpiredJobNotification = (item: NotificationItem, todayStr: string): boolean => {
+  const text = `${item.title || ''} ${item.content || ''}`;
+  const isJobRelated =
+    item.type === 'JOB_ASSIGNED' ||
+    /lịch làm việc|phân công|job/i.test(text);
+  if (!isJobRelated) return false;
+
+  const dmyMatch = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(text);
+  if (dmyMatch) {
+    const day = dmyMatch[1].padStart(2, '0');
+    const month = dmyMatch[2].padStart(2, '0');
+    const year = dmyMatch[3];
+    const jobDateStr = `${year}-${month}-${day}`;
+    return jobDateStr < todayStr;
+  }
+
+  const ymdMatch = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(text);
+  if (ymdMatch) {
+    const year = ymdMatch[1];
+    const month = ymdMatch[2].padStart(2, '0');
+    const day = ymdMatch[3].padStart(2, '0');
+    const jobDateStr = `${year}-${month}-${day}`;
+    return jobDateStr < todayStr;
+  }
+
+  return false;
+};
+
 export const useNotifications = (userId?: string) => {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
@@ -47,7 +80,20 @@ export const useNotifications = (userId?: string) => {
     setLoading(true);
     try {
       const list = await notificationController.getByUser(userId);
-      setNotifications(list);
+      const todayStr = getLocalTodayStr();
+      const activeList: NotificationItem[] = [];
+
+      for (const item of list) {
+        if (isExpiredJobNotification(item, todayStr)) {
+          if (!item.isRead) {
+            notificationController.markAsRead(item.id).catch(() => {});
+          }
+          continue;
+        }
+        activeList.push(item);
+      }
+
+      setNotifications(activeList);
     } catch {
 
     } finally {

@@ -121,13 +121,32 @@ export const deviceController = {
     const existingActive = await deviceRepository.findActiveBorrowedByDeviceId(assignmentData.deviceId);
 
     if (existingActive) {
-      const holderName = (existingActive.operator as any)?.name || 'thành viên khác';
-      const jobTitle = (existingActive.job as any)?.title || 'Job khác';
-      throw new AppError(
-        `Thiết bị này đã được bàn giao cho ${holderName} (${jobTitle}). Một thiết bị chỉ có thể phân công cho 1 người phụ trách tại một thời điểm!`,
-        'DEVICE_ALREADY_ASSIGNED',
-        409
-      );
+      const todayStr = formatLocalDate();
+      const existingJobDate = (existingActive.job as any)?.date
+        ? String((existingActive.job as any).date).slice(0, 10)
+        : null;
+
+      // Nếu thiết bị đang kẹt ở một Job cũ đã qua ngày, tự động đóng phiếu mượn cũ để tránh xung đột
+      if (existingJobDate && existingJobDate < todayStr) {
+        await deviceRepository
+          .updateAssignmentById(existingActive.id, {
+            status: 'RETURNED',
+            return_date: new Date().toISOString(),
+            return_note: 'Hệ thống tự động đóng phiếu mượn do Job đã qua ngày',
+          })
+          .catch(() => {});
+        await deviceRepository
+          .updateDeviceById(assignmentData.deviceId, { status: 'AVAILABLE' })
+          .catch(() => {});
+      } else {
+        const holderName = (existingActive.operator as any)?.name || 'thành viên khác';
+        const jobTitle = (existingActive.job as any)?.title || 'Job khác';
+        throw new AppError(
+          `Thiết bị này đã được bàn giao cho ${holderName} (${jobTitle}). Một thiết bị chỉ có thể phân công cho 1 người phụ trách tại một thời điểm!`,
+          'DEVICE_ALREADY_ASSIGNED',
+          409
+        );
+      }
     }
 
     try {
