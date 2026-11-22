@@ -142,8 +142,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     setLoadingPortal(true);
     try {
       const [jobs, assignments, devicesList, matrixRes] = await Promise.all([
-        jobsApi.getJobs({ month: m, year: y }),
-        devicesApi.getAssignments(),
+        jobsApi.getJobs({ month: m, year: y }).catch(() => []),
+        devicesApi.getAssignments().catch(() => []),
         devicesApi.getAll().catch(() => []),
         payrollApi.getMatrix(m, y).catch(() => null),
       ]);

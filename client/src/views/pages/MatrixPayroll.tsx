@@ -369,8 +369,17 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
   if (!data) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Spin tip="Đang tải dữ liệu bảng lương..." />
+      <div className="flex flex-col items-center justify-center h-64 gap-3">
+        {loading ? (
+          <Spin tip="Đang tải dữ liệu bảng lương..." />
+        ) : (
+          <>
+            <p className="text-zinc-500 text-sm">Chưa có dữ liệu bảng lương hoặc kết nối bị gián đoạn.</p>
+            <Button type="primary" onClick={onRefresh} className="bg-[#007a73]">
+              Tải lại bảng lương
+            </Button>
+          </>
+        )}
       </div>
     );
   }

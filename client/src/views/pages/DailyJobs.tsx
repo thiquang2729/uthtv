@@ -1340,7 +1340,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   setSelectedJob(record);
                   formAssign.setFieldsValue({
                     role: 'TECHNICAL',
-                    maxParticipants: record.maxParticipants || undefined,
+                    maxParticipants: record.maxParticipants || Math.max(1, (record.assignments || []).length + 1),
                   });
                   setIsAssignModalVisible(true);
                 }}
@@ -2117,7 +2117,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             setSelectedJob(targetJob);
                             formAssign.setFieldsValue({
                               role: 'TECHNICAL',
-                              maxParticipants: targetJob.maxParticipants || undefined,
+                              maxParticipants: targetJob.maxParticipants || Math.max(1, (targetJob.assignments || []).length + 1),
                             });
                             setIsAssignModalVisible(true);
                           }
@@ -2749,9 +2749,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               const maxVal = isEmployee
                 ? Number(jobMax || 0)
                 : Number(getFieldValue('maxParticipants')) || 0;
-              const hasMax = isEmployee ? true : maxVal >= 1;
-              const isCrewFull = maxVal > 0 && currentCrewCount >= maxVal;
-              const canSelectMember = hasMax && !isCrewFull;
+              const hasMax = maxVal >= 1;
+              const isCrewFull = hasMax && currentCrewCount >= maxVal;
+              const canSelectMember = !isCrewFull;
               const myExistingRoles = (selectedJob?.assignments || [])
                 .filter((a) => a.userId === currentUser?.id)
                 .map((a) => a.role);
@@ -2759,10 +2759,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               return (
                 <>
                   {!hasMax ? (
-                    <div className="mb-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
-                      <WarningOutlined className="text-amber-600 flex-shrink-0" />
+                    <div className="mb-3 p-2.5 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-800 flex items-center gap-2">
+                      <WarningOutlined className="text-teal-600 flex-shrink-0" />
                       <span>
-                        Vui lòng nhập <strong>Số lượng người tham gia Job</strong> ở trên trước khi chọn nhân sự phân công!
+                        Nhập <strong>Số lượng người tham gia Job</strong> ở trên để giới hạn sĩ số Ekip.
                       </span>
                     </div>
                   ) : isCrewFull ? (
@@ -2815,9 +2815,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       <Select
                         disabled={!canSelectMember}
                         placeholder={
-                          !hasMax
-                            ? 'Nhập số lượng người tham gia Job ở trên trước...'
-                            : isCrewFull
+                          isCrewFull
                             ? 'Job đã đủ số lượng người tham gia'
                             : 'Chọn nhân sự tham gia'
                         }

@@ -50,24 +50,29 @@ export const payrollController = {
       jobRepository.findJobs({ month, year }),
     ]);
 
-    let period = await payrollRepository.findPeriodByMonthYear(month, year);
-    if (!period) {
-      try {
-        period = await payrollRepository.insertPeriod(
-          month,
-          year,
-          `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
-        );
-      } catch {
-        period = null;
+    let period = null;
+    try {
+      period = await payrollRepository.findPeriodByMonthYear(month, year);
+      if (!period) {
+        try {
+          period = await payrollRepository.insertPeriod(
+            month,
+            year,
+            `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
+          );
+        } catch {
+          period = null;
+        }
       }
+    } catch {
+      period = null;
     }
 
     const [periodSalaries, directPayouts, payoutRoutings] = period?.id
       ? await Promise.all([
-          payrollRepository.findPeriodUserSalaries(period.id),
-          payrollRepository.findDirectPayouts(period.id),
-          payrollRepository.findPayoutRoutings(period.id),
+          payrollRepository.findPeriodUserSalaries(period.id).catch(() => []),
+          payrollRepository.findDirectPayouts(period.id).catch(() => []),
+          payrollRepository.findPayoutRoutings(period.id).catch(() => []),
         ])
       : [[], [], []];
 

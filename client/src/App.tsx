@@ -39,6 +39,13 @@ export const App: React.FC = () => {
   }, [currentUser]);
 
   useEffect(() => {
+    let isMounted = true;
+    const safetyTimeout = setTimeout(() => {
+      if (isMounted) {
+        setIsLoadingAuth(false);
+      }
+    }, 6000);
+
     const initAuth = async () => {
       try {
         if (!isSupabaseConfigured) {
@@ -49,26 +56,35 @@ export const App: React.FC = () => {
         localStorage.removeItem('uth_saved_password');
         const restoredUser = await authApi.restoreSession();
 
-        if (restoredUser) {
+        if (isMounted && restoredUser) {
           setCurrentUser(restoredUser);
           setIsAuthenticated(true);
           localStorage.setItem('uth_current_user', JSON.stringify(restoredUser));
           if (restoredUser.role === 'EMPLOYEE') {
             setActiveTab((prev) => (prev === 'payout' ? 'portal' : prev));
           }
-        } else {
+        } else if (isMounted) {
           localStorage.removeItem('uth_current_user');
           localStorage.removeItem('uth_access_token');
         }
       } catch (error: any) {
-        setError(error?.message || 'Không thể kết nối Supabase');
-        message.error('Không thể kết nối Supabase! Kiểm tra cấu hình môi trường');
+        if (isMounted) {
+          setError(error?.message || 'Không thể kết nối Supabase');
+          message.error('Không thể kết nối Supabase! Kiểm tra cấu hình môi trường');
+        }
       } finally {
-        setIsLoadingAuth(false);
+        if (isMounted) {
+          setIsLoadingAuth(false);
+          clearTimeout(safetyTimeout);
+        }
       }
     };
 
     initAuth();
+    return () => {
+      isMounted = false;
+      clearTimeout(safetyTimeout);
+    };
   }, []);
 
   useEffect(() => {
@@ -318,6 +334,34 @@ export const App: React.FC = () => {
       setMatrixData(data);
     } catch {
       message.error('Không thể tải bảng tổng hợp ma trận kỳ lương!');
+      const lastDay = new Date(y, m, 0).getDate();
+      const days = Array.from({ length: lastDay }, (_, i) => i + 1);
+      setMatrixData({
+        period: {
+          id: `${y}-${String(m).padStart(2, '0')}`,
+          month: m,
+          year: y,
+          title: `Kỳ Lương Tháng ${String(m).padStart(2, '0')}/${y}`,
+          status: 'DRAFT',
+          isLocked: false,
+          isActive: true,
+        },
+        month: m,
+        year: y,
+        daysInMonth: lastDay,
+        days,
+        rows: [],
+        payoutRoutings: [],
+        jobs: [],
+        summary: {
+          totalFixedSalary: 0,
+          totalVariableSalary: 0,
+          totalDirectSalary: 0,
+          grandTotal: 0,
+          totalMembers: 0,
+          totalActiveJobs: 0,
+        },
+      });
     } finally {
       setLoadingMatrix(false);
     }

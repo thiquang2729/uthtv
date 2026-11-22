@@ -112,27 +112,32 @@ export const authController = {
 
   restoreSession: async (): Promise<User | null> => {
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData?.session?.user) {
-        return null;
-      }
+      const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
+      const fetchPromise = (async () => {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData?.session?.user) {
+          return null;
+        }
 
-      const authUser = sessionData.session.user;
-      const profile = await userRepository.findById(authUser.id);
-      if (!profile || !profile.isActive) {
-        await supabase.auth.signOut().catch(() => {});
-        setStoredSessionToken(null);
-        return null;
-      }
+        const authUser = sessionData.session.user;
+        const profile = await userRepository.findById(authUser.id);
+        if (!profile || !profile.isActive) {
+          await supabase.auth.signOut().catch(() => {});
+          setStoredSessionToken(null);
+          return null;
+        }
 
-      const storedToken = getStoredSessionToken();
-      if (profile.sessionToken && (!storedToken || profile.sessionToken !== storedToken)) {
-        await supabase.auth.signOut().catch(() => {});
-        setStoredSessionToken(null);
-        return null;
-      }
+        const storedToken = getStoredSessionToken();
+        if (profile.sessionToken && (!storedToken || profile.sessionToken !== storedToken)) {
+          await supabase.auth.signOut().catch(() => {});
+          setStoredSessionToken(null);
+          return null;
+        }
 
-      return profile;
+        return profile;
+      })();
+
+      return await Promise.race([fetchPromise, timeoutPromise]);
     } catch {
       return null;
     }
