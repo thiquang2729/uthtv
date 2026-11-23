@@ -167,10 +167,18 @@
   padding: 8px !important;
 }
 
+.mp-pdf-header-print {
+  display: none;
+}
+
 @media print {
   @page {
     size: A4 landscape;
     margin: 6mm 6mm;
+  }
+
+  .mp-pdf-header-print {
+    display: block !important;
   }
 
   html, body {
@@ -183,6 +191,7 @@
 
   /* Ẩn các thành phần không thuộc tài liệu in */
   .no-print,
+  .mp-unified-bar,
   .mp-command-bar,
   .mp-toolbar,
   .mp-bento-grid,

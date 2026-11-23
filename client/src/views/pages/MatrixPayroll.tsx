@@ -1422,52 +1422,53 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
   return (
     <div className="mp-container">
+      {/* Khung điều khiển hợp nhất gọn gàng */}
+      <div className="mp-unified-bar">
+        {/* Hàng 1: Stepper, Tiêu đề, Badge, Tóm tắt số liệu & Cụm nút hành động */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-2.5 border-b border-slate-200/80">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="mp-period-stepper">
+              <button
+                type="button"
+                className="mp-step-btn"
+                onClick={() => handleStepPeriod(-1)}
+                title="Tháng trước"
+              >
+                <LeftOutlined style={{ fontSize: 12 }} />
+              </button>
+              <Select
+                value={`${data.month}-${data.year}`}
+                onChange={(val) => {
+                  const [m, y] = val.split('-').map(Number);
+                  onSelectPeriod(m, y);
+                }}
+                variant="borderless"
+                size="small"
+                className="w-36 font-bold text-slate-800"
+                options={Array.from({ length: 48 }, (_, idx) => {
+                  const m = (idx % 12) + 1;
+                  const y = 2024 + Math.floor(idx / 12);
+                  return {
+                    value: `${m}-${y}`,
+                    label: `Tháng ${String(m).padStart(2, '0')}/${y}`,
+                  };
+                })}
+              />
+              <button
+                type="button"
+                className="mp-step-btn"
+                onClick={() => handleStepPeriod(1)}
+                title="Tháng sau"
+              >
+                <RightOutlined style={{ fontSize: 12 }} />
+              </button>
+            </div>
 
-      <div className="mp-command-bar">
-        <div className="mp-period-cluster">
-          <div className="mp-period-stepper">
-            <button
-              type="button"
-              className="mp-step-btn"
-              onClick={() => handleStepPeriod(-1)}
-              title="Tháng trước"
-            >
-              <LeftOutlined style={{ fontSize: 12 }} />
-            </button>
-            <Select
-              value={`${data.month}-${data.year}`}
-              onChange={(val) => {
-                const [m, y] = val.split('-').map(Number);
-                onSelectPeriod(m, y);
-              }}
-              variant="borderless"
-              size="small"
-              className="w-36 font-bold text-slate-800"
-              options={Array.from({ length: 48 }, (_, idx) => {
-                const m = (idx % 12) + 1;
-                const y = 2024 + Math.floor(idx / 12);
-                return {
-                  value: `${m}-${y}`,
-                  label: `Tháng ${String(m).padStart(2, '0')}/${y}`,
-                };
-              })}
-            />
-            <button
-              type="button"
-              className="mp-step-btn"
-              onClick={() => handleStepPeriod(1)}
-              title="Tháng sau"
-            >
-              <RightOutlined style={{ fontSize: 12 }} />
-            </button>
-          </div>
-
-          <div className="mp-title-block">
-            <div className="mp-title-row">
-              <h2 className="mp-main-heading">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base font-extrabold text-slate-900 m-0 leading-none">
                 {isEmployee
-                  ? `Bảng Chấm Công & Thu Nhập Của Bạn Tháng ${data.month}/${data.year}`
-                  : (data.period?.title || `Bảng Lương & Chấm Công Tháng ${data.month}/${data.year}`)}
+                  ? `Bảng Chấm Công Tháng ${data.month}/${data.year}`
+                  : `Bảng Lương Tháng ${String(data.month).padStart(2, '0')}/${String(data.year).slice(-2)}`}
               </h2>
               {isLocked ? (
                 <span className="mp-badge mp-badge-approved">
@@ -1477,236 +1478,239 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 <span className="mp-badge mp-badge-pending">Chưa duyệt (Đang mở)</span>
               )}
             </div>
-            <p className="mp-subtitle">
-              {isEmployee
-                ? 'Chi tiết số ca tác nghiệp theo ngày, thù lao phát sinh và các khoản thưởng cá nhân trong kỳ.'
-                : isLocked
-                ? `Bảng lương đã được phê duyệt${data.period?.approvedBy ? ` bởi ${data.period.approvedBy}` : ''} và khóa chỉnh sửa. Chỉ Thống Trị mới có quyền mở lại.`
-                : 'Tổng hợp tự động từ lương cứng, chấm công sự kiện theo ngày và các khoản thưởng trực tiếp'}
-            </p>
-          </div>
-        </div>
 
-        <div className="mp-action-cluster">
-          {isAdmin && (
-            <Button
-              icon={<FileExcelOutlined />}
-              onClick={handleExportExcel}
-              style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5' }}
-            >
-              Xuất Excel
-            </Button>
-          )}
-
-          {canEditPayroll && data.period && (
-            <>
-              <Button
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  formDirectPayout.resetFields();
-                  setIsDirectPayoutModalVisible(true);
-                }}
-                style={{ color: '#b45309', borderColor: '#fde68a', background: '#fffbeb' }}
-              >
-                Thêm Thưởng
-              </Button>
-
-              <Popconfirm
-                title="Xác nhận duyệt và khóa bảng lương?"
-                description="Sau khi duyệt, bảng lương sẽ khóa hoàn toàn. Admin không thể sửa nữa (chỉ Thống Trị mới mở lại được)."
-                onConfirm={handleApprovePeriod}
-                okText="Duyệt & Khóa Sổ"
-                cancelText="Hủy"
-              >
-                <Button type="primary" icon={<CheckCircleOutlined />}>
-                  Duyệt Bảng Lương
-                </Button>
-              </Popconfirm>
-            </>
-          )}
-
-          {isLocked && isSuperAdmin && data.period && (
-            <Popconfirm
-              title="Mở khóa & chuyển về trạng thái Chưa duyệt?"
-              description="Bảng lương sẽ được mở lại để Admin chỉnh sửa lương cứng, thưởng và chấm công."
-              onConfirm={handleReopenPeriod}
-              okText="Mở Khóa & Hủy Duyệt"
-              cancelText="Đóng"
-            >
-              <Button danger icon={<UnlockOutlined />} className="font-semibold">
-                Mở Lại (Chuyển Về Chưa Duyệt)
-              </Button>
-            </Popconfirm>
-          )}
-
-          {isLocked && !isSuperAdmin && isAdmin && (
-            <Tooltip title="Bảng lương đã được duyệt. Chỉ tài khoản Thống Trị mới có quyền mở khóa lại.">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg select-none">
-                <LockOutlined /> Đã chốt sổ (Chỉ Thống Trị mở lại)
+            {/* Tóm tắt nhanh số liệu inline gọn gàng */}
+            <div className="flex items-center gap-3 text-xs pl-3 border-l border-slate-300/80 text-slate-600 flex-wrap">
+              {!isEmployee && (
+                <span>
+                  Chính: <strong className="text-sky-700 font-extrabold">{formatVND(summaryFixed)}</strong>
+                </span>
+              )}
+              <span>
+                Phát sinh: <strong className="text-emerald-700 font-extrabold">{formatVND(summaryVariable + summaryDirect)}</strong>
               </span>
-            </Tooltip>
-          )}
-        </div>
-      </div>
-
-      <div className="mp-toolbar">
-        {!isEmployee ? (
-          <div className="mp-dept-pills">
-            {Object.entries(DEPT_META).map(([key, meta]) => {
-              const count =
-                key === 'ALL'
-                  ? eligibleRows.length
-                  : eligibleRows.filter((r) => r.department === key).length;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setFilterDepartment(key)}
-                  className={`mp-dept-pill ${filterDepartment === key ? 'active' : ''}`}
-                >
-                  <span>{meta.short}</span>
-                  <span className="mp-dept-count">{count}</span>
-                </button>
-              );
-            })}
+              <span>
+                Sự kiện: <strong className="text-slate-800 font-extrabold">{allJobsFlat.length} Job</strong>
+              </span>
+            </div>
           </div>
-        ) : (
-          <div className="text-xs font-semibold text-slate-700 flex items-center gap-2 py-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
-            Bảng chấm công cá nhân của:{' '}
-            <strong className="text-slate-900 font-bold">{currentUser?.name}</strong> ({currentUser?.department})
-          </div>
-        )}
 
-        <div className="mp-toolbar-right">
-          {!isEmployee && (
-            <Input
-              placeholder="Tìm tên nhân sự, STK, nguồn chi..."
-              prefix={<SearchOutlined className="text-slate-400 text-xs" />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              allowClear
-              className="w-full sm:w-64"
-            />
-          )}
+          {/* Cụm nút hành động duy nhất */}
+          <div className="flex items-center gap-2 flex-wrap no-print">
+            {viewMode === 'matrix' && (
+              <Button
+                type="primary"
+                icon={<PrinterOutlined />}
+                onClick={handlePrintPDF}
+                className="bg-[#007a73] hover:bg-[#005f5a] font-bold text-xs"
+              >
+                In / Xuất PDF
+              </Button>
+            )}
 
-          <div className="mp-view-switcher">
-            {isEmployee ? (
+            {isAdmin && (
+              <Button
+                icon={<FileExcelOutlined />}
+                onClick={handleExportExcel}
+                className="font-bold text-xs"
+                style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5' }}
+              >
+                Xuất Excel
+              </Button>
+            )}
+
+            {canEditPayroll && data.period && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('daily')}
-                  className={`mp-view-btn ${viewMode === 'daily' ? 'active' : ''}`}
+                <Button
+                  icon={<PlusOutlined />}
+                  onClick={() => {
+                    formDirectPayout.resetFields();
+                    setIsDirectPayoutModalVisible(true);
+                  }}
+                  className="font-bold text-xs"
+                  style={{ color: '#b45309', borderColor: '#fde68a', background: '#fffbeb' }}
                 >
-                  <CalendarOutlined />
-                  <span>Dọc Theo Từng Ngày</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('board')}
-                  className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
+                  Thêm Thưởng
+                </Button>
+
+                <Popconfirm
+                  title="Xác nhận duyệt và khóa bảng lương?"
+                  description="Sau khi duyệt, bảng lương sẽ khóa hoàn toàn. Admin không thể sửa nữa (chỉ Thống Trị mới mở lại được)."
+                  onConfirm={handleApprovePeriod}
+                  okText="Duyệt & Khóa Sổ"
+                  cancelText="Hủy"
                 >
-                  <AppstoreOutlined />
-                  <span>Bảng Tổng Hợp</span>
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('matrix')}
-                  className={`mp-view-btn ${viewMode === 'matrix' ? 'active' : ''}`}
-                >
-                  <FileTextOutlined />
-                  <span>Bảng Sự Kiện (PDF)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('board')}
-                  className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
-                >
-                  <AppstoreOutlined />
-                  <span>Bảng Tổng Hợp</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('grid')}
-                  className={`mp-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
-                >
-                  <TableOutlined />
-                  <span>Lưới Theo Ngày</span>
-                </button>
+                  <Button type="primary" icon={<CheckCircleOutlined />} className="font-bold text-xs bg-emerald-600 hover:bg-emerald-700">
+                    Duyệt Bảng Lương
+                  </Button>
+                </Popconfirm>
               </>
             )}
-          </div>
 
-          {!isEmployee && viewMode === 'grid' && (
-            <div className="mp-view-switcher">
-              <button
-                type="button"
-                onClick={() => setFilterActiveDaysOnly(true)}
-                className={`mp-view-btn ${filterActiveDaysOnly ? 'active' : ''}`}
+            {isLocked && isSuperAdmin && data.period && (
+              <Popconfirm
+                title="Mở khóa & chuyển về trạng thái Chưa duyệt?"
+                description="Bảng lương sẽ được mở lại để Admin chỉnh sửa lương cứng, thưởng và chấm công."
+                onConfirm={handleReopenPeriod}
+                okText="Mở Khóa & Hủy Duyệt"
+                cancelText="Đóng"
               >
-                Ngày có Job
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterActiveDaysOnly(false)}
-                className={`mp-view-btn ${!filterActiveDaysOnly ? 'active' : ''}`}
-              >
-                Đủ 30 ngày
-              </button>
+                <Button danger icon={<UnlockOutlined />} className="font-bold text-xs">
+                  Mở Lại (Chuyển Về Chưa Duyệt)
+                </Button>
+              </Popconfirm>
+            )}
+
+            {isLocked && !isSuperAdmin && isAdmin && (
+              <Tooltip title="Bảng lương đã được duyệt. Chỉ tài khoản Thống Trị mới có quyền mở khóa lại.">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md select-none">
+                  <LockOutlined /> Đã chốt sổ
+                </span>
+              </Tooltip>
+            )}
+          </div>
+        </div>
+
+        {/* Hàng 2: Bộ lọc chuyên môn, Tìm kiếm & Chế độ xem */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5">
+          {!isEmployee ? (
+            <div className="mp-dept-pills">
+              {Object.entries(DEPT_META).map(([key, meta]) => {
+                const count =
+                  key === 'ALL'
+                    ? eligibleRows.length
+                    : eligibleRows.filter((r) => r.department === key).length;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilterDepartment(key)}
+                    className={`mp-dept-pill ${filterDepartment === key ? 'active' : ''}`}
+                  >
+                    <span>{meta.short}</span>
+                    <span className="mp-dept-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="text-xs font-semibold text-slate-700 flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+              Bảng chấm công cá nhân của:{' '}
+              <strong className="text-slate-900 font-bold">{currentUser?.name}</strong> ({currentUser?.department})
             </div>
           )}
+
+          <div className="mp-toolbar-right">
+            {!isEmployee && (
+              <Input
+                placeholder="Tìm tên nhân sự, STK, nguồn chi..."
+                prefix={<SearchOutlined className="text-slate-400 text-xs" />}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                allowClear
+                className="w-full sm:w-60"
+                size="small"
+              />
+            )}
+
+            <div className="mp-view-switcher">
+              {isEmployee ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('daily')}
+                    className={`mp-view-btn ${viewMode === 'daily' ? 'active' : ''}`}
+                  >
+                    <CalendarOutlined />
+                    <span>Dọc Theo Từng Ngày</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('board')}
+                    className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
+                  >
+                    <AppstoreOutlined />
+                    <span>Bảng Tổng Hợp</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('matrix')}
+                    className={`mp-view-btn ${viewMode === 'matrix' ? 'active' : ''}`}
+                  >
+                    <FileTextOutlined />
+                    <span>Bảng Sự Kiện (PDF)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('board')}
+                    className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
+                  >
+                    <AppstoreOutlined />
+                    <span>Bảng Tổng Hợp</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    className={`mp-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                  >
+                    <TableOutlined />
+                    <span>Lưới Theo Ngày</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {!isEmployee && viewMode === 'grid' && (
+              <div className="mp-view-switcher">
+                <button
+                  type="button"
+                  onClick={() => setFilterActiveDaysOnly(true)}
+                  className={`mp-view-btn ${filterActiveDaysOnly ? 'active' : ''}`}
+                >
+                  Ngày có Job
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFilterActiveDaysOnly(false)}
+                  className={`mp-view-btn ${!filterActiveDaysOnly ? 'active' : ''}`}
+                >
+                  Đủ 30 ngày
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       <div className="mp-board-card">
         {viewMode === 'matrix' ? (
           <div className="mp-pdf-printable-area p-4 space-y-4">
-            {/* Header chuẩn PDF: BẢNG LƯƠNG THÁNG MM/YY, Tổng số chính, Tổng số phát sinh */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
-              <div>
-                <h2 className="text-lg sm:text-xl font-black text-[#005f5a] tracking-tight uppercase">
-                  BẢNG LƯƠNG THÁNG {String(data.month).padStart(2, '0')}/{String(data.year).slice(-2)}
-                </h2>
-                <div className="flex flex-wrap items-center gap-5 mt-1 text-xs">
-                  {!isEmployee && (
-                    <div>
-                      <span className="text-slate-500 font-semibold">Tổng số chính: </span>
-                      <strong className="text-sky-700 font-extrabold">{formatVND(summaryFixed)}</strong>
-                    </div>
-                  )}
+            {/* Header chuẩn PDF: chỉ hiển thị khi in tài liệu hoặc xuất PDF */}
+            <div className="mp-pdf-header-print mb-3 pb-2 border-b border-slate-300">
+              <h2 className="text-xl font-black text-[#005f5a] tracking-tight uppercase m-0">
+                BẢNG LƯƠNG THÁNG {String(data.month).padStart(2, '0')}/{String(data.year).slice(-2)}
+              </h2>
+              <div className="flex items-center gap-5 mt-1 text-xs text-slate-700">
+                {!isEmployee && (
                   <div>
-                    <span className="text-slate-500 font-semibold">Tổng số phát sinh: </span>
-                    <strong className="text-emerald-700 font-extrabold">
-                      {formatVND(summaryVariable + summaryDirect)}
-                    </strong>
+                    <span className="font-semibold">Tổng số chính: </span>
+                    <strong className="font-bold">{formatVND(summaryFixed)}</strong>
                   </div>
-                  <div>
-                    <span className="text-slate-500 font-semibold">Tổng số sự kiện / Job: </span>
-                    <strong className="text-slate-800 font-extrabold">{allJobsFlat.length} Job</strong>
-                  </div>
+                )}
+                <div>
+                  <span className="font-semibold">Tổng số phát sinh: </span>
+                  <strong className="font-bold">
+                    {formatVND(summaryVariable + summaryDirect)}
+                  </strong>
                 </div>
-              </div>
-
-              {/* Nút In/Xuất PDF & Xuất Excel */}
-              <div className="flex items-center gap-2 no-print">
-                <Button
-                  type="primary"
-                  icon={<PrinterOutlined />}
-                  onClick={handlePrintPDF}
-                  className="bg-[#007a73] hover:bg-[#005f5a] font-bold"
-                >
-                  In / Xuất PDF
-                </Button>
-                <Button
-                  icon={<FileExcelOutlined />}
-                  onClick={handleExportExcel}
-                  className="font-bold border-emerald-600 text-emerald-700 hover:bg-emerald-50"
-                >
-                  Xuất Excel
-                </Button>
+                <div>
+                  <span className="font-semibold">Tổng số sự kiện / Job: </span>
+                  <strong className="font-bold">{allJobsFlat.length} Job</strong>
+                </div>
               </div>
             </div>
 
