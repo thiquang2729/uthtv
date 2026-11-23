@@ -8,14 +8,15 @@ import {
   CalendarOutlined,
   VideoCameraOutlined,
   TeamOutlined,
-  DollarOutlined,
   HistoryOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
-  LockOutlined,
   ArrowRightOutlined,
-  BellOutlined,
-  DragOutlined,
+  ClockCircleOutlined,
+  CheckSquareOutlined,
+  FileDoneOutlined,
+  InfoCircleOutlined,
+  ThunderboltOutlined,
 } from '@ant-design/icons';
 import { User } from '../../models/entities';
 import './UserGuideView.css';
@@ -27,16 +28,16 @@ interface UserGuideViewProps {
 
 type RoleGuideKey = 'SUPER_ADMIN' | 'ADMIN' | 'EMPLOYEE';
 
-interface GuideSectionCard {
+interface QuickStep {
+  stepNum: number;
   title: string;
-  subtitle: string;
-  badge: string;
+  desc: string;
+  note?: string;
+  targetTab?: string;
+  targetLabel?: string;
   icon: React.ReactNode;
   iconBg: string;
   iconColor: string;
-  targetTab?: string;
-  targetLabel?: string;
-  steps: string[];
 }
 
 export const UserGuideView: React.FC<UserGuideViewProps> = ({
@@ -62,293 +63,162 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
     ? selectedRole
     : userRole;
 
-  const ROLE_META: Record<
+  // Dữ liệu hướng dẫn ngắn gọn cho từng vai trò
+  const ROLE_CONTENT: Record<
     RoleGuideKey,
     {
+      badge: string;
       title: string;
-      badgeLabel: string;
-      bannerClass: string;
+      subtitle: string;
       badgeColor: string;
-      summary: string;
-      highlights: string[];
-      cards: GuideSectionCard[];
+      bannerClass: string;
+      steps: QuickStep[];
     }
   > = {
-    SUPER_ADMIN: {
-      title: 'Tài Khoản Thống Trị (Super Admin) — Quyền Giám Sát & Phê Duyệt Tối Cao',
-      badgeLabel: 'THỐNG TRỊ (SUPER_ADMIN)',
-      bannerClass: 'super',
-      badgeColor: '#005f5a',
-      summary:
-        'Tài khoản Thống Trị đứng độc lập bên ngoài bảng lương (không xuất hiện trong hàng nhận lương), nắm toàn quyền điều chỉnh lương của cả Admin lẫn Nhân viên, mở khóa bảng lương đã chốt và giám sát Nhật Ký Audit toàn hệ thống.',
-      highlights: [
-        'Sửa được Lương cứng, Thù lao Job & Thưởng của cả Admin và Nhân viên',
-        'Duy nhất có quyền Mở khóa (Chuyển về Chưa duyệt) khi Bảng Lương đã chốt sổ',
-        'Độc quyền truy cập Nhật Ký Audit để kiểm tra mọi thao tác của Admin',
-      ],
-      cards: [
+    EMPLOYEE: {
+      badge: 'Dành Cho Thành Viên / CTV',
+      title: 'Quy Trình 3 Bước Dành Cho Nhân Sự Tác Nghiệp',
+      subtitle: 'Tự nhận Job, mượn thiết bị, nộp file bàn giao và theo dõi thu nhập hàng tháng.',
+      badgeColor: '#0284c7',
+      bannerClass: 'employee',
+      steps: [
         {
-          title: '1. Quản Trị Bảng Lương & Mở Khóa Sổ',
-          subtitle: 'Kiểm soát toàn diện quỹ lương của Admin và Nhân viên',
-          badge: 'Quyền tối cao',
-          icon: <TableOutlined />,
-          iconBg: '#f0fdfa',
-          iconColor: '#007a73',
-          targetTab: 'matrix',
-          targetLabel: 'Mở Bảng Lương Ma Trận',
-          steps: [
-            'Điều chỉnh Lương cứng (Fixed), Nguồn chi trả và Ghi chú ủy quyền cho cả Admin lẫn Nhân viên.',
-            'Nhập hoặc sửa mức Thù lao Job cho cả Admin và Nhân viên sau khi ca làm việc đã xác nhận Hoàn thành (Xong).',
-            'Khi Bảng Lương đã được duyệt và khóa sổ, chỉ Thống Trị mới có nút "Mở Lại (Chuyển Về Chưa Duyệt)" để mở khóa chỉnh sửa.',
-          ],
-        },
-        {
-          title: '2. Giám Sát Nhật Ký Audit (Độc Quyền)',
-          subtitle: 'Theo dõi minh bạch mọi thay đổi dữ liệu của Admin',
-          badge: 'Chỉ Thống Trị',
-          icon: <HistoryOutlined />,
-          iconBg: '#fef2f2',
-          iconColor: '#dc2626',
-          targetTab: 'audit',
-          targetLabel: 'Mở Nhật Ký Audit',
-          steps: [
-            'Menu "Nhật Ký Audit" chỉ hiển thị duy nhất trên tài khoản Thống Trị.',
-            'Tự động ghi lại chi tiết khi Admin chỉnh lương cứng, nhập thù lao Job, thêm thưởng, duyệt bảng lương, hoặc thêm/sửa/xóa thiết bị và nhân sự.',
-            'So sánh trực tiếp giá trị Trước khi sửa ( Dữ liệu cũ ) và Sau khi sửa ( Dữ liệu mới ) theo thời gian thực.',
-          ],
-        },
-        {
-          title: '3. Quản Lý Hồ Sơ Nhân Sự & Cấp Quyền Admin',
-          subtitle: 'Quản lý danh bạ thành viên, mật khẩu và phân quyền hệ thống',
-          badge: 'Quản trị nhân sự',
-          icon: <TeamOutlined />,
+          stepNum: 1,
+          title: 'Đăng Ký Tham Gia Job & Chọn Thiết Bị',
+          desc: 'Vào "Cổng Cá Nhân" hoặc "Lịch Quay & Job", chọn Job mở và bấm "Tham gia dự án". Bạn chọn chuyên môn (Quay/Dựng/MC...) và tích chọn thiết bị cần dùng trong kho.',
+          note: 'Hệ thống tự lấy thông tin của bạn, không cho đăng ký hộ người khác.',
+          targetTab: 'portal',
+          targetLabel: 'Mở Cổng Cá Nhân',
+          icon: <UserOutlined />,
           iconBg: '#f0f9ff',
           iconColor: '#0284c7',
-          targetTab: 'personnel',
-          targetLabel: 'Mở Nhân Sự & Hồ Sơ',
-          steps: [
-            'Thêm nhân sự mới, phân bổ khối chuyên môn (Kỹ thuật, Content, MC, Thiết kế, Hậu cần).',
-            'Cấp quyền Quản Trị Viên (Admin) hoặc chuyển về Thành Viên (Employee) và đặt lại mật khẩu khi cần thiết.',
-            'Xem tổng quan số ca làm việc và thông tin tài khoản ngân hàng nhận lương của từng người.',
-          ],
         },
         {
-          title: '4. Điều Phối Lịch Quay, Job & Thiết Bị',
-          subtitle: 'Toàn quyền tạo Job, phân công Ekip và quản lý kho máy móc',
-          badge: 'Vận hành sản xuất',
-          icon: <CalendarOutlined />,
-          iconBg: '#fffbeb',
-          iconColor: '#d97706',
+          stepNum: 2,
+          title: 'Tác Nghiệp & Nộp Sản Phẩm Media',
+          desc: 'Sau khi quay dựng xong, bấm "Nộp sản phẩm Media" trên Job để dán link Google Drive hoặc link bài đăng mạng xã hội. Ban Quản Lý sẽ nghiệm thu và bấm "Xong".',
+          note: 'Chỉ sau khi Quản lý xác nhận "Xong", thù lao mới được nhập vào Bảng Lương.',
           targetTab: 'jobs',
           targetLabel: 'Mở Lịch Quay & Job',
-          steps: [
-            'Tạo Chiến dịch truyền thông và tạo Job theo ngày.',
-            'Phân công nhân sự vào Ekip (mỗi nhân sự chỉ phân công 1 lần trong 1 Job) và bàn giao thiết bị cho người trong Ekip.',
-            'Bấm nút "Xong" khi nhân sự hoàn thành Job để mở khóa chức năng nhập thù lao bên Bảng Lương.',
-          ],
+          icon: <FileDoneOutlined />,
+          iconBg: '#f0fdfa',
+          iconColor: '#007a73',
         },
         {
-          title: '5. Quản Lý Kho Thiết Bị & Bảo Trì',
-          subtitle: 'Theo dõi tài sản Media UTH và máy cá nhân hỗ trợ',
-          badge: 'Quản lý tài sản',
-          icon: <VideoCameraOutlined />,
+          stepNum: 3,
+          title: 'Cập Nhật STK Ngân Hàng & Tra Cứu Lương',
+          desc: 'Tại Cổng Cá Nhân, cập nhật đúng Số Tài Khoản ngân hàng (VietQR). Kiểm tra chi tiết thù lao từng ca đã hoàn thành theo từng tháng.',
+          note: 'Để đảm bảo bảo mật, bạn chỉ xem thù lao của chính mình (ẩn lương cứng).',
+          targetTab: 'portal',
+          targetLabel: 'Kiểm Tra Thù Lao Cá Nhân',
+          icon: <CheckSquareOutlined />,
           iconBg: '#ecfdf5',
           iconColor: '#059669',
-          targetTab: 'devices',
-          targetLabel: 'Mở Kho Thiết Bị',
-          steps: [
-            'Thêm thiết bị mới: hệ thống tự động cấp Mã thiết bị tăng dần theo chủng loại (CAM-01, MIC-01, LED-01...).',
-            'Theo dõi thiết bị đang nằm trong kho hay đang đi Job và ai đang phụ trách giữ máy.',
-            'Xác nhận hoàn trả thiết bị sau ca quay hoặc tạo phiếu Báo cáo bảo trì / sửa chữa.',
-          ],
-        },
-        {
-          title: '6. Điều Phối Luồng Chi Trả (Payout Routing)',
-          subtitle: 'Quản lý đầu mối đại diện nhận gom chuyển khoản',
-          badge: 'Tài chính',
-          icon: <DollarOutlined />,
-          iconBg: '#f5f3ff',
-          iconColor: '#7c3aed',
-          targetTab: 'payout',
-          targetLabel: 'Mở Luồng Chi Trả',
-          steps: [
-            'Thiết lập các luồng đại diện nhận chi trả (Tâm chuyển, Ngọc chuyển, Chủ nhiệm duyệt...).',
-            'Đối chiếu tổng tiền theo từng nguồn chi và xuất báo cáo Excel bảng lương chuẩn định dạng.',
-          ],
         },
       ],
     },
     ADMIN: {
-      title: 'Tài Khoản Quản Trị Viên (Admin) — Điều Phối Sản Xuất & Chấm Công Nhân Viên',
-      badgeLabel: 'QUẢN TRỊ VIÊN (ADMIN)',
-      bannerClass: 'admin',
+      badge: 'Dành Cho Quản Trị Viên (Admin)',
+      title: 'Quy Trình 4 Bước Điều Phối Sản Xuất & Chấm Công',
+      subtitle: 'Lên lịch Job, giao thiết bị, nghiệm thu ca quay và nhập thù lao cho Nhân viên.',
       badgeColor: '#be123c',
-      summary:
-        'Admin trực tiếp điều phối Lịch Quay & Job, quản lý Kho Thiết Bị, và chấm công / chỉnh lương cho Nhân viên (EMPLOYEE). Để đảm bảo minh bạch, Admin không thể tự sửa lương của chính mình hoặc của Admin khác, và không thể tự mở khóa bảng lương sau khi đã bấm Duyệt.',
-      highlights: [
-        'Chỉnh sửa Lương cứng, Thù lao Job & Thưởng của Nhân viên (không sửa được lương của Admin)',
-        'Phân công Ekip, bàn giao thiết bị trong Job và xác nhận hoàn thành Job',
-        'Khi đã bấm Duyệt Bảng Lương, bảng lương sẽ khóa hoàn toàn (chỉ Thống Trị mới mở lại được)',
-      ],
-      cards: [
+      bannerClass: 'admin',
+      steps: [
         {
-          title: '1. Tổ Chức Lịch Quay & Phân Công Ekip',
-          subtitle: 'Tạo Job mới, gán nhân sự và xác nhận hoàn thành ca quay',
-          badge: 'Nghiệp vụ chính',
-          icon: <CalendarOutlined />,
-          iconBg: '#f0fdfa',
-          iconColor: '#007a73',
+          stepNum: 1,
+          title: 'Lên Lịch Job & Phân Công Ekip',
+          desc: 'Bấm "+ Tạo Job Mới": nhập tên, địa điểm, ngày (bắt đầu - kết thúc) và giờ bắt đầu. Sau đó bấm "Phân công Ekip" để nhập số lượng người và chọn nhân sự.',
+          note: 'Không thể chọn ngày/giờ trong quá khứ. Giờ bắt đầu là bắt buộc.',
           targetTab: 'jobs',
-          targetLabel: 'Mở Lịch Quay & Job',
-          steps: [
-            'Bấm "+ Tạo Job Mới Theo Ngày" để lên lịch ca quay, địa điểm, khung giờ và gắn vào Chiến dịch.',
-            'Bấm "+ Phân công Ekip nhân sự" để chọn thành viên tham gia (1 người chỉ được phân công 1 lần/Job; lúc phân công chưa nhập thù lao).',
-            'Sau khi thành viên hoàn thành công việc, bấm nút "Xong" cạnh tên nhân sự để chuyển sang trạng thái "Đã xong" (mở khóa nhập lương).',
-          ],
+          targetLabel: 'Quản Lý Lịch Quay & Job',
+          icon: <CalendarOutlined />,
+          iconBg: '#fff1f2',
+          iconColor: '#be123c',
         },
         {
-          title: '2. Bàn Giao Thiết Bị Theo Job & Quản Lý Kho',
-          subtitle: 'Gán máy móc cho đúng thành viên trong Ekip của Job',
-          badge: 'Quản lý máy móc',
+          stepNum: 2,
+          title: 'Bàn Giao Thiết Bị Media',
+          desc: 'Gán máy ảnh, mic, lens trong kho cho người trong Ekip của Job. Hệ thống tự động chống trùng máy nếu bị mượn cùng ngày; máy dùng khác ngày vẫn mượn bình thường.',
+          note: 'Mã thiết bị được hệ thống cấp tự động (CAM-01, MIC-01...).',
+          targetTab: 'devices',
+          targetLabel: 'Quản Lý Kho Thiết Bị',
           icon: <VideoCameraOutlined />,
           iconBg: '#f0f9ff',
           iconColor: '#0284c7',
-          targetTab: 'devices',
-          targetLabel: 'Mở Kho Thiết Bị',
-          steps: [
-            'Tại mỗi Job, bấm "Gán thiết bị & máy móc": hệ thống chỉ cho phép giao máy cho nhân sự đã có tên trong Ekip của Job đó.',
-            'Mỗi thiết bị chỉ có thể giao cho 1 người phụ trách tại 1 thời điểm (chống trùng lịch mượn máy).',
-            'Khi thêm thiết bị mới tại Kho Thiết Bị, hệ thống tự động sinh Mã thiết bị (CAM-01, MIC-01...) theo phân loại.',
-          ],
         },
         {
-          title: '3. Nhập Thù Lao Job & Chỉnh Lương Nhân Viên',
-          subtitle: 'Nhập thù lao tại Bảng Lương sau khi Job đã hoàn thành',
-          badge: 'Chấm công & Lương',
-          icon: <TableOutlined />,
-          iconBg: '#ecfdf5',
-          iconColor: '#059669',
+          stepNum: 3,
+          title: 'Nghiệm Thu Job & Nhập Thù Lao',
+          desc: 'Khi nhân sự hoàn thành công việc hoặc nộp xong link Drive, bấm nút "Xong" tại Job. Sau đó mở Bảng Lương Ma Trận, bấm vào Job để nhập mức thù lao cho Nhân viên.',
+          note: 'Admin chỉ chấm công cho Nhân viên, không thể tự sửa lương của Admin.',
           targetTab: 'matrix',
           targetLabel: 'Mở Bảng Lương Ma Trận',
-          steps: [
-            'Sau khi xác nhận nhân sự hoàn thành Job ("Đã xong"), mở Bảng Lương Ma Trận và nhấn vào thẻ Job ("+ Nhập lương") hoặc mở Phiếu lương để nhập mức thù lao.',
-            'Admin chỉ được phép nhập/sửa Lương cứng, Thù lao Job và Thưởng của Nhân viên (các hàng của Admin sẽ hiển thị biểu tượng khóa).',
-            'Kiểm tra tổng thực lĩnh và bấm "Xuất Excel" để tải bảng lương tổng hợp.',
-          ],
+          icon: <TableOutlined />,
+          iconBg: '#f0fdfa',
+          iconColor: '#007a73',
         },
         {
-          title: '4. Duyệt & Khóa Sổ Bảng Lương Cuối Kỳ',
-          subtitle: 'Chốt số liệu kỳ lương tháng sau khi đã kiểm tra đầy đủ',
-          badge: 'Lưu ý quan trọng',
-          icon: <LockOutlined />,
+          stepNum: 4,
+          title: 'Duyệt & Khóa Sổ Bảng Lương',
+          desc: 'Kiểm tra tổng quỹ lương và luồng chuyển khoản (Tâm chuyển / Ngọc chuyển). Bấm "Duyệt Bảng Lương" để khóa sổ tháng và xuất file Excel gửi kế toán.',
+          note: 'Sau khi duyệt, bảng lương sẽ khóa. Nếu cần mở lại, liên hệ Thống Trị.',
+          targetTab: 'matrix',
+          targetLabel: 'Xem Bảng Lương & Xuất Excel',
+          icon: <SafetyCertificateOutlined />,
           iconBg: '#fffbeb',
           iconColor: '#d97706',
-          targetTab: 'matrix',
-          targetLabel: 'Đi tới Bảng Lương',
-          steps: [
-            'Khi toàn bộ lương cứng, thù lao Job và thưởng trong tháng đã chính xác, bấm nút "Duyệt Bảng Lương".',
-            'Ngay sau khi duyệt, kỳ lương chuyển sang trạng thái "Đã duyệt & Khóa sổ" — mọi thao tác thêm/sửa công và lương trong tháng đó sẽ bị khóa.',
-            'Admin không thể tự hủy duyệt. Nếu phát hiện sai sót cần sửa lại, vui lòng liên hệ tài khoản Thống Trị để mở khóa.',
-          ],
-        },
-        {
-          title: '5. Quản Lý Hồ Sơ Nhân Sự & Luồng Chi Trả',
-          subtitle: 'Cập nhật danh bạ thành viên và điều phối nguồn chuyển khoản',
-          badge: 'Quản lý đội ngũ',
-          icon: <TeamOutlined />,
-          iconBg: '#f5f3ff',
-          iconColor: '#7c3aed',
-          targetTab: 'personnel',
-          targetLabel: 'Mở Nhân Sự & Hồ Sơ',
-          steps: [
-            'Cập nhật thông tin liên hệ, khối chuyên môn và ngân hàng nhận lương cho các thành viên.',
-            'Thiết lập và theo dõi các khoản ủy quyền chi trả tại mục "Luồng Chi Trả".',
-            'Mọi thao tác chỉnh sửa lương, thiết bị và nhân sự của Admin đều được hệ thống ghi nhận tự động vào Nhật Ký Audit của Thống Trị.',
-          ],
-        },
-        {
-          title: '6. Xem Phiếu Lương & Lịch Cá Nhân Của Admin',
-          subtitle: 'Tra cứu thu nhập và cập nhật tài khoản nhận thanh toán cá nhân',
-          badge: 'Cổng cá nhân',
-          icon: <UserOutlined />,
-          iconBg: '#fff1f2',
-          iconColor: '#be123c',
-          targetTab: 'portal',
-          targetLabel: 'Mở Cổng Cá Nhân',
-          steps: [
-            'Mở "Cổng Cá Nhân" để xem tổng hợp thu nhập của riêng bạn theo từng tháng (có nút chuyển xem Tháng trước / Tháng sau / Tháng hiện tại).',
-            'Cập nhật số tài khoản ngân hàng nhận lương (tích hợp danh sách ngân hàng VietQR) và đổi mật khẩu bảo mật.',
-          ],
         },
       ],
     },
-    EMPLOYEE: {
-      title: 'Tài Khoản Thành Viên / CTV (Employee) — Tác Nghiệp, Nộp Sản Phẩm & Tra Cứu Lương',
-      badgeLabel: 'THÀNH VIÊN / CTV (EMPLOYEE)',
-      bannerClass: 'employee',
-      badgeColor: '#0369a1',
-      summary:
-        'Thành viên và Cộng tác viên sử dụng hệ thống để nhận thông báo lịch quay mới, kiểm tra thiết bị được giao phụ trách, nộp link sản phẩm Media (Google Drive / bài đăng) và theo dõi minh bạch thu nhập cá nhân từng tháng.',
-      highlights: [
-        'Xem thu nhập cá nhân theo từng tháng (chuyển đổi linh hoạt Tháng trước / Tháng sau / Tháng hiện tại)',
-        'Nhận thông báo lịch quay & thiết bị mới — nhấn vào thông báo để chuyển thẳng tới trang đó',
-        'Nộp link sản phẩm Media (Drive / TikTok / Facebook) trực tiếp trên Job được phân công',
-      ],
-      cards: [
+    SUPER_ADMIN: {
+      badge: 'Dành Cho Thống Trị (Super Admin)',
+      title: 'Quyền Hạn Tối Cao: Giám Sát, Điều Chỉnh Lương & Audit',
+      subtitle: 'Đứng ngoài bảng nhận lương, kiểm soát toàn diện quỹ lương của cả Admin và Nhân viên.',
+      badgeColor: '#005f5a',
+      bannerClass: 'super',
+      steps: [
         {
-          title: '1. Cổng Cá Nhân & Tra Cứu Phiếu Lương Tháng',
-          subtitle: 'Theo dõi Lương cứng, Thù lao từng Job và Thưởng sự kiện',
-          badge: 'Dành cho Thành viên',
-          icon: <UserOutlined />,
+          stepNum: 1,
+          title: 'Toàn Quyền Bảng Lương & Mở Khóa Sổ',
+          desc: 'Tự do điều chỉnh Lương cứng, Thù lao Job và Thưởng cho cả Admin lẫn Nhân viên. Khi bảng lương đã duyệt, chỉ duy nhất Thống Trị có nút "Mở Lại (Chuyển Về Chưa Duyệt)".',
+          note: 'Tài khoản Thống Trị độc lập, không nằm trong danh sách nhận tiền.',
+          targetTab: 'matrix',
+          targetLabel: 'Mở Bảng Lương Ma Trận',
+          icon: <TableOutlined />,
           iconBg: '#f0fdfa',
           iconColor: '#007a73',
-          targetTab: 'portal',
-          targetLabel: 'Mở Cổng Cá Nhân',
-          steps: [
-            'Xem 4 thẻ tổng hợp: Lương cứng (Fixed), Thù lao Job (Variable), Thưởng / Chi khác và Tổng thu nhập thực lĩnh.',
-            'Sử dụng cụm nút điều hướng (< Tháng trước | Chọn tháng | Tháng sau > | Tháng hiện tại) để xem lại thu nhập các kỳ trước và quay lại tháng hiện tại bất cứ lúc nào.',
-            'Kiểm tra bảng "Lịch Làm Việc & Thù Lao Phát Sinh Theo Ngày" để biết trạng thái từng ca quay và mức thù lao được duyệt.',
-          ],
         },
         {
-          title: '2. Cập Nhật Tài Khoản Ngân Hàng & Mật Khẩu',
-          subtitle: 'Đảm bảo nhận chuyển khoản lương chính xác 100%',
-          badge: 'Thông tin cá nhân',
-          icon: <SafetyCertificateOutlined />,
+          stepNum: 2,
+          title: 'Giám Sát Nhật Ký Audit (Độc Quyền)',
+          desc: 'Menu bảo mật chỉ Thống Trị nhìn thấy. Hệ thống tự động ghi lại chi tiết mọi thay đổi của Admin: so sánh giá trị Trước và Sau khi sửa theo thời gian thực.',
+          note: 'Theo dõi minh bạch mọi thao tác sửa lương, sửa thiết bị, tạo/xóa Job.',
+          targetTab: 'audit',
+          targetLabel: 'Mở Nhật Ký Audit',
+          icon: <HistoryOutlined />,
+          iconBg: '#fef2f2',
+          iconColor: '#dc2626',
+        },
+        {
+          stepNum: 3,
+          title: 'Quản Trị Nhân Sự & Cấp Quyền Admin',
+          desc: 'Thêm mới nhân sự, phân bổ khối chuyên môn (Kỹ thuật, Content, MC, Hậu cần, Thiết kế), nâng cấp quyền Admin hoặc đặt lại mật khẩu thành viên.',
+          note: 'Theo dõi tài khoản ngân hàng và lịch sử công việc của từng người.',
+          targetTab: 'personnel',
+          targetLabel: 'Mở Danh Bạ Nhân Sự',
+          icon: <TeamOutlined />,
           iconBg: '#f0f9ff',
           iconColor: '#0284c7',
-          targetTab: 'portal',
-          targetLabel: 'Cập Nhật Tại Cổng Cá Nhân',
-          steps: [
-            'Tại góc phải thẻ Hồ sơ trong Cổng Cá Nhân, bấm nút "Chỉnh sửa" cạnh Tài khoản nhận thanh toán.',
-            'Chọn đúng Ngân hàng (VietQR), nhập Số tài khoản và Tên chủ tài khoản in hoa không dấu.',
-            'Bấm nút "Đổi MK" trên thanh công cụ hoặc trong Cổng Cá Nhân để thay đổi mật khẩu đăng nhập.',
-          ],
-        },
-        {
-          title: '3. Xem Lịch Quay & Nộp Sản Phẩm Media',
-          subtitle: 'Bàn giao link Google Drive / bài đăng truyền thông cho Job',
-          badge: 'Tác nghiệp Media',
-          icon: <CalendarOutlined />,
-          iconBg: '#ecfdf5',
-          iconColor: '#059669',
-          targetTab: 'jobs',
-          targetLabel: 'Mở Lịch Quay & Job',
-          steps: [
-            'Mở mục "Lịch Quay & Job" để xem chi tiết khung giờ, địa điểm, kịch bản và danh sách Ekip cùng tham gia.',
-            'Khi dựng xong ấn phẩm hoặc tải xong source quay của Job bạn tham gia, bấm nút "Nộp sản phẩm Media" ngay tại cột Sản Phẩm Bàn Giao.',
-            'Dán đường dẫn Google Drive / Frame.io và link bài đăng thực tế (nếu có) để Ban Quản Lý nghiệm thu.',
-          ],
         },
       ],
     },
   };
 
-  const activeGuide = ROLE_META[effectiveSelectedRole];
+  const activeContent = ROLE_CONTENT[effectiveSelectedRole];
 
   return (
     <div className="ug-container">
-
+      {/* 1. Header Hero Card */}
       <div className="ug-hero-card">
         <div className="ug-hero-left">
           <div className="ug-hero-icon">
@@ -356,42 +226,27 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
           </div>
           <div>
             <h2 className="ug-hero-title">
-              Cẩm Nang & Hướng Dẫn Sử Dụng Hệ Thống UTH-TV Media Hub
+              Hướng Dẫn Sử Dụng Nhanh UTH-TV Media Hub
             </h2>
             <p className="ug-hero-subtitle">
-              {userRole === 'SUPER_ADMIN' && (
-                <>
-                  Hướng dẫn chi tiết quy trình vận hành, chấm công theo Job, quản lý thiết bị và phân quyền cho toàn bộ 3 vai trò: <strong>Thống Trị</strong> · <strong>Admin</strong> · <strong>Người Dùng</strong>.
-                </>
-              )}
-              {userRole === 'ADMIN' && (
-                <>
-                  Hướng dẫn chi tiết quy trình điều phối sản xuất, quản lý thiết bị, chấm công theo Job cho <strong>Admin</strong> và <strong>Người Dùng</strong>.
-                </>
-              )}
-              {userRole === 'EMPLOYEE' && (
-                <>
-                  Hướng dẫn sử dụng Cổng Cá Nhân, tra cứu thu nhập theo tháng, kiểm tra thiết bị phụ trách và nộp sản phẩm Media cho <strong>Người Dùng (Thành Viên / CTV)</strong>.
-                </>
-              )}
+              Tài liệu tóm tắt ngắn gọn quy trình làm việc, phân công Job, mượn máy và chấm công lương.
             </p>
           </div>
         </div>
 
+        {/* Nút chuyển nhanh vai trò */}
         <div className="ug-role-tabs">
-          {visibleRoles.includes('SUPER_ADMIN') && (
+          {visibleRoles.includes('EMPLOYEE') && (
             <button
               type="button"
-              onClick={() => setSelectedRole('SUPER_ADMIN')}
+              onClick={() => setSelectedRole('EMPLOYEE')}
               className={`ug-role-btn ${
-                effectiveSelectedRole === 'SUPER_ADMIN' ? 'active-super' : ''
+                effectiveSelectedRole === 'EMPLOYEE' ? 'active-employee' : ''
               }`}
             >
-              <SafetyCertificateOutlined />
-              <span>Thống Trị</span>
-              {userRole === 'SUPER_ADMIN' && (
-                <span className="ug-role-current-tag">Bạn</span>
-              )}
+              <UserOutlined />
+              <span>Nhân Viên / CTV</span>
+              {userRole === 'EMPLOYEE' && <span className="ug-role-current-tag">Bạn</span>}
             </button>
           )}
 
@@ -404,413 +259,262 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
               }`}
             >
               <UserSwitchOutlined />
-              <span>Admin</span>
-              {userRole === 'ADMIN' && (
-                <span className="ug-role-current-tag">Bạn</span>
-              )}
+              <span>Quản Trị Viên (Admin)</span>
+              {userRole === 'ADMIN' && <span className="ug-role-current-tag">Bạn</span>}
             </button>
           )}
 
-          {visibleRoles.includes('EMPLOYEE') && (
+          {visibleRoles.includes('SUPER_ADMIN') && (
             <button
               type="button"
-              onClick={() => setSelectedRole('EMPLOYEE')}
+              onClick={() => setSelectedRole('SUPER_ADMIN')}
               className={`ug-role-btn ${
-                effectiveSelectedRole === 'EMPLOYEE' ? 'active-employee' : ''
+                effectiveSelectedRole === 'SUPER_ADMIN' ? 'active-super' : ''
               }`}
             >
-              <UserOutlined />
-              <span>Người Dùng / CTV</span>
-              {userRole === 'EMPLOYEE' && (
-                <span className="ug-role-current-tag">Bạn</span>
-              )}
+              <SafetyCertificateOutlined />
+              <span>Thống Trị</span>
+              {userRole === 'SUPER_ADMIN' && <span className="ug-role-current-tag">Bạn</span>}
             </button>
           )}
         </div>
       </div>
 
-      <div className={`ug-role-banner ${activeGuide.bannerClass}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <span className="ug-role-badge" style={{ color: activeGuide.badgeColor }}>
-            {activeGuide.badgeLabel}
-          </span>
-          <span className="text-xs font-semibold text-slate-600">
-            Vai trò hiện tại của bạn:{' '}
-            <strong className="text-slate-900">
-              {currentUser?.role === 'SUPER_ADMIN'
-                ? 'Thống Trị (SUPER_ADMIN)'
-                : currentUser?.role === 'ADMIN'
-                ? 'Quản Trị Viên (ADMIN)'
-                : 'Thành Viên / CTV (EMPLOYEE)'}
-            </strong>
-          </span>
-        </div>
-
-        <h3 className="text-base font-extrabold text-slate-900 m-0" style={{ fontFamily: 'var(--font-display)' }}>
-          {activeGuide.title}
-        </h3>
-        <p className="text-xs text-slate-700 m-0 mt-1.5 leading-relaxed">
-          {activeGuide.summary}
-        </p>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-slate-200/80">
-          {activeGuide.highlights.map((hl, idx) => (
-            <div
-              key={idx}
-              className="bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold text-slate-800 flex items-center gap-2"
-            >
-              <CheckCircleOutlined className="text-[#007a73] flex-shrink-0" />
-              <span>{hl}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="ug-cards-grid">
-        {activeGuide.cards.map((card, idx) => (
-          <div key={idx} className="ug-feature-card">
-            <div>
-              <div className="ug-card-head">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className="ug-card-icon"
-                    style={{
-                      backgroundColor: card.iconBg,
-                      color: card.iconColor,
-                    }}
-                  >
-                    {card.icon}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-extrabold text-slate-900 text-sm leading-snug">
-                      {card.title}
-                    </div>
-                    <div className="text-xs text-slate-500 mt-0.5">{card.subtitle}</div>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300 whitespace-nowrap flex-shrink-0">
-                  {card.badge}
-                </span>
-              </div>
-
-              <div className="ug-step-list">
-                {card.steps.map((stepText, sIdx) => (
-                  <div key={sIdx} className="ug-step-item">
-                    <span className="ug-step-num">{sIdx + 1}</span>
-                    <span>{stepText}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {card.targetTab &&
-              (card.targetTab !== 'audit' || currentUser?.role === 'SUPER_ADMIN') && (
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab(card.targetTab!)}
-                  className="ug-jump-btn"
-                >
-                  <span>{card.targetLabel || 'Chuyển đến trang này'}</span>
-                  <ArrowRightOutlined style={{ fontSize: 11 }} />
-                </button>
-              )}
-          </div>
-        ))}
-      </div>
-
+      {/* 2. Quy Trình Tổng Quan 4 Bước Chuẩn (Pipeline trực quan) */}
       <div className="ug-section-card">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
-          <div>
-            <h3 className="text-sm font-extrabold text-slate-900 m-0 uppercase tracking-wide">
-              Quy Trình Chuẩn 5 Bước: Từ Lên Lịch Job → Nhập Thù Lao → Chốt Bảng Lương
-            </h3>
-            <p className="text-xs text-slate-500 m-0 mt-0.5">
-               Luồng nghiệp vụ bắt buộc áp dụng thống nhất trên toàn hệ thống UTH-TV
-            </p>
-          </div>
+        <div className="flex items-center gap-2 mb-3">
+          <ThunderboltOutlined className="text-[#007a73] text-base" />
+          <h3 className="text-sm font-extrabold text-slate-900 m-0 uppercase tracking-wide">
+            Luồng Nghiệp Vụ Chuẩn 4 Bước
+          </h3>
         </div>
 
         <div className="ug-pipeline-grid">
           <div className="ug-pipeline-step">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-[#e6f7f5] text-[#007a73] border border-[#99f6e4]">
+              <span className="ug-step-badge bg-emerald-50 text-emerald-700 border-emerald-200">
                 BƯỚC 1
               </span>
-              <span className="text-[11px] font-semibold text-slate-400">Lịch Quay & Job</span>
+              <span className="text-[11px] font-semibold text-slate-400">Lịch Quay</span>
             </div>
-            <div className="font-bold text-slate-900 text-xs mt-1">
-              Tạo Job & Phân Công Ekip
-            </div>
+            <div className="font-bold text-slate-900 text-xs mt-1">Lên Lịch & Đăng Ký Job</div>
             <div className="text-xs text-slate-600 leading-relaxed">
-              Tạo sự kiện theo ngày và gán thành viên vào Ekip (1 người chỉ gán 1 lần/Job). Lúc này <strong>chưa nhập thù lao</strong> (trạng thái <em>Đang làm</em>).
+              Admin tạo Job (ngày, giờ, địa điểm) ➔ Thành viên tự bấm tham gia và nhận chuyên môn.
             </div>
           </div>
 
           <div className="ug-pipeline-step">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-[#f0f9ff] text-[#0369a1] border border-[#bae6fd]">
+              <span className="ug-step-badge bg-sky-50 text-sky-700 border-sky-200">
                 BƯỚC 2
               </span>
-              <span className="text-[11px] font-semibold text-slate-400">Kho Thiết Bị</span>
+              <span className="text-[11px] font-semibold text-slate-400">Kho Máy</span>
             </div>
-            <div className="font-bold text-slate-900 text-xs mt-1">
-              Bàn Giao Máy & Nộp File
-            </div>
+            <div className="font-bold text-slate-900 text-xs mt-1">Bàn Giao Thiết Bị</div>
             <div className="text-xs text-slate-600 leading-relaxed">
-              Chỉ thành viên nằm trong Ekip của Job đó mới được nhận bàn giao thiết bị. Sau ca quay, thành viên nộp link sản phẩm Media và hoàn trả máy.
+              Chọn máy ảnh, mic cho người trong Ekip. Trùng ngày sẽ bị khóa; khác ngày mượn bình thường.
             </div>
           </div>
 
           <div className="ug-pipeline-step">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]">
+              <span className="ug-step-badge bg-amber-50 text-amber-700 border-amber-200">
                 BƯỚC 3
               </span>
-              <span className="text-[11px] font-semibold text-slate-400">Lịch Quay & Job</span>
+              <span className="text-[11px] font-semibold text-slate-400">Tác Nghiệp</span>
             </div>
-            <div className="font-bold text-slate-900 text-xs mt-1">
-              Xác Nhận Hoàn Thành Job
-            </div>
+            <div className="font-bold text-slate-900 text-xs mt-1">Nộp File & Xác Nhận Xong</div>
             <div className="text-xs text-slate-600 leading-relaxed">
-              Khi nhân sự hoàn thành nhiệm vụ, Quản lý bấm nút <strong>&quot;Xong&quot;</strong> cạnh tên nhân sự để chuyển sang <em>Đã xong</em> (Chờ nhập lương).
+              Thành viên dán link Drive nộp bài ➔ Quản lý kiểm tra và bấm nút <strong>&quot;Xong&quot;</strong>.
             </div>
           </div>
 
           <div className="ug-pipeline-step">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-[#fffbeb] text-[#b45309] border border-[#fde68a]">
+              <span className="ug-step-badge bg-purple-50 text-purple-700 border-purple-200">
                 BƯỚC 4
               </span>
-              <span className="text-[11px] font-semibold text-slate-400">Bảng Lương Ma Trận</span>
+              <span className="text-[11px] font-semibold text-slate-400">Bảng Lương</span>
             </div>
-            <div className="font-bold text-slate-900 text-xs mt-1">
-              Nhập Thù Lao Tại Bảng Lương
-            </div>
+            <div className="font-bold text-slate-900 text-xs mt-1">Nhập Thù Lao & Chốt Sổ</div>
             <div className="text-xs text-slate-600 leading-relaxed">
-              Tại Bảng Lương, bấm vào thẻ Job đã xong (<strong>+ Nhập lương</strong>). <strong>Thống Trị</strong> nhập được cho cả Admin & Nhân viên; <strong>Admin</strong> chỉ nhập được cho Nhân viên.
-            </div>
-          </div>
-
-          <div className="ug-pipeline-step">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-[#fff1f2] text-[#be123c] border border-[#fecdd3]">
-                BƯỚC 5
-              </span>
-              <span className="text-[11px] font-semibold text-slate-400">Chốt Sổ Cuối Kỳ</span>
-            </div>
-            <div className="font-bold text-slate-900 text-xs mt-1">
-              Duyệt & Khóa Bảng Lương
-            </div>
-            <div className="text-xs text-slate-600 leading-relaxed">
-              Bấm <strong>Duyệt Bảng Lương</strong> để khóa sổ kỳ lương. Sau khi duyệt, Admin không thể sửa nữa; chỉ <strong>Thống Trị</strong> mới mở khóa lại được.
+              Nhập thù lao vào thẻ Job ➔ Duyệt bảng lương ➔ Xuất file Excel gửi thanh toán.
             </div>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <div className="ug-section-card xl:col-span-2 overflow-x-auto">
-          <div className="pb-3 mb-3 border-b border-slate-200">
-            <h3 className="text-sm font-extrabold text-slate-900 m-0 uppercase tracking-wide">
-              {userRole === 'EMPLOYEE'
-                ? 'Bảng Quyền Hạn Của Tài Khoản Người Dùng (Thành Viên / CTV)'
-                : 'Bảng Đối Chiếu Phân Quyền Hệ Thống'}
-            </h3>
-          </div>
-
-          <table className="ug-matrix-table">
-            <thead>
-              <tr>
-                <th>Chức Năng / Nghiệp Vụ</th>
-                {visibleRoles.includes('SUPER_ADMIN') && <th>Thống Trị (SUPER_ADMIN)</th>}
-                {visibleRoles.includes('ADMIN') && <th>Quản Trị (ADMIN)</th>}
-                {visibleRoles.includes('EMPLOYEE') && <th>Người Dùng (EMPLOYEE)</th>}
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="font-semibold">Nằm trong danh sách nhận lương</td>
-                {visibleRoles.includes('SUPER_ADMIN') && (
-                  <td className="text-slate-500">Không (Độc lập)</td>
-                )}
-                {visibleRoles.includes('ADMIN') && (
-                  <td className="text-emerald-700 font-semibold">Có</td>
-                )}
-                {visibleRoles.includes('EMPLOYEE') && (
-                  <td className="text-emerald-700 font-semibold">Có</td>
-                )}
-              </tr>
-              <tr>
-                <td className="font-semibold">Sửa lương cứng / thù lao Job / thưởng của Người dùng</td>
-                {visibleRoles.includes('SUPER_ADMIN') && (
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Toàn quyền
-                  </td>
-                )}
-                {visibleRoles.includes('ADMIN') && (
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Được phép
-                  </td>
-                )}
-                {visibleRoles.includes('EMPLOYEE') && (
-                  <td className="text-rose-600">
-                    <CloseCircleOutlined /> Chỉ xem lương cá nhân
-                  </td>
-                )}
-              </tr>
-              {visibleRoles.includes('ADMIN') && (
-                <tr>
-                  <td className="font-semibold">Sửa lương cứng / thù lao Job / thưởng của Admin</td>
-                  {visibleRoles.includes('SUPER_ADMIN') && (
-                    <td className="text-emerald-700 font-bold">
-                      <CheckCircleOutlined /> Duy nhất Thống Trị
-                    </td>
-                  )}
-                  {visibleRoles.includes('ADMIN') && (
-                    <td className="text-rose-600 font-semibold">
-                      <CloseCircleOutlined /> Bị khóa
-                    </td>
-                  )}
-                  {visibleRoles.includes('EMPLOYEE') && (
-                    <td className="text-rose-600">
-                      <CloseCircleOutlined /> Không
-                    </td>
-                  )}
-                </tr>
-              )}
-              <tr>
-                <td className="font-semibold">Duyệt & khóa sổ Bảng Lương tháng</td>
-                {visibleRoles.includes('SUPER_ADMIN') && (
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Được phép
-                  </td>
-                )}
-                {visibleRoles.includes('ADMIN') && (
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Được phép
-                  </td>
-                )}
-                {visibleRoles.includes('EMPLOYEE') && (
-                  <td className="text-rose-600">
-                    <CloseCircleOutlined /> Không
-                  </td>
-                )}
-              </tr>
-              {visibleRoles.includes('ADMIN') && (
-                <tr>
-                  <td className="font-semibold">Mở khóa lại Bảng Lương đã duyệt (Hủy duyệt)</td>
-                  {visibleRoles.includes('SUPER_ADMIN') && (
-                    <td className="text-emerald-700 font-bold">
-                      <CheckCircleOutlined /> Duy nhất Thống Trị
-                    </td>
-                  )}
-                  {visibleRoles.includes('ADMIN') && (
-                    <td className="text-rose-600 font-semibold">
-                      <CloseCircleOutlined /> Không thể tự mở
-                    </td>
-                  )}
-                  {visibleRoles.includes('EMPLOYEE') && (
-                    <td className="text-rose-600">
-                      <CloseCircleOutlined /> Không
-                    </td>
-                  )}
-                </tr>
-              )}
-              {visibleRoles.includes('SUPER_ADMIN') && (
-                <tr>
-                  <td className="font-semibold">Xem Nhật Ký Audit (Giám sát thao tác của Admin)</td>
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Độc quyền truy cập
-                  </td>
-                  <td className="text-rose-600 font-semibold">
-                    <CloseCircleOutlined /> Ẩn hoàn toàn
-                  </td>
-                  <td className="text-rose-600">
-                    <CloseCircleOutlined /> Ẩn hoàn toàn
-                  </td>
-                </tr>
-              )}
-              <tr>
-                <td className="font-semibold">Tạo Job, phân công Ekip, bàn giao thiết bị, thêm máy mới</td>
-                {visibleRoles.includes('SUPER_ADMIN') && (
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Toàn quyền
-                  </td>
-                )}
-                {visibleRoles.includes('ADMIN') && (
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Được phép
-                  </td>
-                )}
-                {visibleRoles.includes('EMPLOYEE') && (
-                  <td className="text-slate-600 font-medium">
-                    Chỉ xem lịch & nộp sản phẩm
-                  </td>
-                )}
-              </tr>
-              <tr>
-                <td className="font-semibold">Nộp link sản phẩm Media & cập nhật STK Ngân hàng cá nhân</td>
-                {visibleRoles.includes('SUPER_ADMIN') && (
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Được phép
-                  </td>
-                )}
-                {visibleRoles.includes('ADMIN') && (
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Được phép
-                  </td>
-                )}
-                {visibleRoles.includes('EMPLOYEE') && (
-                  <td className="text-emerald-700 font-bold">
-                    <CheckCircleOutlined /> Được phép
-                  </td>
-                )}
-              </tr>
-            </tbody>
-          </table>
+      {/* 3. Chi Tiết Các Bước Theo Vai Trò Được Chọn */}
+      <div className={`ug-role-banner ${activeContent.bannerClass}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span className="ug-role-badge" style={{ color: activeContent.badgeColor }}>
+            {activeContent.badge}
+          </span>
+          <span className="text-xs text-slate-600">
+            Tài khoản hiện tại:{' '}
+            <strong className="text-slate-900">
+              {currentUser?.name} ({currentUser?.role})
+            </strong>
+          </span>
         </div>
 
-        <div className="ug-section-card flex flex-col justify-between gap-3">
-          <div>
-            <div className="pb-3 mb-3 border-b border-slate-200">
-              <h3 className="text-sm font-extrabold text-slate-900 m-0 uppercase tracking-wide">
-                Mẹo Thao Tác Nhanh Trên Giao Diện
-              </h3>
+        <h3 className="text-base font-extrabold text-slate-900 m-0">
+          {activeContent.title}
+        </h3>
+        <p className="text-xs text-slate-700 m-0 mt-1 leading-relaxed">
+          {activeContent.subtitle}
+        </p>
+      </div>
+
+      {/* Grid các thẻ bước ngắn gọn */}
+      <div className="ug-cards-grid">
+        {activeContent.steps.map((st) => (
+          <div key={st.stepNum} className="ug-feature-card">
+            <div>
+              <div className="ug-card-head">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className="ug-card-icon"
+                    style={{ backgroundColor: st.iconBg, color: st.iconColor }}
+                  >
+                    {st.icon}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-slate-900 text-sm leading-snug">
+                      Bước {st.stepNum}: {st.title}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="text-xs text-slate-700 leading-relaxed mt-2.5">
+                {st.desc}
+              </div>
+
+              {st.note && (
+                <div className="mt-2.5 p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11.5px] text-slate-600 flex items-start gap-1.5">
+                  <InfoCircleOutlined className="text-[#007a73] flex-shrink-0 mt-0.5" />
+                  <span>{st.note}</span>
+                </div>
+              )}
             </div>
 
-            <div className="space-y-2.5">
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <DragOutlined className="text-[#007a73]" />
-                  1. Kéo di chuyển mọi hộp thoại (Modal)
-                </div>
-                <div className="text-slate-600 leading-relaxed">
-                  Khi mở bất kỳ hộp thoại nào (Phân công Ekip, Bàn giao thiết bị, Nhập lương...), bạn có thể <strong>giữ chuột trái vào thanh tiêu đề</strong> của hộp thoại và kéo nó ra vị trí khác để dễ quan sát bảng dữ liệu bên dưới.
-                </div>
-              </div>
+            {st.targetTab && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab(st.targetTab!)}
+                className="ug-jump-btn mt-3"
+              >
+                <span>{st.targetLabel}</span>
+                <ArrowRightOutlined style={{ fontSize: 11 }} />
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <BellOutlined className="text-amber-600" />
-                  2. Nhấn vào Thông báo để chuyển thẳng tới trang
-                </div>
-                <div className="text-slate-600 leading-relaxed">
-                  Khi nhấn vào biểu tượng chuông <strong>Thông Báo Nội Bộ</strong> ở góc phải trên cùng, bấm trực tiếp vào từng thông báo để hệ thống tự động chuyển bạn đến đúng trang Lịch Quay, Kho Thiết Bị hoặc Bảng Lương tương ứng.
-                </div>
-              </div>
+      {/* 4. Bảng "4 Điều Quan Trọng Cần Nhớ" */}
+      <div className="ug-section-card">
+        <div className="flex items-center gap-2 mb-3">
+          <InfoCircleOutlined className="text-amber-600 text-base" />
+          <h3 className="text-sm font-extrabold text-slate-900 m-0 uppercase tracking-wide">
+            4 Quy Tắc Cốt Lõi Cần Ghi Nhớ
+          </h3>
+        </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
-                <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <VideoCameraOutlined className="text-sky-600" />
-                  3. Mã thiết bị được cấp tự động 100%
-                </div>
-                <div className="text-slate-600 leading-relaxed">
-                  Khi thêm thiết bị mới, bạn chỉ cần chọn <strong>Phân loại thiết bị</strong> — hệ thống sẽ tự động sinh mã kế tiếp (VD: <code>CAM-04</code>, <code>MIC-02</code>) mà không cần nhập tay.
-                </div>
-              </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="p-3 rounded-xl bg-teal-50/60 border border-teal-200/80 text-xs">
+            <div className="font-bold text-teal-900 flex items-center gap-1.5 mb-1">
+              <ClockCircleOutlined className="text-[#007a73]" />
+              1. Giờ & Ngày Tác Nghiệp
+            </div>
+            <div className="text-slate-600 leading-relaxed">
+              Job bắt buộc có <strong>giờ bắt đầu</strong>. Không được chọn ngày hoặc giờ trong quá khứ.
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-sky-50/60 border border-sky-200/80 text-xs">
+            <div className="font-bold text-sky-900 flex items-center gap-1.5 mb-1">
+              <UserOutlined className="text-sky-600" />
+              2. Đăng Ký Đúng Danh Tính
+            </div>
+            <div className="text-slate-600 leading-relaxed">
+              Nhân viên <strong>tự đăng ký</strong> tham gia Job theo tài khoản cá nhân, tuyệt đối không cho phép đăng ký hộ.
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-amber-50/60 border border-amber-200/80 text-xs">
+            <div className="font-bold text-amber-900 flex items-center gap-1.5 mb-1">
+              <VideoCameraOutlined className="text-amber-600" />
+              3. Mượn Máy Khác Ngày
+            </div>
+            <div className="text-slate-600 leading-relaxed">
+              Thiết bị đã đi Job trong ngày sẽ bị chặn. Tuy nhiên thiết bị đó cần cho <strong>ngày khác vẫn được mượn</strong> bình thường.
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-purple-50/60 border border-purple-200/80 text-xs">
+            <div className="font-bold text-purple-900 flex items-center gap-1.5 mb-1">
+              <SafetyCertificateOutlined className="text-purple-600" />
+              4. Bảo Mật & Minh Bạch Lương
+            </div>
+            <div className="text-slate-600 leading-relaxed">
+              Nhân viên <strong>không nhìn thấy lương cứng</strong> của người khác. Admin không tự sửa lương của chính mình.
             </div>
           </div>
         </div>
+      </div>
+
+      {/* 5. Bảng Phân Quyền Siêu Gọn */}
+      <div className="ug-section-card overflow-x-auto">
+        <div className="mb-2">
+          <h3 className="text-sm font-extrabold text-slate-900 m-0 uppercase tracking-wide">
+            Bảng Đối Chiếu Quyền Hạn
+          </h3>
+        </div>
+
+        <table className="ug-matrix-table">
+          <thead>
+            <tr>
+              <th>Nghiệp Vụ Hệ Thống</th>
+              <th>👑 Thống Trị</th>
+              <th>🛡️ Quản Trị Viên (Admin)</th>
+              <th>👤 Nhân Viên / CTV</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="font-semibold">Xuất hiện trong bảng nhận lương</td>
+              <td className="text-slate-500">Không (Độc lập)</td>
+              <td className="text-emerald-700 font-semibold">Có</td>
+              <td className="text-emerald-700 font-semibold">Có</td>
+            </tr>
+            <tr>
+              <td className="font-semibold">Nhập & sửa thù lao Job Nhân viên</td>
+              <td className="text-emerald-700 font-bold"><CheckCircleOutlined /> Toàn quyền</td>
+              <td className="text-emerald-700 font-bold"><CheckCircleOutlined /> Được phép</td>
+              <td className="text-rose-600"><CloseCircleOutlined /> Chỉ xem lương cá nhân</td>
+            </tr>
+            <tr>
+              <td className="font-semibold">Sửa lương cứng / thù lao của Admin</td>
+              <td className="text-emerald-700 font-bold"><CheckCircleOutlined /> Duy nhất Thống Trị</td>
+              <td className="text-rose-600"><CloseCircleOutlined /> Bị khóa</td>
+              <td className="text-rose-600"><CloseCircleOutlined /> Không</td>
+            </tr>
+            <tr>
+              <td className="font-semibold">Mở khóa lại Bảng lương đã duyệt</td>
+              <td className="text-emerald-700 font-bold"><CheckCircleOutlined /> Duy nhất Thống Trị</td>
+              <td className="text-rose-600"><CloseCircleOutlined /> Không thể mở lại</td>
+              <td className="text-rose-600"><CloseCircleOutlined /> Không</td>
+            </tr>
+            <tr>
+              <td className="font-semibold">Xem Nhật Ký Audit hệ thống</td>
+              <td className="text-emerald-700 font-bold"><CheckCircleOutlined /> Độc quyền</td>
+              <td className="text-rose-600"><CloseCircleOutlined /> Ẩn</td>
+              <td className="text-rose-600"><CloseCircleOutlined /> Ẩn</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   );
