@@ -7,7 +7,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Tag,
   Switch,
   Space,
   Popconfirm,
@@ -30,19 +29,6 @@ import { jobLevelsApi } from '../../controllers';
 interface JobLevelRatesViewProps {
   currentUser: User | null;
 }
-
-const COLOR_OPTIONS = [
-  { label: 'Vàng ánh kim (Gold)', value: 'gold' },
-  { label: 'Xanh dương (Blue)', value: 'blue' },
-  { label: 'Xanh lá (Green)', value: 'green' },
-  { label: 'Tím quý phái (Purple)', value: 'purple' },
-  { label: 'Đỏ cam (Volcano)', value: 'volcano' },
-  { label: 'Xanh ngọc (Cyan)', value: 'cyan' },
-  { label: 'Hồng sen (Magenta)', value: 'magenta' },
-  { label: 'Xám tiêu chuẩn (Default)', value: 'default' },
-];
-
-const ICON_PRESETS = ['⭐', '🔷', '⚪', '🏆', '💎', '🚀', '🎬', '📸', '✨', '⚡'];
 
 export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUser }) => {
   const [levels, setLevels] = useState<JobLevelSetting[]>(() => jobLevelsApi.getJobLevelsSync());
@@ -82,8 +68,6 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       code: '',
       name: '',
       defaultPay: 200000,
-      icon: '⭐',
-      color: 'blue',
       description: '',
       isActive: true,
       sortOrder: (levels.length + 1),
@@ -96,10 +80,8 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
     form.resetFields();
     form.setFieldsValue({
       code: record.code,
-      name: record.name,
+      name: record.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, ''),
       defaultPay: record.defaultPay,
-      icon: record.icon || '⭐',
-      color: record.color || 'blue',
       description: record.description || '',
       isActive: record.isActive !== false,
       sortOrder: record.sortOrder ?? 0,
@@ -114,11 +96,9 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
 
       const payload: Partial<JobLevelSetting> = {
         code: editingLevel ? editingLevel.code : values.code,
-        name: values.name,
+        name: values.name.trim(),
         defaultPay: values.defaultPay,
-        icon: values.icon,
-        color: values.color,
-        description: values.description,
+        description: values.description ? values.description.trim() : null,
         isActive: values.isActive,
         sortOrder: values.sortOrder,
       };
@@ -182,34 +162,23 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
 
   const columns = [
     {
-      title: 'Cấp Độ & Mã',
-      key: 'code',
-      width: 170,
-      render: (_: any, record: JobLevelSetting) => (
-        <div>
-          <Tag color={record.color || 'blue'} className="text-xs font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1 shadow-xs">
-            <span>{record.icon || '⭐'}</span>
-            <span>{record.code}</span>
-          </Tag>
-          {['LEVEL_1', 'LEVEL_2', 'OTHER'].includes(record.code) && (
-            <div className="text-[10px] text-slate-400 mt-0.5 font-medium">Hệ thống chuẩn</div>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: 'Tên Hiển Thị Cấp Độ',
+      title: 'Tên Cấp Độ Job',
       dataIndex: 'name',
       key: 'name',
-      width: 250,
-      render: (text: string, record: JobLevelSetting) => (
-        <div>
-          <div className="font-bold text-slate-800 text-sm">{text}</div>
-          {record.description && (
-            <div className="text-xs text-slate-500 mt-0.5 line-clamp-2">{record.description}</div>
-          )}
-        </div>
-      ),
+      render: (text: string, record: JobLevelSetting) => {
+        const cleanName = text.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '');
+        const isSystemDefault = ['LEVEL_1', 'LEVEL_2', 'OTHER'].includes(record.code);
+        return (
+          <div>
+            <div className="font-bold text-slate-800 text-sm">{cleanName}</div>
+            <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5 flex-wrap">
+              <span>Mã: <strong className="text-slate-600">{record.code}</strong></span>
+              {isSystemDefault && <span className="text-amber-600 font-semibold">• Hệ thống chuẩn</span>}
+              {record.description && <span className="text-slate-500">• {record.description}</span>}
+            </div>
+          </div>
+        );
+      },
     },
     {
       title: 'Định Mức Thù Lao (VNĐ / Ca)',
@@ -376,7 +345,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
               onChange={setSimLevelCode}
               options={levels.map((lvl) => ({
                 value: lvl.code,
-                label: `${lvl.icon || '⭐'} ${lvl.name.split('(')[0].trim()}`,
+                label: lvl.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '').split('(')[0].trim(),
               }))}
             />
             <span className="text-slate-400">×</span>
@@ -455,27 +424,11 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
 
           <Form.Item
             name="name"
-            label="Tên Hiển Thị Cấp Độ"
-            rules={[{ required: true, message: 'Vui lòng nhập tên hiển thị!' }]}
+            label="Tên Cấp Độ Job"
+            rules={[{ required: true, message: 'Vui lòng nhập tên cấp độ!' }]}
           >
-            <Input placeholder="VD: ⭐ Level 1 (Sự kiện chính / Ưu tiên cao)" />
+            <Input placeholder="VD: Level 1 (Sự kiện chính / Ưu tiên cao)" />
           </Form.Item>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Form.Item name="icon" label="Biểu Tượng (Icon)">
-              <Select
-                placeholder="Chọn biểu tượng"
-                options={ICON_PRESETS.map((ic) => ({
-                  value: ic,
-                  label: <span className="text-base">{ic}</span>,
-                }))}
-              />
-            </Form.Item>
-
-            <Form.Item name="color" label="Màu Sắc Tag">
-              <Select placeholder="Chọn màu sắc" options={COLOR_OPTIONS} />
-            </Form.Item>
-          </div>
 
           <Form.Item name="description" label="Mô Tả & Tiêu Chuẩn Nhiệm Vụ">
             <Input.TextArea

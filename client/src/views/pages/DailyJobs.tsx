@@ -1048,30 +1048,31 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 (() => {
                   const matchedLevel = jobLevels.find((lvl) => lvl.code === record.level);
                   if (matchedLevel) {
+                    const cleanLevelName = matchedLevel.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '').split('(')[0].trim();
                     return (
                       <Tooltip title={`Mức thù lao: ${matchedLevel.defaultPay.toLocaleString('vi-VN')} ₫ / người`}>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1 shadow-sm cursor-help">
-                          {matchedLevel.icon || '⭐'} {matchedLevel.name.split('(')[0].trim()}
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-xs cursor-help">
+                          {cleanLevelName}
                         </span>
                       </Tooltip>
                     );
                   }
                   if (record.level === 'LEVEL_1') {
                     return (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1 shadow-sm">
-                        ⭐ Level 1
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-xs">
+                        Level 1
                       </span>
                     );
                   }
                   if (record.level === 'LEVEL_2') {
                     return (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1 shadow-sm">
-                        🔷 Level 2
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-xs">
+                        Level 2
                       </span>
                     );
                   }
                   return (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shadow-xs">
                       Khác
                     </span>
                   );
@@ -2079,12 +2080,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 onChange={setSelectedLevelFilter}
                 className="w-full sm:w-44"
                 options={[
-                  { value: 'ALL', label: '⭐ Tất cả level' },
+                  { value: 'ALL', label: 'Tất cả level' },
                   ...jobLevels
                     .filter((lvl) => lvl.isActive !== false)
                     .map((lvl) => ({
                       value: lvl.code,
-                      label: `${lvl.icon || '⭐'} ${lvl.name.split('(')[0].trim()}`,
+                      label: lvl.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '').split('(')[0].trim(),
                     })),
                 ]}
               />
@@ -2548,7 +2549,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     .filter((lvl) => lvl.isActive !== false)
                     .map((lvl) => ({
                       value: lvl.code,
-                      label: `${lvl.icon || '⭐'} ${lvl.name} — ${lvl.defaultPay.toLocaleString('vi-VN')} ₫/người`,
+                      label: `${lvl.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '')} — ${lvl.defaultPay.toLocaleString('vi-VN')} ₫/người`,
                     }))}
                 />
               </Form.Item>
