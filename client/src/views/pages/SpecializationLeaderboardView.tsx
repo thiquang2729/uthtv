@@ -254,6 +254,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [sortMetric, setSortMetric] = useState<'COMPLETED_JOBS' | 'TOTAL_JOBS' | 'COMPLETION_RATE' | 'EARNINGS'>('COMPLETED_JOBS');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [viewMode, setViewMode] = useState<'TABLE' | 'PODIUM'>('TABLE');
 
   // Modal chi tiết lịch sử Job của cá nhân
   const [detailModalOpen, setDetailModalOpen] = useState<boolean>(false);
@@ -735,90 +736,78 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
   }, [isEmployee]);
 
   return (
-    <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen space-y-6">
+    <div className="p-3.5 sm:p-5 max-w-7xl mx-auto space-y-3">
       {/* Tiêu đề trang & Nút làm mới */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#007a73] text-white flex items-center justify-center flex-shrink-0 text-lg shadow-xs">
+          <div className="w-9 h-9 rounded-xl bg-[#007a73] text-white flex items-center justify-center flex-shrink-0 text-base shadow-xs">
             <TrophyOutlined />
           </div>
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-bold text-slate-900 m-0">
+            <h1 className="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
               Bảng Xếp Hạng Đóng Góp Job Theo Chuyên Môn
             </h1>
-            <p className="text-xs text-slate-500 m-0 mt-0.5 truncate">
+            <p className="text-xs text-slate-500 m-0 truncate">
               Vinh danh các thành viên dẫn đầu số lượng Job sản xuất hoàn thành trong từng khối tác nghiệp
             </p>
           </div>
         </div>
 
-        <Button
-          icon={<ReloadOutlined spin={loading} />}
-          onClick={loadData}
-          className="self-start sm:self-auto font-medium shrink-0"
-        >
-          Làm mới dữ liệu
-        </Button>
-      </div>
-
-      {/* Thanh điều khiển bộ lọc */}
-      <Card className="rounded-2xl border-slate-200 shadow-sm" bodyStyle={{ padding: '16px 20px' }}>
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Lọc chuyên môn */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-600 uppercase tracking-wider mr-1">
-              Chuyên môn:
-            </span>
-            <Button
-              type={selectedSpec === 'ALL' ? 'primary' : 'default'}
-              shape="round"
-              onClick={() => setSelectedSpec('ALL')}
-              className={selectedSpec === 'ALL' ? 'bg-emerald-600 border-emerald-600 font-bold' : ''}
-            >
-              🌟 Tất cả chuyên môn
-            </Button>
-            {Object.keys(SPEC_CONFIG)
-              .filter((k) => k !== 'OTHER')
-              .map((specKey) => {
-                const conf = SPEC_CONFIG[specKey];
-                const isActive = selectedSpec === specKey;
-                return (
-                  <Button
-                    key={specKey}
-                    type={isActive ? 'primary' : 'default'}
-                    shape="round"
-                    icon={conf.icon}
-                    onClick={() => setSelectedSpec(specKey)}
-                    className={isActive ? 'font-bold' : ''}
-                    style={
-                      isActive
-                        ? { backgroundColor: conf.color, borderColor: conf.color }
-                        : undefined
-                    }
-                  >
-                    {conf.name.split('/')[0].trim()}
-                  </Button>
-                );
-              })}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <div className="hidden lg:flex items-center gap-2 text-xs bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-medium">
+            <span>Tổng Job: <strong className="text-slate-900 font-mono">{filteredJobs.length}</strong></span>
+            <span className="text-slate-300">•</span>
+            <span>Nhân sự tác nghiệp: <strong className="text-emerald-700 font-mono">{displayedRows.length}</strong></span>
           </div>
 
-          {/* Lọc thời gian & Tiêu chí sắp xếp */}
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Chế độ thời gian */}
+          <Button
+            icon={<ReloadOutlined spin={loading} />}
+            onClick={loadData}
+            size="middle"
+            className="text-xs font-semibold h-9 px-3"
+          >
+            Làm mới
+          </Button>
+        </div>
+      </div>
+
+      {/* Thanh điều khiển bộ lọc gọn 1 dòng */}
+      <Card className="rounded-xl border-slate-200 shadow-xs" bodyStyle={{ padding: '10px 14px' }}>
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          {/* Nhóm lọc bên trái: Chuyên môn & Thời gian */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+              Chuyên môn:
+            </span>
+            <Select
+              value={selectedSpec}
+              onChange={setSelectedSpec}
+              style={{ width: 195 }}
+              size="middle"
+              options={[
+                { value: 'ALL', label: '🌟 Tất cả chuyên môn' },
+                ...Object.keys(SPEC_CONFIG)
+                  .filter((k) => k !== 'OTHER')
+                  .map((specKey) => ({
+                    value: specKey,
+                    label: `${SPEC_CONFIG[specKey].name.split('/')[0].trim()}`,
+                  })),
+              ]}
+            />
+
             <Segmented
               value={timeRangeType}
               onChange={(val) => setTimeRangeType(val as any)}
               options={[
-                { label: 'Theo Tháng', value: 'MONTH' },
-                { label: 'Cả Năm', value: 'YEAR' },
-                { label: 'Toàn Bộ', value: 'ALL' },
+                { label: 'Tháng', value: 'MONTH' },
+                { label: 'Năm', value: 'YEAR' },
+                { label: 'Tất cả', value: 'ALL' },
               ]}
-              className="bg-slate-100 font-medium"
+              className="bg-slate-100 font-medium text-xs"
             />
 
-            {/* Bộ chọn tháng / năm */}
             {timeRangeType === 'MONTH' && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <Select
                   value={selectedMonth}
                   onChange={setSelectedMonth}
@@ -826,16 +815,18 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                     value: i + 1,
                     label: `Tháng ${i + 1}`,
                   }))}
-                  style={{ width: 105 }}
+                  style={{ width: 95 }}
+                  size="middle"
                 />
                 <Select
                   value={selectedYear}
                   onChange={setSelectedYear}
                   options={[2024, 2025, 2026, 2027].map((y) => ({
                     value: y,
-                    label: `Năm ${y}`,
+                    label: `${y}`,
                   }))}
-                  style={{ width: 105 }}
+                  style={{ width: 85 }}
+                  size="middle"
                 />
               </div>
             )}
@@ -848,335 +839,349 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                   value: y,
                   label: `Năm ${y}`,
                 }))}
-                style={{ width: 110 }}
+                style={{ width: 95 }}
+                size="middle"
               />
             )}
+          </div>
 
-            {/* Sắp xếp */}
+          {/* Nhóm điều khiển bên phải: Sắp xếp, Tìm kiếm, Chế độ xem */}
+          <div className="flex flex-wrap items-center gap-2">
             <Select
               value={sortMetric}
               onChange={(val) => setSortMetric(val)}
-              style={{ width: 200 }}
+              style={{ width: 180 }}
+              size="middle"
               options={[
                 { value: 'COMPLETED_JOBS', label: '🔥 Số Job hoàn thành' },
                 { value: 'TOTAL_JOBS', label: '📋 Tổng Job tham gia' },
-                { value: 'COMPLETION_RATE', label: '⚡ Tỷ lệ hoàn thành (%)' },
+                { value: 'COMPLETION_RATE', label: '⚡ Tỷ lệ hoàn thành' },
                 ...(!isEmployee ? [{ value: 'EARNINGS', label: '💰 Thù lao chuyên môn' }] : []),
               ]}
             />
-          </div>
-        </div>
 
-        {/* Tìm kiếm */}
-        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
-          <Input
-            placeholder="Tìm theo tên thành viên, email hoặc phòng ban..."
-            prefix={<SearchOutlined className="text-slate-400" />}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            allowClear
-            style={{ maxWidth: 360 }}
-          />
-          <div className="text-xs text-slate-500 font-medium">
-            Hiển thị <strong>{displayedRows.length}</strong> thành viên tác nghiệp
+            <Input
+              placeholder="Tìm tên, email..."
+              prefix={<SearchOutlined className="text-slate-400" />}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              allowClear
+              size="middle"
+              style={{ width: 165 }}
+            />
+
+            <Segmented
+              value={viewMode}
+              onChange={(val) => setViewMode(val as any)}
+              options={[
+                { label: '📋 Bảng', value: 'TABLE' },
+                { label: '🏆 Bục Vinh Danh', value: 'PODIUM' },
+              ]}
+              className="bg-slate-100 font-semibold text-xs"
+            />
           </div>
         </div>
       </Card>
 
-      {/* Spotlight Cards: MVP Champion của từng chuyên môn (khi chọn 'ALL') */}
-      {selectedSpec === 'ALL' && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <CrownOutlined className="text-amber-500 text-lg" />
-            <h2 className="text-base font-bold text-slate-800 m-0">
-              Gương Mặt Xuất Sắc Dẫn Đầu Từng Chuyên Môn (MVP Spotlight)
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            {['TECHNICAL', 'CONTENT', 'MC', 'DESIGN', 'LOGISTICS'].map((specKey) => {
-              const conf = SPEC_CONFIG[specKey];
-              const mvp = departmentMvps[specKey];
-
-              return (
-                <div
-                  key={specKey}
-                  className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden flex flex-col justify-between"
-                >
-                  <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-slate-50 to-transparent rounded-bl-full pointer-events-none" />
-
-                  <div>
-                    {/* Header chuyên môn */}
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <span
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold text-white shadow-xs"
-                        style={{ backgroundColor: conf.color }}
-                      >
-                        {conf.icon}
-                        <span>{conf.name.split('/')[0].trim()}</span>
-                      </span>
-                      <span className="text-amber-500 text-base font-black">👑 #1</span>
-                    </div>
-
-                    {/* Thông tin nhân sự số 1 */}
-                    {mvp ? (
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-3">
-                          <Avatar
-                            src={mvp.avatarUrl}
-                            icon={!mvp.avatarUrl ? <UserOutlined /> : undefined}
-                            size={44}
-                            className="border-2 border-amber-300 shadow-sm shrink-0 bg-slate-100"
-                          />
-                          <div className="min-w-0">
-                            <div className="font-bold text-slate-900 text-sm truncate">
-                              {mvp.name}
-                            </div>
-                            <div className="text-[11px] text-slate-500 truncate">
-                              {mvp.department || 'Thành viên UTH'}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Thống kê cống hiến */}
-                        <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 space-y-1 text-xs">
-                          <div className="flex justify-between items-center">
-                            <span className="text-slate-500">Hoàn thành:</span>
-                            <span className="font-black text-emerald-600 text-sm">
-                              {mvp.completedJobs} Job
-                            </span>
-                          </div>
-                          <div className="flex justify-between items-center">
-                            <span className="text-slate-500">Tỷ lệ:</span>
-                            <span className="font-bold text-slate-700">
-                              {mvp.completionRate}%
-                            </span>
-                          </div>
-                          {!isEmployee && (
-                            <div className="flex justify-between items-center">
-                              <span className="text-slate-500">Thù lao:</span>
-                              <span className="font-bold text-slate-800">
-                                {mvp.totalEarnings.toLocaleString('vi-VN')} ₫
-                              </span>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="text-center pt-1">
-                          <Tag color="gold" className="text-[11px] py-0.5 px-2 font-semibold border-amber-200">
-                            {conf.titleMvp}
-                          </Tag>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="py-6 text-center text-slate-400 text-xs">
-                        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có dữ liệu Job" />
-                      </div>
-                    )}
-                  </div>
-
-                  {mvp && (
-                    <Button
-                      type="link"
-                      size="small"
+      {/* Khi ở chế độ Bảng Dữ Liệu (Mặc định - Vừa vặn 1 màn hình) */}
+      {viewMode === 'TABLE' && (
+        <Card
+          className="rounded-xl border-slate-200 shadow-xs overflow-hidden"
+          bodyStyle={{ padding: '0px' }}
+        >
+          {/* Thanh Top 3 Dẫn Đầu siêu gọn ở đầu bảng */}
+          {podiumTop3.length > 0 && (
+            <div className="bg-amber-50/70 border-b border-amber-200/80 px-3.5 py-1.5 flex items-center justify-between text-xs gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-bold text-amber-900 flex items-center gap-1">
+                  <CrownOutlined className="text-amber-500" /> Dẫn Đầu:
+                </span>
+                {podiumTop3.map((champ, idx) => {
+                  const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉';
+                  return (
+                    <span
+                      key={`${champ.userId}_${champ.specCode}`}
                       onClick={() => {
-                        setSelectedDetail(mvp);
+                        setSelectedDetail(champ);
                         setDetailModalOpen(true);
                       }}
-                      className="text-emerald-600 hover:text-emerald-700 p-0 text-xs font-semibold mt-2 self-center"
+                      className="inline-flex items-center gap-1.5 bg-white px-2.5 py-0.5 rounded-full border border-amber-200/90 shadow-2xs font-medium text-slate-800 cursor-pointer hover:border-amber-400 hover:bg-amber-50/50 transition-colors"
+                      title="Bấm để xem lịch sử tác nghiệp"
                     >
-                      Xem lịch sử tác nghiệp →
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Podium Top 3 (Vinh danh Quán quân, Á quân 1, Á quân 2) */}
-      {podiumTop3.length > 0 && (
-        <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden" bodyStyle={{ padding: '24px' }}>
-          <div className="text-center max-w-md mx-auto mb-6">
-            <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-200 mb-1">
-              <CrownOutlined />
-              <span>BỤC VINH QUANG TÁC NGHIỆP</span>
+                      <span>{medal}</span>
+                      <strong className="text-slate-900">{champ.name}</strong>
+                      <span className="text-emerald-700 font-bold font-mono">({champ.completedJobs} Job)</span>
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="text-[11px] text-slate-500 font-medium hidden sm:block">
+                Hiển thị <strong>{displayedRows.length}</strong> thành viên tác nghiệp
+              </div>
             </div>
-            <h3 className="text-lg font-black text-slate-900 m-0">
-              {selectedSpec === 'ALL'
-                ? 'Top 3 Thành Viên Dẫn Đầu Toàn Hệ Thống'
-                : `Top 3 Chiến Thần Chuyên Môn ${SPEC_CONFIG[selectedSpec]?.name || selectedSpec}`}
-            </h3>
-          </div>
+          )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end max-w-4xl mx-auto">
-            {/* Rank 2 (Á Quân 1) */}
-            {podiumTop3[1] && (
-              <div className="order-2 md:order-1 bg-gradient-to-t from-slate-100 via-white to-slate-50 p-5 rounded-2xl border-2 border-slate-300 text-center shadow-sm hover:shadow-md transition-shadow">
-                <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-slate-200 text-slate-700 font-black text-lg border-2 border-slate-300 mb-2">
-                  🥈
-                </div>
-                <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                  Hạng 2 • Á Quân
-                </div>
-                <Avatar
-                  src={podiumTop3[1].avatarUrl}
-                  icon={!podiumTop3[1].avatarUrl ? <UserOutlined /> : undefined}
-                  size={56}
-                  className="mx-auto mb-2 border-2 border-slate-300 shadow"
+          <Table
+            dataSource={displayedRows}
+            columns={columns as any}
+            rowKey={(r) => `${r.userId}__${r.specCode}`}
+            loading={loading}
+            pagination={{
+              pageSize: 7,
+              showSizeChanger: true,
+              pageSizeOptions: ['7', '10', '15', '25'],
+              size: 'small',
+              showTotal: (total) => `Tổng ${total} nhân sự`,
+            }}
+            size="middle"
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="Không tìm thấy dữ liệu xếp hạng phù hợp"
                 />
-                <div className="font-bold text-slate-900 text-base">{podiumTop3[1].name}</div>
-                <div className="text-xs text-slate-500 mb-3">{podiumTop3[1].department || 'UTH Media'}</div>
-
-                <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1 mb-3">
-                  <div className="text-xl font-black text-slate-800">
-                    {podiumTop3[1].completedJobs}{' '}
-                    <span className="text-xs font-medium text-slate-500">Job hoàn thành</span>
-                  </div>
-                  <div className="text-xs text-slate-600 font-medium">
-                    Tỷ lệ hoàn thành: <strong>{podiumTop3[1].completionRate}%</strong>
-                  </div>
-                </div>
-
-                <Tag color="cyan" className="font-semibold text-xs py-0.5 px-2">
-                  {podiumTop3[1].honorTitle}
-                </Tag>
-              </div>
-            )}
-
-            {/* Rank 1 (Quán Quân - Vàng) */}
-            {podiumTop3[0] && (
-              <div className="order-1 md:order-2 bg-gradient-to-t from-amber-100 via-amber-50 to-yellow-50 p-6 rounded-2xl border-2 border-amber-400 text-center shadow-lg relative transform md:-translate-y-3">
-                <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-                  <span className="px-3 py-1 bg-amber-500 text-white font-black text-xs rounded-full shadow-md flex items-center gap-1">
-                    <CrownOutlined /> QUÁN QUÂN
-                  </span>
-                </div>
-
-                <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-gradient-to-br from-amber-400 to-yellow-500 text-white font-black text-2xl shadow-md border-2 border-amber-200 mb-2 mt-2">
-                  🥇
-                </div>
-                <div className="text-xs font-bold text-amber-800 uppercase tracking-wider mb-2">
-                  Hạng 1 • Dẫn Đầu Chuyên Môn
-                </div>
-                <Avatar
-                  src={podiumTop3[0].avatarUrl}
-                  icon={!podiumTop3[0].avatarUrl ? <UserOutlined /> : undefined}
-                  size={68}
-                  className="mx-auto mb-2 border-4 border-amber-300 shadow-lg ring-4 ring-amber-100"
-                />
-                <div className="font-black text-slate-900 text-lg">{podiumTop3[0].name}</div>
-                <div className="text-xs text-slate-600 mb-3">{podiumTop3[0].department || 'UTH Media'}</div>
-
-                <div className="bg-white p-3.5 rounded-xl border border-amber-200 shadow-sm space-y-1 mb-3">
-                  <div className="text-2xl font-black text-emerald-600">
-                    {podiumTop3[0].completedJobs}{' '}
-                    <span className="text-xs font-normal text-slate-500">Job hoàn thành</span>
-                  </div>
-                  <div className="text-xs text-slate-600 font-medium">
-                    Tỷ lệ hoàn thành: <strong>{podiumTop3[0].completionRate}%</strong>
-                    {!isEmployee && (
-                      <>
-                        {' '}• Thù lao:{' '}
-                        <strong>{podiumTop3[0].totalEarnings.toLocaleString('vi-VN')} ₫</strong>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                <Tag color="gold" className="font-bold text-xs py-1 px-3 rounded-md shadow-xs border-amber-300">
-                  👑 {podiumTop3[0].honorTitle}
-                </Tag>
-              </div>
-            )}
-
-            {/* Rank 3 (Á Quân 2) */}
-            {podiumTop3[2] && (
-              <div className="order-3 md:order-3 bg-gradient-to-t from-orange-100/50 via-white to-amber-50/30 p-5 rounded-2xl border-2 border-amber-600/40 text-center shadow-sm hover:shadow-md transition-shadow">
-                <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-amber-700 text-white font-black text-lg border-2 border-amber-600 mb-2">
-                  🥉
-                </div>
-                <div className="text-xs font-bold text-amber-800 uppercase tracking-wider mb-2">
-                  Hạng 3 • Top 3
-                </div>
-                <Avatar
-                  src={podiumTop3[2].avatarUrl}
-                  icon={!podiumTop3[2].avatarUrl ? <UserOutlined /> : undefined}
-                  size={56}
-                  className="mx-auto mb-2 border-2 border-amber-600/50 shadow"
-                />
-                <div className="font-bold text-slate-900 text-base">{podiumTop3[2].name}</div>
-                <div className="text-xs text-slate-500 mb-3">{podiumTop3[2].department || 'UTH Media'}</div>
-
-                <div className="bg-white p-3 rounded-xl border border-slate-200 space-y-1 mb-3">
-                  <div className="text-xl font-black text-slate-800">
-                    {podiumTop3[2].completedJobs}{' '}
-                    <span className="text-xs font-medium text-slate-500">Job hoàn thành</span>
-                  </div>
-                  <div className="text-xs text-slate-600 font-medium">
-                    Tỷ lệ hoàn thành: <strong>{podiumTop3[2].completionRate}%</strong>
-                  </div>
-                </div>
-
-                <Tag color="blue" className="font-semibold text-xs py-0.5 px-2">
-                  {podiumTop3[2].honorTitle}
-                </Tag>
-              </div>
-            )}
-          </div>
+              ),
+            }}
+            className="overflow-x-auto"
+          />
         </Card>
       )}
 
-      {/* Bảng Chi Tiết Toàn Bộ Bảng Xếp Hạng */}
-      <Card
-        className="rounded-3xl border-slate-200 shadow-sm overflow-hidden"
-        bodyStyle={{ padding: '20px' }}
-        title={
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <TrophyOutlined className="text-emerald-600 text-lg" />
-              <span className="font-bold text-slate-900 text-base">
-                Bảng Thống Kê Chi Tiết Từng Nhân Sự
-              </span>
+      {/* Khi ở chế độ Bục Vinh Danh (PODIUM) */}
+      {viewMode === 'PODIUM' && (
+        <div className="space-y-4">
+          {/* Podium Top 3 */}
+          {podiumTop3.length > 0 && (
+            <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden" bodyStyle={{ padding: '20px' }}>
+              <div className="text-center max-w-md mx-auto mb-4">
+                <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-200 mb-1">
+                  <CrownOutlined />
+                  <span>BỤC VINH QUANG TÁC NGHIỆP</span>
+                </div>
+                <h3 className="text-base font-black text-slate-900 m-0">
+                  {selectedSpec === 'ALL'
+                    ? 'Top 3 Thành Viên Dẫn Đầu Toàn Hệ Thống'
+                    : `Top 3 Chiến Thần Chuyên Môn ${SPEC_CONFIG[selectedSpec]?.name || selectedSpec}`}
+                </h3>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end max-w-4xl mx-auto">
+                {/* Rank 2 (Á Quân 1) */}
+                {podiumTop3[1] && (
+                  <div className="order-2 md:order-1 bg-gradient-to-t from-slate-100 via-white to-slate-50 p-4 rounded-2xl border-2 border-slate-300 text-center shadow-sm">
+                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-black text-base border-2 border-slate-300 mb-1.5">
+                      🥈
+                    </div>
+                    <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
+                      Hạng 2 • Á Quân
+                    </div>
+                    <Avatar
+                      src={podiumTop3[1].avatarUrl}
+                      icon={!podiumTop3[1].avatarUrl ? <UserOutlined /> : undefined}
+                      size={48}
+                      className="mx-auto mb-1.5 border-2 border-slate-300 shadow"
+                    />
+                    <div className="font-bold text-slate-900 text-sm">{podiumTop3[1].name}</div>
+                    <div className="text-[11px] text-slate-500 mb-2">{podiumTop3[1].department || 'UTH Media'}</div>
+
+                    <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-0.5 mb-2">
+                      <div className="text-base font-black text-slate-800">
+                        {podiumTop3[1].completedJobs}{' '}
+                        <span className="text-xs font-medium text-slate-500">Job hoàn thành</span>
+                      </div>
+                      <div className="text-xs text-slate-600 font-medium">
+                        Tỷ lệ: <strong>{podiumTop3[1].completionRate}%</strong>
+                      </div>
+                    </div>
+
+                    <Tag color="cyan" className="font-semibold text-xs py-0.5 px-2">
+                      {podiumTop3[1].honorTitle}
+                    </Tag>
+                  </div>
+                )}
+
+                {/* Rank 1 (Quán Quân) */}
+                {podiumTop3[0] && (
+                  <div className="order-1 md:order-2 bg-gradient-to-t from-amber-100 via-amber-50 to-yellow-50 p-5 rounded-2xl border-2 border-amber-400 text-center shadow-md relative transform md:-translate-y-2">
+                    <div className="absolute -top-3.5 left-1/2 transform -translate-x-1/2">
+                      <span className="px-2.5 py-0.5 bg-amber-500 text-white font-black text-[11px] rounded-full shadow-sm flex items-center gap-1">
+                        <CrownOutlined /> QUÁN QUÂN
+                      </span>
+                    </div>
+
+                    <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-yellow-500 text-white font-black text-xl shadow border-2 border-amber-200 mb-1.5 mt-1">
+                      🥇
+                    </div>
+                    <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider mb-1.5">
+                      Hạng 1 • Dẫn Đầu
+                    </div>
+                    <Avatar
+                      src={podiumTop3[0].avatarUrl}
+                      icon={!podiumTop3[0].avatarUrl ? <UserOutlined /> : undefined}
+                      size={58}
+                      className="mx-auto mb-1.5 border-4 border-amber-300 shadow-md ring-2 ring-amber-100"
+                    />
+                    <div className="font-black text-slate-900 text-base">{podiumTop3[0].name}</div>
+                    <div className="text-[11px] text-slate-600 mb-2">{podiumTop3[0].department || 'UTH Media'}</div>
+
+                    <div className="bg-white p-3 rounded-xl border border-amber-200 shadow-xs space-y-0.5 mb-2">
+                      <div className="text-xl font-black text-emerald-600">
+                        {podiumTop3[0].completedJobs}{' '}
+                        <span className="text-xs font-normal text-slate-500">Job hoàn thành</span>
+                      </div>
+                      <div className="text-xs text-slate-600 font-medium">
+                        Tỷ lệ: <strong>{podiumTop3[0].completionRate}%</strong>
+                        {!isEmployee && (
+                          <>
+                            {' '}• Thù lao: <strong>{podiumTop3[0].totalEarnings.toLocaleString('vi-VN')} ₫</strong>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <Tag color="gold" className="font-bold text-xs py-0.5 px-2.5 rounded-md border-amber-300">
+                      👑 {podiumTop3[0].honorTitle}
+                    </Tag>
+                  </div>
+                )}
+
+                {/* Rank 3 (Á Quân 2) */}
+                {podiumTop3[2] && (
+                  <div className="order-3 md:order-3 bg-gradient-to-t from-orange-100/50 via-white to-amber-50/30 p-4 rounded-2xl border-2 border-amber-600/40 text-center shadow-sm">
+                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-700 text-white font-black text-base border-2 border-amber-600 mb-1.5">
+                      🥉
+                    </div>
+                    <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider mb-1.5">
+                      Hạng 3 • Top 3
+                    </div>
+                    <Avatar
+                      src={podiumTop3[2].avatarUrl}
+                      icon={!podiumTop3[2].avatarUrl ? <UserOutlined /> : undefined}
+                      size={48}
+                      className="mx-auto mb-1.5 border-2 border-amber-600/50 shadow"
+                    />
+                    <div className="font-bold text-slate-900 text-sm">{podiumTop3[2].name}</div>
+                    <div className="text-[11px] text-slate-500 mb-2">{podiumTop3[2].department || 'UTH Media'}</div>
+
+                    <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-0.5 mb-2">
+                      <div className="text-base font-black text-slate-800">
+                        {podiumTop3[2].completedJobs}{' '}
+                        <span className="text-xs font-medium text-slate-500">Job hoàn thành</span>
+                      </div>
+                      <div className="text-xs text-slate-600 font-medium">
+                        Tỷ lệ: <strong>{podiumTop3[2].completionRate}%</strong>
+                      </div>
+                    </div>
+
+                    <Tag color="blue" className="font-semibold text-xs py-0.5 px-2">
+                      {podiumTop3[2].honorTitle}
+                    </Tag>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {/* MVP Spotlight theo chuyên môn */}
+          {selectedSpec === 'ALL' && (
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <CrownOutlined className="text-amber-500 text-base" />
+                <h2 className="text-sm font-bold text-slate-800 m-0">
+                  Gương Mặt Xuất Sắc Dẫn Đầu Từng Chuyên Môn (MVP Spotlight)
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                {['TECHNICAL', 'CONTENT', 'MC', 'DESIGN', 'LOGISTICS'].map((specKey) => {
+                  const conf = SPEC_CONFIG[specKey];
+                  const mvp = departmentMvps[specKey];
+
+                  return (
+                    <div
+                      key={specKey}
+                      className="bg-white rounded-xl p-3 border border-slate-200 shadow-2xs flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-1.5 mb-2">
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-white"
+                            style={{ backgroundColor: conf.color }}
+                          >
+                            {conf.icon}
+                            <span>{conf.name.split('/')[0].trim()}</span>
+                          </span>
+                          <span className="text-amber-500 text-xs font-black">👑 #1</span>
+                        </div>
+
+                        {mvp ? (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <Avatar
+                                src={mvp.avatarUrl}
+                                icon={!mvp.avatarUrl ? <UserOutlined /> : undefined}
+                                size={36}
+                                className="border border-amber-300 shadow-2xs shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 text-xs truncate">
+                                  {mvp.name}
+                                </div>
+                                <div className="text-[10px] text-slate-500 truncate">
+                                  {mvp.department || 'UTH Media'}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="bg-slate-50 p-2 rounded-lg border border-slate-100 text-xs space-y-0.5">
+                              <div className="flex justify-between items-center text-[11px]">
+                                <span className="text-slate-500">Hoàn thành:</span>
+                                <span className="font-bold text-emerald-600">
+                                  {mvp.completedJobs} Job
+                                </span>
+                              </div>
+                              <div className="flex justify-between items-center text-[11px]">
+                                <span className="text-slate-500">Tỷ lệ:</span>
+                                <span className="font-medium text-slate-700">
+                                  {mvp.completionRate}%
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="text-center pt-0.5">
+                              <Tag color="gold" className="text-[10px] py-0 px-1.5 font-semibold m-0 border-amber-200">
+                                {conf.titleMvp}
+                              </Tag>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="py-4 text-center text-slate-400 text-xs">
+                            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có dữ liệu" />
+                          </div>
+                        )}
+                      </div>
+
+                      {mvp && (
+                        <Button
+                          type="link"
+                          size="small"
+                          onClick={() => {
+                            setSelectedDetail(mvp);
+                            setDetailModalOpen(true);
+                          }}
+                          className="text-emerald-600 hover:text-emerald-700 p-0 text-[11px] font-semibold mt-2 self-center"
+                        >
+                          Xem chi tiết →
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <span className="text-xs text-slate-500 font-normal">
-              Sắp xếp theo:{' '}
-              <strong>
-                {sortMetric === 'COMPLETED_JOBS'
-                  ? 'Số Job hoàn thành (Nhiều nhất)'
-                  : sortMetric === 'TOTAL_JOBS'
-                  ? 'Tổng Job tham gia'
-                  : sortMetric === 'COMPLETION_RATE'
-                  ? 'Tỷ lệ hoàn thành (%)'
-                  : 'Tổng thù lao nhận được'}
-              </strong>
-            </span>
-          </div>
-        }
-      >
-        <Table
-          dataSource={displayedRows}
-          columns={columns as any}
-          rowKey={(r) => `${r.userId}__${r.specCode}`}
-          loading={loading}
-          pagination={{
-            pageSize: 15,
-            showSizeChanger: true,
-            pageSizeOptions: ['10', '15', '25', '50'],
-            showTotal: (total) => `Tổng số ${total} thành viên tác nghiệp`,
-          }}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Không tìm thấy dữ liệu xếp hạng phù hợp với tiêu chí lọc"
-              />
-            ),
-          }}
-          className="overflow-x-auto"
-        />
-      </Card>
+          )}
+        </div>
+      )}
 
       {/* Modal Chi Tiết Lịch Sử Tác Nghiệp Của Cá Nhân */}
       <Modal
