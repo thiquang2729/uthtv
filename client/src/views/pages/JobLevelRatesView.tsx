@@ -12,7 +12,6 @@ import {
   Space,
   Popconfirm,
   message,
-  Alert,
   Tooltip,
   Select,
 } from 'antd';
@@ -23,11 +22,7 @@ import {
   DeleteOutlined,
   ReloadOutlined,
   CheckCircleOutlined,
-  DollarCircleOutlined,
   CalculatorOutlined,
-  InfoCircleOutlined,
-  TeamOutlined,
-  ThunderboltOutlined,
 } from '@ant-design/icons';
 import { JobLevelSetting, User } from '../../models/entities';
 import { jobLevelsApi } from '../../controllers';
@@ -293,176 +288,62 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
   ];
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
-      {/* Banner Tiêu Đề */}
-      <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 rounded-2xl p-6 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-bold tracking-wide uppercase mb-2">
-            <GoldOutlined /> Quản Lý Đơn Giá Thù Lao
+    <div className="p-3.5 sm:p-5 max-w-7xl mx-auto space-y-3.5">
+      {/* Header thanh gọn */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center flex-shrink-0 text-lg shadow-xs">
+            <GoldOutlined />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Cấu Hình Định Mức Cấp Độ Job (Job Level Pricing)
-          </h1>
-          <p className="text-amber-100 text-sm mt-1 max-w-2xl leading-relaxed">
-            Thiết lập giá tiền chuẩn cho từng cấp độ Job (Level 1, Level 2, Khác...). Khi người phụ trách chọn cấp độ cho Job, 
-            khi duyệt hoàn thành nhân sự sẽ <strong className="text-white underline decoration-amber-300 underline-offset-2">nhận đúng chính xác số tiền</strong> theo cấp độ đó mà không cần nhập tay thủ công.
-          </p>
+          <div className="min-w-0">
+            <h1 className="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
+              Cấu Hình Định Mức Cấp Độ Job
+            </h1>
+            <p className="text-xs text-slate-500 m-0 mt-0.5 truncate">
+              Tự động áp mức thù lao khi phân công và nghiệm thu Job theo từng cấp độ
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
             type="primary"
             icon={<PlusOutlined />}
-            size="large"
             onClick={handleOpenCreate}
-            className="bg-emerald-600 hover:bg-emerald-700 border-none font-bold shadow-md h-10 px-4"
+            className="bg-emerald-600 hover:bg-emerald-700 font-bold border-none shadow-xs text-xs h-9 px-3.5"
           >
             Thêm Cấp Độ Mới
           </Button>
 
           <Popconfirm
             title="Khôi phục chuẩn mặc định"
-            description="Bạn có muốn đặt lại định mức chuẩn: Level 1 (300k), Level 2 (200k), Khác (150k) không?"
+            description="Đặt lại định mức chuẩn: Level 1 (300k), Level 2 (200k), Khác (150k)?"
             onConfirm={handleResetDefaults}
             okText="Khôi phục"
             cancelText="Hủy"
           >
             <Button
               icon={<ReloadOutlined />}
-              size="large"
-              className="bg-white/10 hover:bg-white/20 text-white border-white/30 font-semibold h-10 px-3 backdrop-blur-sm"
+              className="text-xs font-semibold h-9 px-3"
             >
               Chuẩn Mặc Định
             </Button>
           </Popconfirm>
+
+          <Button
+            type="text"
+            icon={<ReloadOutlined spin={loading} />}
+            onClick={loadData}
+            title="Làm mới dữ liệu"
+            className="text-slate-500 hover:text-slate-800 h-9 w-9 p-0 flex items-center justify-center rounded-lg border border-slate-200"
+          />
         </div>
       </div>
-
-      {/* Thẻ Thống Kê & Cơ Chế */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="rounded-xl border-slate-200 shadow-sm bg-gradient-to-br from-white to-amber-50/30">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Cấp Độ Khả Dụng</div>
-              <div className="text-2xl font-black text-slate-800 mt-1">
-                {activeCount} <span className="text-sm font-semibold text-slate-500">/ {levels.length} cấp</span>
-              </div>
-              <div className="text-xs text-amber-700 mt-1 flex items-center gap-1 font-medium">
-                <CheckCircleOutlined /> Đang áp dụng cho tạo Job
-              </div>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl shadow-inner">
-              <GoldOutlined />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="rounded-xl border-slate-200 shadow-sm bg-gradient-to-br from-white to-emerald-50/30">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Mức Thù Lao Cao Nhất</div>
-              <div className="text-2xl font-black text-emerald-700 mt-1 font-mono">
-                {maxPay.toLocaleString('vi-VN')} ₫
-              </div>
-              <div className="text-xs text-emerald-800 mt-1 font-medium">
-                Cho ca làm việc sự kiện Level 1
-              </div>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shadow-inner">
-              <DollarCircleOutlined />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="rounded-xl border-slate-200 shadow-sm bg-gradient-to-br from-white to-blue-50/30">
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">Quy Trình Tự Động</div>
-              <div className="text-base font-bold text-blue-900 mt-1 flex items-center gap-1.5">
-                <ThunderboltOutlined className="text-amber-500" /> Tự Động Ghi Nhận
-              </div>
-              <div className="text-xs text-slate-500 mt-1">
-                Check-out hoàn thành → Tự áp giá vào Bảng Lương Ma Trận
-              </div>
-            </div>
-            <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl shadow-inner">
-              <ThunderboltOutlined />
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* Công Cụ Mô Phỏng & Dự Toán Ngân Sách Ekip */}
-      <Card
-        className="rounded-xl border-amber-200 bg-amber-50/40 shadow-sm"
-        title={
-          <div className="flex items-center gap-2 text-amber-900 font-bold text-sm">
-            <CalculatorOutlined className="text-amber-600" /> Công Cụ Tính Dự Toán Thù Lao Ekip Theo Cấp Độ
-          </div>
-        }
-      >
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
-          <div>
-            <label className="text-xs font-bold text-slate-600 block mb-1.5">Chọn Cấp Độ Job:</label>
-            <Select
-              className="w-full"
-              value={simLevelCode}
-              onChange={setSimLevelCode}
-              options={levels.map((lvl) => ({
-                value: lvl.code,
-                label: `${lvl.icon || '⭐'} ${lvl.name}`,
-              }))}
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-bold text-slate-600 block mb-1.5">Số Lượng Nhân Sự Ekip:</label>
-            <InputNumber
-              className="w-full"
-              min={1}
-              max={50}
-              value={simCrewCount}
-              onChange={(val) => setSimCrewCount(val || 1)}
-              prefix={<TeamOutlined className="text-slate-400 mr-1" />}
-              addonAfter="người"
-            />
-          </div>
-
-          <div className="bg-white p-3 rounded-lg border border-amber-200">
-            <div className="text-[11px] font-bold text-slate-500 uppercase">Mỗi Nhân Sự Nhận:</div>
-            <div className="text-lg font-black text-emerald-700 font-mono">
-              +{simIndividualPay.toLocaleString('vi-VN')} ₫
-            </div>
-          </div>
-
-          <div className="bg-amber-100/70 p-3 rounded-lg border border-amber-300">
-            <div className="text-[11px] font-black text-amber-800 uppercase">Tổng Ngân Sách Chi Cho Ekip:</div>
-            <div className="text-xl font-black text-amber-900 font-mono">
-              {simTotalCost.toLocaleString('vi-VN')} ₫
-            </div>
-          </div>
-        </div>
-      </Card>
 
       {/* Bảng Dữ Liệu Cấp Độ */}
       <Card
-        className="rounded-xl border-slate-200 shadow-sm overflow-hidden"
-        title={
-          <div className="flex items-center justify-between">
-            <div className="font-bold text-slate-800 text-base flex items-center gap-2">
-              <GoldOutlined className="text-amber-500" /> Danh Sách Cấp Độ & Mức Tiền Cấu Hình
-            </div>
-            <Button
-              type="text"
-              icon={<ReloadOutlined />}
-              onClick={loadData}
-              loading={loading}
-              className="text-xs font-semibold text-slate-600"
-            >
-              Làm mới
-            </Button>
-          </div>
-        }
+        className="rounded-xl border-slate-200 shadow-xs overflow-hidden"
+        bodyStyle={{ padding: '0px' }}
       >
         <Table
           dataSource={levels}
@@ -470,35 +351,51 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
           rowKey="code"
           loading={loading}
           pagination={false}
+          size="middle"
           className="overflow-x-auto"
         />
-      </Card>
 
-      {/* Hướng Dẫn & Lưu Ý Kỹ Thuật */}
-      <Alert
-        type="info"
-        showIcon
-        icon={<InfoCircleOutlined />}
-        className="rounded-xl border-blue-200 bg-blue-50/60"
-        message={
-          <span className="font-bold text-blue-900">
-            Cơ chế hoạt động của Đơn Giá Job Level trong hệ thống UTH Media:
-          </span>
-        }
-        description={
-          <div className="text-xs text-blue-800 space-y-1.5 mt-1 leading-relaxed">
-            <div>
-              1. <strong>Tạo Job:</strong> Khi người quản trị tạo Job mới và chọn cấp độ (Level 1, Level 2, hoặc Khác), đơn giá thù lao tương ứng sẽ tự động được gán làm giá trị mặc định cho từng nhân sự được phân công.
-            </div>
-            <div>
-              2. <strong>Hoàn thành Job:</strong> Khi nhân sự hoàn thành nhiệm vụ và bấm nút "Hoàn thành Job" (hoặc khi Ban Quản Lý duyệt đặc cách), hệ thống tự động kiểm tra và ghi nhận đúng số tiền theo cấp độ đó vào mục thù lao.
-            </div>
-            <div>
-              3. <strong>Bảng Lương Ma Trận (Matrix Payroll):</strong> Mức thù lao của nhân sự sẽ tự động hiển thị số tiền mà không cần Ban Quản Lý phải nhập tay từng ô. Nếu có trường hợp ngoại lệ (thưởng thêm, phạt trừ), Ban Quản Lý vẫn có quyền bấm vào ô để điều chỉnh thủ công.
-            </div>
+        {/* Thanh công cụ tính dự toán nhanh & thống kê chân bảng (1 dòng gọn gàng) */}
+        <div className="bg-slate-50/80 p-3 px-4 border-t border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-slate-600 font-medium">
+            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+              <CheckCircleOutlined /> {activeCount}/{levels.length} cấp độ khả dụng
+            </span>
+            <span className="text-slate-300">•</span>
+            <span>Mức cao nhất: <strong className="text-slate-800 font-mono font-bold">+{maxPay.toLocaleString('vi-VN')} ₫</strong>/ca</span>
           </div>
-        }
-      />
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-slate-700 flex items-center gap-1">
+              <CalculatorOutlined className="text-amber-600" /> Dự toán nhanh:
+            </span>
+            <Select
+              size="small"
+              style={{ width: 140 }}
+              value={simLevelCode}
+              onChange={setSimLevelCode}
+              options={levels.map((lvl) => ({
+                value: lvl.code,
+                label: `${lvl.icon || '⭐'} ${lvl.name.split('(')[0].trim()}`,
+              }))}
+            />
+            <span className="text-slate-400">×</span>
+            <InputNumber
+              size="small"
+              min={1}
+              max={50}
+              value={simCrewCount}
+              onChange={(val) => setSimCrewCount(val || 1)}
+              style={{ width: 85 }}
+              addonAfter="người"
+            />
+            <span className="text-slate-400">=</span>
+            <span className="font-black text-amber-800 bg-amber-100/80 border border-amber-300 px-2 py-0.5 rounded font-mono text-xs">
+              {simTotalCost.toLocaleString('vi-VN')} ₫
+            </span>
+          </div>
+        </div>
+      </Card>
 
       {/* Modal Thêm / Chỉnh Sửa Cấp Độ */}
       <Modal
