@@ -496,38 +496,6 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     return result;
   }, [aggregatedStats]);
 
-  // Thống kê tổng quan đầu trang
-  const overallStats = useMemo(() => {
-    const totalJobsCount = filteredJobs.length;
-    const totalAssignments = filteredJobs.reduce((acc, j) => acc + (j.assignments?.length || 0), 0);
-    const completedAssignments = filteredJobs.reduce(
-      (acc, j) =>
-        acc +
-        (j.assignments?.filter((a) => a.status === 'APPROVED' && a.isActive !== false).length || 0),
-      0
-    );
-    const activeParticipants = new Set(
-      filteredJobs.flatMap((j) => (j.assignments || []).map((a) => a.userId).filter(Boolean))
-    ).size;
-    const personalDeviceUses = filteredJobs.reduce((acc, j) => {
-      const devs = j.deviceAssignments || [];
-      return (
-        acc +
-        (j.assignments?.filter(
-          (a) => a.status === 'APPROVED' && checkUserUsesPersonalDevice(a.userId, devs)
-        ).length || 0)
-      );
-    }, 0);
-
-    return {
-      totalJobsCount,
-      totalAssignments,
-      completedAssignments,
-      activeParticipants,
-      personalDeviceUses,
-    };
-  }, [filteredJobs]);
-
   // Danh sách Top 3 Podium cho chuyên môn hiện tại (hoặc tổng thể)
   const podiumTop3 = useMemo(() => {
     return displayedRows.slice(0, 3);
@@ -768,75 +736,29 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
 
   return (
     <div className="p-4 md:p-6 bg-[#f8fafc] min-h-screen space-y-6">
-      {/* Header Banner Vinh Danh */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-slate-900 via-[#064e3b] to-[#047857] rounded-3xl p-6 md:p-8 text-white shadow-xl border border-emerald-900/30">
-        <div className="absolute -top-16 -right-16 w-64 h-64 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur-md rounded-full text-xs font-semibold text-amber-300 border border-white/10">
-              <TrophyOutlined className="text-amber-400" />
-              <span>BẢNG VINH DANH TÁC NGHIỆP • UTH-TV MEDIA HALL OF FAME</span>
-            </div>
-            <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white m-0">
+      {/* Tiêu đề trang & Nút làm mới */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#007a73] text-white flex items-center justify-center flex-shrink-0 text-lg shadow-xs">
+            <TrophyOutlined />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-base sm:text-lg font-bold text-slate-900 m-0">
               Bảng Xếp Hạng Đóng Góp Job Theo Chuyên Môn
             </h1>
-            <p className="text-slate-300 text-sm leading-relaxed m-0">
-              Ghi nhận và tôn vinh những thành viên năng nổ, dẫn đầu số lượng Job sản xuất hoàn thành trong từng khối tác nghiệp (Quay dựng, Biên tập, MC, Thiết kế, Hậu cần).
+            <p className="text-xs text-slate-500 m-0 mt-0.5 truncate">
+              Vinh danh các thành viên dẫn đầu số lượng Job sản xuất hoàn thành trong từng khối tác nghiệp
             </p>
           </div>
-
-          <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
-            <Button
-              icon={<ReloadOutlined spin={loading} />}
-              onClick={loadData}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 backdrop-blur-md font-medium rounded-xl h-10 px-4"
-            >
-              Làm mới dữ liệu
-            </Button>
-          </div>
         </div>
 
-        {/* Thống kê nhanh toàn bộ kỳ */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4 mt-6 pt-6 border-t border-white/10">
-          <div className="bg-white/5 backdrop-blur-sm p-3.5 rounded-2xl border border-white/5">
-            <div className="text-xs text-slate-300 flex items-center gap-1.5">
-              <CalendarOutlined className="text-emerald-400" />
-              <span>Tổng Job trong kỳ</span>
-            </div>
-            <div className="text-xl md:text-2xl font-black text-white mt-1">
-              {overallStats.totalJobsCount}
-            </div>
-          </div>
-          <div className="bg-white/5 backdrop-blur-sm p-3.5 rounded-2xl border border-white/5">
-            <div className="text-xs text-slate-300 flex items-center gap-1.5">
-              <CheckCircleOutlined className="text-teal-400" />
-              <span>Lượt phân công hoàn thành</span>
-            </div>
-            <div className="text-xl md:text-2xl font-black text-emerald-400 mt-1">
-              {overallStats.completedAssignments}
-            </div>
-          </div>
-          <div className="bg-white/5 backdrop-blur-sm p-3.5 rounded-2xl border border-white/5">
-            <div className="text-xs text-slate-300 flex items-center gap-1.5">
-              <UserOutlined className="text-amber-400" />
-              <span>Nhân sự tác nghiệp</span>
-            </div>
-            <div className="text-xl md:text-2xl font-black text-amber-300 mt-1">
-              {overallStats.activeParticipants}
-            </div>
-          </div>
-          <div className="bg-white/5 backdrop-blur-sm p-3.5 rounded-2xl border border-white/5">
-            <div className="text-xs text-slate-300 flex items-center gap-1.5">
-              <LaptopOutlined className="text-cyan-400" />
-              <span>Dùng máy cá nhân (+15%)</span>
-            </div>
-            <div className="text-xl md:text-2xl font-black text-cyan-300 mt-1">
-              {overallStats.personalDeviceUses} lượt
-            </div>
-          </div>
-        </div>
+        <Button
+          icon={<ReloadOutlined spin={loading} />}
+          onClick={loadData}
+          className="self-start sm:self-auto font-medium shrink-0"
+        >
+          Làm mới dữ liệu
+        </Button>
       </div>
 
       {/* Thanh điều khiển bộ lọc */}
