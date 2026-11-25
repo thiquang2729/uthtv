@@ -689,9 +689,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           ? target.assignment?.checkInLocation || job.location || ''
           : mode === 'EVENT_CHECKOUT'
           ? target.assignment?.checkOutLocation || job.location || ''
-          : mode === 'DEVICE_CHECKIN'
-          ? target.deviceAssignment?.checkInLocation || job.location || ''
-          : target.deviceAssignment?.checkOutLocation || job.location || '',
+          : '',
       deviceCondition: 'AVAILABLE',
       returnNote: target.deviceAssignment?.returnNote || '',
     });
@@ -704,7 +702,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       deviceAssignment: target.deviceAssignment,
     });
 
-    fetchCurrentGpsLocation(job.location);
+    if (mode === 'EVENT_CHECKIN' || mode === 'EVENT_CHECKOUT') {
+      fetchCurrentGpsLocation(job.location);
+    }
   };
 
   const handleSubmitCheckInOut = async () => {
@@ -729,15 +729,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       } else if (mode === 'DEVICE_CHECKIN' && deviceAssignment) {
         await devicesApi.checkInDevice(deviceAssignment.id, {
           proofUrl: values.proofUrl,
-          location: values.location,
         });
         message.success(`📷 Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
       } else if (mode === 'DEVICE_CHECKOUT' && deviceAssignment) {
         await devicesApi.returnDevice(deviceAssignment.id, {
           checkOutProofUrl: values.proofUrl,
-          checkOutLocation: values.location,
           checkInProofUrl: !deviceAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
-          checkInLocation: !deviceAssignment.checkInProofUrl ? values.location : undefined,
           deviceCondition: values.deviceCondition || 'AVAILABLE',
           returnNote: values.returnNote,
         });
@@ -2584,7 +2581,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         .filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN')
                                         .map((u) => ({
                                           value: u.id,
-                                          label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
+                                          label: `${u.name} (${!isEmployee && u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
                                             u.department ? ` - ${u.department}` : ''
                                           })`,
                                         }))}
@@ -3389,37 +3386,38 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             />
           </Form.Item>
 
-          <Form.Item
-            name="location"
-            label={
-              <div className="flex items-center justify-between w-full gap-2">
-                <span>Vị trí có mặt tại sự kiện / Tọa độ GPS</span>
-                <Button
-                  type="link"
-                  size="small"
-                  loading={isFetchingGps}
-                  icon={<AimOutlined />}
-                  onClick={() => fetchCurrentGpsLocation(checkInOutModalState.job?.location)}
-                  className="!p-0 !h-auto text-xs"
-                >
-                  Lấy lại tọa độ GPS
-                </Button>
-              </div>
-            }
-            rules={[
-              {
-                required:
-                  checkInOutModalState.mode === 'EVENT_CHECKIN' ||
-                  checkInOutModalState.mode === 'EVENT_CHECKOUT',
-                message: 'Vui lòng xác nhận vị trí có mặt tại sự kiện!',
-              },
-            ]}
-          >
-            <Input
-              prefix={<EnvironmentOutlined className="text-teal-600" />}
-              placeholder="VD: Hội trường A UTH (GPS: 10.8012, 106.7145)..."
-            />
-          </Form.Item>
+          {(checkInOutModalState.mode === 'EVENT_CHECKIN' ||
+            checkInOutModalState.mode === 'EVENT_CHECKOUT') && (
+            <Form.Item
+              name="location"
+              label={
+                <div className="flex items-center justify-between w-full gap-2">
+                  <span>Vị trí có mặt tại sự kiện / Tọa độ GPS</span>
+                  <Button
+                    type="link"
+                    size="small"
+                    loading={isFetchingGps}
+                    icon={<AimOutlined />}
+                    onClick={() => fetchCurrentGpsLocation(checkInOutModalState.job?.location)}
+                    className="!p-0 !h-auto text-xs"
+                  >
+                    Lấy lại tọa độ GPS
+                  </Button>
+                </div>
+              }
+              rules={[
+                {
+                  required: true,
+                  message: 'Vui lòng xác nhận vị trí có mặt tại sự kiện!',
+                },
+              ]}
+            >
+              <Input
+                prefix={<EnvironmentOutlined className="text-teal-600" />}
+                placeholder="VD: Hội trường A UTH (GPS: 10.8012, 106.7145)..."
+              />
+            </Form.Item>
+          )}
 
           {checkInOutModalState.mode === 'DEVICE_CHECKOUT' && (
             <>

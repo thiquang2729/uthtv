@@ -498,14 +498,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           ? params.assignment?.checkInLocation || params.location || ''
           : mode === 'EVENT_CHECKOUT'
           ? params.assignment?.checkOutLocation || params.location || ''
-          : params.deviceAssignment?.checkInLocation || params.location || '',
+          : '',
     });
     setCheckInOutModal({
       open: true,
       mode,
       ...params,
     });
-    fetchPortalGpsLocation(formCheckInOut, params.location);
+    if (mode === 'EVENT_CHECKIN' || mode === 'EVENT_CHECKOUT') {
+      fetchPortalGpsLocation(formCheckInOut, params.location);
+    }
   };
 
   const handlePortalCheckInOut = async () => {
@@ -530,7 +532,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       } else if (mode === 'DEVICE_CHECKIN' && deviceAssignment) {
         await devicesApi.checkInDevice(deviceAssignment.id, {
           proofUrl: values.proofUrl,
-          location: values.location,
         });
         message.success(`📷 Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}"!`);
       }
@@ -571,9 +572,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         deviceCondition: values.deviceCondition,
         returnNote: values.returnNote,
         checkOutProofUrl: values.checkOutProofUrl,
-        checkOutLocation: values.location,
         checkInProofUrl: !selectedDeviceAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
-        checkInLocation: !selectedDeviceAssignment.checkInProofUrl ? values.location : undefined,
       });
       message.success('📷 Đã Check-out & trả thiết bị thành công!');
       setIsReturnModalVisible(false);
@@ -1080,9 +1079,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                             deviceCondition: 'AVAILABLE',
                             checkInProofUrl: da.checkInProofUrl || '',
                             checkOutProofUrl: da.checkOutProofUrl || '',
-                            location: da.job?.location || '',
                           });
-                          fetchPortalGpsLocation(formReturn, da.job?.location);
                           setIsReturnModalVisible(true);
                         }}
                         style={{ backgroundColor: '#059669', borderColor: '#047857' }}
@@ -1610,9 +1607,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                           deviceCondition: 'AVAILABLE',
                                           checkInProofUrl: da.checkInProofUrl || '',
                                           checkOutProofUrl: da.checkOutProofUrl || '',
-                                          location: job.location || '',
                                         });
-                                        fetchPortalGpsLocation(formReturn, job.location);
                                         setIsReturnModalVisible(true);
                                       }}
                                       style={{ backgroundColor: '#059669', borderColor: '#047857' }}
@@ -1898,32 +1893,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <Input
               prefix={<LinkOutlined className="text-slate-400" />}
               placeholder="https://drive.google.com/..."
-            />
-          </Form.Item>
-
-          <Form.Item
-            name="location"
-            label={
-              <div className="flex items-center justify-between w-full gap-2">
-                <span>Vị trí bàn giao trả máy</span>
-                <Button
-                  type="link"
-                  size="small"
-                  loading={isFetchingGps}
-                  icon={<AimOutlined />}
-                  onClick={() =>
-                    fetchPortalGpsLocation(formReturn, selectedDeviceAssignment?.job?.location)
-                  }
-                  className="!p-0 !h-auto text-xs"
-                >
-                  Lấy tọa độ GPS
-                </Button>
-              </div>
-            }
-          >
-            <Input
-              prefix={<EnvironmentOutlined className="text-teal-600" />}
-              placeholder="VD: Phòng Media UTH..."
             />
           </Form.Item>
 
@@ -2323,37 +2292,38 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             />
           </Form.Item>
 
-          <Form.Item
-            name="location"
-            label={
-              <div className="flex items-center justify-between w-full gap-2">
-                <span>Vị trí hiện tại / Tọa độ GPS</span>
-                <Button
-                  type="link"
-                  size="small"
-                  loading={isFetchingGps}
-                  icon={<AimOutlined />}
-                  onClick={() => fetchPortalGpsLocation(formCheckInOut, checkInOutModal.location)}
-                  className="!p-0 !h-auto text-xs"
-                >
-                  Lấy lại GPS
-                </Button>
-              </div>
-            }
-            rules={[
-              {
-                required:
-                  checkInOutModal.mode === 'EVENT_CHECKIN' ||
-                  checkInOutModal.mode === 'EVENT_CHECKOUT',
-                message: 'Vui lòng xác nhận vị trí!',
-              },
-            ]}
-          >
-            <Input
-              prefix={<EnvironmentOutlined className="text-teal-600" />}
-              placeholder="VD: Hội trường A UTH..."
-            />
-          </Form.Item>
+          {(checkInOutModal.mode === 'EVENT_CHECKIN' ||
+            checkInOutModal.mode === 'EVENT_CHECKOUT') && (
+            <Form.Item
+              name="location"
+              label={
+                <div className="flex items-center justify-between w-full gap-2">
+                  <span>Vị trí hiện tại / Tọa độ GPS</span>
+                  <Button
+                    type="link"
+                    size="small"
+                    loading={isFetchingGps}
+                    icon={<AimOutlined />}
+                    onClick={() => fetchPortalGpsLocation(formCheckInOut, checkInOutModal.location)}
+                    className="!p-0 !h-auto text-xs"
+                  >
+                    Lấy lại GPS
+                  </Button>
+                </div>
+              }
+              rules={[
+                {
+                  required: true,
+                  message: 'Vui lòng xác nhận vị trí!',
+                },
+              ]}
+            >
+              <Input
+                prefix={<EnvironmentOutlined className="text-teal-600" />}
+                placeholder="VD: Hội trường A UTH..."
+              />
+            </Form.Item>
+          )}
         </Form>
       </Modal>
     </div>

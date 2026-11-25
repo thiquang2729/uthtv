@@ -128,10 +128,15 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     }
   }, [selectedUser, selectedMonth, selectedYear]);
 
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
+
   const formatVND = (num: number = 0) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
 
   const getRoleInfo = (role?: string) => {
+    if (isEmployee) {
+      return { label: 'Thành Viên (CTV)', color: '#475569', bg: '#f8fafc', border: '#e2e8f0' };
+    }
     switch (role) {
       case 'ADMIN':
         return { label: 'Ban Quản Lý', color: '#b91c1c', bg: '#fef2f2', border: '#fecaca' };
@@ -170,8 +175,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     };
     return map[dept] || dept;
   };
-
-  const isEmployee = currentUser?.role === 'EMPLOYEE';
 
   const canLockOrEditUser = (targetUser?: User | null): boolean => {
     if (!targetUser || !currentUser || targetUser.id === currentUser.id) return false;
@@ -712,18 +715,20 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
       <div className="bg-white rounded-xl border border-slate-300 px-3.5 sm:px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
-          <Select
-            value={filterRole}
-            onChange={setFilterRole}
-            size="middle"
-            className="w-full sm:w-44"
-            options={[
-              { value: 'ALL', label: 'Tất cả vai trò' },
-              { value: 'ADMIN', label: 'Ban Quản Lý' },
-              { value: 'SUPER_ADMIN', label: 'Thống Trị' },
-              { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
-            ]}
-          />
+          {!isEmployee && (
+            <Select
+              value={filterRole}
+              onChange={setFilterRole}
+              size="middle"
+              className="w-full sm:w-44"
+              options={[
+                { value: 'ALL', label: 'Tất cả vai trò' },
+                { value: 'ADMIN', label: 'Ban Quản Lý' },
+                { value: 'SUPER_ADMIN', label: 'Thống Trị' },
+                { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
+              ]}
+            />
+          )}
           {!isEmployee && (
             <Select
               value={filterStatus}
@@ -834,12 +839,14 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           )}
                         </div>
                         <div className="text-xs text-slate-600 mt-0.5 truncate">{getDeptLabel(user.department)}</div>
-                        <span
-                          className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded border leading-none"
-                          style={{ color: roleInfo.color, background: roleInfo.bg, borderColor: roleInfo.border }}
-                        >
-                          {roleInfo.label}
-                        </span>
+                        {!isEmployee && (
+                          <span
+                            className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded border leading-none"
+                            style={{ color: roleInfo.color, background: roleInfo.bg, borderColor: roleInfo.border }}
+                          >
+                            {roleInfo.label}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -1006,18 +1013,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 </h3>
                 <div className="text-sm font-semibold text-[#007a73] mt-1">
                   {getDeptLabel(selectedUser.department)}
-                </div>
-                <div className="mt-2">
-                  <span
-                    className="inline-block text-xs font-bold px-3 py-1 rounded-full border"
-                    style={{
-                      color: getRoleInfo(selectedUser.role).color,
-                      background: getRoleInfo(selectedUser.role).bg,
-                      borderColor: getRoleInfo(selectedUser.role).border,
-                    }}
-                  >
-                    {getRoleInfo(selectedUser.role).label}
-                  </span>
                 </div>
 
                 <div className="mt-6 space-y-3">
