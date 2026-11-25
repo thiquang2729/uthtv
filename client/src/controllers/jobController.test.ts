@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { jobController, normalizeJobTitle } from './jobController';
+import {
+  jobController,
+  normalizeJobTitle,
+  checkUserUsesPersonalDevice,
+  calculateJobPayWithDeviceAllowance,
+  PERSONAL_DEVICE_BONUS_RATE,
+  isLogisticsRole,
+  hasJobCompletedCrew,
+} from './jobController';
 import { jobRepository } from '../models/repositories/jobRepository';
 import { AppError } from '../core/errors';
 
@@ -283,6 +291,196 @@ describe('jobController', () => {
           is_super_admin_override: true,
         })
       );
+    });
+
+    it('automatically assigns daily_pay based on jobLevel when dailyPay is 0', async () => {
+      const assignment: any = {
+        id: 'assign-rate',
+        jobId: 'job-1',
+        userId: 'user-3',
+        role: 'CAMERA',
+        dailyPay: 0,
+        status: 'PENDING',
+      };
+
+      vi.mocked(jobRepository.updateAssignmentById).mockResolvedValue({
+        ...assignment,
+        status: 'APPROVED',
+        dailyPay: 300000,
+        isSuperAdminOverride: true,
+      });
+
+      const res = await jobController.completeAssignment(assignment, [], {
+        isSuperAdminOverride: true,
+        jobLevel: 'LEVEL_1',
+      });
+      expect(res.status).toBe('APPROVED');
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith(
+        'assign-rate',
+        expect.objectContaining({
+          status: 'APPROVED',
+          daily_pay: 300000,
+        })
+      );
+    });
+
+    it('automatically increases level pay by 15% on completion when user used personal device', async () => {
+      const assignment: any = {
+        id: 'assign-personal',
+        jobId: 'job-1',
+        userId: 'user-4',
+        role: 'CAMERA',
+        dailyPay: 0,
+        status: 'PENDING',
+      };
+
+      const devAssignments: any[] = [
+        {
+          id: 'da-1',
+          operatorId: 'user-4',
+          isActive: true,
+          ownershipType: 'PERSONAL',
+        },
+      ];
+
+      vi.mocked(jobRepository.updateAssignmentById).mockResolvedValue({
+        ...assignment,
+        status: 'APPROVED',
+        dailyPay: 345000,
+        isSuperAdminOverride: true,
+      });
+
+      const res = await jobController.completeAssignment(assignment, devAssignments, {
+        isSuperAdminOverride: true,
+        jobLevel: 'LEVEL_1',
+      });
+      expect(res.status).toBe('APPROVED');
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith(
+        'assign-personal',
+        expect.objectContaining({
+          status: 'APPROVED',
+          daily_pay: 345000, // 300.000 + 15% = 345.000
+        })
+      );
+    });
+  });
+
+  describe('Personal device allowance helper logic', () => {
+    it('checkUserUsesPersonalDevice returns true when operator has personal device assignment', () => {
+      const devAssignments: any[] = [
+        { operatorId: 'user-1', isActive: true, ownershipType: 'PERSONAL' },
+        { operatorId: 'user-2', isActive: true, ownershipType: 'UTH_MEDIA' },
+      ];
+      expect(checkUserUsesPersonalDevice('user-1', devAssignments)).toBe(true);
+      expect(checkUserUsesPersonalDevice('user-2', devAssignments)).toBe(false);
+      expect(checkUserUsesPersonalDevice('user-3', devAssignments)).toBe(false);
+    });
+
+    it('checkUserUsesPersonalDevice detects device.ownership === "PERSONAL"', () => {
+      const devAssignments: any[] = [
+        { operatorId: 'user-1', isActive: true, device: { ownership: 'PERSONAL' } },
+      ];
+      expect(checkUserUsesPersonalDevice('user-1', devAssignments)).toBe(true);
+    });
+
+    it('calculateJobPayWithDeviceAllowance increases pay by 15% when personal device is used', () => {
+      expect(calculateJobPayWithDeviceAllowance(300000, true)).toBe(345000);
+      expect(calculateJobPayWithDeviceAllowance(200000, true)).toBe(230000);
+      expect(calculateJobPayWithDeviceAllowance(150000, true)).toBe(172500);
+      expect(calculateJobPayWithDeviceAllowance(300000, false)).toBe(300000);
+      expect(calculateJobPayWithDeviceAllowance(0, true)).toBe(0);
+      expect(PERSONAL_DEVICE_BONUS_RATE).toBe(0.15);
+    });
+
+    it('isLogisticsRole correctly identifies logistics roles and excludes other roles', () => {
+      expect(isLogisticsRole('LOGISTICS')).toBe(true);
+      expect(isLogisticsRole('logistics')).toBe(true);
+      expect(isLogisticsRole('Hậu cần')).toBe(true);
+      expect(isLogisticsRole('Hậu Cần / Sản Xuất')).toBe(true);
+      expect(isLogisticsRole('Hau can truong quay')).toBe(true);
+
+      expect(isLogisticsRole('TECHNICAL')).toBe(false);
+      expect(isLogisticsRole('MC')).toBe(false);
+      expect(isLogisticsRole('CONTENT')).toBe(false);
+      expect(isLogisticsRole('DESIGN')).toBe(false);
+      expect(isLogisticsRole('')).toBe(false);
+      expect(isLogisticsRole(null)).toBe(false);
+      expect(isLogisticsRole(undefined)).toBe(false);
+    });
+  });
+
+  describe('hasJobCompletedCrew and deleteJob restrictions', () => {
+    it('hasJobCompletedCrew returns true if any assignment has status APPROVED', () => {
+      const job: any = {
+        id: 'job-1',
+        assignments: [
+          { id: 'a-1', status: 'PENDING', isActive: true },
+          { id: 'a-2', status: 'APPROVED', isActive: true },
+        ],
+      };
+      expect(hasJobCompletedCrew(job)).toBe(true);
+    });
+
+    it('hasJobCompletedCrew returns true if any assignment has completedAt', () => {
+      const job: any = {
+        id: 'job-1',
+        assignments: [
+          { id: 'a-1', status: 'PENDING', completedAt: '2026-11-26T10:00:00Z', isActive: true },
+        ],
+      };
+      expect(hasJobCompletedCrew(job)).toBe(true);
+    });
+
+    it('hasJobCompletedCrew returns true if job status itself is COMPLETED or APPROVED', () => {
+      expect(hasJobCompletedCrew({ status: 'COMPLETED' })).toBe(true);
+      expect(hasJobCompletedCrew({ status: 'APPROVED' })).toBe(true);
+      expect(hasJobCompletedCrew({ status: 'completed' })).toBe(true);
+    });
+
+    it('hasJobCompletedCrew returns false if no assignments are approved or job is null', () => {
+      expect(hasJobCompletedCrew(null)).toBe(false);
+      expect(hasJobCompletedCrew(undefined)).toBe(false);
+      expect(hasJobCompletedCrew({ id: 'job-2', assignments: [] } as any)).toBe(false);
+      expect(
+        hasJobCompletedCrew({
+          id: 'job-3',
+          assignments: [
+            { id: 'a-1', status: 'PENDING', isActive: true },
+            { id: 'a-2', status: 'REJECTED', isActive: true },
+          ],
+        } as any)
+      ).toBe(false);
+      // Inactive approved assignment should not block
+      expect(
+        hasJobCompletedCrew({
+          id: 'job-4',
+          assignments: [{ id: 'a-1', status: 'APPROVED', isActive: false }],
+        } as any)
+      ).toBe(false);
+    });
+
+    it('deleteJob throws error when job has completed assignments', async () => {
+      const completedJob: any = {
+        id: 'job-completed',
+        assignments: [{ id: 'a-1', status: 'APPROVED', isActive: true }],
+      };
+
+      await expect(jobController.deleteJob('job-completed', completedJob)).rejects.toThrow(
+        'Không thể xóa Job vì đã có nhân sự hoàn thành công việc!'
+      );
+      expect(jobRepository.deleteJobById).not.toHaveBeenCalled();
+    });
+
+    it('deleteJob allows deletion when job has no completed assignments', async () => {
+      const pendingJob: any = {
+        id: 'job-pending',
+        assignments: [{ id: 'a-1', status: 'PENDING', isActive: true }],
+      };
+
+      vi.mocked(jobRepository.deleteJobById).mockResolvedValue(undefined);
+
+      await expect(jobController.deleteJob('job-pending', pendingJob)).resolves.not.toThrow();
+      expect(jobRepository.deleteJobById).toHaveBeenCalledWith('job-pending');
     });
   });
 });

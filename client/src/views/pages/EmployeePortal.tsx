@@ -53,7 +53,17 @@ import {
 import type { UploadFile } from 'antd';
 import dayjs from 'dayjs';
 import { User, MatrixResponse, Job, JobAssignment, DeviceAssignment, Device } from '../../models/entities';
-import { devicesApi, jobsApi, authApi, payrollApi, evaluateAssignmentCompletionReadiness } from '../../controllers';
+import {
+  devicesApi,
+  jobsApi,
+  authApi,
+  payrollApi,
+  jobLevelsApi,
+  evaluateAssignmentCompletionReadiness,
+  checkUserUsesPersonalDevice,
+  calculateJobPayWithDeviceAllowance,
+  isLogisticsRole,
+} from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import { VIETNAM_BANKS } from '../../constants/banks';
 import './EmployeePortal.css';
@@ -323,26 +333,35 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         return;
       }
 
+      const isLogistics = isLogisticsRole(values.role) || isLogisticsRole(values.roleTitle);
+      const selectedDeviceIds: string[] = (!isLogistics && Array.isArray(values.deviceIds))
+        ? values.deviceIds.filter(Boolean)
+        : [];
+      const hasPersonalDevice = !isLogistics && allDevices.some(
+        (d) => selectedDeviceIds.includes(d.id) && d.ownership === 'PERSONAL'
+      );
+      const basePay = jobLevelsApi.getRateForLevelSync(selectedJobForJoin.level);
+      const defaultPay = calculateJobPayWithDeviceAllowance(basePay, hasPersonalDevice);
+
       await jobsApi.assignUser(selectedJobForJoin.id, {
         userId: currentUser.id,
         role: values.role,
         roleTitle: values.roleTitle?.trim() || undefined,
-        dailyPay: 0,
+        dailyPay: defaultPay > 0 ? defaultPay : 0,
         status: 'PENDING',
         notes: values.notes?.trim() || undefined,
       });
 
-      const selectedDeviceIds: string[] = Array.isArray(values.deviceIds)
-        ? values.deviceIds.filter(Boolean)
-        : [];
       for (const devId of selectedDeviceIds) {
         try {
+          const devItem = allDevices.find((d) => d.id === devId);
           await devicesApi.assignDevice({
             jobId: selectedJobForJoin.id,
             deviceId: devId,
             operatorId: currentUser.id,
             borrowDate: selectedJobForJoin.date,
             shiftTime: selectedJobForJoin.shiftTime,
+            ownershipType: devItem?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA',
           });
         } catch (devErr: any) {
           message.warning(devErr?.message || 'Không thể mượn một thiết bị đã chọn!');
@@ -369,6 +388,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const handleBorrowDevicesForJob = async () => {
     if (!selectedJobForBorrow || !currentUser || isSubmittingBorrowRef.current) return;
+    if (isLogisticsRole(selectedJobForBorrow.roleCode || selectedJobForBorrow.role)) {
+      message.warning('Bạn đang tham gia vai trò Hậu cần nên không cần mượn thiết bị máy móc!');
+      return;
+    }
     try {
       const values = await formBorrowDevice.validateFields();
       isSubmittingBorrowRef.current = true;
@@ -553,9 +576,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     try {
       await jobsApi.completeAssignment(jobItem.assignment, jobItem.deviceAssignments || [], {
         isSuperAdminOverride: false,
+        jobLevel: jobItem.level,
       });
+      const usesPersonal = checkUserUsesPersonalDevice(
+        currentUser?.id || jobItem.assignment.userId,
+        jobItem.deviceAssignments || []
+      );
+      const levelRate = jobLevelsApi.getRateForLevelSync(jobItem.level);
+      const finalRate = calculateJobPayWithDeviceAllowance(levelRate, usesPersonal);
+      const payNotice = !isEmployee && finalRate > 0
+        ? ` Đã ghi nhận mức thù lao ${finalRate.toLocaleString('vi-VN')} ₫${usesPersonal ? ' (đã bao gồm +15% máy cá nhân)' : ''}.`
+        : '';
       message.success(
-        `✅ Đã hoàn thành Job "${jobItem.title}"! Ban Quản Lý đã có thể nhập thù lao cho bạn.`
+        `✅ Đã hoàn thành Job "${jobItem.title}"!${payNotice}`
       );
       onRefresh();
       loadPersonalData(selectedMonth, selectedYear);
@@ -918,7 +951,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 </div>
                 <div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    Ngân Hàng Nhận Lương
+                    Tài Khoản Ngân Hàng (VietQR)
                   </div>
                   <div className="text-sm font-extrabold text-slate-900 mt-0.5">
                     {currentUser?.bankName || 'Chưa cập nhật ngân hàng'}
@@ -1099,11 +1132,49 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </div>
         </div>
 
-        {/* CỘT PHẢI: THU NHẬP & CÔNG VIỆC CỦA TÔI */}
+        {/* CỘT PHẢI: HOẠT ĐỘNG & CÔNG VIỆC CỦA TÔI */}
         <div className="xl:col-span-8 space-y-4 ep-right-scroll">
-          {/* 1. Thẻ Tổng Hợp Thu Nhập Tháng */}
-          <div className={`grid grid-cols-1 sm:grid-cols-2 ${isEmployee ? 'lg:grid-cols-3' : 'lg:grid-cols-4'} gap-3`}>
-            {!isEmployee && (
+          {/* 1. Thẻ Thống Kê Hoạt Động (Nhân viên) / Thu Nhập (Quản lý) */}
+          {isEmployee ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-xl p-3.5 bg-white border border-emerald-200 shadow-xs">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                  <span>CA ĐÃ HOÀN THÀNH</span>
+                  <CheckCircleOutlined className="text-emerald-600" />
+                </div>
+                <div className="text-xl font-black text-emerald-700 mt-1">{approvedJobCount} ca</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Đã được nghiệm thu</div>
+              </div>
+
+              <div className="rounded-xl p-3.5 bg-white border border-blue-200 shadow-xs">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                  <span>CA ĐANG THỰC HIỆN</span>
+                  <ThunderboltOutlined className="text-blue-600" />
+                </div>
+                <div className="text-xl font-black text-blue-700 mt-1">{pendingJobCount} ca</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Đang chờ tác nghiệp/Check-out</div>
+              </div>
+
+              <div className="rounded-xl p-3.5 bg-white border border-amber-200 shadow-xs">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                  <span>TỔNG JOB THAM GIA</span>
+                  <CalendarOutlined className="text-amber-600" />
+                </div>
+                <div className="text-xl font-black text-amber-700 mt-1">{personalJobs.length} ca</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Trong tháng {selectedMonth}/{selectedYear}</div>
+              </div>
+
+              <div className="rounded-xl p-3.5 bg-[#f0fdfa] border border-[#5eead4] shadow-xs">
+                <div className="flex items-center justify-between text-xs font-bold text-[#005f5a]">
+                  <span>THIẾT BỊ ĐANG GIỮ</span>
+                  <VideoCameraOutlined className="text-[#007a73]" />
+                </div>
+                <div className="text-xl font-black text-[#005f5a] mt-1">{activeBorrowedDevices.length} máy</div>
+                <div className="text-[11px] text-[#007a73] mt-0.5">Kho thiết bị Media</div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500">
                   <span>LƯƠNG CỨNG</span>
@@ -1112,44 +1183,44 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 <div className="text-lg font-black text-sky-700 mt-1">{formatVND(fixedSalary)}</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">Mức cố định hàng tháng</div>
               </div>
-            )}
 
-            <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                <span>LƯƠNG CHẠY JOB</span>
-                <ThunderboltOutlined className="text-emerald-600" />
+              <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                  <span>LƯƠNG CHẠY JOB</span>
+                  <ThunderboltOutlined className="text-emerald-600" />
+                </div>
+                <div className="text-lg font-black text-emerald-700 mt-1">+{formatVND(variablePay)}</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  Từ {approvedJobCount} ca đã hoàn thành
+                </div>
               </div>
-              <div className="text-lg font-black text-emerald-700 mt-1">+{formatVND(variablePay)}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">
-                Từ {approvedJobCount} ca đã hoàn thành
+
+              <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
+                <div className="flex items-center justify-between text-xs font-bold text-slate-500">
+                  <span>THƯỞNG / PHỤ CẤP</span>
+                  <GiftOutlined className="text-amber-600" />
+                </div>
+                <div className="text-lg font-black text-amber-700 mt-1">+{formatVND(directPayout)}</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Khoản cộng thêm trong kỳ</div>
+              </div>
+
+              <div className="rounded-xl p-3.5 bg-[#f0fdfa] border border-[#5eead4] shadow-xs">
+                <div className="flex items-center justify-between text-xs font-extrabold text-[#005f5a]">
+                  <span>TỔNG THỰC LĨNH T{selectedMonth}/{selectedYear}</span>
+                  <CheckCircleOutlined className="text-[#007a73]" />
+                </div>
+                <div className="text-lg font-black text-[#005f5a] mt-1">{formatVND(totalIncome)}</div>
+                <div className="text-[11px] font-semibold text-[#007a73] mt-0.5">
+                  {periodLocked ? '✓ Đã chốt lương tháng' : '⏳ Tạm tính kỳ hiện tại'}
+                </div>
               </div>
             </div>
-
-            <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                <span>THƯỞNG / PHỤ CẤP</span>
-                <GiftOutlined className="text-amber-600" />
-              </div>
-              <div className="text-lg font-black text-amber-700 mt-1">+{formatVND(directPayout)}</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">Khoản cộng thêm trong kỳ</div>
-            </div>
-
-            <div className="rounded-xl p-3.5 bg-[#f0fdfa] border border-[#5eead4] shadow-xs">
-              <div className="flex items-center justify-between text-xs font-extrabold text-[#005f5a]">
-                <span>TỔNG THỰC LĨNH T{selectedMonth}/{selectedYear}</span>
-                <CheckCircleOutlined className="text-[#007a73]" />
-              </div>
-              <div className="text-lg font-black text-[#005f5a] mt-1">{formatVND(totalIncome)}</div>
-              <div className="text-[11px] font-semibold text-[#007a73] mt-0.5">
-                {periodLocked ? '✓ Đã chốt lương tháng' : '⏳ Tạm tính kỳ hiện tại'}
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* 2. Hướng dẫn 3 bước cực ngắn gọn */}
           <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex flex-wrap items-center justify-between gap-2 text-xs text-teal-950">
             <span className="font-extrabold text-[#005f5a]">
-              💡 3 bước hoàn thành Job để tính lương:
+              💡 3 bước hoàn thành Job:
             </span>
             <div className="flex flex-wrap items-center gap-2 font-semibold">
               <span className="px-2 py-0.5 rounded bg-white border border-teal-200">
@@ -1427,9 +1498,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   🎯 Vai trò: {getRoleDisplayLabel(job.roleCode, job.roleTitle)}
                                 </span>
 
-                                {isApproved && job.dailyPay > 0 && (
+                                {!isEmployee && isApproved && job.dailyPay > 0 && (
                                   <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-emerald-600 text-white">
                                     +{formatVND(job.dailyPay)}
+                                  </span>
+                                )}
+
+                                {checkUserUsesPersonalDevice(currentUser?.id || '', job.deviceAssignments || []) && (
+                                  <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
+                                    📷 Máy cá nhân (+15%)
                                   </span>
                                 )}
                               </div>
@@ -1486,7 +1563,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                           {/* CÁC NÚT THAO TÁC PHỤ BÊN PHẢI: CHỌN THIẾT BỊ, NỘP BÀI, RỜI JOB */}
                           <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
-                            {!isApproved && !isPastJob && !periodLocked && (
+                            {!isApproved && !isPastJob && !periodLocked && !isLogisticsRole(job.roleCode || job.role) && (
                               <Button
                                 size="small"
                                 icon={<VideoCameraOutlined />}
@@ -2188,6 +2265,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           >
             <Select
               placeholder="Chọn vai trò"
+              onChange={(val) => {
+                if (isLogisticsRole(val)) {
+                  formJoin.setFieldsValue({ deviceIds: [] });
+                }
+              }}
               options={(
                 specializations.length > 0
                   ? specializations.map((s) => ({
@@ -2218,18 +2300,35 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <Input placeholder="VD: Quay máy chính, Chụp sự kiện, MC..." />
           </Form.Item>
 
-          <Form.Item
-            name="deviceIds"
-            label="Chọn thiết bị Media cần mượn cho Job này (Tùy chọn)"
-          >
-            <Select
-              mode="multiple"
-              allowClear
-              placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
-              options={allDevices.map((d) =>
-                getDeviceOptionForDate(d, selectedJobForJoin?.date)
-              )}
-            />
+          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.role !== cur.role}>
+            {({ getFieldValue }) => {
+              const currentRole = getFieldValue('role');
+              if (isLogisticsRole(currentRole)) {
+                return (
+                  <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2 shadow-xs">
+                    <span className="text-base">📦</span>
+                    <span>
+                      <strong>Khối Hậu cần / Sản xuất:</strong> Không cần chọn thiết bị máy móc.
+                    </span>
+                  </div>
+                );
+              }
+              return (
+                <Form.Item
+                  name="deviceIds"
+                  label="Chọn thiết bị Media cần mượn cho Job này (Tùy chọn)"
+                >
+                  <Select
+                    mode="multiple"
+                    allowClear
+                    placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
+                    options={allDevices.map((d) =>
+                      getDeviceOptionForDate(d, selectedJobForJoin?.date)
+                    )}
+                  />
+                </Form.Item>
+              );
+            }}
           </Form.Item>
 
           <Form.Item name="notes" label="Ghi chú (Tùy chọn)">

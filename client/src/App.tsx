@@ -5,8 +5,10 @@ import { Navbar } from './views/components/Navbar';
 import { MatrixPayroll } from './views/pages/MatrixPayroll';
 import { PersonnelDirectory } from './views/pages/PersonnelDirectory';
 import { DailyJobs } from './views/pages/DailyJobs';
+import { SpecializationLeaderboardView } from './views/pages/SpecializationLeaderboardView';
 import { EquipmentManagement } from './views/pages/EquipmentManagement';
 import { PayoutRoutingView } from './views/pages/PayoutRoutingView';
+import { JobLevelRatesView } from './views/pages/JobLevelRatesView';
 import { EmployeePortal } from './views/pages/EmployeePortal';
 import { AuditLogView } from './views/pages/AuditLogView';
 import { UserGuideView } from './views/pages/UserGuideView';
@@ -61,7 +63,7 @@ export const App: React.FC = () => {
           setIsAuthenticated(true);
           localStorage.setItem('uth_current_user', JSON.stringify(restoredUser));
           if (restoredUser.role === 'EMPLOYEE') {
-            setActiveTab((prev) => (prev === 'payout' ? 'portal' : prev));
+            setActiveTab((prev) => (prev === 'payout' || prev === 'job-rates' || prev === 'matrix' ? 'portal' : prev));
           }
         } else if (isMounted) {
           localStorage.removeItem('uth_current_user');
@@ -435,7 +437,7 @@ export const App: React.FC = () => {
           currentUser={currentUser}
           onLogout={handleLogout}
         >
-          {activeTab === 'matrix' && (
+          {activeTab === 'matrix' && currentUser?.role !== 'EMPLOYEE' && (
             <MatrixPayroll
               data={matrixData}
               loading={loadingMatrix}
@@ -465,6 +467,13 @@ export const App: React.FC = () => {
             />
           )}
 
+          {activeTab === 'leaderboard' && (
+            <SpecializationLeaderboardView
+              currentUser={currentUser}
+              users={users}
+            />
+          )}
+
           {activeTab === 'devices' && (
             <EquipmentManagement
               currentUser={currentUser}
@@ -478,6 +487,10 @@ export const App: React.FC = () => {
               currentUser={currentUser}
               onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
             />
+          )}
+
+          {activeTab === 'job-rates' && currentUser?.role !== 'EMPLOYEE' && (
+            <JobLevelRatesView currentUser={currentUser} />
           )}
 
           {activeTab === 'portal' && (

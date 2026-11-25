@@ -61,6 +61,7 @@ interface CheckInOutLocalMeta {
   completedAt?: string;
   status?: 'PENDING' | 'APPROVED' | 'REJECTED';
   isSuperAdminOverride?: boolean;
+  dailyPay?: number;
 }
 
 const getLocalAssignmentCheckInMap = (): Record<string, CheckInOutLocalMeta> => {
@@ -89,6 +90,7 @@ export const saveLocalAssignmentCheckIn = (assignmentId: string, meta: Partial<C
       status: meta.status !== undefined ? meta.status : prev.status,
       isSuperAdminOverride:
         meta.isSuperAdminOverride !== undefined ? meta.isSuperAdminOverride : prev.isSuperAdminOverride,
+      dailyPay: meta.dailyPay !== undefined ? meta.dailyPay : prev.dailyPay,
     };
     window.localStorage.setItem(ASSIGNMENT_CHECKIN_STORAGE_KEY, JSON.stringify(map));
   } catch {
@@ -101,6 +103,7 @@ export const applyLocalAssignmentCheckIn = (a: JobAssignment): JobAssignment => 
   if (!local) return a;
   return {
     ...a,
+    dailyPay: a.dailyPay > 0 ? a.dailyPay : (local.dailyPay || a.dailyPay),
     checkInAt: a.checkInAt || local.checkInAt,
     checkInLocation: a.checkInLocation || local.checkInLocation,
     checkInProofUrl: a.checkInProofUrl || local.checkInProofUrl,
@@ -433,6 +436,31 @@ export const jobRepository = {
   },
 
   deleteJobById: async (id: string): Promise<void> => {
+    // Kiểm tra an toàn: Không cho phép xóa Job nếu đã có nhân sự hoàn thành công việc
+    const { data: assignments, error: fetchErr } = await supabase
+      .from('job_assignments')
+      .select('id, status, is_active, completed_at')
+      .eq('job_id', id)
+      .eq('is_active', true);
+
+    if (!fetchErr && assignments && assignments.length > 0) {
+      const localMap = getLocalAssignmentCheckInMap();
+      const hasApproved = assignments.some((a: any) => {
+        const localMeta = localMap[a.id];
+        const status = localMeta?.status || a.status;
+        const completedAt = localMeta?.completedAt || a.completed_at;
+        return status === 'APPROVED' || (Boolean(completedAt) && status !== 'REJECTED');
+      });
+
+      if (hasApproved) {
+        throw new AppError(
+          'Không thể xóa Job vì đã có nhân sự hoàn thành công việc!',
+          'JOB_HAS_COMPLETED_ASSIGNMENTS',
+          400
+        );
+      }
+    }
+
     const { error } = await supabase.from('jobs').delete().eq('id', id);
     if (error) throw error;
   },
@@ -524,6 +552,7 @@ export const jobRepository = {
           completedAt: payload.completed_at,
           status: payload.status,
           isSuperAdminOverride: payload.is_super_admin_override,
+          dailyPay: payload.daily_pay !== undefined ? Number(payload.daily_pay) : undefined,
         });
       }
     }

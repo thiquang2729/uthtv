@@ -41,8 +41,18 @@ import {
   CameraOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
-import { Job, User, Device, Campaign, JobMediaDeliverable, JobAssignment, DeviceAssignment } from '../../models/entities';
-import { jobsApi, devicesApi, payrollApi, evaluateAssignmentCompletionReadiness } from '../../controllers';
+import { Job, User, Device, Campaign, JobMediaDeliverable, JobAssignment, DeviceAssignment, JobLevelSetting } from '../../models/entities';
+import {
+  jobsApi,
+  devicesApi,
+  payrollApi,
+  jobLevelsApi,
+  evaluateAssignmentCompletionReadiness,
+  checkUserUsesPersonalDevice,
+  calculateJobPayWithDeviceAllowance,
+  isLogisticsRole,
+  hasJobCompletedCrew,
+} from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import './DailyJobs.css';
 
@@ -82,6 +92,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [formCampaign] = Form.useForm();
   const [formCheckInOut] = Form.useForm();
   const [conflictAlert, setConflictAlert] = useState<string | null>(null);
+  const [jobLevels, setJobLevels] = useState<JobLevelSetting[]>(() => jobLevelsApi.getJobLevelsSync());
 
   const [checkInOutModalState, setCheckInOutModalState] = useState<{
     open: boolean;
@@ -247,7 +258,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const loadData = async () => {
     setLoading(true);
     try {
-      const [jobsData, devicesData, campaignsData, periodsData] = await Promise.all([
+      const [jobsData, devicesData, campaignsData, periodsData, levelsData] = await Promise.all([
         jobsApi.getJobs({
           month: selectedMonth,
           year: selectedYear,
@@ -257,10 +268,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         devicesApi.getAll(),
         jobsApi.getCampaigns(),
         payrollApi.getPeriods().catch(() => []),
+        jobLevelsApi.getJobLevels().catch(() => []),
       ]);
       setJobs(jobsData);
       setDevices(devicesData);
       setCampaigns(campaignsData);
+      if (levelsData && levelsData.length > 0) {
+        setJobLevels(levelsData);
+      }
       const matchedPeriod = periodsData.find(
         (p) => p.month === selectedMonth && p.year === selectedYear
       );
@@ -448,13 +463,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       });
 
       // Thêm các thành viên (bao gồm nhân viên tạo Job) vào Ekip ngay khi tạo Job
+      const defaultRate = jobLevelsApi.getRateForLevelSync(jobLevel);
       for (const member of initialCrew) {
         try {
           await jobsApi.assignUser(newJob.id, {
             userId: member.userId,
             role: member.role,
             roleTitle: member.roleTitle || null,
-            dailyPay: 0,
+            dailyPay: defaultRate > 0 ? defaultRate : 0,
             status: 'PENDING',
           });
         } catch (assignErr) {
@@ -483,12 +499,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   const handleDeleteJob = async (id: string) => {
     try {
-      await jobsApi.deleteJob(id);
+      const targetJob = jobs.find((j) => j.id === id);
+      if (hasJobCompletedCrew(targetJob)) {
+        message.warning('Không thể xóa Job vì đã có nhân sự hoàn thành công việc!');
+        return;
+      }
+      await jobsApi.deleteJob(id, targetJob);
       message.success('Đã xóa Job!');
       loadData();
       onDataChanged();
-    } catch {
-      message.error('Xóa thất bại!');
+    } catch (err: any) {
+      message.error(err?.message || 'Xóa thất bại!');
     }
   };
 
@@ -580,26 +601,35 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         return;
       }
 
+      const isLogistics = isLogisticsRole(values.role) || isLogisticsRole(values.roleTitle);
+      const selectedDeviceIds: string[] = (!isLogistics && Array.isArray(values.deviceIds))
+        ? values.deviceIds.filter(Boolean)
+        : [];
+      const hasPersonalDevice = !isLogistics && devices.some(
+        (d) => selectedDeviceIds.includes(d.id) && d.ownership === 'PERSONAL'
+      );
+      const baseRate = jobLevelsApi.getRateForLevelSync(selectedJob.level);
+      const assignedRate = calculateJobPayWithDeviceAllowance(baseRate, hasPersonalDevice);
+
       await jobsApi.assignUser(selectedJob.id, {
         userId: targetUserId,
         role: values.role,
         roleTitle: values.roleTitle,
-        dailyPay: 0,
+        dailyPay: assignedRate > 0 ? assignedRate : 0,
         status: 'PENDING',
         notes: values.notes,
       });
 
-      const selectedDeviceIds: string[] = Array.isArray(values.deviceIds)
-        ? values.deviceIds.filter(Boolean)
-        : [];
       for (const devId of selectedDeviceIds) {
         try {
+          const devItem = devices.find((d) => d.id === devId);
           await devicesApi.assignDevice({
             jobId: selectedJob.id,
             deviceId: devId,
             operatorId: targetUserId,
             borrowDate: selectedJob.date,
             shiftTime: selectedJob.shiftTime,
+            ownershipType: devItem?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA',
           });
         } catch (devErr: any) {
           message.warning(devErr?.message || 'Không thể mượn một thiết bị đã chọn!');
@@ -761,11 +791,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     try {
       await jobsApi.completeAssignment(assignment, job.deviceAssignments || [], {
         isSuperAdminOverride,
+        jobLevel: job.level,
       });
+      const usesPersonal = checkUserUsesPersonalDevice(assignment.userId, job.deviceAssignments || []);
+      const levelRate = jobLevelsApi.getRateForLevelSync(job.level);
+      const finalRate = calculateJobPayWithDeviceAllowance(levelRate, usesPersonal);
+      const payNotice = !isEmployee && finalRate > 0
+        ? ` Đã tự động áp dụng thù lao: ${finalRate.toLocaleString('vi-VN')} ₫${usesPersonal ? ' (đã bao gồm +15% máy cá nhân)' : ''}.`
+        : '';
       message.success(
         isSuperAdminOverride
-          ? `⚡ Đã duyệt đặc cách hoàn thành Job cho ${assignment.user?.name || 'nhân sự'}! Đã mở khóa nhập lương.`
-          : `✅ Đã xác nhận hoàn thành Job cho ${assignment.user?.name || 'bạn'}! Thống Trị đã có thể điền mức lương.`
+          ? `⚡ Đã duyệt đặc cách hoàn thành Job cho ${assignment.user?.name || 'nhân sự'}!${payNotice}`
+          : `✅ Đã xác nhận hoàn thành Job cho ${assignment.user?.name || 'bạn'}!${payNotice}`
       );
       loadData();
       onDataChanged();
@@ -790,11 +827,30 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         return;
       }
 
+      const operatorAssignments = (selectedJob.assignments || []).filter(
+        (a) => a.userId === targetOperatorId && a.status !== 'REJECTED'
+      );
+      const isOnlyLogistics = operatorAssignments.length > 0 && operatorAssignments.every(
+        (a) => isLogisticsRole(a.role) || isLogisticsRole(a.roleTitle)
+      );
+      if (isOnlyLogistics) {
+        message.warning(
+          isEmployee
+            ? 'Bạn đang tham gia vai trò Hậu cần nên không nhận mượn thiết bị máy móc!'
+            : 'Nhân sự này đảm nhận vai trò Hậu cần, không thuộc khối sử dụng thiết bị máy móc!'
+        );
+        return;
+      }
+
       const rawDeviceIds = Array.isArray(values.deviceId) ? values.deviceId : [values.deviceId];
       const deviceIds = rawDeviceIds.filter(Boolean);
       let hasAnyConflict = false;
+      const isPersonal = values.ownershipType === 'PERSONAL';
 
       for (const devId of deviceIds) {
+        const devItem = devices.find((d) => d.id === devId);
+        const itemOwnership = isPersonal || devItem?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA';
+
         const res = await devicesApi.assignDevice({
           jobId: selectedJob.id,
           deviceId: devId,
@@ -802,6 +858,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           borrowDate: selectedJob.date,
           shiftTime: values.shiftTime || selectedJob.shiftTime,
           handoverNote: values.handoverNote,
+          ownershipType: itemOwnership,
         });
         if (res?.hasConflict) {
           hasAnyConflict = true;
@@ -810,9 +867,31 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         }
       }
 
+      // Tự động tăng 15% thù lao nếu nhân sự sử dụng thiết bị cá nhân
+      if (isPersonal) {
+        const targetAssignment = (selectedJob.assignments || []).find(
+          (a) => a.userId === targetOperatorId && a.status !== 'REJECTED'
+        );
+        if (targetAssignment) {
+          const baseRate = targetAssignment.dailyPay > 0
+            ? targetAssignment.dailyPay
+            : jobLevelsApi.getRateForLevelSync(selectedJob.level);
+          const boostedPay = calculateJobPayWithDeviceAllowance(baseRate, true);
+          if (boostedPay > (targetAssignment.dailyPay || 0)) {
+            await jobsApi.updateAssignment(targetAssignment.id, { dailyPay: boostedPay });
+          }
+        }
+      }
+
       if (!hasAnyConflict) {
+        const opUser = users.find((u) => u.id === targetOperatorId);
+        const opName = isEmployee ? 'bạn' : (opUser?.name || 'nhân sự');
         message.success(
-          isEmployee
+          isPersonal
+            ? isEmployee
+              ? '✨ Đã ghi nhận bàn giao thiết bị cá nhân thành công cho bạn!'
+              : `✨ Đã bàn giao thiết bị cá nhân! Lương của ${opName} trong Job này đã được tự động tăng thêm 15%.`
+            : isEmployee
             ? 'Đã chọn mượn thiết bị thành công! Hãy nhớ Check-in Timemark khi nhận máy.'
             : 'Đã bàn giao thiết bị cho nhân sự trong Ekip phụ trách!'
         );
@@ -965,20 +1044,38 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           <div>
             <div className="dj-job-title-row flex items-center flex-wrap gap-1.5">
               <span className="dj-job-title">{title}</span>
-              {!isEmployee && record.level === 'LEVEL_1' && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1 shadow-sm">
-                  ⭐ Level 1
-                </span>
-              )}
-              {!isEmployee && record.level === 'LEVEL_2' && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1 shadow-sm">
-                  🔷 Level 2
-                </span>
-              )}
-              {!isEmployee && (!record.level || record.level === 'OTHER') && (
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                  Khác
-                </span>
+              {!isEmployee && (
+                (() => {
+                  const matchedLevel = jobLevels.find((lvl) => lvl.code === record.level);
+                  if (matchedLevel) {
+                    return (
+                      <Tooltip title={`Mức thù lao: ${matchedLevel.defaultPay.toLocaleString('vi-VN')} ₫ / người`}>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1 shadow-sm cursor-help">
+                          {matchedLevel.icon || '⭐'} {matchedLevel.name.split('(')[0].trim()}
+                        </span>
+                      </Tooltip>
+                    );
+                  }
+                  if (record.level === 'LEVEL_1') {
+                    return (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-300 flex items-center gap-1 shadow-sm">
+                        ⭐ Level 1
+                      </span>
+                    );
+                  }
+                  if (record.level === 'LEVEL_2') {
+                    return (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-blue-800 border border-blue-200 flex items-center gap-1 shadow-sm">
+                        🔷 Level 2
+                      </span>
+                    );
+                  }
+                  return (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                      Khác
+                    </span>
+                  );
+                })()
               )}
               <span className={`dj-status-pill ${isCompleted ? 'completed' : isPastDate ? 'bg-slate-100 text-slate-600 border-slate-300' : 'active'}`}>
                 {isCompleted ? 'Đã nghiệm thu' : isPastDate ? 'Đã qua ngày' : 'Đang triển khai'}
@@ -1101,8 +1198,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] font-medium text-[#007a73] truncate">
-                            {a.roleTitle || a.role}
+                          <div className="text-[11px] font-medium text-[#007a73] truncate flex items-center gap-1.5">
+                            <span>{a.roleTitle || a.role}</span>
+                            {checkUserUsesPersonalDevice(a.userId, record.deviceAssignments || []) && (
+                              <Tooltip title="Nhân sự sử dụng thiết bị cá nhân: Được cộng thêm +15% thù lao theo chính sách!">
+                                <span className="px-1.5 py-0.2 rounded text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
+                                  📷 Cá nhân (+15%)
+                                </span>
+                              </Tooltip>
+                            )}
                           </div>
                         </div>
 
@@ -1413,10 +1517,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         const isMyJoinedJob = (record.assignments || []).some(
           (a) => a.userId === currentUser?.id && a.status !== 'REJECTED'
         );
+        const myAssignments = (record.assignments || []).filter(
+          (a) => a.userId === currentUser?.id && a.status !== 'REJECTED'
+        );
+        const isMyOnlyLogistics =
+          isEmployee &&
+          myAssignments.length > 0 &&
+          myAssignments.every((a) => isLogisticsRole(a.role) || isLogisticsRole(a.roleTitle));
         const isPastJob = (record.endDate || record.date) < todayStr;
         const isJobCompleted = record.status === 'COMPLETED';
         const canSelectOrAssignDevice =
-          !isMonthLocked && !isPastJob && !isJobCompleted && (isLeadOrAdmin || isMyJoinedJob);
+          !isMonthLocked &&
+          !isPastJob &&
+          !isJobCompleted &&
+          (isLeadOrAdmin || (isMyJoinedJob && !isMyOnlyLogistics));
 
         return (
           <div className="dj-col-panel">
@@ -1460,9 +1574,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             : 'Đang mượn'}
                         </span>
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        Phụ trách:{' '}
-                        <span className="font-semibold text-slate-700">{da.operator?.name}</span>
+                      <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                        <span>
+                          Phụ trách:{' '}
+                          <span className="font-semibold text-slate-700">{da.operator?.name}</span>
+                        </span>
+                        {(da.ownershipType === 'PERSONAL' || da.device?.ownership === 'PERSONAL') ? (
+                          <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-300">
+                            Cá nhân (+15%)
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">Media UTH</span>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-slate-100">
@@ -1702,26 +1825,41 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       key: 'actions',
       width: 68,
       align: 'center' as const,
-      render: (_: any, record: Job) => (
-        <div className="pt-2">
-          {canEditPayrollJobs && (
-            <Popconfirm
-              title="Xác nhận xóa Job này?"
-              description="Các phân công trong Job này sẽ bị gỡ bỏ."
-              onConfirm={() => handleDeleteJob(record.id)}
-              okText="Xóa"
-              cancelText="Hủy"
-            >
-              <Button
-                type="text"
-                danger
-                icon={<DeleteOutlined />}
-                className="border border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg"
-              />
-            </Popconfirm>
-          )}
-        </div>
-      ),
+      render: (_: any, record: Job) => {
+        const isJobCompleted = hasJobCompletedCrew(record);
+
+        return (
+          <div className="pt-2">
+            {canEditPayrollJobs && (
+              isJobCompleted ? (
+                <Tooltip title="Không thể xóa Job vì đã có nhân sự hoàn thành công việc">
+                  <Button
+                    type="text"
+                    disabled
+                    icon={<DeleteOutlined />}
+                    className="border border-slate-200 bg-slate-100 text-slate-300 cursor-not-allowed rounded-lg"
+                  />
+                </Tooltip>
+              ) : (
+                <Popconfirm
+                  title="Xác nhận xóa Job này?"
+                  description="Các phân công trong Job này sẽ bị gỡ bỏ."
+                  onConfirm={() => handleDeleteJob(record.id)}
+                  okText="Xóa"
+                  cancelText="Hủy"
+                >
+                  <Button
+                    type="text"
+                    danger
+                    icon={<DeleteOutlined />}
+                    className="border border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg"
+                  />
+                </Popconfirm>
+              )
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -1939,12 +2077,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               <Select
                 value={selectedLevelFilter}
                 onChange={setSelectedLevelFilter}
-                className="w-full sm:w-36"
+                className="w-full sm:w-44"
                 options={[
                   { value: 'ALL', label: '⭐ Tất cả level' },
-                  { value: 'LEVEL_1', label: '⭐ Level 1' },
-                  { value: 'LEVEL_2', label: '🔷 Level 2' },
-                  { value: 'OTHER', label: '⚪ Khác' },
+                  ...jobLevels
+                    .filter((lvl) => lvl.isActive !== false)
+                    .map((lvl) => ({
+                      value: lvl.code,
+                      label: `${lvl.icon || '⭐'} ${lvl.name.split('(')[0].trim()}`,
+                    })),
                 ]}
               />
             )}
@@ -2403,11 +2544,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 rules={[{ required: true, message: 'Vui lòng chọn cấp độ!' }]}
               >
                 <Select
-                  options={[
-                    { value: 'LEVEL_1', label: '⭐ Level 1 (Sự kiện chính / Ưu tiên cao)' },
-                    { value: 'LEVEL_2', label: '🔷 Level 2 (Tiêu chuẩn / Phổ thông)' },
-                    { value: 'OTHER', label: '⚪ Khác' },
-                  ]}
+                  options={jobLevels
+                    .filter((lvl) => lvl.isActive !== false)
+                    .map((lvl) => ({
+                      value: lvl.code,
+                      label: `${lvl.icon || '⭐'} ${lvl.name} — ${lvl.defaultPay.toLocaleString('vi-VN')} ₫/người`,
+                    }))}
                 />
               </Form.Item>
             )}
@@ -2847,6 +2989,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   >
                     <Select
                       disabled={!canSelectMember}
+                      onChange={(val) => {
+                        if (isLogisticsRole(val)) {
+                          formAssign.setFieldsValue({ deviceIds: [] });
+                        }
+                      }}
                       options={(
                         specializations.length > 0
                           ? specializations.map((s) => ({
@@ -2878,66 +3025,104 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     />
                   </Form.Item>
 
-                  <Form.Item
-                    name="deviceIds"
-                    label="Chọn thiết bị Media cần sử dụng trong Job (Tùy chọn — có thể chọn nhiều máy)"
-                  >
-                    <Select
-                      mode="multiple"
-                      allowClear
-                      disabled={!canSelectMember}
-                      placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho (nếu cần)..."
-                      options={devices.map((d) => {
-                        const isUnderMaintenance =
-                          d.status === 'MAINTENANCE' || d.status === 'RETIRED';
-                        const targetDate = selectedJob?.date
-                          ? String(selectedJob.date).slice(0, 10)
-                          : '';
-                        const borrowedOnSameDay =
-                          !isUnderMaintenance &&
-                          Boolean(
-                            targetDate &&
-                              ((d.assignments || []).some((a) => {
-                                if (a.status !== 'BORROWED' || a.isActive === false) return false;
-                                const aDate = (a.job?.date || a.borrowDate || '').slice(0, 10);
-                                return aDate === targetDate;
-                              }) ||
-                                jobs.some(
-                                  (j) =>
-                                    String(j.date).slice(0, 10) === targetDate &&
-                                    (j.deviceAssignments || []).some(
-                                      (da) =>
-                                        da.deviceId === d.id &&
-                                        da.status === 'BORROWED' &&
-                                        da.isActive !== false
-                                    )
-                                ))
-                          );
-                        const borrowedOnOtherDay =
-                          !isUnderMaintenance &&
-                          !borrowedOnSameDay &&
-                          ((d.assignments || []).some(
-                            (a) => a.status === 'BORROWED' && a.isActive !== false
-                          ) ||
-                            d.status === 'IN_USE');
+                  <Form.Item noStyle shouldUpdate={(prev, cur) => prev.role !== cur.role || prev.deviceIds !== cur.deviceIds}>
+                    {({ getFieldValue }) => {
+                      const curRole = getFieldValue('role');
+                      if (isLogisticsRole(curRole)) {
+                        return (
+                          <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2 shadow-xs">
+                            <span className="text-base">📦</span>
+                            <span>
+                              <strong>Khối Hậu cần / Sản xuất:</strong> Không cần chọn thiết bị máy móc.
+                            </span>
+                          </div>
+                        );
+                      }
 
-                        const statusLabel = isUnderMaintenance
-                          ? 'Đang bảo trì'
-                          : borrowedOnSameDay
-                          ? `Đã có người mượn ngày ${dayjs(targetDate).format('DD/MM')}`
-                          : borrowedOnOtherDay
-                          ? 'Sẵn sàng cho ngày này (Đang mượn ngày khác)'
-                          : 'Sẵn sàng';
+                      const selIds: string[] = getFieldValue('deviceIds') || [];
+                      const hasPers = devices.some((d) => selIds.includes(d.id) && d.ownership === 'PERSONAL');
+                      const baseRate = selectedJob ? jobLevelsApi.getRateForLevelSync(selectedJob.level) : 0;
+                      const finalRate = calculateJobPayWithDeviceAllowance(baseRate, true);
 
-                        return {
-                          value: d.id,
-                          disabled: isUnderMaintenance || borrowedOnSameDay,
-                          label: `[${d.code}] ${d.name} (${
-                            d.ownership === 'PERSONAL' ? 'Cá nhân' : 'Media UTH'
-                          }) — [${statusLabel}]`,
-                        };
-                      })}
-                    />
+                      return (
+                        <>
+                          <Form.Item
+                            name="deviceIds"
+                            label="Chọn thiết bị Media cần sử dụng trong Job (Tùy chọn — có thể chọn nhiều máy)"
+                          >
+                            <Select
+                              mode="multiple"
+                              allowClear
+                              disabled={!canSelectMember}
+                              placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho (nếu cần)..."
+                              options={devices.map((d) => {
+                                const isUnderMaintenance =
+                                  d.status === 'MAINTENANCE' || d.status === 'RETIRED';
+                                const targetDate = selectedJob?.date
+                                  ? String(selectedJob.date).slice(0, 10)
+                                  : '';
+                                const borrowedOnSameDay =
+                                  !isUnderMaintenance &&
+                                  Boolean(
+                                    targetDate &&
+                                      ((d.assignments || []).some((a) => {
+                                        if (a.status !== 'BORROWED' || a.isActive === false) return false;
+                                        const aDate = (a.job?.date || a.borrowDate || '').slice(0, 10);
+                                        return aDate === targetDate;
+                                      }) ||
+                                        jobs.some(
+                                          (j) =>
+                                            String(j.date).slice(0, 10) === targetDate &&
+                                            (j.deviceAssignments || []).some(
+                                              (da) =>
+                                                da.deviceId === d.id &&
+                                                da.status === 'BORROWED' &&
+                                                da.isActive !== false
+                                            )
+                                        ))
+                                  );
+                                const borrowedOnOtherDay =
+                                  !isUnderMaintenance &&
+                                  !borrowedOnSameDay &&
+                                  ((d.assignments || []).some(
+                                    (a) => a.status === 'BORROWED' && a.isActive !== false
+                                  ) ||
+                                    d.status === 'IN_USE');
+
+                                const statusLabel = isUnderMaintenance
+                                  ? 'Đang bảo trì'
+                                  : borrowedOnSameDay
+                                  ? `Đã có người mượn ngày ${dayjs(targetDate).format('DD/MM')}`
+                                  : borrowedOnOtherDay
+                                  ? 'Sẵn sàng cho ngày này (Đang mượn ngày khác)'
+                                  : 'Sẵn sàng';
+
+                                return {
+                                  value: d.id,
+                                  disabled: isUnderMaintenance || borrowedOnSameDay,
+                                  label: `[${d.code}] ${d.name} (${
+                                    d.ownership === 'PERSONAL' ? '👤 Cá nhân' : '🏢 Media UTH'
+                                  }) — [${statusLabel}]`,
+                                };
+                              })}
+                            />
+                          </Form.Item>
+
+                          {hasPers && selectedJob && (
+                            <div className="mb-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between shadow-xs">
+                              <span className="flex items-center gap-1.5 font-medium">
+                                ✨ <strong>Có thiết bị cá nhân:</strong> {!isEmployee ? 'Tăng 15% thù lao Job!' : 'Đã ghi nhận sử dụng thiết bị cá nhân'}
+                              </span>
+                              {!isEmployee && finalRate > 0 && (
+                                <span className="font-black text-emerald-700 font-mono text-sm">
+                                  +{finalRate.toLocaleString('vi-VN')} ₫
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </>
+                      );
+                    }}
                   </Form.Item>
 
                   <Form.Item name="notes" label="Ghi chú thêm">
@@ -2990,8 +3175,47 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
         <Form form={formDevice} layout="vertical">
           <Form.Item
+            name="ownershipType"
+            label="Nguồn gốc thiết bị bàn giao"
+            initialValue="UTH_MEDIA"
+            className="mb-3"
+            rules={[{ required: true, message: 'Vui lòng chọn nguồn gốc thiết bị!' }]}
+          >
+            <Select
+              options={[
+                {
+                  value: 'UTH_MEDIA',
+                  label: '🏢 Thiết bị UTH Media (Kho thiết bị chung)',
+                },
+                {
+                  value: 'PERSONAL',
+                  label: !isEmployee
+                    ? '👤 Thiết bị Cá nhân (Nhân sự tự mang máy — Tăng +15% thù lao Job)'
+                    : '👤 Thiết bị Cá nhân (Nhân sự tự mang máy)',
+                },
+              ]}
+            />
+          </Form.Item>
+
+          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.ownershipType !== cur.ownershipType}>
+            {({ getFieldValue }) =>
+              getFieldValue('ownershipType') === 'PERSONAL' && (
+                <div className="mb-3 p-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5 shadow-xs">
+                  <span className="text-base">✨</span>
+                  <div className="leading-relaxed">
+                    <strong className="font-bold text-amber-800">Chính sách ưu đãi thiết bị cá nhân:</strong>{' '}
+                    {!isEmployee
+                      ? 'Nhân sự phụ trách thiết bị cá nhân này sẽ được tự động cộng thêm +15% thù lao cho Job này (Ví dụ: Level 1 nhận 345.000 ₫, Level 2 nhận 230.000 ₫).'
+                      : 'Nhân sự tự mang thiết bị cá nhân tác nghiệp sẽ được ghi nhận quyền lợi ưu đãi thiết bị theo quy định của UTH Media.'}
+                  </div>
+                </div>
+              )
+            }
+          </Form.Item>
+
+          <Form.Item
             name="deviceId"
-            label="Thiết bị Media cần dùng (Có thể chọn nhiều máy)"
+            label="Thiết bị cần bàn giao / sử dụng (Có thể chọn nhiều máy)"
             rules={[{ required: true, message: 'Vui lòng chọn ít nhất 1 thiết bị!' }]}
           >
             <Select
@@ -3086,13 +3310,21 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           .filter((oa) => oa.userId === a.userId && oa.status !== 'REJECTED')
                           .map((oa) => oa.roleTitle || oa.role)
                           .join(', ');
+                        const memberAssignments = (selectedJob?.assignments || [])
+                          .filter((oa) => oa.userId === a.userId && oa.status !== 'REJECTED');
+                        const isAllLogistics = memberAssignments.length > 0 && memberAssignments.every(
+                          (oa) => isLogisticsRole(oa.role) || isLogisticsRole(oa.roleTitle)
+                        );
                         return [
                           a.userId,
                           {
                             value: a.userId,
-                            label: `${matchedUser?.name || 'Thành viên'} (${userRoles}${
-                              matchedUser?.phone ? ` · ${matchedUser.phone}` : ''
-                            })`,
+                            disabled: isAllLogistics,
+                            label: isAllLogistics
+                              ? `${matchedUser?.name || 'Thành viên'} (${userRoles}) — [Hậu cần: Không phụ trách thiết bị]`
+                              : `${matchedUser?.name || 'Thành viên'} (${userRoles}${
+                                  matchedUser?.phone ? ` · ${matchedUser.phone}` : ''
+                                })`,
                           },
                         ];
                       })

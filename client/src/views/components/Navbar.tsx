@@ -19,6 +19,8 @@ import {
   MenuUnfoldOutlined,
   CheckOutlined,
   ReadOutlined,
+  GoldOutlined,
+  TrophyOutlined,
 } from '@ant-design/icons';
 import { authApi } from '../../controllers';
 import { useNotifications } from '../../hooks';
@@ -52,6 +54,20 @@ const NAV_ITEMS = [
     shortLabel: 'Lịch Quay & Job',
     subtitle: 'Phân công ekip sản xuất, chấm công ca quay & bàn giao thiết bị',
     icon: <CalendarOutlined />,
+  },
+  {
+    key: 'leaderboard',
+    label: 'Bảng Xếp Hạng Chuyên Môn',
+    shortLabel: 'Bảng Xếp Hạng',
+    subtitle: 'Vinh danh thành viên tác nghiệp xuất sắc & dẫn đầu số lượng Job theo chuyên môn',
+    icon: <TrophyOutlined />,
+  },
+  {
+    key: 'job-rates',
+    label: 'Cấu Hình Đơn Giá Job Level',
+    shortLabel: 'Định Mức Job',
+    subtitle: 'Thiết lập định mức thù lao tự động cho từng cấp độ Job',
+    icon: <GoldOutlined />,
   },
   {
     key: 'devices',
@@ -117,7 +133,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     if (item.key === 'audit') {
       return currentUser?.role === 'SUPER_ADMIN';
     }
-    if (item.key === 'payout') {
+    if (item.key === 'payout' || item.key === 'job-rates' || item.key === 'matrix') {
       return isLeadOrAdmin;
     }
     return true;

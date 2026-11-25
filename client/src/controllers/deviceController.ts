@@ -166,6 +166,7 @@ export const deviceController = {
         shift_time: assignmentData.shiftTime || null,
         handover_note: assignmentData.handoverNote || null,
         status: 'BORROWED',
+        ownership_type: assignmentData.ownershipType || 'UTH_MEDIA',
       });
 
       await deviceRepository.updateDeviceById(assignmentData.deviceId, { status: 'IN_USE' }).catch(() => {});

@@ -426,6 +426,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       checkOutLocation?: string;
       checkOutProofUrl?: string;
       isSuperAdminOverride?: boolean;
+      hasPersonalDevice?: boolean;
       canComplete?: boolean;
       missingReasons?: string[];
     }> = [];
@@ -454,6 +455,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             checkOutLocation: j.checkOutLocation,
             checkOutProofUrl: j.checkOutProofUrl,
             isSuperAdminOverride: j.isSuperAdminOverride,
+            hasPersonalDevice: j.hasPersonalDevice,
             canComplete: j.canComplete,
             missingReasons: j.missingReasons,
           });
@@ -735,6 +737,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                           {item.dateLabel}/{data.year}
                         </strong>
                       </div>
+                      {item.hasPersonalDevice && (
+                        <div className="text-[10px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                          📷 Sử dụng thiết bị cá nhân (+15%)
+                        </div>
+                      )}
                       <div className="text-slate-500">
                         Nhiệm vụ: <strong className="text-[#007a73]">{item.role}</strong>
                       </div>
@@ -1419,6 +1426,18 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
     return cols;
   })();
+
+  if (isEmployee) {
+    return (
+      <div className="p-8 text-center bg-white rounded-3xl border border-slate-200 max-w-lg mx-auto my-12 shadow-sm">
+        <div className="text-4xl mb-3">🔒</div>
+        <h3 className="text-lg font-bold text-slate-800 mb-1">Khu Vực Bảo Mật Tiền Lương</h3>
+        <p className="text-sm text-slate-500 mb-0">
+          Theo quy định bảo mật hệ thống, thành viên không có quyền truy cập Bảng Lương Ma Trận. Vui lòng theo dõi lịch tác nghiệp và chấm công tại Cổng Cá Nhân hoặc Quản Lý Job.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mp-container">
@@ -2120,9 +2139,16 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            Ngày {j.dateLabel}/{data.year} · Vai trò:{' '}
-                            <span className="font-semibold text-[#007a73]">{j.role}</span>
+                          <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                            <span>
+                              Ngày {j.dateLabel}/{data.year} · Vai trò:{' '}
+                              <span className="font-semibold text-[#007a73]">{j.role}</span>
+                            </span>
+                            {j.hasPersonalDevice && (
+                              <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-300">
+                                📷 Máy cá nhân (+15%)
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -2223,6 +2249,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 name="dailyPay"
                 label="Mức thù lao ca làm việc này (VNĐ)"
                 rules={[{ required: true, message: 'Vui lòng nhập mức thù lao!' }]}
+                extra="💡 Nếu nhân sự sử dụng thiết bị cá nhân, hệ thống đã tự động tính tăng 15% thù lao theo chính sách."
               >
                 <InputNumber
                   className="w-full"

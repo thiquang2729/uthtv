@@ -1,6 +1,7 @@
 import { jobRepository } from '../models/repositories/jobRepository';
 import type { Job, JobAssignment, JobMediaDeliverable, DeviceAssignment } from '../models/entities';
 import { AppError } from '../core/errors';
+import { jobLevelController } from './jobLevelController';
 
 export interface AssignmentCompletionReadiness {
   hasEventCheckIn: boolean;
@@ -69,6 +70,50 @@ export const normalizeJobTitle = (str: string = ''): string => {
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
+};
+
+export const PERSONAL_DEVICE_BONUS_RATE = 0.15; // +15% nếu sử dụng thiết bị cá nhân
+
+export const isLogisticsRole = (role?: string | null): boolean => {
+  if (!role) return false;
+  const upper = role.trim().toUpperCase();
+  return upper === 'LOGISTICS' || upper.includes('HẬU CẦN') || upper.includes('HAU CAN');
+};
+
+export const checkUserUsesPersonalDevice = (
+  userId: string,
+  jobDeviceAssignments: DeviceAssignment[] = []
+): boolean => {
+  return jobDeviceAssignments.some(
+    (da) =>
+      da.operatorId === userId &&
+      da.isActive !== false &&
+      (da.ownershipType === 'PERSONAL' || da.device?.ownership === 'PERSONAL')
+  );
+};
+
+export const calculateJobPayWithDeviceAllowance = (
+  basePay: number,
+  hasPersonalDevice: boolean
+): number => {
+  if (!hasPersonalDevice || basePay <= 0) return basePay;
+  return Math.round(basePay * (1 + PERSONAL_DEVICE_BONUS_RATE));
+};
+
+export const hasJobCompletedCrew = (job?: Partial<Job> | null): boolean => {
+  if (!job) return false;
+  const jobStatusUpper = (job.status || '').toUpperCase();
+  if (jobStatusUpper === 'COMPLETED' || jobStatusUpper === 'APPROVED') {
+    return true;
+  }
+  if (!job.assignments || job.assignments.length === 0) {
+    return false;
+  }
+  return job.assignments.some(
+    (a) =>
+      a.isActive !== false &&
+      (a.status === 'APPROVED' || (Boolean(a.completedAt) && a.status !== 'REJECTED'))
+  );
 };
 
 export const jobController = {
@@ -175,7 +220,14 @@ export const jobController = {
     });
   },
 
-  deleteJob: async (id: string): Promise<void> => {
+  deleteJob: async (id: string, existingJob?: Partial<Job> | null): Promise<void> => {
+    if (existingJob && hasJobCompletedCrew(existingJob)) {
+      throw new AppError(
+        'Không thể xóa Job vì đã có nhân sự hoàn thành công việc!',
+        'JOB_HAS_COMPLETED_ASSIGNMENTS',
+        400
+      );
+    }
     return jobRepository.deleteJobById(id);
   },
 
@@ -243,7 +295,7 @@ export const jobController = {
   completeAssignment: async (
     assignment: JobAssignment,
     jobDeviceAssignments: DeviceAssignment[] = [],
-    options?: { isSuperAdminOverride?: boolean }
+    options?: { isSuperAdminOverride?: boolean; jobLevel?: string; hasPersonalDevice?: boolean }
   ): Promise<JobAssignment> => {
     const readiness = evaluateAssignmentCompletionReadiness(assignment, jobDeviceAssignments);
     if (!readiness.canComplete && !options?.isSuperAdminOverride) {
@@ -254,11 +306,32 @@ export const jobController = {
       );
     }
 
-    return jobRepository.updateAssignmentById(assignment.id, {
+    const payload: Record<string, any> = {
       status: 'APPROVED',
       completed_at: new Date().toISOString(),
       is_super_admin_override: Boolean(options?.isSuperAdminOverride && !readiness.canComplete),
-    });
+    };
+
+    const hasPersonalDevice =
+      options?.hasPersonalDevice !== undefined
+        ? Boolean(options.hasPersonalDevice)
+        : checkUserUsesPersonalDevice(assignment.userId, jobDeviceAssignments);
+
+    // Tự động gán mức thù lao đúng theo Cấp Độ (Level) của Job khi hoàn thành (+15% nếu dùng thiết bị cá nhân)
+    const targetLevel = options?.jobLevel || assignment.job?.level;
+    if (targetLevel) {
+      const levelRate = jobLevelController.getRateForLevelSync(targetLevel);
+      if (levelRate > 0) {
+        const finalRate = calculateJobPayWithDeviceAllowance(levelRate, hasPersonalDevice);
+        if (!assignment.dailyPay || Number(assignment.dailyPay) === 0 || assignment.dailyPay === levelRate) {
+          payload.daily_pay = finalRate;
+        }
+      }
+    } else if (hasPersonalDevice && assignment.dailyPay > 0) {
+      payload.daily_pay = calculateJobPayWithDeviceAllowance(assignment.dailyPay, true);
+    }
+
+    return jobRepository.updateAssignmentById(assignment.id, payload);
   },
 
   removeAssignment: async (id: string): Promise<void> => {

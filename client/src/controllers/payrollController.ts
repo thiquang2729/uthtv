@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { userRepository } from '../models/repositories/userRepository';
 import { jobRepository } from '../models/repositories/jobRepository';
 import { payrollRepository } from '../models/repositories/payrollRepository';
-import { evaluateAssignmentCompletionReadiness } from './jobController';
+import { evaluateAssignmentCompletionReadiness, checkUserUsesPersonalDevice } from './jobController';
 import type { MatrixResponse, MatrixRow, SalaryPeriod, PayoutRouting } from '../models/entities';
 
 const DEPT_LABELS: Record<string, string> = {
@@ -93,6 +93,7 @@ export const payrollController = {
               jobLocation: j.location,
               jobShiftTime: j.shiftTime,
               jobDriveUrl: j.driveFolderUrl,
+              hasPersonalDevice: checkUserUsesPersonalDevice(a.userId, j.deviceAssignments || []),
               canComplete: readiness.canComplete,
               missingReasons: readiness.missingReasons,
             };
@@ -158,6 +159,7 @@ export const payrollController = {
           checkOutProofUrl: assignment.checkOutProofUrl,
           completedAt: assignment.completedAt,
           isSuperAdminOverride: assignment.isSuperAdminOverride,
+          hasPersonalDevice: assignment.hasPersonalDevice,
           canComplete: assignment.canComplete,
           missingReasons: assignment.missingReasons,
         });

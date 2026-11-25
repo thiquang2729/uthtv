@@ -158,6 +158,7 @@ export interface JobAssignment {
   isSuperAdminOverride?: boolean;
   isActive?: boolean;
   user?: User;
+  job?: Job;
 }
 
 export interface Campaign {
@@ -193,6 +194,7 @@ export interface DeviceAssignment {
   returnDate?: string;
   shiftTime?: string;
   status: 'BORROWED' | 'RETURNED' | 'ISSUE';
+  ownershipType?: 'UTH_MEDIA' | 'PERSONAL';
   handoverNote?: string;
   returnNote?: string;
   checkInAt?: string;
@@ -225,6 +227,18 @@ export interface Job {
   assignments: JobAssignment[];
   deviceAssignments: DeviceAssignment[];
   deliverables?: JobMediaDeliverable[];
+}
+
+export interface JobLevelSetting {
+  id?: string;
+  code: string;
+  name: string;
+  description?: string;
+  defaultPay: number;
+  color?: string;
+  icon?: string;
+  isActive: boolean;
+  sortOrder?: number;
 }
 
 export interface Device {

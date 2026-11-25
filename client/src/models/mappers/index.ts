@@ -15,6 +15,7 @@ import type {
   DeviceMaintenanceLog,
   NotificationItem,
   AuditLog,
+  JobLevelSetting,
 } from '../entities';
 
 export const normalizeRole = (role?: string | null): UserRole => {
@@ -129,6 +130,10 @@ export const mapDeviceAssignment = (da: any): DeviceAssignment => ({
   returnDate: da.return_date ?? da.returnDate ?? undefined,
   shiftTime: da.shift_time ?? da.shiftTime ?? undefined,
   status: da.status || 'BORROWED',
+  ownershipType:
+    da.ownership_type ??
+    da.ownershipType ??
+    (da.device?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA'),
   handoverNote: da.handover_note ?? da.handoverNote ?? undefined,
   returnNote: da.return_note ?? da.returnNote ?? undefined,
   checkInAt: da.check_in_at ?? da.checkInAt ?? undefined,
@@ -308,4 +313,16 @@ export const mapAuditLog = (log: any): AuditLog => ({
   details: log.details ?? undefined,
   isActive: log.is_active ?? true,
   createdAt: log.created_at,
+});
+
+export const mapJobLevelSetting = (l: any): JobLevelSetting => ({
+  id: l.id,
+  code: l.code,
+  name: l.name || l.code,
+  description: l.description ?? undefined,
+  defaultPay: Number(l.default_pay ?? l.defaultPay) || 0,
+  color: l.color || 'blue',
+  icon: l.icon || '⭐',
+  isActive: l.is_active ?? l.isActive ?? true,
+  sortOrder: Number(l.sort_order ?? l.sortOrder) || 0,
 });

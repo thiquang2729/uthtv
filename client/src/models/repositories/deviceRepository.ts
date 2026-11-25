@@ -244,6 +244,7 @@ export const deviceRepository = {
     shift_time?: string | null;
     handover_note?: string | null;
     status: 'BORROWED';
+    ownership_type?: 'UTH_MEDIA' | 'PERSONAL';
   }): Promise<DeviceAssignment> => {
     const { data: inJob } = await supabase
       .from('job_assignments')
@@ -261,11 +262,24 @@ export const deviceRepository = {
       );
     }
 
-    const { data, error } = await supabase
+    const insertPayload: Record<string, any> = { ...payload, is_active: true };
+    let { data, error } = await supabase
       .from('device_assignments')
-      .insert({ ...payload, is_active: true })
+      .insert(insertPayload)
       .select()
       .single();
+
+    if (error && (error.message?.includes('ownership_type') || (error as any).code === '42703')) {
+      const fallbackPayload = { ...insertPayload };
+      delete fallbackPayload.ownership_type;
+      const retryRes = await supabase
+        .from('device_assignments')
+        .insert(fallbackPayload)
+        .select()
+        .single();
+      data = retryRes.data;
+      error = retryRes.error;
+    }
 
     if (
       error &&
@@ -291,6 +305,7 @@ export const deviceRepository = {
         shiftTime: payload.shift_time || undefined,
         handoverNote: payload.handover_note || undefined,
         status: 'BORROWED',
+        ownershipType: payload.ownership_type || (devRes.data?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA'),
         isActive: true,
         device: devRes.data ? mapDevice(devRes.data) : null,
         operator: dirMap.get(payload.operator_id),

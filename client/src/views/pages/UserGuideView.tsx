@@ -110,7 +110,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
           <>
             <div className="ug-role-intro emp">
               <span className="font-extrabold text-[#0284c7]">👤 VAI TRÒ NHÂN VIÊN / CỘNG TÁC VIÊN</span>
-              <span className="text-slate-500 text-xs"> — 3 Bước tác nghiệp & nhận lương</span>
+              <span className="text-slate-500 text-xs"> — 3 Bước tác nghiệp & ghi nhận hoàn thành</span>
             </div>
 
             <div className="ug-steps-row">
@@ -144,7 +144,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   Quay dựng xong, bấm <strong>&quot;Nộp sản phẩm Media&quot;</strong> trên Job để dán link <strong>Google Drive</strong> hoặc bài đăng. Ban Quản Lý nghiệm thu và bấm <strong>&quot;Xong&quot;</strong>.
                 </div>
                 <div className="text-[11px] text-sky-700 bg-sky-50 p-1.5 rounded mt-2 border border-sky-100">
-                  ✓ Sau khi Quản lý bấm &quot;Xong&quot;, bạn mới được tính thù lao.
+                  ✓ Sau khi Quản lý nghiệm thu và bấm &quot;Xong&quot;, ca tác nghiệp của bạn mới được tính là hoàn thành hợp lệ.
                 </div>
                 <button
                   type="button"
@@ -159,20 +159,20 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
               <div className="ug-step-box">
                 <div className="ug-step-header">
                   <span className="ug-num emp">3</span>
-                  <div className="font-bold text-slate-900 text-sm">Nhận Thù Lao & STK</div>
+                  <div className="font-bold text-slate-900 text-sm">Cập Nhật STK Ngân Hàng</div>
                 </div>
                 <div className="text-xs text-slate-600 mt-2 leading-relaxed">
-                  Cập nhật đúng <strong>Số Tài Khoản VietQR</strong> tại Cổng Cá Nhân để nhận tiền. Xem chi tiết thù lao từng ca theo từng tháng.
+                  Cập nhật đúng <strong>Số Tài Khoản VietQR</strong> tại Cổng Cá Nhân để Ban Quản Lý thực hiện chuyển khoản quyết toán định kỳ.
                 </div>
                 <div className="text-[11px] text-emerald-700 bg-emerald-50 p-1.5 rounded mt-2 border border-emerald-100">
-                  ✓ Thông tin bảo mật: bạn chỉ nhìn thấy thù lao của mình (ẩn lương cứng).
+                  ✓ Quy định bảo mật: Mức thù lao và quyết toán lương được bảo mật tuyệt đối bởi Ban Quản Lý và chi trả trực tiếp qua ngân hàng.
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigateTab('portal')}
                   className="ug-btn-action emp"
                 >
-                  <span>Kiểm Tra Thù Lao</span>
+                  <span>Mở Cổng Cá Nhân</span>
                   <ArrowRightOutlined />
                 </button>
               </div>
