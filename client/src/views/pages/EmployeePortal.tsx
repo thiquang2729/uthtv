@@ -2260,28 +2260,28 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         <Form form={formJoin} layout="vertical" className="mt-2">
           <Form.Item
             name="role"
-            label="Vai trò bạn đảm nhận"
-            rules={[{ required: true, message: 'Vui lòng chọn vai trò!' }]}
+            label="Khối chuyên môn đảm nhận"
+            rules={[{ required: true, message: 'Vui lòng chọn khối chuyên môn!' }]}
           >
             <Select
-              placeholder="Chọn vai trò"
+              placeholder="Chọn khối chuyên môn"
               onChange={(val) => {
                 if (isLogisticsRole(val)) {
                   formJoin.setFieldsValue({ deviceIds: [] });
                 }
               }}
               options={(
-                specializations.length > 0
-                  ? specializations.map((s) => ({
-                      value: s.code,
-                      label: `${s.name} (${s.code})`,
-                    }))
+                specializations.filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code)).length > 0
+                  ? specializations
+                      .filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code))
+                      .map((s) => ({
+                        value: s.code,
+                        label: `${s.name} (${s.code})`,
+                      }))
                   : [
-                      { value: 'TECHNICAL', label: 'Kỹ thuật / Quay dựng (TECHNICAL)' },
-                      { value: 'MC', label: 'Dẫn chương trình (MC)' },
-                      { value: 'CONTENT', label: 'Biên tập / Content (CONTENT)' },
-                      { value: 'LOGISTICS', label: 'Hậu cần / Sản xuất (LOGISTICS)' },
-                      { value: 'DESIGN', label: 'Thiết kế ấn phẩm (DESIGN)' },
+                      { value: 'TECHNICAL', label: 'Kỹ Thuật (TECHNICAL)' },
+                      { value: 'CONTENT', label: 'Biên Tập (CONTENT)' },
+                      { value: 'LOGISTICS', label: 'Hậu Cần (LOGISTICS)' },
                     ]
               ).map((opt) => {
                 const isTakenByMe = (selectedJobForJoin?.assignments || []).some(
@@ -2290,14 +2290,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 return {
                   ...opt,
                   disabled: isTakenByMe,
-                  label: isTakenByMe ? `${opt.label} — [Đã nhận]` : opt.label,
+                  label: isTakenByMe ? `${opt.label} — [Bạn đã tham gia khối này]` : opt.label,
                 };
               })}
             />
           </Form.Item>
 
-          <Form.Item name="roleTitle" label="Nhiệm vụ cụ thể">
-            <Input placeholder="VD: Quay máy chính, Chụp sự kiện, MC..." />
+          <Form.Item name="roleTitle" label="Vị trí / Nhiệm vụ cụ thể">
+            <Input placeholder="VD: Thiết kế ấn phẩm, Quay phim, Dựng clip, MC dẫn talkshow..." />
           </Form.Item>
 
           <Form.Item noStyle shouldUpdate={(prev, cur) => prev.role !== cur.role}>

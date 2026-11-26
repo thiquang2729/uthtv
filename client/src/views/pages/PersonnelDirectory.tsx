@@ -163,14 +163,14 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     const specMatch = specializations.find((s) => s.code === dept);
     if (specMatch) return specMatch.name;
     const map: Record<string, string> = {
-      CONTENT: 'Biên Tập / Content',
-      MC: 'Dẫn Chương Trình',
-      TECHNICAL: 'Kỹ Thuật / Quay Dựng',
-      LOGISTICS: 'Hậu Cần / Sản Xuất',
-      DESIGN: 'Thiết Kế Ấn Phẩm',
-      KY_THUAT: 'Kỹ Thuật / Quay Dựng',
-      HAU_CAN: 'Hậu Cần / Sản Xuất',
-      THIET_KE: 'Thiết Kế Ấn Phẩm',
+      CONTENT: 'Biên Tập',
+      MC: 'Biên Tập (MC)',
+      TECHNICAL: 'Kỹ Thuật',
+      LOGISTICS: 'Hậu Cần',
+      DESIGN: 'Kỹ Thuật (Thiết Kế)',
+      KY_THUAT: 'Kỹ Thuật',
+      HAU_CAN: 'Hậu Cần',
+      THIET_KE: 'Kỹ Thuật',
       GENERAL: 'Đa nhiệm / Tổng hợp',
     };
     return map[dept] || dept;

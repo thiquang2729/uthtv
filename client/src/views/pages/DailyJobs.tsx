@@ -2736,22 +2736,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   {...restField}
                                   name={[name, 'role']}
                                   className="mb-0 w-full sm:w-44"
-                                  rules={[{ required: true, message: 'Chọn vai trò' }]}
+                                  rules={[{ required: true, message: 'Chọn khối' }]}
                                 >
                                   <Select
-                                    placeholder="Khối / Vai trò"
+                                    placeholder="Khối chuyên môn"
                                     options={
-                                      specializations.length > 0
-                                        ? specializations.map((s) => ({
-                                            value: s.code,
-                                            label: s.name,
-                                          }))
+                                      specializations.filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code)).length > 0
+                                        ? specializations
+                                            .filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code))
+                                            .map((s) => ({
+                                              value: s.code,
+                                              label: s.name,
+                                            }))
                                         : [
-                                            { value: 'TECHNICAL', label: 'Quay Dựng' },
+                                            { value: 'TECHNICAL', label: 'Kỹ Thuật' },
                                             { value: 'CONTENT', label: 'Biên Tập' },
-                                            { value: 'MC', label: 'Dẫn Chương Trình' },
                                             { value: 'LOGISTICS', label: 'Hậu Cần' },
-                                            { value: 'DESIGN', label: 'Thiết Kế' },
                                           ]
                                     }
                                   />
@@ -2760,9 +2760,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 <Form.Item
                                   {...restField}
                                   name={[name, 'roleTitle']}
-                                  className="mb-0 w-full sm:w-36"
+                                  className="mb-0 w-full sm:w-44"
                                 >
-                                  <Input placeholder="Vị trí cụ thể" />
+                                  <Input placeholder="Vị trí cụ thể (VD: Thiết kế, MC...)" />
                                 </Form.Item>
 
                                 {isLockedCreator ? (
@@ -2996,33 +2996,33 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         }
                       }}
                       options={(
-                        specializations.length > 0
-                          ? specializations.map((s) => ({
-                              value: s.code,
-                              label: `${s.name} (${s.code})`,
-                            }))
+                        specializations.filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code)).length > 0
+                          ? specializations
+                              .filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code))
+                              .map((s) => ({
+                                value: s.code,
+                                label: `${s.name} (${s.code})`,
+                              }))
                           : [
-                              { value: 'TECHNICAL', label: 'Kỹ thuật / Quay dựng (TECHNICAL)' },
-                              { value: 'MC', label: 'Dẫn chương trình (MC)' },
-                              { value: 'CONTENT', label: 'Biên tập / Content (CONTENT)' },
-                              { value: 'LOGISTICS', label: 'Hậu cần / Sản xuất (LOGISTICS)' },
-                              { value: 'DESIGN', label: 'Thiết kế ấn phẩm (DESIGN)' },
+                              { value: 'TECHNICAL', label: 'Kỹ Thuật (TECHNICAL)' },
+                              { value: 'CONTENT', label: 'Biên Tập (CONTENT)' },
+                              { value: 'LOGISTICS', label: 'Hậu Cần (LOGISTICS)' },
                             ]
                       ).map((opt) => {
                         const isTakenByMe = isEmployee && myExistingRoles.includes(opt.value);
                         return {
                           ...opt,
                           disabled: isTakenByMe,
-                          label: isTakenByMe ? `${opt.label} — [Bạn đã tham gia vai trò này]` : opt.label,
+                          label: isTakenByMe ? `${opt.label} — [Bạn đã tham gia khối này]` : opt.label,
                         };
                       })}
                     />
                   </Form.Item>
 
-                  <Form.Item name="roleTitle" label="Chi tiết nhiệm vụ đảm nhận">
+                  <Form.Item name="roleTitle" label="Chi tiết nhiệm vụ đảm nhận (Vị trí cụ thể)">
                     <Input
                       disabled={!canSelectMember}
-                      placeholder="VD: Quay clip ngắn TikTok, Dựng hopecore, MC phỏng vấn..."
+                      placeholder="VD: Thiết kế ấn phẩm, Quay phim, Dựng clip, MC dẫn talkshow..."
                     />
                   </Form.Item>
 

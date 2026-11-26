@@ -84,7 +84,7 @@ export interface SpecLeaderboardRow {
   }>;
 }
 
-// Danh mục chuyên môn chuẩn và cấu hình hiển thị
+// Danh mục 3 khối chuyên môn chính và cấu hình hiển thị
 const SPEC_CONFIG: Record<
   string,
   {
@@ -96,42 +96,28 @@ const SPEC_CONFIG: Record<
   }
 > = {
   TECHNICAL: {
-    name: 'Kỹ Thuật / Quay Dựng',
+    name: 'Khối Kỹ Thuật (Quay Dựng & Thiết Kế)',
     icon: <VideoCameraOutlined />,
     color: '#0284c7', // Sky blue
     gradient: 'from-sky-500 to-blue-600',
-    titleMvp: 'Cây Quay Vàng UTH',
+    titleMvp: 'Thủ Lĩnh Kỹ Thuật & Đồ Họa',
   },
   CONTENT: {
-    name: 'Nội Dung / Biên Tập',
+    name: 'Khối Biên Tập (Content & MC)',
     icon: <EditOutlined />,
     color: '#8b5cf6', // Violet
     gradient: 'from-purple-500 to-indigo-600',
-    titleMvp: 'Bậc Thầy Kịch Bản & Content',
-  },
-  MC: {
-    name: 'Dẫn Chương Trình / MC',
-    icon: <AudioOutlined />,
-    color: '#ec4899', // Pink
-    gradient: 'from-pink-500 to-rose-600',
-    titleMvp: 'Gương Mặt Vàng Sân Khấu',
-  },
-  DESIGN: {
-    name: 'Thiết Kế / Đồ Họa',
-    icon: <FormatPainterOutlined />,
-    color: '#f59e0b', // Amber
-    gradient: 'from-amber-500 to-orange-600',
-    titleMvp: 'Phù Thủy Hình Ảnh & Poster',
+    titleMvp: 'Bậc Thầy Biên Tập & MC',
   },
   LOGISTICS: {
-    name: 'Hậu Cần / Sản Xuất',
+    name: 'Khối Hậu Cần (Sản Xuất & Đạo Cụ)',
     icon: <ToolOutlined />,
     color: '#10b981', // Emerald
     gradient: 'from-emerald-500 to-teal-600',
     titleMvp: 'Trụ Cột Hậu Cần Vững Vàng',
   },
   OTHER: {
-    name: 'Chuyên Môn Khác',
+    name: 'Khối Khác',
     icon: <StarOutlined />,
     color: '#64748b', // Slate
     gradient: 'from-slate-500 to-slate-700',
@@ -143,22 +129,28 @@ export const normalizeSpecCode = (role?: string): string => {
   if (!role) return 'OTHER';
   const upper = role.trim().toUpperCase();
 
-  // 1. CONTENT (Nội dung, Biên tập, Kịch bản)
+  // 1. Khối Biên Tập (Bao gồm Biên tập, Content, Kịch bản và Dẫn chương trình / MC)
   if (
     upper === 'CONTENT' ||
+    upper === 'MC' ||
     upper.includes('BIÊN TẬP') ||
     upper.includes('BIEN TAP') ||
     upper.includes('NỘI DUNG') ||
     upper.includes('NOI DUNG') ||
     upper.includes('KỊCH BẢN') ||
-    upper.includes('KICH BAN')
+    upper.includes('KICH BAN') ||
+    upper.includes('DẪN') ||
+    upper.includes('DAN') ||
+    upper.includes('HOST') ||
+    upper.includes('MC')
   ) {
     return 'CONTENT';
   }
 
-  // 2. TECHNICAL (Kỹ thuật, Quay, Dựng)
+  // 2. Khối Kỹ Thuật (Bao gồm Kỹ thuật, Quay, Dựng phim và Thiết kế ấn phẩm / Đồ họa)
   if (
     upper === 'TECHNICAL' ||
+    upper === 'DESIGN' ||
     upper.includes('QUAY') ||
     upper.includes('DỰNG') ||
     upper.includes('QUAY DUNG') ||
@@ -167,19 +159,7 @@ export const normalizeSpecCode = (role?: string): string => {
     upper.includes('DUNG PHIM') ||
     upper.includes('KỸ THUẬT') ||
     upper.includes('KY THUAT') ||
-    upper.includes('CAMERA')
-  ) {
-    return 'TECHNICAL';
-  }
-
-  // 3. MC (Dẫn chương trình, Host)
-  if (upper === 'MC' || upper.includes('DẪN') || upper.includes('DAN') || upper.includes('HOST')) {
-    return 'MC';
-  }
-
-  // 4. DESIGN (Thiết kế, Đồ họa)
-  if (
-    upper === 'DESIGN' ||
+    upper.includes('CAMERA') ||
     upper.includes('THIẾT KẾ') ||
     upper.includes('THIET KE') ||
     upper.includes('ĐỒ HỌA') ||
@@ -187,10 +167,10 @@ export const normalizeSpecCode = (role?: string): string => {
     upper.includes('POSTER') ||
     upper.includes('BANNER')
   ) {
-    return 'DESIGN';
+    return 'TECHNICAL';
   }
 
-  // 5. LOGISTICS (Hậu cần, Sản xuất)
+  // 3. Khối Hậu Cần (Bao gồm Hậu cần, Sản xuất, Đạo cụ, Hiện trường)
   if (
     upper === 'LOGISTICS' ||
     upper.includes('HẬU CẦN') ||
@@ -472,9 +452,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     });
   }, [aggregatedStats, selectedSpec, searchQuery, sortMetric]);
 
-  // Tìm MVP (Hạng 1) của từng chuyên môn chính để hiển thị Spotlight Card
+  // Tìm MVP (Hạng 1) của từng khối chuyên môn chính để hiển thị Spotlight Card
   const departmentMvps = useMemo(() => {
-    const specs = ['TECHNICAL', 'CONTENT', 'MC', 'DESIGN', 'LOGISTICS'];
+    const specs = ['TECHNICAL', 'CONTENT', 'LOGISTICS'];
     const result: Record<string, SpecLeaderboardRow | null> = {};
 
     specs.forEach((specKey) => {
@@ -1092,8 +1072,8 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                {['TECHNICAL', 'CONTENT', 'MC', 'DESIGN', 'LOGISTICS'].map((specKey) => {
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {['TECHNICAL', 'CONTENT', 'LOGISTICS'].map((specKey) => {
                   const conf = SPEC_CONFIG[specKey];
                   const mvp = departmentMvps[specKey];
 
@@ -1109,7 +1089,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                             style={{ backgroundColor: conf.color }}
                           >
                             {conf.icon}
-                            <span>{conf.name.split('/')[0].trim()}</span>
+                            <span>{conf.name.split('(')[0].trim()}</span>
                           </span>
                           <span className="text-amber-500 text-xs font-black">👑 #1</span>
                         </div>
