@@ -221,6 +221,7 @@ export interface Job {
   driveFolderUrl?: string;
   level?: 'LEVEL_1' | 'LEVEL_2' | 'OTHER' | string;
   maxParticipants?: number | null;
+  department?: 'TECHNICAL' | 'CONTENT' | 'LOGISTICS' | 'ALL' | string;
   status: string;
   isActive?: boolean;
   campaign?: { id: string; name: string };

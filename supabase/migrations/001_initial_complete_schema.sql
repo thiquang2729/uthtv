@@ -515,12 +515,14 @@ create table if not exists public.jobs (
   drive_folder_url text null,
   level text not null default 'OTHER',
   max_participants integer null default null,
+  department text not null default 'TECHNICAL',
   status text not null default 'PUBLISHED',
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint jobs_pkey primary key (id),
-  constraint jobs_campaign_id_fkey foreign key (campaign_id) references public.campaigns (id) on delete set null
+  constraint jobs_campaign_id_fkey foreign key (campaign_id) references public.campaigns (id) on delete set null,
+  constraint jobs_department_check check (department in ('TECHNICAL', 'CONTENT', 'LOGISTICS', 'ALL'))
 );
 create index if not exists idx_jobs_date on public.jobs (date);
 create unique index if not exists idx_jobs_unique_active_date_title

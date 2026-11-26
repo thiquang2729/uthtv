@@ -200,6 +200,7 @@ export const jobController = {
         jobData.maxParticipants != null && Number(jobData.maxParticipants) > 0
           ? Number(jobData.maxParticipants)
           : null,
+      department: jobData.department || 'TECHNICAL',
     });
   },
 
@@ -217,6 +218,7 @@ export const jobController = {
             ? Number(jobData.maxParticipants)
             : null
           : undefined,
+      department: jobData.department,
     });
   },
 

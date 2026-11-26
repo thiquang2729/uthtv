@@ -182,6 +182,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             campaignName: j.campaign?.name,
             level: j.level,
             maxParticipants: j.maxParticipants,
+            department: j.department || 'TECHNICAL',
             role: myAssignment.roleTitle || myAssignment.role,
             roleCode: myAssignment.role,
             roleTitle: myAssignment.roleTitle,
@@ -283,6 +284,17 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const openJoinModal = (job: Job) => {
     if (!currentUser) return;
+    const jobDept = job.department || 'TECHNICAL';
+    if (jobDept !== 'ALL' && currentUser.department && currentUser.department !== jobDept) {
+      const deptName =
+        jobDept === 'LOGISTICS'
+          ? 'Khối Hậu Cần'
+          : jobDept === 'CONTENT'
+          ? 'Khối Biên Tập'
+          : 'Khối Kỹ Thuật';
+      message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn thuộc ${currentUser.department}.`);
+      return;
+    }
     const takenRoles = new Set(
       (job.assignments || [])
         .filter((a) => a.userId === currentUser.id)
@@ -752,11 +764,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const todayStr = dayjs().format('YYYY-MM-DD');
   const activeBorrowedDevices = personalDevices.filter((d) => d.status === 'BORROWED');
 
+  const userDept = currentUser?.department || 'TECHNICAL';
   const openProjects = allMonthJobs.filter(
     (j) =>
       (j.endDate || j.date) >= todayStr &&
       j.status !== 'COMPLETED' &&
-      (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants)
+      (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants) &&
+      (!j.department || j.department === 'ALL' || j.department === userDept)
   );
 
   const filteredOpenProjects = openProjects.filter((j) => {
@@ -1378,6 +1392,35 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   <span className="font-bold text-sm text-slate-900">
                                     {proj.title}
                                   </span>
+                                  {(() => {
+                                    const dept = proj.department || 'TECHNICAL';
+                                    if (dept === 'LOGISTICS') {
+                                      return (
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
+                                          📦 Hậu Cần
+                                        </span>
+                                      );
+                                    }
+                                    if (dept === 'CONTENT') {
+                                      return (
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-300 shadow-xs">
+                                          ✍️ Biên Tập
+                                        </span>
+                                      );
+                                    }
+                                    if (dept === 'ALL') {
+                                      return (
+                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-300 shadow-xs">
+                                          🌐 Toàn Đội
+                                        </span>
+                                      );
+                                    }
+                                    return (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-300 shadow-xs">
+                                        🛠️ Kỹ Thuật
+                                      </span>
+                                    );
+                                  })()}
                                   <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     Đã có {totalCrew}
                                     {maxCrew ? `/${maxCrew}` : ''} người
@@ -1493,6 +1536,36 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 <span className="font-bold text-sm sm:text-base text-slate-900">
                                   {job.title}
                                 </span>
+
+                                {(() => {
+                                  const dept = job.department || 'TECHNICAL';
+                                  if (dept === 'LOGISTICS') {
+                                    return (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
+                                        📦 Hậu Cần
+                                      </span>
+                                    );
+                                  }
+                                  if (dept === 'CONTENT') {
+                                    return (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-300 shadow-xs">
+                                        ✍️ Biên Tập
+                                      </span>
+                                    );
+                                  }
+                                  if (dept === 'ALL') {
+                                    return (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-300 shadow-xs">
+                                        🌐 Toàn Đội
+                                      </span>
+                                    );
+                                  }
+                                  return (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-300 shadow-xs">
+                                      🛠️ Kỹ Thuật
+                                    </span>
+                                  );
+                                })()}
 
                                 <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
                                   🎯 Vai trò: {getRoleDisplayLabel(job.roleCode, job.roleTitle)}

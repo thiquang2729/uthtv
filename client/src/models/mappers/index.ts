@@ -255,6 +255,7 @@ export const mapJob = (job: any): Job => {
     driveFolderUrl,
     level: job.level || 'OTHER',
     maxParticipants,
+    department: job.department || 'TECHNICAL',
     status:
       job.is_active === false
         ? 'INACTIVE'

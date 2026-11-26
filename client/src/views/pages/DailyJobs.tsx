@@ -82,6 +82,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [selectedDateFilter, setSelectedDateFilter] = useState<string>('');
   const [selectedCampaignFilter, setSelectedCampaignFilter] = useState<string>('ALL');
   const [selectedLevelFilter, setSelectedLevelFilter] = useState<string>('ALL');
+  const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('ALL');
   const [selectedParticipationFilter, setSelectedParticipationFilter] = useState<'ALL' | 'OPEN' | 'MINE'>('ALL');
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
@@ -206,8 +207,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     if (selectedLevelFilter !== 'ALL') {
       list = list.filter((j) => (j.level || 'OTHER') === selectedLevelFilter);
     }
+    if (isEmployee) {
+      const userDept = currentUser?.department || 'TECHNICAL';
+      list = list.filter((j) => (j.department || 'TECHNICAL') === userDept || (j.department || 'TECHNICAL') === 'ALL');
+    } else if (selectedDeptFilter !== 'ALL') {
+      list = list.filter((j) => (j.department || 'TECHNICAL') === selectedDeptFilter);
+    }
     return list;
-  }, [jobs, selectedParticipationFilter, currentUser?.id, selectedLevelFilter, todayStr]);
+  }, [jobs, selectedParticipationFilter, currentUser?.id, currentUser?.department, isEmployee, selectedLevelFilter, selectedDeptFilter, todayStr]);
 
   const [duplicateJobWarning, setDuplicateJobWarning] = useState<Job | null>(null);
   const checkDebounceRef = useRef<any>(null);
@@ -459,6 +466,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         driveFolderUrl: values.driveUrl?.trim() || undefined,
         level: jobLevel,
         maxParticipants,
+        department: values.department || currentUser?.department || 'TECHNICAL',
         createdById: currentUser?.id,
       });
 
@@ -515,6 +523,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   const openEmployeeJoinModal = (job: Job) => {
     if (!currentUser) return;
+    const jobDept = job.department || 'TECHNICAL';
+    if (jobDept !== 'ALL' && currentUser.department && currentUser.department !== jobDept) {
+      const deptName =
+        jobDept === 'LOGISTICS'
+          ? 'Khối Hậu Cần'
+          : jobDept === 'CONTENT'
+          ? 'Khối Biên Tập'
+          : 'Khối Kỹ Thuật';
+      message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn thuộc ${currentUser.department}.`);
+      return;
+    }
     const takenRoles = new Set(
       (job.assignments || [])
         .filter((a) => a.userId === currentUser.id)
@@ -1044,6 +1063,35 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           <div>
             <div className="dj-job-title-row flex items-center flex-wrap gap-1.5">
               <span className="dj-job-title">{title}</span>
+              {(() => {
+                const dept = record.department || 'TECHNICAL';
+                if (dept === 'LOGISTICS') {
+                  return (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
+                      📦 Hậu Cần
+                    </span>
+                  );
+                }
+                if (dept === 'CONTENT') {
+                  return (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-300 shadow-xs">
+                      ✍️ Biên Tập
+                    </span>
+                  );
+                }
+                if (dept === 'ALL') {
+                  return (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-300 shadow-xs">
+                      🌐 Toàn Đội
+                    </span>
+                  );
+                }
+                return (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-300 shadow-xs">
+                    🛠️ Kỹ Thuật
+                  </span>
+                );
+              })()}
               {!isEmployee && (
                 (() => {
                   const matchedLevel = jobLevels.find((lvl) => lvl.code === record.level);
@@ -1918,6 +1966,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     location: '',
                     driveUrl: '',
                     description: '',
+                    department: currentUser?.department || 'TECHNICAL',
                     maxParticipants: undefined,
                     initialAssignments:
                       isEmployee && currentUser
@@ -2075,20 +2124,33 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             />
 
             {!isEmployee && (
-              <Select
-                value={selectedLevelFilter}
-                onChange={setSelectedLevelFilter}
-                className="w-full sm:w-44"
-                options={[
-                  { value: 'ALL', label: 'Tất cả level' },
-                  ...jobLevels
-                    .filter((lvl) => lvl.isActive !== false)
-                    .map((lvl) => ({
-                      value: lvl.code,
-                      label: lvl.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '').split('(')[0].trim(),
-                    })),
-                ]}
-              />
+              <>
+                <Select
+                  value={selectedDeptFilter}
+                  onChange={setSelectedDeptFilter}
+                  className="w-full sm:w-44"
+                  options={[
+                    { value: 'ALL', label: 'Tất cả các khối' },
+                    { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật' },
+                    { value: 'CONTENT', label: '✍️ Khối Biên Tập' },
+                    { value: 'LOGISTICS', label: '📦 Khối Hậu Cần' },
+                  ]}
+                />
+                <Select
+                  value={selectedLevelFilter}
+                  onChange={setSelectedLevelFilter}
+                  className="w-full sm:w-44"
+                  options={[
+                    { value: 'ALL', label: 'Tất cả level' },
+                    ...jobLevels
+                      .filter((lvl) => lvl.isActive !== false)
+                      .map((lvl) => ({
+                        value: lvl.code,
+                        label: lvl.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '').split('(')[0].trim(),
+                      })),
+                  ]}
+                />
+              </>
             )}
 
             <DatePicker
@@ -2536,6 +2598,24 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               }}
             </Form.Item>
 
+            <Form.Item
+              name="department"
+              label="Khối / Bên phụ trách Job"
+              className="mb-3"
+              initialValue={currentUser?.department || 'TECHNICAL'}
+              rules={[{ required: true, message: 'Vui lòng chọn khối / bên phụ trách!' }]}
+              tooltip="Job thuộc khối nào thì chỉ nhân sự thuộc khối đó mới được hiển thị và đăng ký tham gia (Chọn Toàn Đội nếu mọi khối đều tham gia)."
+            >
+              <Select
+                options={[
+                  { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Kỹ thuật số)' },
+                  { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
+                  { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Hậu cần sự kiện)' },
+                  { value: 'ALL', label: '🌐 Toàn Đội (Tất cả các khối)' },
+                ]}
+              />
+            </Form.Item>
+
             {!isEmployee && (
               <Form.Item
                 name="level"
@@ -2649,11 +2729,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           <Form.Item
             noStyle
             shouldUpdate={(prev, curr) =>
+              prev.department !== curr.department ||
               prev.maxParticipants !== curr.maxParticipants ||
               prev.initialAssignments !== curr.initialAssignments
             }
           >
             {({ getFieldValue }) => {
+              const currentJobDept = getFieldValue('department') || 'TECHNICAL';
               const maxParticipantsVal = Number(getFieldValue('maxParticipants')) || 0;
               const hasValidMax = maxParticipantsVal >= 1;
               const currentInitialCount = (getFieldValue('initialAssignments') || []).length;
@@ -2721,11 +2803,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                       placeholder="Chọn nhân sự tham gia"
                                       optionFilterProp="label"
                                       options={users
-                                        .filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN')
+                                        .filter((u) => {
+                                          if (u.isActive === false || u.role === 'SUPER_ADMIN') return false;
+                                          if (currentJobDept && currentJobDept !== 'ALL') {
+                                            return (u.department || 'TECHNICAL') === currentJobDept;
+                                          }
+                                          return true;
+                                        })
                                         .map((u) => ({
                                           value: u.id,
                                           label: `${u.name} (${!isEmployee && u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                                            u.department ? ` - ${u.department}` : ''
+                                            u.department
+                                              ? ` - ${u.department === 'LOGISTICS' ? 'Hậu Cần' : u.department === 'CONTENT' ? 'Biên Tập' : 'Kỹ Thuật'}`
+                                              : ''
                                           })`,
                                         }))}
                                     />
@@ -2898,6 +2988,21 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
               return (
                 <>
+                  {selectedJob?.department && selectedJob.department !== 'ALL' && (
+                    <div className="mb-3 p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 flex items-center justify-between">
+                      <span>
+                        🎯 <strong>Khối phụ trách:</strong>{' '}
+                        {selectedJob.department === 'LOGISTICS'
+                          ? '📦 Hậu Cần'
+                          : selectedJob.department === 'CONTENT'
+                          ? '✍️ Biên Tập'
+                          : '🛠️ Kỹ Thuật'}
+                      </span>
+                      <span className="text-[11px] text-slate-500 font-medium">
+                        (Chỉ hiển thị nhân sự thuộc khối này)
+                      </span>
+                    </div>
+                  )}
                   {!hasMax ? (
                     <div className="mb-3 p-2.5 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-800 flex items-center gap-2">
                       <WarningOutlined className="text-teal-600 flex-shrink-0" />
@@ -2962,7 +3067,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         showSearch
                         optionFilterProp="label"
                         options={users
-                          .filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN')
+                          .filter((u) => {
+                            if (u.isActive === false || u.role === 'SUPER_ADMIN') return false;
+                            const jobDept = selectedJob?.department || 'TECHNICAL';
+                            if (jobDept !== 'ALL') {
+                              return (u.department || 'TECHNICAL') === jobDept;
+                            }
+                            return true;
+                          })
                           .map((u) => {
                             const existingAssignments = (selectedJob?.assignments || []).filter(
                               (a) => a.userId === u.id
@@ -2975,7 +3087,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               value: u.id,
                               disabled: false,
                               label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                                u.department ? ` - ${u.department}` : ''
+                                u.department
+                                  ? ` - ${u.department === 'LOGISTICS' ? 'Hậu Cần' : u.department === 'CONTENT' ? 'Biên Tập' : 'Kỹ Thuật'}`
+                                  : ''
                               })${currentRolesText}`,
                             };
                           })}

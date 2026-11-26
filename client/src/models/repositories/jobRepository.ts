@@ -132,6 +132,7 @@ export const jobRepository = {
     drive_folder_url?: string | null;
     level?: string | null;
     max_participants?: number | null;
+    department?: string | null;
   }): Promise<Job> => {
     const { data, error } = await supabase
       .from('jobs')
@@ -167,6 +168,7 @@ export const jobRepository = {
       drive_folder_url?: string | null;
       level?: string | null;
       max_participants?: number | null;
+      department?: string | null;
       is_active?: boolean;
     }
   ): Promise<Job> => {
