@@ -18,7 +18,7 @@ import { authApi, payrollApi } from './controllers';
 import { supabase, getStoredSessionToken, setStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<string>('matrix');
+  const [activeTab, setActiveTab] = useState<string>('jobs');
   const [users, setUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
