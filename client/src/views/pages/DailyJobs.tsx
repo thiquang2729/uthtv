@@ -348,20 +348,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       // Thu thập danh sách nhân sự được thêm ban đầu
       const initialCrew: Array<{ userId: string; role: string; roleTitle?: string }> = [];
-      const seenUserRole = new Set<string>();
+      const seenUserIds = new Set<string>();
       if (Array.isArray(values.initialAssignments)) {
         for (const item of values.initialAssignments) {
           if (item?.userId && item?.role) {
-            const pairKey = `${item.userId}__${item.role}`;
-            if (seenUserRole.has(pairKey)) {
+            if (seenUserIds.has(item.userId)) {
+              const matchedMember = users.find((u) => u.id === item.userId);
               message.warning(
-                'Một nhân sự không thể nhận trùng 2 lần cùng 1 vai trò trong cùng Job! Vui lòng chọn vai trò khác.'
+                `Nhân sự "${matchedMember?.name || 'được chọn'}" bị trùng lặp! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.`
               );
               isSubmittingJobRef.current = false;
               setIsSubmittingJob(false);
               return;
             }
-            seenUserRole.add(pairKey);
+            seenUserIds.add(item.userId);
             initialCrew.push({
               userId: item.userId,
               role: item.role,
@@ -527,6 +527,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   const openEmployeeJoinModal = (job: Job) => {
     if (!currentUser) return;
+    if ((job.assignments || []).some((a) => a.userId === currentUser.id)) {
+      message.warning('Bạn đã tham gia dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
+      return;
+    }
     const jobDept = job.department || 'TECHNICAL';
     if (jobDept !== 'ALL' && !userHasDepartment(currentUser.department, jobDept)) {
       const deptName =
@@ -602,14 +606,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const rawRole = values.role || targetMember?.department || selectedJob.department || 'TECHNICAL';
       const assignedRole = rawRole === 'ALL' ? (targetMember?.department || 'TECHNICAL') : rawRole;
 
-      const alreadyHasSameRole = (selectedJob.assignments || []).some(
-        (a) => a.userId === targetUserId && ((a.roleTitle || '').trim().toLowerCase() === (values.roleTitle || '').trim().toLowerCase())
+      const alreadyInJob = (selectedJob.assignments || []).some(
+        (a) => a.userId === targetUserId
       );
-      if (alreadyHasSameRole) {
+      if (alreadyInJob) {
         message.warning(
           isEmployee
-            ? 'Bạn đã tham gia vị trí này trong dự án rồi!'
-            : 'Nhân sự này đã được phân công vị trí này trong dự án rồi!'
+            ? 'Bạn đã tham gia một vị trí trong dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.'
+            : 'Nhân sự này đã có tên trong Ekip của Job! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.'
         );
         return;
       }
@@ -1538,6 +1542,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       : `Đã đủ người (${totalCrew}/${maxCrew})`}
                   </span>
                 </button>
+              ) : isMyJoined ? (
+                <button
+                  type="button"
+                  disabled
+                  className="dj-panel-btn crew opacity-80 !cursor-not-allowed bg-teal-50 text-[#007a73] border-teal-200"
+                >
+                  <CheckCircleOutlined style={{ fontSize: 11 }} />
+                  <span>
+                    ✓ Bạn đã tham gia ({totalCrew}{maxCrew ? `/${maxCrew}` : ''})
+                  </span>
+                </button>
               ) : (
                 <button
                   type="button"
@@ -1546,9 +1561,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 >
                   <PlusOutlined style={{ fontSize: 11 }} />
                   <span>
-                    {isMyJoined
-                      ? `✓ Đã tham gia · + Nhận thêm vai trò`
-                      : `Tham gia dự án (${totalCrew}${maxCrew ? `/${maxCrew}` : ''})`}
+                    Tham gia dự án (${totalCrew}${maxCrew ? `/${maxCrew}` : ''})
                   </span>
                 </button>
               )
@@ -2832,14 +2845,23 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           }
                                           return true;
                                         })
-                                        .map((u) => ({
-                                          value: u.id,
-                                          label: `${u.name} (${!isEmployee && u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                                            u.department
-                                              ? ` - ${u.department === 'LOGISTICS' ? 'Hậu Cần' : u.department === 'CONTENT' ? 'Biên Tập' : 'Kỹ Thuật'}`
-                                              : ''
-                                          })`,
-                                        }))}
+                                        .map((u) => {
+                                          const allInitials = form.getFieldValue('initialAssignments') || [];
+                                          const otherSelectedUserIds = allInitials
+                                            .filter((_: any, idx: number) => idx !== name)
+                                            .map((row: any) => row?.userId)
+                                            .filter(Boolean);
+                                          const isAlreadyChosen = otherSelectedUserIds.includes(u.id);
+                                          return {
+                                            value: u.id,
+                                            disabled: isAlreadyChosen,
+                                            label: `${u.name} (${!isEmployee && u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
+                                              u.department
+                                                ? ` - ${formatUserDepartmentsLabel(u.department)}`
+                                                : ''
+                                            })${isAlreadyChosen ? ' — [Đã chọn ở vị trí khác]' : ''}`,
+                                          };
+                                        })}
                                     />
                                   </Form.Item>
                                 )}
@@ -3091,14 +3113,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             );
                             const isAlreadyInJob = existingAssignments.length > 0;
                             const currentRolesText = isAlreadyInJob
-                              ? ` — [Đã nhận: ${existingAssignments.map((a) => a.roleTitle || a.role).join(', ')}]`
+                              ? ` — [Đã có trong Ekip: ${existingAssignments.map((a) => a.roleTitle || a.role).join(', ')}]`
                               : '';
                             return {
                               value: u.id,
-                              disabled: false,
+                              disabled: isAlreadyInJob,
                               label: `${u.name} (${u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
                                 u.department
-                                  ? ` - ${u.department === 'LOGISTICS' ? 'Hậu Cần' : u.department === 'CONTENT' ? 'Biên Tập' : 'Kỹ Thuật'}`
+                                  ? ` - ${formatUserDepartmentsLabel(u.department)}`
                                   : ''
                               })${currentRolesText}`,
                             };

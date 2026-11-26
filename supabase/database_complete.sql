@@ -579,10 +579,12 @@ create table if not exists public.job_assignments (
   constraint job_assignments_job_id_fkey foreign key (job_id) references public.jobs (id) on delete cascade,
   constraint job_assignments_user_id_fkey foreign key (user_id) references public.users (id) on delete cascade,
   constraint job_assignments_status_check check (status in ('PENDING', 'APPROVED', 'REJECTED')),
-  constraint job_assignments_daily_pay_check check (daily_pay >= 0)
+  constraint job_assignments_daily_pay_check check (daily_pay >= 0),
+  constraint job_assignments_job_user_unique unique (job_id, user_id)
 );
 create index if not exists idx_job_assignments_job on public.job_assignments (job_id);
 create index if not exists idx_job_assignments_user on public.job_assignments (user_id);
+create unique index if not exists idx_job_assignments_job_user on public.job_assignments (job_id, user_id);
 create trigger trg_update_job_assignments_updated_at before update on public.job_assignments
   for each row execute function public.update_updated_at_column();
 

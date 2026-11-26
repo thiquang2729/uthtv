@@ -285,6 +285,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const openJoinModal = (job: Job) => {
     if (!currentUser) return;
+    if ((job.assignments || []).some((a) => a.userId === currentUser.id)) {
+      message.warning('Bạn đã tham gia dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
+      return;
+    }
     const jobDept = job.department || 'TECHNICAL';
     if (jobDept !== 'ALL' && !userHasDepartment(currentUser.department, jobDept)) {
       const deptName =
@@ -330,11 +334,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         : userDepts[0] || 'TECHNICAL';
       const assignedRole = values.role || matchedRole;
 
-      const alreadyHasSameRole = (selectedJobForJoin.assignments || []).some(
-        (a) => a.userId === currentUser.id && ((a.roleTitle || '').trim().toLowerCase() === (values.roleTitle || '').trim().toLowerCase())
+      const alreadyInJob = (selectedJobForJoin.assignments || []).some(
+        (a) => a.userId === currentUser.id
       );
-      if (alreadyHasSameRole) {
-        message.warning('Bạn đã đăng ký tham gia vị trí này trong dự án rồi!');
+      if (alreadyInJob) {
+        message.warning('Bạn đã có tên trong Ekip của dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
         return;
       }
 
@@ -1450,13 +1454,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                             {!periodLocked && (
                               <Button
                                 size="small"
-                                type="primary"
-                                icon={<PlusOutlined />}
-                                onClick={() => openJoinModal(proj)}
-                                style={{ backgroundColor: '#007a73', borderColor: '#005f5a' }}
+                                type={hasJoined ? 'default' : 'primary'}
+                                disabled={hasJoined}
+                                icon={hasJoined ? <CheckCircleOutlined /> : <PlusOutlined />}
+                                onClick={() => !hasJoined && openJoinModal(proj)}
+                                style={hasJoined ? undefined : { backgroundColor: '#007a73', borderColor: '#005f5a' }}
                                 className="text-xs font-semibold flex-shrink-0"
                               >
-                                {hasJoined ? '+ Nhận thêm vai trò' : 'Tham gia ngay'}
+                                {hasJoined ? 'Đã tham gia' : 'Tham gia ngay'}
                               </Button>
                             )}
                           </div>
