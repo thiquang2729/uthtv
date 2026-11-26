@@ -110,55 +110,6 @@ as $$
   );
 $$;
 
-create or replace function public.current_app_role()
-returns text
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select u.role
-  from public.users u
-  where u.id = auth.uid()
-    and u.is_active = true
-    and (
-      u.session_token is null
-      or public.request_session_token() is null
-      or u.session_token = public.request_session_token()
-    )
-    and (u.session_expires_at is null or u.session_expires_at > now());
-$$;
-
-create or replace function public.is_member()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select public.current_app_role() is not null;
-$$;
-
-create or replace function public.is_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select coalesce(public.current_app_role() in ('ADMIN', 'SUPER_ADMIN'), false);
-$$;
-
-create or replace function public.is_super_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select coalesce(public.current_app_role() = 'SUPER_ADMIN', false);
-$$;
-
 -- ------------------------------------------------------------------------------
 -- 3. CORE CATALOG TABLES
 -- ------------------------------------------------------------------------------
@@ -286,6 +237,96 @@ create table if not exists public.users (
 );
 create trigger trg_update_users_updated_at before update on public.users
   for each row execute function public.update_updated_at_column();
+
+-- ------------------------------------------------------------------------------
+-- 4.2. AUTH & ROLE HELPER FUNCTIONS (Định nghĩa ngay sau khi bảng users tồn tại)
+-- ------------------------------------------------------------------------------
+create or replace function public.current_app_role()
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+begin
+  select u.role into v_role
+  from public.users u
+  where u.id = auth.uid()
+    and u.is_active = true
+    and (
+      u.session_token is null
+      or public.request_session_token() is null
+      or u.session_token = public.request_session_token()
+    )
+    and (u.session_expires_at is null or u.session_expires_at > now());
+  return v_role;
+end;
+$$;
+
+create or replace function public.is_member()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.current_app_role() is not null;
+end;
+$$;
+
+create or replace function public.is_admin()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return coalesce(public.current_app_role() in ('ADMIN', 'SUPER_ADMIN'), false);
+end;
+$$;
+
+create or replace function public.is_super_admin()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return coalesce(public.current_app_role() = 'SUPER_ADMIN', false);
+end;
+$$;
+
+create or replace function public.get_user_directory()
+returns table (id uuid, name text, department text, role text, avatar_url text, phone text)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return query
+  select u.id, u.name, u.department, u.role, u.avatar_url, u.phone
+  from public.users u
+  where public.is_member() and u.is_active = true
+  order by u.name;
+end;
+$$;
+
+revoke execute on function public.current_app_role() from public, anon;
+revoke execute on function public.is_member() from public, anon;
+revoke execute on function public.is_admin() from public, anon;
+revoke execute on function public.is_super_admin() from public, anon;
+revoke execute on function public.get_user_directory() from public, anon;
+grant execute on function public.current_app_role() to authenticated;
+grant execute on function public.is_member() to authenticated;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_super_admin() to authenticated;
+grant execute on function public.get_user_directory() to authenticated;
 
 -- Function & Trigger: Tự động đồng bộ link specialization_id và bank_id khi sửa phòng ban / ngân hàng
 create or replace function public.sync_user_catalog_links()
