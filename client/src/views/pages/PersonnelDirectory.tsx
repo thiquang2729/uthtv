@@ -246,7 +246,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         password: values.password,
         name: values.name,
         role: values.role,
-        department: values.department || '',
+        department: values.department || 'TECHNICAL',
         specializationId: matchedSpec?.id || null,
         phone: values.phone || null,
         bankId: matchedBank?.id || null,
@@ -281,7 +281,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       email: targetUser.email,
       phone: targetUser.phone || '',
       role: targetUser.role,
-      department: targetUser.department || undefined,
+      department: targetUser.department || 'TECHNICAL',
       baseSalary: targetUser.baseSalary || 0,
       bankName: targetUser.bankName || undefined,
       bankNumber: targetUser.bankNumber || '',
@@ -305,7 +305,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       const payload: Partial<User> = {
         name: values.name?.trim(),
         phone: values.phone?.trim() || undefined,
-        department: values.department || '',
+        department: values.department || 'TECHNICAL',
         specializationId: matchedSpec?.id,
         bankId: matchedBank?.id,
         bankName: values.bankName || undefined,
@@ -634,6 +634,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   formAddUser.resetFields();
                   formAddUser.setFieldsValue({
                     role: 'EMPLOYEE',
+                    department: 'TECHNICAL',
                     baseSalary: 0,
                   });
                   setIsAddUserModalVisible(true);
@@ -1674,6 +1675,23 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             </Form.Item>
 
             <Form.Item
+              name="department"
+              label="Khối / Bộ Phận Làm Việc"
+              initialValue="TECHNICAL"
+              rules={[{ required: true, message: 'Vui lòng chọn bộ phận làm việc!' }]}
+              tooltip="Khối chuyên môn: Kỹ Thuật (Quay, Dựng, Thiết kế), Biên Tập (Content, Kịch bản, MC), hoặc Hậu Cần (Sản xuất, Đạo cụ)."
+            >
+              <Select
+                placeholder="Chọn khối / bộ phận làm việc"
+                options={[
+                  { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
+                  { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
+                  { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Đạo cụ)' },
+                ]}
+              />
+            </Form.Item>
+
+            <Form.Item
               name="role"
               label="Vai Trò Hệ Thống"
               initialValue="EMPLOYEE"
@@ -1817,6 +1835,21 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 options={[
                   { value: true, label: '🟢 Đang hoạt động' },
                   { value: false, label: '🔴 Đã khóa (Ngừng hoạt động)' },
+                ]}
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="department"
+              label="Khối / Bộ Phận Làm Việc"
+              rules={[{ required: true, message: 'Vui lòng chọn bộ phận làm việc!' }]}
+            >
+              <Select
+                placeholder="Chọn khối / bộ phận làm việc"
+                options={[
+                  { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
+                  { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
+                  { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Đạo cụ)' },
                 ]}
               />
             </Form.Item>
