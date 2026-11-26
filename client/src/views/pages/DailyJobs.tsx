@@ -466,7 +466,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         driveFolderUrl: values.driveUrl?.trim() || undefined,
         level: jobLevel,
         maxParticipants,
-        department: values.department || currentUser?.department || 'TECHNICAL',
+        department: isEmployee ? (currentUser?.department || 'TECHNICAL') : (values.department || currentUser?.department || 'TECHNICAL'),
         createdById: currentUser?.id,
       });
 
@@ -2591,23 +2591,46 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               }}
             </Form.Item>
 
-            <Form.Item
-              name="department"
-              label="Khối / Bên phụ trách Job"
-              className="mb-3"
-              initialValue={currentUser?.department || 'TECHNICAL'}
-              rules={[{ required: true, message: 'Vui lòng chọn khối / bên phụ trách!' }]}
-              tooltip="Job thuộc khối nào thì chỉ nhân sự thuộc khối đó mới được hiển thị và đăng ký tham gia (Chọn Toàn Đội nếu mọi khối đều tham gia)."
-            >
-              <Select
-                options={[
-                  { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Kỹ thuật số)' },
-                  { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
-                  { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Hậu cần sự kiện)' },
-                  { value: 'ALL', label: '🌐 Toàn Đội (Tất cả các khối)' },
-                ]}
-              />
-            </Form.Item>
+            {isEmployee ? (
+              <>
+                <Form.Item name="department" hidden initialValue={currentUser?.department || 'TECHNICAL'}>
+                  <Input />
+                </Form.Item>
+                <div className="mb-3 p-3 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-between">
+                  <div className="text-xs text-slate-700">
+                    <span>Khối phụ trách Job: </span>
+                    <strong className="text-slate-900 font-bold ml-1">
+                      {currentUser?.department === 'LOGISTICS'
+                        ? '📦 Khối Hậu Cần'
+                        : currentUser?.department === 'CONTENT'
+                        ? '✍️ Khối Biên Tập'
+                        : '🛠️ Khối Kỹ Thuật'}
+                    </strong>
+                  </div>
+                  <span className="text-[10px] font-bold text-[#007a73] bg-white border border-teal-300 px-2 py-0.5 rounded shadow-xs">
+                    Tự động theo khối của bạn
+                  </span>
+                </div>
+              </>
+            ) : (
+              <Form.Item
+                name="department"
+                label="Khối / Bên phụ trách Job"
+                className="mb-3"
+                initialValue={currentUser?.department || 'TECHNICAL'}
+                rules={[{ required: true, message: 'Vui lòng chọn khối / bên phụ trách!' }]}
+                tooltip="Job thuộc khối nào thì chỉ nhân sự thuộc khối đó mới được hiển thị và đăng ký tham gia (Chọn Toàn Đội nếu mọi khối đều tham gia)."
+              >
+                <Select
+                  options={[
+                    { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Kỹ thuật số)' },
+                    { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
+                    { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Hậu cần sự kiện)' },
+                    { value: 'ALL', label: '🌐 Toàn Đội (Tất cả các khối)' },
+                  ]}
+                />
+              </Form.Item>
+            )}
 
             {!isEmployee && (
               <Form.Item
