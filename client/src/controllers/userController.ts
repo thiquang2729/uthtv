@@ -112,3 +112,42 @@ export const userController = {
     return updated;
   },
 };
+
+/**
+ * Tách chuỗi departments thành mảng danh sách các khối chuyên môn: ['TECHNICAL', 'CONTENT']
+ */
+export const parseUserDepartments = (dept?: string | string[] | null): string[] => {
+  if (!dept) return ['TECHNICAL'];
+  if (Array.isArray(dept)) {
+    return dept.map((d) => String(d).trim().toUpperCase()).filter(Boolean);
+  }
+  return String(dept)
+    .split(',')
+    .map((d) => d.trim().toUpperCase())
+    .filter(Boolean);
+};
+
+/**
+ * Kiểm tra xem người dùng có chuyên môn / khối mục tiêu hay không
+ */
+export const userHasDepartment = (userDept?: string | string[] | null, targetDept?: string | null): boolean => {
+  if (!targetDept || targetDept === 'ALL') return true;
+  const depts = parseUserDepartments(userDept);
+  if (depts.includes('ALL')) return true;
+  return depts.includes(targetDept.trim().toUpperCase());
+};
+
+/**
+ * Định dạng nhãn hiển thị đầy đủ các khối chuyên môn của nhân sự
+ */
+export const formatUserDepartmentsLabel = (dept?: string | string[] | null): string => {
+  const depts = parseUserDepartments(dept);
+  if (depts.length === 0) return 'Đa nhiệm / Tổng hợp';
+  const labels: Record<string, string> = {
+    TECHNICAL: 'Kỹ Thuật',
+    CONTENT: 'Biên Tập',
+    LOGISTICS: 'Hậu Cần',
+    ALL: 'Toàn Đội',
+  };
+  return depts.map((d) => labels[d] || d).join(' · ');
+};

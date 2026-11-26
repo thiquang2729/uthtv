@@ -1,5 +1,10 @@
 import { authController } from './authController';
-import { userController } from './userController';
+import {
+  userController,
+  parseUserDepartments,
+  userHasDepartment,
+  formatUserDepartmentsLabel,
+} from './userController';
 import {
   jobController,
   evaluateAssignmentCompletionReadiness,
@@ -19,6 +24,9 @@ import { jobLevelController } from './jobLevelController';
 export {
   authController,
   userController,
+  parseUserDepartments,
+  userHasDepartment,
+  formatUserDepartmentsLabel,
   jobController,
   evaluateAssignmentCompletionReadiness,
   checkUserUsesPersonalDevice,

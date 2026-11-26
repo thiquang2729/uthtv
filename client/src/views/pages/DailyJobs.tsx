@@ -55,6 +55,7 @@ import {
   hasJobCompletedCrew,
 } from '../../controllers';
 import { useCatalogs } from '../../hooks';
+import { parseUserDepartments, userHasDepartment, formatUserDepartmentsLabel } from '../../controllers';
 import './DailyJobs.css';
 
 interface DailyJobsProps {
@@ -209,8 +210,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       list = list.filter((j) => (j.level || 'OTHER') === selectedLevelFilter);
     }
     if (isEmployee) {
-      const userDept = currentUser?.department || 'TECHNICAL';
-      list = list.filter((j) => (j.department || 'TECHNICAL') === userDept || (j.department || 'TECHNICAL') === 'ALL');
+      list = list.filter((j) => userHasDepartment(currentUser?.department, j.department || 'TECHNICAL'));
     } else if (selectedDeptFilter !== 'ALL') {
       list = list.filter((j) => (j.department || 'TECHNICAL') === selectedDeptFilter);
     }
@@ -528,14 +528,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const openEmployeeJoinModal = (job: Job) => {
     if (!currentUser) return;
     const jobDept = job.department || 'TECHNICAL';
-    if (jobDept !== 'ALL' && currentUser.department && currentUser.department !== jobDept) {
+    if (jobDept !== 'ALL' && !userHasDepartment(currentUser.department, jobDept)) {
       const deptName =
         jobDept === 'LOGISTICS'
           ? 'Khối Hậu Cần'
           : jobDept === 'CONTENT'
           ? 'Khối Biên Tập'
           : 'Khối Kỹ Thuật';
-      message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn thuộc ${currentUser.department}.`);
+      message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn đang thuộc ${formatUserDepartmentsLabel(currentUser.department)}.`);
       return;
     }
     const userDept = currentUser.department || job.department || 'TECHNICAL';
@@ -2599,26 +2599,50 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </Form.Item>
 
             {isEmployee ? (
-              <>
-                <Form.Item name="department" hidden initialValue={currentUser?.department || 'TECHNICAL'}>
-                  <Input />
-                </Form.Item>
-                <div className="mb-3 p-3 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-between">
-                  <div className="text-xs text-slate-700">
-                    <span>Khối phụ trách Job: </span>
-                    <strong className="text-slate-900 font-bold ml-1">
-                      {currentUser?.department === 'LOGISTICS'
-                        ? '📦 Khối Hậu Cần'
-                        : currentUser?.department === 'CONTENT'
-                        ? '✍️ Khối Biên Tập'
-                        : '🛠️ Khối Kỹ Thuật'}
-                    </strong>
-                  </div>
-                  <span className="text-[10px] font-bold text-[#007a73] bg-white border border-teal-300 px-2 py-0.5 rounded shadow-xs">
-                    Tự động theo khối của bạn
-                  </span>
-                </div>
-              </>
+              (() => {
+                const empDepts = parseUserDepartments(currentUser?.department);
+                if (empDepts.length > 1) {
+                  return (
+                    <Form.Item
+                      name="department"
+                      label="Khối phụ trách Job (Chọn từ các chuyên môn của bạn)"
+                      className="mb-3"
+                      initialValue={empDepts[0]}
+                      rules={[{ required: true, message: 'Vui lòng chọn khối phụ trách!' }]}
+                    >
+                      <Select
+                        options={empDepts.map((d) => ({
+                          value: d,
+                          label: d === 'LOGISTICS' ? '📦 Khối Hậu Cần' : d === 'CONTENT' ? '✍️ Khối Biên Tập' : '🛠️ Khối Kỹ Thuật',
+                        }))}
+                      />
+                    </Form.Item>
+                  );
+                }
+                const singleDept = empDepts[0] || 'TECHNICAL';
+                return (
+                  <>
+                    <Form.Item name="department" hidden initialValue={singleDept}>
+                      <Input />
+                    </Form.Item>
+                    <div className="mb-3 p-3 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-between">
+                      <div className="text-xs text-slate-700">
+                        <span>Khối phụ trách Job: </span>
+                        <strong className="text-slate-900 font-bold ml-1">
+                          {singleDept === 'LOGISTICS'
+                            ? '📦 Khối Hậu Cần'
+                            : singleDept === 'CONTENT'
+                            ? '✍️ Khối Biên Tập'
+                            : '🛠️ Khối Kỹ Thuật'}
+                        </strong>
+                      </div>
+                      <span className="text-[10px] font-bold text-[#007a73] bg-white border border-teal-300 px-2 py-0.5 rounded shadow-xs">
+                        Tự động theo khối của bạn
+                      </span>
+                    </div>
+                  </>
+                );
+              })()
             ) : (
               <Form.Item
                 name="department"
@@ -2804,7 +2828,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         .filter((u) => {
                                           if (u.isActive === false || u.role === 'SUPER_ADMIN') return false;
                                           if (currentJobDept && currentJobDept !== 'ALL') {
-                                            return (u.department || 'TECHNICAL') === currentJobDept;
+                                            return userHasDepartment(u.department, currentJobDept);
                                           }
                                           return true;
                                         })
@@ -3057,7 +3081,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             if (u.isActive === false || u.role === 'SUPER_ADMIN') return false;
                             const jobDept = selectedJob?.department || 'TECHNICAL';
                             if (jobDept !== 'ALL') {
-                              return (u.department || 'TECHNICAL') === jobDept;
+                              return userHasDepartment(u.department, jobDept);
                             }
                             return true;
                           })

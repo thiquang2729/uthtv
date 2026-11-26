@@ -373,6 +373,7 @@ begin
          or (new.department in ('DESIGN', 'TECHNICAL') and s.code = 'TECHNICAL')
          or (new.department in ('MC', 'CONTENT') and s.code = 'CONTENT')
          or (new.department in ('LOGISTICS') and s.code = 'LOGISTICS')
+         or position(s.code in new.department) > 0
       limit 1
     );
   end if;

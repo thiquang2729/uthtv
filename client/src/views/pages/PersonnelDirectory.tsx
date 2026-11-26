@@ -49,7 +49,7 @@ import {
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { User, Job, MatrixResponse } from '../../models/entities';
-import { jobsApi, authApi } from '../../controllers';
+import { jobsApi, authApi, parseUserDepartments, userHasDepartment, formatUserDepartmentsLabel } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import { VIETNAM_BANKS } from '../../constants/banks';
 import './PersonnelDirectory.css';
@@ -160,8 +160,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
   const getDeptLabel = (dept?: string) => {
     if (!dept) return 'Đa nhiệm / Tổng hợp';
-    const specMatch = specializations.find((s) => s.code === dept);
-    if (specMatch) return specMatch.name;
+    const depts = parseUserDepartments(dept);
     const map: Record<string, string> = {
       CONTENT: 'Biên Tập',
       MC: 'Biên Tập (MC)',
@@ -173,7 +172,12 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       THIET_KE: 'Kỹ Thuật',
       GENERAL: 'Đa nhiệm / Tổng hợp',
     };
-    return map[dept] || dept;
+    return depts
+      .map((d) => {
+        const specMatch = specializations.find((s) => s.code === d);
+        return specMatch ? specMatch.name : (map[d] || d);
+      })
+      .join(' · ');
   };
 
   const canLockOrEditUser = (targetUser?: User | null): boolean => {
@@ -193,7 +197,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       if (filterStatus === 'ACTIVE' && !isUserActive) return false;
       if (filterStatus === 'INACTIVE' && isUserActive) return false;
     }
-    const matchesDept = filterDepartment === 'ALL' || u.department === filterDepartment;
+    const matchesDept = filterDepartment === 'ALL' || userHasDepartment(u.department, filterDepartment);
     const matchesRole = filterRole === 'ALL' || u.role === filterRole;
     const term = searchText.toLowerCase();
     const matchesSearch =
@@ -236,7 +240,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       const values = await formAddUser.validateFields();
       setIsAddingUser(true);
 
-      const matchedSpec = specializations.find((s) => s.code === values.department);
+      const deptList = Array.isArray(values.department)
+        ? values.department
+        : values.department ? [values.department] : ['TECHNICAL'];
+      const deptStr = deptList.join(',');
+      const matchedSpec = specializations.find((s) => deptList.includes(s.code));
       const matchedBank = banks.find(
         (b) => b.shortName === values.bankName || b.name === values.bankName || b.code === values.bankName
       );
@@ -246,7 +254,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         password: values.password,
         name: values.name,
         role: values.role,
-        department: values.department || 'TECHNICAL',
+        department: deptStr,
         specializationId: matchedSpec?.id || null,
         phone: values.phone || null,
         bankId: matchedBank?.id || null,
@@ -281,7 +289,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       email: targetUser.email,
       phone: targetUser.phone || '',
       role: targetUser.role,
-      department: targetUser.department || 'TECHNICAL',
+      department: parseUserDepartments(targetUser.department),
       baseSalary: targetUser.baseSalary || 0,
       bankName: targetUser.bankName || undefined,
       bankNumber: targetUser.bankNumber || '',
@@ -297,7 +305,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       const values = await formEditUser.validateFields();
       setIsEditingUser(true);
 
-      const matchedSpec = specializations.find((s) => s.code === values.department);
+      const deptList = Array.isArray(values.department)
+        ? values.department
+        : values.department ? [values.department] : ['TECHNICAL'];
+      const deptStr = deptList.join(',');
+      const matchedSpec = specializations.find((s) => deptList.includes(s.code));
       const matchedBank = banks.find(
         (b) => b.shortName === values.bankName || b.name === values.bankName || b.code === values.bankName
       );
@@ -305,7 +317,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       const payload: Partial<User> = {
         name: values.name?.trim(),
         phone: values.phone?.trim() || undefined,
-        department: values.department || 'TECHNICAL',
+        department: deptStr,
         specializationId: matchedSpec?.id,
         bankId: matchedBank?.id,
         bankName: values.bankName || undefined,
@@ -364,7 +376,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   const activeMembers = users.filter((u) => getUserMonthStats(u.id).userJobCount > 0).length;
   // Nhân viên chỉ thấy Top Job trong ban chuyên môn của mình
   const topJobPool = isEmployee
-    ? users.filter((u) => u.department === currentUser?.department)
+    ? users.filter((u) => userHasDepartment(u.department, currentUser?.department))
     : users;
   const topJobMember = topJobPool.reduce(
     (top, u) => {
@@ -634,7 +646,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   formAddUser.resetFields();
                   formAddUser.setFieldsValue({
                     role: 'EMPLOYEE',
-                    department: 'TECHNICAL',
+                    department: ['TECHNICAL'],
                     baseSalary: 0,
                   });
                   setIsAddUserModalVisible(true);
@@ -1676,13 +1688,14 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
             <Form.Item
               name="department"
-              label="Khối / Bộ Phận Làm Việc"
-              initialValue="TECHNICAL"
-              rules={[{ required: true, message: 'Vui lòng chọn bộ phận làm việc!' }]}
-              tooltip="Khối chuyên môn: Kỹ Thuật (Quay, Dựng, Thiết kế), Biên Tập (Content, Kịch bản, MC), hoặc Hậu Cần (Sản xuất, Đạo cụ)."
+              label="Khối / Bộ Phận Làm Việc (Có thể chọn nhiều khối)"
+              initialValue={['TECHNICAL']}
+              rules={[{ required: true, message: 'Vui lòng chọn ít nhất một bộ phận làm việc!' }]}
+              tooltip="Nhân sự có thể kiêm nhiệm nhiều chuyên môn: Kỹ Thuật (Quay, Dựng, Thiết kế), Biên Tập (Content, Kịch bản, MC), Hậu Cần (Sản xuất, Đạo cụ)."
             >
               <Select
-                placeholder="Chọn khối / bộ phận làm việc"
+                mode="multiple"
+                placeholder="Chọn các khối / bộ phận làm việc"
                 options={[
                   { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
                   { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
@@ -1841,11 +1854,12 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
             <Form.Item
               name="department"
-              label="Khối / Bộ Phận Làm Việc"
-              rules={[{ required: true, message: 'Vui lòng chọn bộ phận làm việc!' }]}
+              label="Khối / Bộ Phận Làm Việc (Có thể chọn nhiều khối)"
+              rules={[{ required: true, message: 'Vui lòng chọn ít nhất một bộ phận làm việc!' }]}
             >
               <Select
-                placeholder="Chọn khối / bộ phận làm việc"
+                mode="multiple"
+                placeholder="Chọn các khối / bộ phận làm việc"
                 options={[
                   { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
                   { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },

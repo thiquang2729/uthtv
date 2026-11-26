@@ -65,6 +65,7 @@ import {
   isLogisticsRole,
 } from '../../controllers';
 import { useCatalogs } from '../../hooks';
+import { parseUserDepartments, userHasDepartment, formatUserDepartmentsLabel } from '../../controllers';
 import { VIETNAM_BANKS } from '../../constants/banks';
 import './EmployeePortal.css';
 
@@ -285,14 +286,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const openJoinModal = (job: Job) => {
     if (!currentUser) return;
     const jobDept = job.department || 'TECHNICAL';
-    if (jobDept !== 'ALL' && currentUser.department && currentUser.department !== jobDept) {
+    if (jobDept !== 'ALL' && !userHasDepartment(currentUser.department, jobDept)) {
       const deptName =
         jobDept === 'LOGISTICS'
           ? 'Khối Hậu Cần'
           : jobDept === 'CONTENT'
           ? 'Khối Biên Tập'
           : 'Khối Kỹ Thuật';
-      message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn thuộc ${currentUser.department}.`);
+      message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn đang thuộc ${formatUserDepartmentsLabel(currentUser.department)}.`);
       return;
     }
     const userDept = currentUser.department || job.department || 'TECHNICAL';
@@ -323,8 +324,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         return;
       }
 
-      const rawRole = values.role || currentUser.department || selectedJobForJoin.department || 'TECHNICAL';
-      const assignedRole = rawRole === 'ALL' ? (currentUser.department || 'TECHNICAL') : rawRole;
+      const userDepts = parseUserDepartments(currentUser.department);
+      const matchedRole = userDepts.includes(selectedJobForJoin.department)
+        ? selectedJobForJoin.department
+        : userDepts[0] || 'TECHNICAL';
+      const assignedRole = values.role || matchedRole;
 
       const alreadyHasSameRole = (selectedJobForJoin.assignments || []).some(
         (a) => a.userId === currentUser.id && ((a.roleTitle || '').trim().toLowerCase() === (values.roleTitle || '').trim().toLowerCase())
@@ -759,7 +763,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       (j.endDate || j.date) >= todayStr &&
       j.status !== 'COMPLETED' &&
       (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants) &&
-      (!j.department || j.department === 'ALL' || j.department === userDept)
+      (!j.department || j.department === 'ALL' || userHasDepartment(currentUser?.department, j.department))
   );
 
   const filteredOpenProjects = openProjects.filter((j) => {
