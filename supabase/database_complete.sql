@@ -13,6 +13,71 @@
 --   7. Check-in / Check-out Timemark và Chống trùng lịch thiết bị trong ngày
 -- ==============================================================================
 
+-- ==============================================================================
+-- 0. CLEAN SLATE: DROP ALL EXISTING TABLES, VIEWS, ENUMS & FUNCTIONS
+-- ==============================================================================
+
+-- 0.1 Quét và xóa sạch toàn bộ views và bảng trong schema public (dọn dẹp triệt để 18 migration cũ)
+do $$ 
+declare
+    r record;
+begin
+    -- Xóa tất cả các view trong public schema
+    for r in (select table_name from information_schema.views where table_schema = 'public') loop
+        execute 'drop view if exists public.' || quote_ident(r.table_name) || ' cascade';
+    end loop;
+
+    -- Xóa tất cả các bảng trong public schema
+    for r in (select tablename from pg_tables where schemaname = 'public') loop
+        execute 'drop table if exists public.' || quote_ident(r.tablename) || ' cascade';
+    end loop;
+end $$;
+
+-- 0.2 Xóa chỉ định tất cả các bảng chính (đảm bảo sạch 100% kể cả trường hợp ngoại lệ)
+drop table if exists public.audit_logs cascade;
+drop table if exists public.notifications cascade;
+drop table if exists public.device_maintenance_logs cascade;
+drop table if exists public.device_assignments cascade;
+drop table if exists public.devices cascade;
+drop table if exists public.direct_payouts cascade;
+drop table if exists public.job_media_deliverables cascade;
+drop table if exists public.job_assignments cascade;
+drop table if exists public.jobs cascade;
+drop table if exists public.payout_routings cascade;
+drop table if exists public.period_user_salaries cascade;
+drop table if exists public.salary_periods cascade;
+drop table if exists public.users cascade;
+drop table if exists public.user_sessions cascade;
+drop table if exists public.campaigns cascade;
+drop table if exists public.job_levels cascade;
+drop table if exists public.device_categories cascade;
+drop table if exists public.specializations cascade;
+drop table if exists public.banks cascade;
+
+-- 0.3 Xóa các kiểu enum tùy chỉnh nếu có
+drop type if exists public.audit_action cascade;
+drop type if exists public.salary_period_status cascade;
+drop type if exists public.device_status cascade;
+drop type if exists public.job_assignment_status cascade;
+drop type if exists public.job_status cascade;
+drop type if exists public.app_role cascade;
+drop type if exists public.user_role cascade;
+
+-- 0.4 Xóa các functions/triggers tùy chỉnh
+drop function if exists public.prevent_completed_job_deletion cascade;
+drop function if exists public.sync_auth_user_ban_status cascade;
+drop function if exists public.protect_job_assignment_update cascade;
+drop function if exists public.protect_user_update cascade;
+drop function if exists public.check_device_assignment_insert cascade;
+drop function if exists public.sync_device_status cascade;
+drop function if exists public.sync_user_catalog_links cascade;
+drop function if exists public.is_super_admin cascade;
+drop function if exists public.is_admin cascade;
+drop function if exists public.is_member cascade;
+drop function if exists public.current_app_role cascade;
+drop function if exists public.update_updated_at_column cascade;
+drop function if exists public.admin_create_user cascade;
+
 -- ------------------------------------------------------------------------------
 -- 1. EXTENSIONS & PREREQUISITES
 -- ------------------------------------------------------------------------------
