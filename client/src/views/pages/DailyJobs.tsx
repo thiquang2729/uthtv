@@ -474,9 +474,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const defaultRate = jobLevelsApi.getRateForLevelSync(jobLevel);
       for (const member of initialCrew) {
         try {
+          const targetUser = users.find((u) => u.id === member.userId);
+          const rawRole = member.role || targetUser?.department || values.department || 'TECHNICAL';
+          const memberRole = rawRole === 'ALL' ? (targetUser?.department || 'TECHNICAL') : rawRole;
           await jobsApi.assignUser(newJob.id, {
             userId: member.userId,
-            role: member.role,
+            role: memberRole,
             roleTitle: member.roleTitle || null,
             dailyPay: defaultRate > 0 ? defaultRate : 0,
             status: 'PENDING',
@@ -534,22 +537,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn thuộc ${currentUser.department}.`);
       return;
     }
-    const takenRoles = new Set(
-      (job.assignments || [])
-        .filter((a) => a.userId === currentUser.id)
-        .map((a) => a.role)
-    );
-    const availableRoleCodes =
-      specializations.length > 0
-        ? specializations.map((s) => s.code)
-        : ['TECHNICAL', 'CONTENT', 'MC', 'LOGISTICS', 'DESIGN'];
-    const preferredRole =
-      currentUser.department && !takenRoles.has(currentUser.department)
-        ? currentUser.department
-        : availableRoleCodes.find((code) => !takenRoles.has(code)) ||
-          currentUser.department ||
-          availableRoleCodes[0] ||
-          'TECHNICAL';
+    const userDept = currentUser.department || job.department || 'TECHNICAL';
+    const preferredRole = userDept === 'ALL' ? 'TECHNICAL' : userDept;
 
     setSelectedJob(job);
     formAssign.setFieldsValue({
@@ -608,19 +597,23 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         }
       }
 
+      const targetMember = users.find((u) => u.id === targetUserId);
+      const rawRole = values.role || targetMember?.department || selectedJob.department || 'TECHNICAL';
+      const assignedRole = rawRole === 'ALL' ? (targetMember?.department || 'TECHNICAL') : rawRole;
+
       const alreadyHasSameRole = (selectedJob.assignments || []).some(
-        (a) => a.userId === targetUserId && a.role === values.role
+        (a) => a.userId === targetUserId && ((a.roleTitle || '').trim().toLowerCase() === (values.roleTitle || '').trim().toLowerCase())
       );
       if (alreadyHasSameRole) {
         message.warning(
           isEmployee
-            ? 'Bạn đã đăng ký vai trò này trong dự án rồi! Bạn có thể chọn vai trò khác nếu đảm nhận thêm nhiệm vụ.'
-            : 'Nhân sự này đã đảm nhận vai trò này trong Job rồi! Một người có thể đảm nhận nhiều vai trò khác nhau trong cùng 1 Job.'
+            ? 'Bạn đã tham gia vị trí này trong dự án rồi!'
+            : 'Nhân sự này đã được phân công vị trí này trong dự án rồi!'
         );
         return;
       }
 
-      const isLogistics = isLogisticsRole(values.role) || isLogisticsRole(values.roleTitle);
+      const isLogistics = assignedRole === 'LOGISTICS' || isLogisticsRole(assignedRole) || isLogisticsRole(values.roleTitle);
       const selectedDeviceIds: string[] = (!isLogistics && Array.isArray(values.deviceIds))
         ? values.deviceIds.filter(Boolean)
         : [];
@@ -632,8 +625,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       await jobsApi.assignUser(selectedJob.id, {
         userId: targetUserId,
-        role: values.role,
-        roleTitle: values.roleTitle,
+        role: assignedRole,
+        roleTitle: values.roleTitle?.trim() || null,
         dailyPay: assignedRate > 0 ? assignedRate : 0,
         status: 'PENDING',
         notes: values.notes,
@@ -2822,37 +2815,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   </Form.Item>
                                 )}
 
-                                <Form.Item
-                                  {...restField}
-                                  name={[name, 'role']}
-                                  className="mb-0 w-full sm:w-44"
-                                  rules={[{ required: true, message: 'Chọn khối' }]}
-                                >
-                                  <Select
-                                    placeholder="Khối chuyên môn"
-                                    options={
-                                      specializations.filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code)).length > 0
-                                        ? specializations
-                                            .filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code))
-                                            .map((s) => ({
-                                              value: s.code,
-                                              label: s.name,
-                                            }))
-                                        : [
-                                            { value: 'TECHNICAL', label: 'Kỹ Thuật' },
-                                            { value: 'CONTENT', label: 'Biên Tập' },
-                                            { value: 'LOGISTICS', label: 'Hậu Cần' },
-                                          ]
-                                    }
-                                  />
+                                <Form.Item {...restField} name={[name, 'role']} hidden>
+                                  <Input />
                                 </Form.Item>
 
                                 <Form.Item
                                   {...restField}
                                   name={[name, 'roleTitle']}
-                                  className="mb-0 w-full sm:w-44"
+                                  className="mb-0 flex-1 w-full sm:w-auto"
                                 >
-                                  <Input placeholder="Vị trí cụ thể (VD: Thiết kế, MC...)" />
+                                  <Input placeholder="Vị trí / Nhiệm vụ cụ thể (VD: Quay phim, Thiết kế, MC...)" />
                                 </Form.Item>
 
                                 {isLockedCreator ? (
@@ -3066,6 +3038,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         }
                         showSearch
                         optionFilterProp="label"
+                        onChange={(uId) => {
+                          const targetU = users.find((u) => u.id === uId);
+                          const userDept = targetU?.department || selectedJob?.department || 'TECHNICAL';
+                          const resolvedRole = userDept === 'ALL' ? 'TECHNICAL' : userDept;
+                          formAssign.setFieldsValue({
+                            role: resolvedRole,
+                            ...(resolvedRole === 'LOGISTICS' ? { deviceIds: [] } : {}),
+                          });
+                        }}
                         options={users
                           .filter((u) => {
                             if (u.isActive === false || u.role === 'SUPER_ADMIN') return false;
@@ -3097,46 +3078,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     </Form.Item>
                   )}
 
-                  <Form.Item
-                    name="role"
-                    label="Khối chuyên môn / Vị trí đảm nhận"
-                    rules={[{ required: true, message: 'Vui lòng chọn khối chuyên môn!' }]}
-                  >
-                    <Select
-                      disabled={!canSelectMember}
-                      onChange={(val) => {
-                        if (isLogisticsRole(val)) {
-                          formAssign.setFieldsValue({ deviceIds: [] });
-                        }
-                      }}
-                      options={(
-                        specializations.filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code)).length > 0
-                          ? specializations
-                              .filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code))
-                              .map((s) => ({
-                                value: s.code,
-                                label: `${s.name} (${s.code})`,
-                              }))
-                          : [
-                              { value: 'TECHNICAL', label: 'Kỹ Thuật (TECHNICAL)' },
-                              { value: 'CONTENT', label: 'Biên Tập (CONTENT)' },
-                              { value: 'LOGISTICS', label: 'Hậu Cần (LOGISTICS)' },
-                            ]
-                      ).map((opt) => {
-                        const isTakenByMe = isEmployee && myExistingRoles.includes(opt.value);
-                        return {
-                          ...opt,
-                          disabled: isTakenByMe,
-                          label: isTakenByMe ? `${opt.label} — [Bạn đã tham gia khối này]` : opt.label,
-                        };
-                      })}
-                    />
+                  <Form.Item name="role" hidden>
+                    <Input />
                   </Form.Item>
 
                   <Form.Item name="roleTitle" label="Chi tiết nhiệm vụ đảm nhận (Vị trí cụ thể)">
                     <Input
                       disabled={!canSelectMember}
-                      placeholder="VD: Thiết kế ấn phẩm, Quay phim, Dựng clip, MC dẫn talkshow..."
+                      placeholder="VD: Quay phim, Dựng clip, Thiết kế ấn phẩm, MC dẫn talkshow... (Tùy chọn)"
                     />
                   </Form.Item>
 

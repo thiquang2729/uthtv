@@ -295,22 +295,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn thuộc ${currentUser.department}.`);
       return;
     }
-    const takenRoles = new Set(
-      (job.assignments || [])
-        .filter((a) => a.userId === currentUser.id)
-        .map((a) => a.role)
-    );
-    const availableRoleCodes =
-      specializations.length > 0
-        ? specializations.map((s) => s.code)
-        : ['TECHNICAL', 'CONTENT', 'MC', 'LOGISTICS', 'DESIGN'];
-    const preferredRole =
-      currentUser.department && !takenRoles.has(currentUser.department)
-        ? currentUser.department
-        : availableRoleCodes.find((code) => !takenRoles.has(code)) ||
-          currentUser.department ||
-          availableRoleCodes[0] ||
-          'TECHNICAL';
+    const userDept = currentUser.department || job.department || 'TECHNICAL';
+    const preferredRole = userDept === 'ALL' ? 'TECHNICAL' : userDept;
 
     setSelectedJobForJoin(job);
     formJoin.setFieldsValue({
@@ -337,15 +323,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         return;
       }
 
+      const rawRole = values.role || currentUser.department || selectedJobForJoin.department || 'TECHNICAL';
+      const assignedRole = rawRole === 'ALL' ? (currentUser.department || 'TECHNICAL') : rawRole;
+
       const alreadyHasSameRole = (selectedJobForJoin.assignments || []).some(
-        (a) => a.userId === currentUser.id && a.role === values.role
+        (a) => a.userId === currentUser.id && ((a.roleTitle || '').trim().toLowerCase() === (values.roleTitle || '').trim().toLowerCase())
       );
       if (alreadyHasSameRole) {
-        message.warning('Bạn đã đăng ký vai trò này trong dự án rồi! Vui lòng chọn vai trò khác.');
+        message.warning('Bạn đã đăng ký tham gia vị trí này trong dự án rồi!');
         return;
       }
 
-      const isLogistics = isLogisticsRole(values.role) || isLogisticsRole(values.roleTitle);
+      const isLogistics = assignedRole === 'LOGISTICS' || isLogisticsRole(assignedRole) || isLogisticsRole(values.roleTitle);
       const selectedDeviceIds: string[] = (!isLogistics && Array.isArray(values.deviceIds))
         ? values.deviceIds.filter(Boolean)
         : [];
@@ -357,7 +346,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
       await jobsApi.assignUser(selectedJobForJoin.id, {
         userId: currentUser.id,
-        role: values.role,
+        role: assignedRole,
         roleTitle: values.roleTitle?.trim() || undefined,
         dailyPay: defaultPay > 0 ? defaultPay : 0,
         status: 'PENDING',
@@ -2331,46 +2320,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         </div>
 
         <Form form={formJoin} layout="vertical" className="mt-2">
-          <Form.Item
-            name="role"
-            label="Khối chuyên môn đảm nhận"
-            rules={[{ required: true, message: 'Vui lòng chọn khối chuyên môn!' }]}
-          >
-            <Select
-              placeholder="Chọn khối chuyên môn"
-              onChange={(val) => {
-                if (isLogisticsRole(val)) {
-                  formJoin.setFieldsValue({ deviceIds: [] });
-                }
-              }}
-              options={(
-                specializations.filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code)).length > 0
-                  ? specializations
-                      .filter((s) => ['TECHNICAL', 'CONTENT', 'LOGISTICS'].includes(s.code))
-                      .map((s) => ({
-                        value: s.code,
-                        label: `${s.name} (${s.code})`,
-                      }))
-                  : [
-                      { value: 'TECHNICAL', label: 'Kỹ Thuật (TECHNICAL)' },
-                      { value: 'CONTENT', label: 'Biên Tập (CONTENT)' },
-                      { value: 'LOGISTICS', label: 'Hậu Cần (LOGISTICS)' },
-                    ]
-              ).map((opt) => {
-                const isTakenByMe = (selectedJobForJoin?.assignments || []).some(
-                  (a) => a.userId === currentUser?.id && a.role === opt.value
-                );
-                return {
-                  ...opt,
-                  disabled: isTakenByMe,
-                  label: isTakenByMe ? `${opt.label} — [Bạn đã tham gia khối này]` : opt.label,
-                };
-              })}
-            />
+          <Form.Item name="role" hidden>
+            <Input />
           </Form.Item>
 
           <Form.Item name="roleTitle" label="Vị trí / Nhiệm vụ cụ thể">
-            <Input placeholder="VD: Thiết kế ấn phẩm, Quay phim, Dựng clip, MC dẫn talkshow..." />
+            <Input placeholder="VD: Quay phim, Dựng clip, Thiết kế ấn phẩm, MC dẫn talkshow... (Tùy chọn)" />
           </Form.Item>
 
           <Form.Item noStyle shouldUpdate={(prev, cur) => prev.role !== cur.role}>
