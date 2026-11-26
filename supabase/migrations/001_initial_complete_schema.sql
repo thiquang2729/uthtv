@@ -14,8 +14,27 @@
 -- ==============================================================================
 
 -- ==============================================================================
--- 0. CLEAN SLATE: DROP ALL EXISTING TABLES, VIEWS, ENUMS & FUNCTIONS
+-- 0. CLEAN SLATE: DROP ALL EXISTING TABLES, VIEWS, ENUMS, FUNCTIONS & AUTH USERS
 -- ==============================================================================
+
+-- 0.0 Xóa sạch toàn bộ tài khoản và phiên làm việc cũ trong hệ sinh thái Supabase Auth
+do $$ 
+begin
+  -- Xóa sạch MFA, tokens, sessions, identities và toàn bộ tài khoản trong auth.users
+  delete from auth.mfa_amr_claims;
+  delete from auth.mfa_challenges;
+  delete from auth.mfa_factors;
+  delete from auth.refresh_tokens;
+  delete from auth.sessions;
+  delete from auth.identities;
+  delete from auth.users;
+exception when others then
+  begin
+    truncate table auth.users cascade;
+  exception when others then
+    null;
+  end;
+end $$;
 
 -- 0.1 Quét và xóa sạch toàn bộ views và bảng trong schema public (dọn dẹp triệt để 18 migration cũ)
 do $$ 
@@ -1227,6 +1246,136 @@ on conflict (code) do update set
   default_pay = excluded.default_pay,
   sort_order  = excluded.sort_order,
   is_active   = excluded.is_active;
+
+-- 11.5. Khởi tạo tài khoản Quản Trị Mặc Định (Thống Trị & Ban Quản Lý)
+do $$
+declare
+  v_super_id uuid := '11111111-1111-4111-8111-111111111111';
+  v_admin_id uuid := '22222222-2222-4222-8222-222222222222';
+  v_super_email text := 'thongtri@uth.edu.vn';
+  v_admin_email text := 'admin@uth.edu.vn';
+  v_default_pass text := '123456'; -- Mật khẩu mặc định: 123456 (khuyên đổi sau khi đăng nhập)
+begin
+  -- 1. Thêm vào auth.users
+  insert into auth.users (
+    id,
+    instance_id,
+    aud,
+    role,
+    email,
+    encrypted_password,
+    email_confirmed_at,
+    raw_app_meta_data,
+    raw_user_meta_data,
+    created_at,
+    updated_at,
+    confirmation_token,
+    email_change,
+    email_change_token_new,
+    recovery_token
+  ) values
+  (
+    v_super_id,
+    '00000000-0000-0000-0000-000000000000',
+    'authenticated',
+    'authenticated',
+    v_super_email,
+    extensions.crypt(v_default_pass, extensions.gen_salt('bf')),
+    now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    '{"name":"Thống Trị UTH-TV"}'::jsonb,
+    now(),
+    now(),
+    '', '', '', ''
+  ),
+  (
+    v_admin_id,
+    '00000000-0000-0000-0000-000000000000',
+    'authenticated',
+    'authenticated',
+    v_admin_email,
+    extensions.crypt(v_default_pass, extensions.gen_salt('bf')),
+    now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    '{"name":"Ban Quản Lý UTH-TV"}'::jsonb,
+    now(),
+    now(),
+    '', '', '', ''
+  )
+  on conflict (id) do nothing;
+
+  -- 2. Thêm vào auth.identities
+  insert into auth.identities (
+    id,
+    user_id,
+    identity_data,
+    provider,
+    provider_id,
+    last_sign_in_at,
+    created_at,
+    updated_at
+  ) values
+  (
+    extensions.uuid_generate_v4(),
+    v_super_id,
+    jsonb_build_object('sub', v_super_id::text, 'email', v_super_email, 'email_verified', true, 'phone_verified', false),
+    'email',
+    v_super_id::text,
+    now(),
+    now(),
+    now()
+  ),
+  (
+    extensions.uuid_generate_v4(),
+    v_admin_id,
+    jsonb_build_object('sub', v_admin_id::text, 'email', v_admin_email, 'email_verified', true, 'phone_verified', false),
+    'email',
+    v_admin_id::text,
+    now(),
+    now(),
+    now()
+  )
+  on conflict (provider, provider_id) do nothing;
+
+  -- 3. Thêm vào public.users
+  insert into public.users (
+    id,
+    name,
+    email,
+    role,
+    department,
+    phone,
+    base_salary,
+    is_active,
+    active
+  ) values
+  (
+    v_super_id,
+    'Thống Trị UTH-TV',
+    v_super_email,
+    'SUPER_ADMIN',
+    'TECHNICAL',
+    '0901000001',
+    0,
+    true,
+    true
+  ),
+  (
+    v_admin_id,
+    'Ban Quản Lý UTH-TV',
+    v_admin_email,
+    'ADMIN',
+    'CONTENT',
+    '0901000002',
+    0,
+    true,
+    true
+  )
+  on conflict (id) do update set
+    role = excluded.role,
+    is_active = true,
+    active = true;
+end $$;
 
 -- ==============================================================================
 -- HOÀN TẤT THIẾT LẬP DATABASE TOÀN DIỆN CHO UTH-TV MEDIA
