@@ -1,209 +1,8 @@
 import { supabase } from '../../core/supabaseClient';
 import { mapJob, mapJobAssignment, mapJobDeliverable, mapCampaign } from '../mappers';
 import { userRepository } from './userRepository';
-import type { Job, JobAssignment, JobMediaDeliverable, Campaign, DeviceAssignment } from '../entities';
+import type { Job, JobAssignment, JobMediaDeliverable, Campaign } from '../entities';
 import { AppError } from '../../core/errors';
-
-const JOB_META_STORAGE_KEY = 'uth_job_meta_fallback_v1';
-const ASSIGNMENT_CHECKIN_STORAGE_KEY = 'uth_assignment_checkin_fallback_v1';
-export const DEVICE_CHECKIN_STORAGE_KEY = 'uth_device_checkin_fallback_v1';
-export const LOCAL_DEVICE_ASSIGNMENTS_KEY = 'uth_local_device_assignments_v1';
-
-export const getLocalFallbackDeviceAssignments = (): DeviceAssignment[] => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return [];
-    const raw = window.localStorage.getItem(LOCAL_DEVICE_ASSIGNMENTS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-};
-
-export const saveLocalFallbackDeviceAssignment = (da: DeviceAssignment) => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    const list = getLocalFallbackDeviceAssignments().filter((item) => item.id !== da.id);
-    list.unshift(da);
-    window.localStorage.setItem(LOCAL_DEVICE_ASSIGNMENTS_KEY, JSON.stringify(list));
-  } catch {
-    // ignore storage errors
-  }
-};
-
-export const updateLocalFallbackDeviceAssignment = (
-  assignmentId: string,
-  patch: Partial<DeviceAssignment>
-): DeviceAssignment | null => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
-    const list = getLocalFallbackDeviceAssignments();
-    const idx = list.findIndex((item) => item.id === assignmentId);
-    if (idx === -1) return null;
-    const updated: DeviceAssignment = {
-      ...list[idx],
-      ...patch,
-    };
-    list[idx] = updated;
-    window.localStorage.setItem(LOCAL_DEVICE_ASSIGNMENTS_KEY, JSON.stringify(list));
-    return updated;
-  } catch {
-    return null;
-  }
-};
-
-interface CheckInOutLocalMeta {
-  checkInAt?: string;
-  checkInLocation?: string;
-  checkInProofUrl?: string;
-  checkOutAt?: string;
-  checkOutLocation?: string;
-  checkOutProofUrl?: string;
-  completedAt?: string;
-  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
-  isSuperAdminOverride?: boolean;
-  dailyPay?: number;
-}
-
-const getLocalAssignmentCheckInMap = (): Record<string, CheckInOutLocalMeta> => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return {};
-    const raw = window.localStorage.getItem(ASSIGNMENT_CHECKIN_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-};
-
-export const saveLocalAssignmentCheckIn = (assignmentId: string, meta: Partial<CheckInOutLocalMeta>) => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage || !assignmentId) return;
-    const map = getLocalAssignmentCheckInMap();
-    const prev = map[assignmentId] || {};
-    map[assignmentId] = {
-      checkInAt: meta.checkInAt !== undefined ? meta.checkInAt : prev.checkInAt,
-      checkInLocation: meta.checkInLocation !== undefined ? meta.checkInLocation : prev.checkInLocation,
-      checkInProofUrl: meta.checkInProofUrl !== undefined ? meta.checkInProofUrl : prev.checkInProofUrl,
-      checkOutAt: meta.checkOutAt !== undefined ? meta.checkOutAt : prev.checkOutAt,
-      checkOutLocation: meta.checkOutLocation !== undefined ? meta.checkOutLocation : prev.checkOutLocation,
-      checkOutProofUrl: meta.checkOutProofUrl !== undefined ? meta.checkOutProofUrl : prev.checkOutProofUrl,
-      completedAt: meta.completedAt !== undefined ? meta.completedAt : prev.completedAt,
-      status: meta.status !== undefined ? meta.status : prev.status,
-      isSuperAdminOverride:
-        meta.isSuperAdminOverride !== undefined ? meta.isSuperAdminOverride : prev.isSuperAdminOverride,
-      dailyPay: meta.dailyPay !== undefined ? meta.dailyPay : prev.dailyPay,
-    };
-    window.localStorage.setItem(ASSIGNMENT_CHECKIN_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage errors
-  }
-};
-
-export const applyLocalAssignmentCheckIn = (a: JobAssignment): JobAssignment => {
-  const local = getLocalAssignmentCheckInMap()[a.id];
-  if (!local) return a;
-  return {
-    ...a,
-    dailyPay: a.dailyPay > 0 ? a.dailyPay : (local.dailyPay || a.dailyPay),
-    checkInAt: a.checkInAt || local.checkInAt,
-    checkInLocation: a.checkInLocation || local.checkInLocation,
-    checkInProofUrl: a.checkInProofUrl || local.checkInProofUrl,
-    checkOutAt: a.checkOutAt || local.checkOutAt,
-    checkOutLocation: a.checkOutLocation || local.checkOutLocation,
-    checkOutProofUrl: a.checkOutProofUrl || local.checkOutProofUrl,
-    completedAt: a.completedAt || local.completedAt,
-    status: a.status === 'APPROVED' ? 'APPROVED' : (local.status || a.status),
-    isSuperAdminOverride: Boolean(a.isSuperAdminOverride || local.isSuperAdminOverride),
-  };
-};
-
-export const getLocalDeviceCheckInMap = (): Record<string, CheckInOutLocalMeta> => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return {};
-    const raw = window.localStorage.getItem(DEVICE_CHECKIN_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-};
-
-export const saveLocalDeviceCheckIn = (deviceAssignmentId: string, meta: Partial<CheckInOutLocalMeta>) => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage || !deviceAssignmentId) return;
-    const map = getLocalDeviceCheckInMap();
-    const prev = map[deviceAssignmentId] || {};
-    map[deviceAssignmentId] = {
-      checkInAt: meta.checkInAt !== undefined ? meta.checkInAt : prev.checkInAt,
-      checkInLocation: meta.checkInLocation !== undefined ? meta.checkInLocation : prev.checkInLocation,
-      checkInProofUrl: meta.checkInProofUrl !== undefined ? meta.checkInProofUrl : prev.checkInProofUrl,
-      checkOutAt: meta.checkOutAt !== undefined ? meta.checkOutAt : prev.checkOutAt,
-      checkOutLocation: meta.checkOutLocation !== undefined ? meta.checkOutLocation : prev.checkOutLocation,
-      checkOutProofUrl: meta.checkOutProofUrl !== undefined ? meta.checkOutProofUrl : prev.checkOutProofUrl,
-    };
-    window.localStorage.setItem(DEVICE_CHECKIN_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage errors
-  }
-};
-
-export const applyLocalDeviceCheckIn = (da: DeviceAssignment): DeviceAssignment => {
-  const local = getLocalDeviceCheckInMap()[da.id];
-  if (!local) return da;
-  return {
-    ...da,
-    checkInAt: da.checkInAt || local.checkInAt,
-    checkInLocation: da.checkInLocation || local.checkInLocation,
-    checkInProofUrl: da.checkInProofUrl || local.checkInProofUrl,
-    checkOutAt: da.checkOutAt || local.checkOutAt,
-    checkOutLocation: da.checkOutLocation || local.checkOutLocation,
-    checkOutProofUrl: da.checkOutProofUrl || local.checkOutProofUrl,
-  };
-};
-
-const getLocalJobMetaMap = (): Record<string, { level?: string; maxParticipants?: number | null }> => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return {};
-    const raw = window.localStorage.getItem(JOB_META_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-};
-
-const saveLocalJobMeta = (jobId: string, meta: { level?: string | null; maxParticipants?: number | null }) => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage || !jobId) return;
-    const map = getLocalJobMetaMap();
-    map[jobId] = {
-      level: meta.level ?? map[jobId]?.level ?? 'OTHER',
-      maxParticipants:
-        meta.maxParticipants !== undefined ? meta.maxParticipants : (map[jobId]?.maxParticipants ?? null),
-    };
-    window.localStorage.setItem(JOB_META_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore storage errors
-  }
-};
-
-const applyLocalJobMeta = (mapped: Job): Job => {
-  const localMeta = getLocalJobMetaMap()[mapped.id];
-  if (localMeta) {
-    if ((!mapped.level || mapped.level === 'OTHER') && localMeta.level) {
-      mapped.level = localMeta.level;
-    }
-    if (mapped.maxParticipants == null && localMeta.maxParticipants != null) {
-      mapped.maxParticipants = localMeta.maxParticipants;
-    }
-  }
-  mapped.assignments = (mapped.assignments || []).map(applyLocalAssignmentCheckIn);
-  const existingDaIds = new Set((mapped.deviceAssignments || []).map((da) => da.id));
-  const localDasForJob = getLocalFallbackDeviceAssignments().filter(
-    (da) => da.jobId === mapped.id && da.isActive !== false && !existingDaIds.has(da.id)
-  );
-  mapped.deviceAssignments = [...(mapped.deviceAssignments || []), ...localDasForJob].map(
-    applyLocalDeviceCheckIn
-  );
-  return mapped;
-};
 
 export const jobRepository = {
   findJobs: async (params?: {
@@ -288,7 +87,7 @@ export const jobRepository = {
           }));
         }
       }
-      return applyLocalJobMeta(mapped);
+      return mapped;
     });
   },
 
@@ -334,28 +133,11 @@ export const jobRepository = {
     level?: string | null;
     max_participants?: number | null;
   }): Promise<Job> => {
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('jobs')
       .insert({ ...payload, is_active: true })
       .select()
       .single();
-
-    if (
-      error &&
-      ((error as any).code === 'PGRST204' ||
-        error.message?.includes('level') ||
-        error.message?.includes('max_participants') ||
-        error.message?.includes('drive_folder_url'))
-    ) {
-      const { level: _lvl, max_participants: _maxP, drive_folder_url: _drv, ...safePayload } = payload;
-      const retry = await supabase
-        .from('jobs')
-        .insert({ ...safePayload, is_active: true })
-        .select()
-        .single();
-      data = retry.data;
-      error = retry.error;
-    }
 
     if (error) {
       if (
@@ -372,13 +154,7 @@ export const jobRepository = {
       throw error;
     }
 
-    if (data?.id) {
-      saveLocalJobMeta(data.id, {
-        level: payload.level,
-        maxParticipants: payload.max_participants,
-      });
-    }
-    return applyLocalJobMeta(mapJob(data));
+    return mapJob(data);
   },
 
   updateJobById: async (
@@ -394,75 +170,29 @@ export const jobRepository = {
       is_active?: boolean;
     }
   ): Promise<Job> => {
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('jobs')
       .update(payload)
       .eq('id', id)
       .select()
       .single();
 
-    if (
-      error &&
-      ((error as any).code === 'PGRST204' ||
-        error.message?.includes('level') ||
-        error.message?.includes('max_participants') ||
-        error.message?.includes('drive_folder_url'))
-    ) {
-      const { level: _lvl, max_participants: _maxP, drive_folder_url: _drv, ...safePayload } = payload;
-      if (Object.keys(safePayload).length > 0) {
-        const retry = await supabase
-          .from('jobs')
-          .update(safePayload)
-          .eq('id', id)
-          .select()
-          .single();
-        data = retry.data;
-        error = retry.error;
-      } else {
-        const fetchRes = await supabase.from('jobs').select().eq('id', id).single();
-        data = fetchRes.data;
-        error = fetchRes.error;
-      }
-      if (!error) {
-        saveLocalJobMeta(id, {
-          level: payload.level,
-          maxParticipants: payload.max_participants,
-        });
-      }
-    }
-
     if (error) throw error;
-    return applyLocalJobMeta(mapJob(data));
+    return mapJob(data);
   },
 
   deleteJobById: async (id: string): Promise<void> => {
-    // Kiểm tra an toàn: Không cho phép xóa Job nếu đã có nhân sự hoàn thành công việc
-    const { data: assignments, error: fetchErr } = await supabase
-      .from('job_assignments')
-      .select('id, status, is_active, completed_at')
-      .eq('job_id', id)
-      .eq('is_active', true);
-
-    if (!fetchErr && assignments && assignments.length > 0) {
-      const localMap = getLocalAssignmentCheckInMap();
-      const hasApproved = assignments.some((a: any) => {
-        const localMeta = localMap[a.id];
-        const status = localMeta?.status || a.status;
-        const completedAt = localMeta?.completedAt || a.completed_at;
-        return status === 'APPROVED' || (Boolean(completedAt) && status !== 'REJECTED');
-      });
-
-      if (hasApproved) {
+    const { error } = await supabase.from('jobs').delete().eq('id', id);
+    if (error) {
+      if (error.message?.includes('Không thể xóa Job') || (error as any).code === 'P0001') {
         throw new AppError(
-          'Không thể xóa Job vì đã có nhân sự hoàn thành công việc!',
+          'Không thể xóa Job vì đã có nhân sự hoàn thành công việc được duyệt!',
           'JOB_HAS_COMPLETED_ASSIGNMENTS',
           400
         );
       }
+      throw error;
     }
-
-    const { error } = await supabase.from('jobs').delete().eq('id', id);
-    if (error) throw error;
   },
 
   insertAssignment: async (payload: {
@@ -499,66 +229,15 @@ export const jobRepository = {
   },
 
   updateAssignmentById: async (id: string, payload: Record<string, any>): Promise<JobAssignment> => {
-    let { data, error } = await supabase
+    const { data, error } = await supabase
       .from('job_assignments')
       .update(payload)
       .eq('id', id)
       .select()
       .single();
 
-    if (
-      error &&
-      ((error as any).code === 'PGRST204' ||
-        error.message?.includes('check_in') ||
-        error.message?.includes('check_out') ||
-        error.message?.includes('completed_at') ||
-        error.message?.includes('is_super_admin_override'))
-    ) {
-      const {
-        check_in_at: _ciAt,
-        check_in_location: _ciLoc,
-        check_in_proof_url: _ciUrl,
-        check_out_at: _coAt,
-        check_out_location: _coLoc,
-        check_out_proof_url: _coUrl,
-        completed_at: _compAt,
-        is_super_admin_override: _ovr,
-        ...safePayload
-      } = payload;
-
-      if (Object.keys(safePayload).length > 0) {
-        const retry = await supabase
-          .from('job_assignments')
-          .update(safePayload)
-          .eq('id', id)
-          .select()
-          .single();
-        data = retry.data;
-        error = retry.error;
-      } else {
-        const fetchRes = await supabase.from('job_assignments').select().eq('id', id).single();
-        data = fetchRes.data;
-        error = fetchRes.error;
-      }
-
-      if (!error) {
-        saveLocalAssignmentCheckIn(id, {
-          checkInAt: payload.check_in_at,
-          checkInLocation: payload.check_in_location,
-          checkInProofUrl: payload.check_in_proof_url,
-          checkOutAt: payload.check_out_at,
-          checkOutLocation: payload.check_out_location,
-          checkOutProofUrl: payload.check_out_proof_url,
-          completedAt: payload.completed_at,
-          status: payload.status,
-          isSuperAdminOverride: payload.is_super_admin_override,
-          dailyPay: payload.daily_pay !== undefined ? Number(payload.daily_pay) : undefined,
-        });
-      }
-    }
-
     if (error) throw error;
-    return applyLocalAssignmentCheckIn(mapJobAssignment(data));
+    return mapJobAssignment(data);
   },
 
   deleteAssignmentById: async (id: string): Promise<void> => {

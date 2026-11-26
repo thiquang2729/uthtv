@@ -2,8 +2,6 @@ import { supabase } from '../../core/supabaseClient';
 import { mapJobLevelSetting } from '../mappers';
 import type { JobLevelSetting } from '../entities';
 
-export const JOB_LEVEL_STORAGE_KEY = 'uth_job_level_settings';
-
 export const DEFAULT_JOB_LEVELS: JobLevelSetting[] = [
   {
     code: 'LEVEL_1',
@@ -31,42 +29,15 @@ export const DEFAULT_JOB_LEVELS: JobLevelSetting[] = [
   },
 ];
 
-let inMemoryLevelMap: Record<string, JobLevelSetting> | null = null;
+let inMemoryLevelMap: Record<string, JobLevelSetting> = DEFAULT_JOB_LEVELS.reduce((acc, curr) => {
+  acc[curr.code] = curr;
+  return acc;
+}, {} as Record<string, JobLevelSetting>);
 
-const getLocalJobLevels = (): JobLevelSetting[] => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) {
-      return DEFAULT_JOB_LEVELS;
-    }
-    const raw = window.localStorage.getItem(JOB_LEVEL_STORAGE_KEY);
-    if (!raw) {
-      window.localStorage.setItem(JOB_LEVEL_STORAGE_KEY, JSON.stringify(DEFAULT_JOB_LEVELS));
-      return DEFAULT_JOB_LEVELS;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
-    return DEFAULT_JOB_LEVELS;
-  } catch {
-    return DEFAULT_JOB_LEVELS;
-  }
-};
-
-const saveLocalJobLevels = (levels: JobLevelSetting[]) => {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    window.localStorage.setItem(JOB_LEVEL_STORAGE_KEY, JSON.stringify(levels));
-  } catch {
-    // ignore
-  }
-  inMemoryLevelMap = levels.reduce((acc, curr) => {
-    acc[curr.code] = curr;
-    return acc;
-  }, {} as Record<string, JobLevelSetting>);
-};
+let cachedLevelsList: JobLevelSetting[] = [...DEFAULT_JOB_LEVELS];
 
 const updateMemoryCache = (levels: JobLevelSetting[]) => {
+  cachedLevelsList = levels;
   inMemoryLevelMap = levels.reduce((acc, curr) => {
     acc[curr.code] = curr;
     return acc;
@@ -75,42 +46,24 @@ const updateMemoryCache = (levels: JobLevelSetting[]) => {
 
 export const jobLevelRepository = {
   findJobLevels: async (): Promise<JobLevelSetting[]> => {
-    try {
-      const { data, error } = await supabase
-        .from('job_levels')
-        .select('*')
-        .order('sort_order', { ascending: true });
+    const { data, error } = await supabase
+      .from('job_levels')
+      .select('*')
+      .order('sort_order', { ascending: true });
 
-      if (!error && Array.isArray(data) && data.length > 0) {
-        const mapped = data.map(mapJobLevelSetting);
-        saveLocalJobLevels(mapped);
-        return mapped;
-      }
-    } catch {
-      // Supabase table may not exist yet; fall back smoothly to local storage
+    if (error || !Array.isArray(data) || data.length === 0) {
+      return cachedLevelsList;
     }
 
-    const localLevels = getLocalJobLevels();
-    updateMemoryCache(localLevels);
-    return localLevels;
+    const mapped = data.map(mapJobLevelSetting);
+    updateMemoryCache(mapped);
+    return mapped;
   },
 
   upsertJobLevel: async (setting: JobLevelSetting): Promise<JobLevelSetting> => {
-    const currentList = getLocalJobLevels();
-    const idx = currentList.findIndex((item) => item.code === setting.code);
-    let updatedList: JobLevelSetting[];
-
-    if (idx >= 0) {
-      updatedList = currentList.map((item, i) => (i === idx ? { ...item, ...setting } : item));
-    } else {
-      updatedList = [...currentList, { ...setting, sortOrder: setting.sortOrder || currentList.length + 1 }];
-    }
-
-    saveLocalJobLevels(updatedList);
-
-    // Sync to Supabase in background
-    try {
-      await supabase.from('job_levels').upsert(
+    const { data, error } = await supabase
+      .from('job_levels')
+      .upsert(
         {
           code: setting.code,
           name: setting.name,
@@ -122,69 +75,59 @@ export const jobLevelRepository = {
           sort_order: setting.sortOrder || 0,
         },
         { onConflict: 'code' }
-      );
-    } catch {
-      // Ignore Supabase sync failure if offline or table unmigrated
-    }
+      )
+      .select()
+      .single();
 
-    return setting;
+    if (error) throw error;
+    const mapped = mapJobLevelSetting(data);
+
+    const updated = cachedLevelsList.filter((l) => l.code !== mapped.code);
+    updated.push(mapped);
+    updated.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+    updateMemoryCache(updated);
+
+    return mapped;
   },
 
   deleteJobLevel: async (code: string): Promise<void> => {
-    const currentList = getLocalJobLevels();
-    const filtered = currentList.filter((item) => item.code !== code);
-    saveLocalJobLevels(filtered);
-
-    try {
-      await supabase.from('job_levels').delete().eq('code', code);
-    } catch {
-      // ignore
-    }
+    const { error } = await supabase.from('job_levels').delete().eq('code', code);
+    if (error) throw error;
+    updateMemoryCache(cachedLevelsList.filter((l) => l.code !== code));
   },
 
   resetDefaults: async (): Promise<JobLevelSetting[]> => {
-    saveLocalJobLevels(DEFAULT_JOB_LEVELS);
-    try {
-      for (const lvl of DEFAULT_JOB_LEVELS) {
-        await supabase.from('job_levels').upsert(
-          {
-            code: lvl.code,
-            name: lvl.name,
-            description: lvl.description,
-            default_pay: lvl.defaultPay,
-            color: lvl.color,
-            icon: lvl.icon,
-            is_active: lvl.isActive,
-            sort_order: lvl.sortOrder,
-          },
-          { onConflict: 'code' }
-        );
-      }
-    } catch {
-      // ignore
+    for (const lvl of DEFAULT_JOB_LEVELS) {
+      await supabase.from('job_levels').upsert(
+        {
+          code: lvl.code,
+          name: lvl.name,
+          description: lvl.description,
+          default_pay: lvl.defaultPay,
+          color: lvl.color,
+          icon: lvl.icon,
+          is_active: lvl.isActive,
+          sort_order: lvl.sortOrder,
+        },
+        { onConflict: 'code' }
+      );
     }
+    updateMemoryCache([...DEFAULT_JOB_LEVELS]);
     return DEFAULT_JOB_LEVELS;
   },
 
   getJobLevelsSync: (): JobLevelSetting[] => {
-    return getLocalJobLevels();
+    return cachedLevelsList;
   },
 
   getRateForLevelSync: (levelCode?: string): number => {
     if (!levelCode) return 0;
     const cleanCode = levelCode.trim().toUpperCase();
-
-    if (!inMemoryLevelMap) {
-      const list = getLocalJobLevels();
-      updateMemoryCache(list);
-    }
-
-    const matched = inMemoryLevelMap ? inMemoryLevelMap[cleanCode] : null;
+    const matched = inMemoryLevelMap[cleanCode];
     if (matched && matched.isActive !== false) {
       return Number(matched.defaultPay) || 0;
     }
 
-    // Default static fallbacks if not found
     if (cleanCode === 'LEVEL_1') return 300000;
     if (cleanCode === 'LEVEL_2') return 200000;
     if (cleanCode === 'OTHER') return 150000;
