@@ -1,3 +1,4 @@
+import { GoogleMapLocationField } from '../components/GoogleMapLocationField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Table,
@@ -1138,10 +1139,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 </span>
               )}
               {record.location && (
-                <span className="dj-meta-chip">
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(record.location)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="dj-meta-chip hover:bg-emerald-100 transition-colors cursor-pointer text-slate-700"
+                  title="Nhấn để xem vị trí đánh dấu trên Google Maps"
+                >
                   <EnvironmentOutlined className="text-emerald-600" />
-                  {record.location}
-                </span>
+                  <span>{record.location}</span>
+                </a>
               )}
               {record.campaign && (
                 <span className="dj-meta-chip campaign">
@@ -2680,38 +2687,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 { required: true, message: 'Vui lòng chọn hoặc nhập địa điểm diễn ra!' },
                 { whitespace: true, message: 'Địa điểm không được chỉ chứa khoảng trắng!' },
               ]}
+              tooltip="Nhập tên địa điểm hoặc chọn vị trí để Google Maps tự động đánh dấu và ghim vị trí."
             >
-              <AutoComplete
+              <GoogleMapLocationField
                 options={jobLocationOptions}
-                filterOption={(inputValue, option) =>
-                  String(option?.value || '')
-                    .toLowerCase()
-                    .includes(inputValue.toLowerCase())
-                }
-              >
-                <Input
-                  placeholder="Chọn vị trí có sẵn hoặc tự gõ địa điểm..."
-                  allowClear
-                  suffix={
-                    <Tooltip title="Lấy tọa độ vị trí GPS hiện tại">
-                      <Button
-                        type="text"
-                        size="small"
-                        loading={isFetchingJobLocationGps}
-                        icon={<AimOutlined className="text-[#007a73]" />}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          fetchJobLocationGps();
-                        }}
-                        className="!px-1.5 !h-6 text-[11px] font-semibold text-[#007a73] hover:!bg-teal-50"
-                      >
-                        Vị trí GPS
-                      </Button>
-                    </Tooltip>
-                  }
-                />
-              </AutoComplete>
+                isFetchingGps={isFetchingJobLocationGps}
+                onFetchGps={fetchJobLocationGps}
+              />
             </Form.Item>
 
             <Form.Item

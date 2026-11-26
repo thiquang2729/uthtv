@@ -1423,7 +1423,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 mt-1">
-                                  <span>📍 {proj.location || 'Khuôn viên UTH'}</span>
+                                  <a
+                                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(proj.location || 'Trường Đại học Giao thông Vận tải TP.HCM')}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="hover:text-[#007a73] hover:underline inline-flex items-center gap-1 text-slate-700"
+                                    title="Xem vị trí đánh dấu trên Google Maps"
+                                  >
+                                    <span>📍</span>
+                                    <span>{proj.location || 'Khuôn viên UTH'}</span>
+                                  </a>
                                   {proj.shiftTime && <span>🕒 {proj.shiftTime}</span>}
                                   {proj.campaign?.name && (
                                     <span className="text-[#007a73] font-semibold">
@@ -1575,7 +1584,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                               {/* Dòng thông tin ngắn gọn: Địa điểm, Giờ, Drive, Người làm cùng */}
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 mt-1.5">
-                                <span>📍 {job.location || 'Khuôn viên UTH'}</span>
+                                <a
+                                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.location || 'Trường Đại học Giao thông Vận tải TP.HCM')}`}
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   className="hover:text-[#007a73] hover:underline inline-flex items-center gap-1 text-slate-700"
+                                   title="Xem vị trí đánh dấu trên Google Maps"
+                                 >
+                                   <span>📍</span>
+                                   <span>{job.location || 'Khuôn viên UTH'}</span>
+                                 </a>
                                 {job.shiftTime && <span>🕒 {job.shiftTime}</span>}
                                 {endD && (
                                   <span>
