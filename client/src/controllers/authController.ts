@@ -112,31 +112,32 @@ export const authController = {
 
   restoreSession: async (): Promise<User | null> => {
     try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData?.session?.user) {
-        return null;
-      }
+      const timeoutPromise = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
+      const fetchPromise = (async () => {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData?.session?.user) {
+          return null;
+        }
 
-      const authUser = sessionData.session.user;
-      const profile = await userRepository.findById(authUser.id);
-      if (!profile || !profile.isActive) {
-        await supabase.auth.signOut().catch(() => {});
-        setStoredSessionToken(null);
-        return null;
-      }
+        const authUser = sessionData.session.user;
+        const profile = await userRepository.findById(authUser.id);
+        if (!profile || !profile.isActive) {
+          await supabase.auth.signOut().catch(() => {});
+          setStoredSessionToken(null);
+          return null;
+        }
 
-      const storedToken = getStoredSessionToken();
-      if (profile.sessionToken && storedToken && profile.sessionToken !== storedToken) {
-        await supabase.auth.signOut().catch(() => {});
-        setStoredSessionToken(null);
-        return null;
-      }
+        const storedToken = getStoredSessionToken();
+        if (profile.sessionToken && (!storedToken || profile.sessionToken !== storedToken)) {
+          await supabase.auth.signOut().catch(() => {});
+          setStoredSessionToken(null);
+          return null;
+        }
 
-      if (!storedToken && profile.sessionToken) {
-        setStoredSessionToken(profile.sessionToken);
-      }
+        return profile;
+      })();
 
-      return profile;
+      return await Promise.race([fetchPromise, timeoutPromise]);
     } catch {
       return null;
     }
@@ -150,6 +151,14 @@ export const authController = {
     });
 
     if (error || !data.user) {
+      const errMsg = (error?.message || '').toLowerCase();
+      if (errMsg.includes('banned') || errMsg.includes('locked')) {
+        throw new AppError(
+          'Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động! Vui lòng liên hệ Ban Quản Lý.',
+          'USER_INACTIVE',
+          403
+        );
+      }
       throw new AppError('Email hoặc mật khẩu không đúng!', 'AUTH_INVALID', 401);
     }
 
@@ -166,10 +175,14 @@ export const authController = {
       throw new AppError('Không tìm thấy hồ sơ nhân sự cho tài khoản này!', 'USER_NOT_FOUND', 404);
     }
 
-    if (!userProfile.isActive) {
+    if (!userProfile.isActive || !userProfile.active) {
       await supabase.auth.signOut().catch(() => {});
       setStoredSessionToken(null);
-      throw new AppError('Tài khoản của bạn đã bị khóa!', 'USER_INACTIVE', 403);
+      throw new AppError(
+        'Tài khoản của bạn đã bị khóa hoặc ngừng hoạt động! Vui lòng liên hệ Ban Quản Lý.',
+        'USER_INACTIVE',
+        403
+      );
     }
 
     const deviceInfo = await authController.createSession(userProfile.id, sessionToken);

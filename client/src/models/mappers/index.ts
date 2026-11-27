@@ -15,6 +15,7 @@ import type {
   DeviceMaintenanceLog,
   NotificationItem,
   AuditLog,
+  JobLevelSetting,
 } from '../entities';
 
 export const normalizeRole = (role?: string | null): UserRole => {
@@ -129,8 +130,18 @@ export const mapDeviceAssignment = (da: any): DeviceAssignment => ({
   returnDate: da.return_date ?? da.returnDate ?? undefined,
   shiftTime: da.shift_time ?? da.shiftTime ?? undefined,
   status: da.status || 'BORROWED',
+  ownershipType:
+    da.ownership_type ??
+    da.ownershipType ??
+    (da.device?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA'),
   handoverNote: da.handover_note ?? da.handoverNote ?? undefined,
   returnNote: da.return_note ?? da.returnNote ?? undefined,
+  checkInAt: da.check_in_at ?? da.checkInAt ?? undefined,
+  checkInLocation: da.check_in_location ?? da.checkInLocation ?? undefined,
+  checkInProofUrl: da.check_in_proof_url ?? da.checkInProofUrl ?? undefined,
+  checkOutAt: da.check_out_at ?? da.checkOutAt ?? undefined,
+  checkOutLocation: da.check_out_location ?? da.checkOutLocation ?? undefined,
+  checkOutProofUrl: da.check_out_proof_url ?? da.checkOutProofUrl ?? undefined,
   isActive: da.is_active ?? true,
   device: da.device ? mapDevice(da.device) : null,
   operator: da.operator ? mapUser(da.operator) : undefined,
@@ -156,6 +167,14 @@ export const mapJobAssignment = (a: any): JobAssignment => ({
   roleTitle: a.role_title ?? a.roleTitle ?? undefined,
   dailyPay: Number(a.daily_pay ?? a.dailyPay) || 0,
   status: a.status || 'APPROVED',
+  checkInAt: a.check_in_at ?? a.checkInAt ?? undefined,
+  checkInLocation: a.check_in_location ?? a.checkInLocation ?? undefined,
+  checkInProofUrl: a.check_in_proof_url ?? a.checkInProofUrl ?? undefined,
+  checkOutAt: a.check_out_at ?? a.checkOutAt ?? undefined,
+  checkOutLocation: a.check_out_location ?? a.checkOutLocation ?? undefined,
+  checkOutProofUrl: a.check_out_proof_url ?? a.checkOutProofUrl ?? undefined,
+  completedAt: a.completed_at ?? a.completedAt ?? undefined,
+  isSuperAdminOverride: Boolean(a.is_super_admin_override ?? a.isSuperAdminOverride ?? false),
   isActive: a.is_active ?? true,
   user: a.user ? mapUser(a.user) : undefined,
 });
@@ -184,26 +203,73 @@ export const mapJobDeliverable = (d: any): JobMediaDeliverable => ({
   createdAt: d.created_at,
 });
 
-export const mapJob = (job: any): Job => ({
-  id: job.id,
-  date: job.date,
-  title: job.title,
-  location: job.location ?? undefined,
-  shiftTime: job.shift_time ?? undefined,
-  campaignId: job.campaign_id ?? undefined,
-  campaign: job.campaign ?? undefined,
-  status: job.is_active === false ? 'INACTIVE' : 'ACTIVE',
-  isActive: job.is_active ?? true,
-  deviceAssignments: Array.isArray(job.device_assignments)
-    ? job.device_assignments.map(mapDeviceAssignment)
-    : [],
-  assignments: Array.isArray(job.assignments)
-    ? job.assignments.map(mapJobAssignment)
-    : [],
-  deliverables: Array.isArray(job.deliverables)
+export const mapJob = (job: any): Job => {
+  const deliverables = Array.isArray(job.deliverables)
     ? job.deliverables.filter((d: any) => d.is_active !== false).map(mapJobDeliverable)
-    : [],
-});
+    : [];
+  const folderDeliverable = deliverables.find((d) =>
+    d.notes?.includes('Thư mục Google Drive nộp bài được gán khi tạo Job')
+  );
+  const driveFolderUrl =
+    job.drive_folder_url ??
+    job.driveFolderUrl ??
+    folderDeliverable?.driveUrl ??
+    undefined;
+
+  const assignments = Array.isArray(job.assignments)
+    ? job.assignments.filter((a: any) => a.is_active !== false && a.isActive !== false).map(mapJobAssignment)
+    : [];
+  const maxParticipants =
+    job.max_participants != null
+      ? Number(job.max_participants)
+      : job.maxParticipants != null
+      ? Number(job.maxParticipants)
+      : null;
+  const allAssignmentsApproved =
+    assignments.length > 0 &&
+    (!maxParticipants || assignments.length >= maxParticipants) &&
+    assignments.every((a) => a.status === 'APPROVED');
+
+  let rawShiftTime: string | undefined = job.shift_time ?? job.shiftTime ?? undefined;
+  let parsedEndDate: string | undefined = job.end_date ?? job.endDate ?? undefined;
+
+  if (rawShiftTime) {
+    const endMatch = /\s*·\s*Đến\s+(\d{2})\/(\d{2})\/(\d{4})/i.exec(rawShiftTime);
+    if (endMatch) {
+      if (!parsedEndDate) {
+        parsedEndDate = `${endMatch[3]}-${endMatch[2]}-${endMatch[1]}`;
+      }
+      rawShiftTime = rawShiftTime.replace(endMatch[0], '').trim() || undefined;
+    }
+  }
+
+  return {
+    id: job.id,
+    date: job.date,
+    endDate: parsedEndDate || job.date,
+    title: job.title,
+    location: job.location ?? undefined,
+    shiftTime: rawShiftTime,
+    campaignId: job.campaign_id ?? undefined,
+    campaign: job.campaign ?? undefined,
+    driveFolderUrl,
+    level: job.level || 'OTHER',
+    maxParticipants,
+    department: job.department || 'TECHNICAL',
+    status:
+      job.is_active === false
+        ? 'INACTIVE'
+        : job.status === 'COMPLETED' || allAssignmentsApproved
+        ? 'COMPLETED'
+        : 'ACTIVE',
+    isActive: job.is_active ?? true,
+    deviceAssignments: Array.isArray(job.device_assignments)
+      ? job.device_assignments.filter((da: any) => da.is_active !== false && da.isActive !== false).map(mapDeviceAssignment)
+      : [],
+    assignments,
+    deliverables,
+  };
+};
 
 export const mapMaintenanceLog = (m: any): DeviceMaintenanceLog => ({
   id: m.id,
@@ -248,4 +314,16 @@ export const mapAuditLog = (log: any): AuditLog => ({
   details: log.details ?? undefined,
   isActive: log.is_active ?? true,
   createdAt: log.created_at,
+});
+
+export const mapJobLevelSetting = (l: any): JobLevelSetting => ({
+  id: l.id,
+  code: l.code,
+  name: l.name || l.code,
+  description: l.description ?? undefined,
+  defaultPay: Number(l.default_pay ?? l.defaultPay) || 0,
+  color: l.color || 'blue',
+  icon: l.icon || '⭐',
+  isActive: l.is_active ?? l.isActive ?? true,
+  sortOrder: Number(l.sort_order ?? l.sortOrder) || 0,
 });

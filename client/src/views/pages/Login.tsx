@@ -8,7 +8,7 @@ import "./Login.css";
 
 interface LoginProps {
   onLoginSuccess: (user: User) => void;
-  availableUsers: User[];
+  availableUsers?: User[];
 }
 
 const GALLERY_IMAGES = [
@@ -235,17 +235,10 @@ export const Login: React.FC<LoginProps> = ({
 
       onLoginSuccess(response.user);
     } catch (error: any) {
-      message.error("Đăng nhập thất bại! Email hoặc mật khẩu không đúng");
+      message.error(error?.message || "Đăng nhập thất bại! Email hoặc mật khẩu không đúng");
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSelectQuickUser = (user: User) => {
-    form.setFieldsValue({
-      email: user.email,
-      password: "password123",
-    });
   };
 
   const renderCard = (item: any, index: number) => {
@@ -393,7 +386,7 @@ export const Login: React.FC<LoginProps> = ({
                   className="mb-0"
                 >
                   <Checkbox className="text-xs font-semibold text-zinc-600">
-                    Ghi nhớ tài khoản & mật khẩu
+                    Ghi nhớ tài khoản Email
                   </Checkbox>
                 </Form.Item>
               </div>
@@ -417,27 +410,6 @@ export const Login: React.FC<LoginProps> = ({
                 </button>
               </div>
             </Form>
-
-            {availableUsers.length > 0 && (
-              <div className="mt-5 pt-4 border-t border-zinc-200">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 block mb-2">
-                  Tài khoản nhanh (Thử nghiệm):
-                </span>
-                <div className="flex flex-wrap gap-2 max-h-24 overflow-y-auto">
-                  {availableUsers.slice(0, 6).map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => handleSelectQuickUser(u)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold rounded-full transition-colors"
-                    >
-                      <span>{u.name}</span>
-                      <span className="opacity-50 text-[10px]">({u.role})</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
 
           <div className="block lg:hidden pt-6 pb-2 w-full max-w-full overflow-hidden min-w-0">

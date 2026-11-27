@@ -2,6 +2,7 @@ import { supabase } from '../../core/supabaseClient';
 import { mapJob, mapJobAssignment, mapJobDeliverable, mapCampaign } from '../mappers';
 import { userRepository } from './userRepository';
 import type { Job, JobAssignment, JobMediaDeliverable, Campaign } from '../entities';
+import { AppError } from '../../core/errors';
 
 export const jobRepository = {
   findJobs: async (params?: {
@@ -50,12 +51,13 @@ export const jobRepository = {
     query = query.order('date', { ascending: false });
 
     const { data, error } = await query;
-    if (error) return [];
+    if (error) throw error;
 
     let jobs = data || [];
     if (params?.userId) {
       jobs = jobs.filter((job: any) =>
-        job.assignments?.some((a: any) => a.user_id === params.userId && a.is_active !== false)
+        job.assignments?.some((a: any) => a.user_id === params.userId && a.is_active !== false) ||
+        job.device_assignments?.some((da: any) => da.operator_id === params.userId && da.is_active !== false)
       );
     }
 
@@ -127,6 +129,10 @@ export const jobRepository = {
     location?: string | null;
     shift_time?: string | null;
     campaign_id?: string | null;
+    drive_folder_url?: string | null;
+    level?: string | null;
+    max_participants?: number | null;
+    department?: string | null;
   }): Promise<Job> => {
     const { data, error } = await supabase
       .from('jobs')
@@ -134,7 +140,21 @@ export const jobRepository = {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      if (
+        (error as any).code === '23505' ||
+        error.message?.includes('duplicate key') ||
+        error.message?.includes('idx_jobs_unique')
+      ) {
+        throw new AppError(
+          `Job "${payload.title}" đã được một người khác tạo vào ngày này trên hệ thống! Vui lòng tải lại trang.`,
+          'JOB_ALREADY_EXISTS',
+          409
+        );
+      }
+      throw error;
+    }
+
     return mapJob(data);
   },
 
@@ -145,6 +165,10 @@ export const jobRepository = {
       location?: string | null;
       shift_time?: string | null;
       campaign_id?: string | null;
+      drive_folder_url?: string | null;
+      level?: string | null;
+      max_participants?: number | null;
+      department?: string | null;
       is_active?: boolean;
     }
   ): Promise<Job> => {
@@ -161,7 +185,16 @@ export const jobRepository = {
 
   deleteJobById: async (id: string): Promise<void> => {
     const { error } = await supabase.from('jobs').delete().eq('id', id);
-    if (error) throw error;
+    if (error) {
+      if (error.message?.includes('Không thể xóa Job') || (error as any).code === 'P0001') {
+        throw new AppError(
+          'Không thể xóa Job vì đã có nhân sự hoàn thành công việc được duyệt!',
+          'JOB_HAS_COMPLETED_ASSIGNMENTS',
+          400
+        );
+      }
+      throw error;
+    }
   },
 
   insertAssignment: async (payload: {
@@ -177,12 +210,13 @@ export const jobRepository = {
       .select('id')
       .eq('job_id', payload.job_id)
       .eq('user_id', payload.user_id)
+      .eq('role', payload.role)
       .eq('is_active', true)
       .maybeSingle();
 
     if (existing) {
       throw new Error(
-        'Nhân sự này đã được phân công trong Job này rồi! Mỗi người chỉ được phân công 1 lần cho mỗi Job.'
+        'Nhân sự này đã đảm nhận vai trò này trong Job rồi! Một người có thể nhận các vai trò khác nhau.'
       );
     }
 

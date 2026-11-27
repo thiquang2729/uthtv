@@ -8,12 +8,14 @@ import {
   Drawer,
   Select,
   Input,
+  InputNumber,
   Badge,
   Spin,
   Tooltip,
   Segmented,
   Statistic,
   Form,
+  Popconfirm,
   message,
 } from 'antd';
 import {
@@ -40,10 +42,14 @@ import {
   QrcodeOutlined,
   LinkOutlined,
   GlobalOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  LockOutlined,
+  UnlockOutlined,
 } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { User, Job, MatrixResponse } from '../../models/entities';
-import { jobsApi, authApi } from '../../controllers';
+import { jobsApi, authApi, parseUserDepartments, userHasDepartment, formatUserDepartmentsLabel } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import { VIETNAM_BANKS } from '../../constants/banks';
 import './PersonnelDirectory.css';
@@ -78,6 +84,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
   const [filterDepartment, setFilterDepartment] = useState<string>('ALL');
   const [filterRole, setFilterRole] = useState<string>('ALL');
+  const [filterStatus, setFilterStatus] = useState<'ACTIVE' | 'INACTIVE' | 'ALL'>('ACTIVE');
   const [searchText, setSearchText] = useState<string>('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
@@ -93,6 +100,17 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   const [isAddUserModalVisible, setIsAddUserModalVisible] = useState<boolean>(false);
   const [isAddingUser, setIsAddingUser] = useState<boolean>(false);
   const [formAddUser] = Form.useForm();
+
+  const [isEditUserModalVisible, setIsEditUserModalVisible] = useState<boolean>(false);
+  const [isEditingUser, setIsEditingUser] = useState<boolean>(false);
+  const [formEditUser] = Form.useForm();
+
+  const periodOptions = [2027, 2026, 2025, 2024].flatMap((yr) =>
+    [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
+      value: `${mo}-${yr}`,
+      label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
+    }))
+  );
 
   useEffect(() => {
     jobsApi.getJobs({ month: selectedMonth, year: selectedYear }).then((jobs) => {
@@ -110,10 +128,15 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     }
   }, [selectedUser, selectedMonth, selectedYear]);
 
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
+
   const formatVND = (num: number = 0) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
 
   const getRoleInfo = (role?: string) => {
+    if (isEmployee) {
+      return { label: 'Thành Viên (CTV)', color: '#475569', bg: '#f8fafc', border: '#e2e8f0' };
+    }
     switch (role) {
       case 'ADMIN':
         return { label: 'Ban Quản Lý', color: '#b91c1c', bg: '#fef2f2', border: '#fecaca' };
@@ -136,34 +159,52 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   };
 
   const getDeptLabel = (dept?: string) => {
-    const specMatch = specializations.find((s) => s.code === dept);
-    if (specMatch) return specMatch.name;
+    if (!dept) return 'Đa nhiệm / Tổng hợp';
+    const depts = parseUserDepartments(dept);
     const map: Record<string, string> = {
-      CONTENT: 'Biên Tập / Content',
-      MC: 'Dẫn Chương Trình',
-      TECHNICAL: 'Kỹ Thuật / Quay Dựng',
-      LOGISTICS: 'Hậu Cần / Sản Xuất',
-      DESIGN: 'Thiết Kế Ấn Phẩm',
-      KY_THUAT: 'Kỹ Thuật / Quay Dựng',
-      HAU_CAN: 'Hậu Cần / Sản Xuất',
-      THIET_KE: 'Thiết Kế Ấn Phẩm',
+      CONTENT: 'Biên Tập',
+      MC: 'Biên Tập (MC)',
+      TECHNICAL: 'Kỹ Thuật',
+      LOGISTICS: 'Hậu Cần',
+      DESIGN: 'Kỹ Thuật (Thiết Kế)',
+      KY_THUAT: 'Kỹ Thuật',
+      HAU_CAN: 'Hậu Cần',
+      THIET_KE: 'Kỹ Thuật',
+      GENERAL: 'Đa nhiệm / Tổng hợp',
     };
-    return dept ? (map[dept] || dept) : 'Tổng Hợp';
+    return depts
+      .map((d) => {
+        const specMatch = specializations.find((s) => s.code === d);
+        return specMatch ? specMatch.name : (map[d] || d);
+      })
+      .join(' · ');
   };
 
-  const filteredUsers = users.filter((u) => {
-    if (currentUser?.role === 'EMPLOYEE' && u.id !== currentUser.id) {
-      return false;
-    }
+  const canLockOrEditUser = (targetUser?: User | null): boolean => {
+    if (!targetUser || !currentUser || targetUser.id === currentUser.id) return false;
+    if (currentUser.role === 'SUPER_ADMIN') return true;
+    if (currentUser.role === 'ADMIN') return targetUser.role === 'EMPLOYEE';
+    return false;
+  };
 
-    const matchesDept = filterDepartment === 'ALL' || u.department === filterDepartment;
+  const activeUsersCount = users.filter((u) => u.isActive !== false).length;
+  const lockedUsersCount = users.filter((u) => u.isActive === false).length;
+
+  const filteredUsers = users.filter((u) => {
+    const isUserActive = u.isActive !== false;
+    if (isEmployee && !isUserActive) return false;
+    if (!isEmployee) {
+      if (filterStatus === 'ACTIVE' && !isUserActive) return false;
+      if (filterStatus === 'INACTIVE' && isUserActive) return false;
+    }
+    const matchesDept = filterDepartment === 'ALL' || userHasDepartment(u.department, filterDepartment);
     const matchesRole = filterRole === 'ALL' || u.role === filterRole;
     const term = searchText.toLowerCase();
     const matchesSearch =
       u.name.toLowerCase().includes(term) ||
       u.email.toLowerCase().includes(term) ||
       (u.phone && u.phone.includes(term)) ||
-      (u.bankNumber && u.bankNumber.includes(term));
+      (!isEmployee && u.bankNumber && u.bankNumber.includes(term));
     return matchesDept && matchesRole && matchesSearch;
   });
 
@@ -199,7 +240,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       const values = await formAddUser.validateFields();
       setIsAddingUser(true);
 
-      const matchedSpec = specializations.find((s) => s.code === values.department);
+      const deptList = Array.isArray(values.department)
+        ? values.department
+        : values.department ? [values.department] : ['TECHNICAL'];
+      const deptStr = deptList.join(',');
+      const matchedSpec = specializations.find((s) => deptList.includes(s.code));
       const matchedBank = banks.find(
         (b) => b.shortName === values.bankName || b.name === values.bankName || b.code === values.bankName
       );
@@ -209,7 +254,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         password: values.password,
         name: values.name,
         role: values.role,
-        department: values.department,
+        department: deptStr,
         specializationId: matchedSpec?.id || null,
         phone: values.phone || null,
         bankId: matchedBank?.id || null,
@@ -238,26 +283,199 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     }
   };
 
-  const totalPayroll = users.reduce((s, u) => s + getUserMonthStats(u.id).totalMonthIncome, 0);
+  const openEditUserModal = (targetUser: User) => {
+    formEditUser.setFieldsValue({
+      name: targetUser.name,
+      email: targetUser.email,
+      phone: targetUser.phone || '',
+      role: targetUser.role,
+      department: parseUserDepartments(targetUser.department),
+      baseSalary: targetUser.baseSalary || 0,
+      bankName: targetUser.bankName || undefined,
+      bankNumber: targetUser.bankNumber || '',
+      bankHolder: targetUser.bankHolder || '',
+      isActive: targetUser.isActive !== false,
+    });
+    setIsEditUserModalVisible(true);
+  };
+
+  const handleEditUser = async () => {
+    if (!selectedUser) return;
+    try {
+      const values = await formEditUser.validateFields();
+      setIsEditingUser(true);
+
+      const deptList = Array.isArray(values.department)
+        ? values.department
+        : values.department ? [values.department] : ['TECHNICAL'];
+      const deptStr = deptList.join(',');
+      const matchedSpec = specializations.find((s) => deptList.includes(s.code));
+      const matchedBank = banks.find(
+        (b) => b.shortName === values.bankName || b.name === values.bankName || b.code === values.bankName
+      );
+
+      const payload: Partial<User> = {
+        name: values.name?.trim(),
+        phone: values.phone?.trim() || undefined,
+        department: deptStr,
+        specializationId: matchedSpec?.id,
+        bankId: matchedBank?.id,
+        bankName: values.bankName || undefined,
+        bankNumber: values.bankNumber?.trim() || undefined,
+        bankHolder: values.bankHolder?.trim()?.toUpperCase() || undefined,
+      };
+
+      if (currentUser?.role === 'SUPER_ADMIN') {
+        if (selectedUser.id !== currentUser.id) {
+          payload.role = values.role;
+          payload.isActive = values.isActive;
+        }
+        payload.baseSalary = values.role === 'SUPER_ADMIN' ? 0 : Number(values.baseSalary) || 0;
+      } else if (currentUser?.role === 'ADMIN' && selectedUser.role === 'EMPLOYEE') {
+        payload.baseSalary = Number(values.baseSalary) || 0;
+        payload.isActive = values.isActive;
+      }
+
+      const updated = await authApi.updateUser(selectedUser.id, payload);
+      message.success(`Đã cập nhật hồ sơ nhân sự ${updated.name}!`);
+      setSelectedUser(updated);
+      setIsEditUserModalVisible(false);
+      onRefresh();
+    } catch (error: any) {
+      if (error?.errorFields) return;
+      message.error(error?.message || 'Cập nhật hồ sơ thất bại!');
+    } finally {
+      setIsEditingUser(false);
+    }
+  };
+
+  const handleToggleUserStatus = async (targetUser: User, nextActive: boolean) => {
+    if (!canLockOrEditUser(targetUser)) {
+      message.warning('Bạn không có quyền thay đổi trạng thái tài khoản này!');
+      return;
+    }
+    try {
+      const updated = await authApi.setUserActiveStatus(targetUser.id, nextActive);
+      if (nextActive) {
+        message.success(`Đã mở khóa khôi phục hoạt động cho tài khoản "${targetUser.name}"!`);
+      } else {
+        message.success(
+          `Đã xóa (chuyển trạng thái khóa) tài khoản "${targetUser.name}"! Nhân sự này đã bị thu hồi phiên và không thể đăng nhập.`
+        );
+      }
+      if (selectedUser?.id === targetUser.id) {
+        setSelectedUser(updated);
+      }
+      onRefresh();
+    } catch (error: any) {
+      message.error(error?.message || 'Không thể thay đổi trạng thái tài khoản!');
+    }
+  };
+
   const totalJobs = monthJobs.length;
   const activeMembers = users.filter((u) => getUserMonthStats(u.id).userJobCount > 0).length;
-  const topEarner = users.reduce(
+  // Nhân viên chỉ thấy Top Job trong ban chuyên môn của mình
+  const topJobPool = isEmployee
+    ? users.filter((u) => userHasDepartment(u.department, currentUser?.department))
+    : users;
+  const topJobMember = topJobPool.reduce(
     (top, u) => {
-      const v = getUserMonthStats(u.id).totalVariable;
-      return v > top.val ? { name: u.name, val: v } : top;
+      const count = getUserMonthStats(u.id).userJobCount;
+      return count > top.count ? { name: u.name, count } : top;
     },
-    { name: '', val: 0 }
+    { name: '', count: 0 }
   );
+
+  const employeeTableColumns = [
+    {
+      title: 'Nhân Sự',
+      key: 'name',
+      render: (_: any, record: User) => (
+        <div
+          className="flex items-center gap-3 py-1 cursor-pointer"
+          onClick={() => setSelectedUser(record)}
+        >
+          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
+            {record.avatarUrl ? (
+              <img src={record.avatarUrl} alt={record.name} className="w-full h-full object-cover" />
+            ) : (
+              record.name.charAt(0)
+            )}
+          </div>
+          <div>
+            <div className="font-bold text-slate-800 text-sm hover:text-[#007a73] transition-colors">{record.name}</div>
+            <div className="text-xs text-slate-400">{getDeptLabel(record.department)}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Email',
+      dataIndex: 'email',
+      key: 'email',
+      render: (email: string) => (
+        email ? (
+          <a href={`mailto:${email}`} className="text-xs text-slate-700 hover:text-[#007a73]">
+            {email}
+          </a>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        )
+      ),
+    },
+    {
+      title: 'Số Điện Thoại',
+      dataIndex: 'phone',
+      key: 'phone',
+      width: 170,
+      render: (phone: string) => (
+        phone ? (
+          <a
+            href={`tel:${phone}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-300 transition-colors"
+            title="Bấm để gọi điện"
+          >
+            <PhoneOutlined /> {phone}
+          </a>
+        ) : (
+          <span className="text-xs text-slate-400 italic">Chưa có SĐT</span>
+        )
+      ),
+    },
+    {
+      title: '',
+      key: 'action',
+      width: 120,
+      render: (_: any, record: User) => (
+        <Button
+          type="primary"
+          size="small"
+          icon={<EyeOutlined />}
+          onClick={() => setSelectedUser(record)}
+          style={{ fontSize: 11, backgroundColor: '#007a73', borderColor: '#005f5a' }}
+        >
+          Xem hồ sơ
+        </Button>
+      ),
+    },
+  ];
 
   const tableColumns = [
     {
       title: 'Nhân Sự',
       key: 'name',
       render: (_: any, record: User) => {
-        const roleInfo = getRoleInfo(record.role);
+        const isLocked = record.isActive === false;
         return (
           <div className="flex items-center gap-3 cursor-pointer py-1" onClick={() => setSelectedUser(record)}>
-            <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
+            <div
+              className={`w-9 h-9 rounded-lg border flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden ${
+                isLocked
+                  ? 'bg-rose-50 text-rose-600 border-rose-200 opacity-75'
+                  : 'bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+            >
               {record.avatarUrl ? (
                 <img src={record.avatarUrl} alt={record.name} className="w-full h-full object-cover" />
               ) : (
@@ -265,7 +483,20 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               )}
             </div>
             <div>
-              <div className="font-bold text-slate-800 text-sm hover:text-blue-600 transition-colors">{record.name}</div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span
+                  className={`font-bold text-sm transition-colors ${
+                    isLocked ? 'text-slate-400 line-through' : 'text-slate-800 hover:text-blue-600'
+                  }`}
+                >
+                  {record.name}
+                </span>
+                {isLocked && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                    🔴 Đã khóa
+                  </span>
+                )}
+              </div>
               <div className="text-xs text-slate-400">{getDeptLabel(record.department)}</div>
             </div>
           </div>
@@ -326,20 +557,64 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       },
     },
     {
-      title: '',
+      title: 'Thao Tác',
       key: 'action',
-      width: 100,
-      render: (_: any, record: User) => (
-        <Button
-          type="primary"
-          size="small"
-          icon={<EyeOutlined />}
-          onClick={() => setSelectedUser(record)}
-          style={{ fontSize: 11 }}
-        >
-          Chi tiết
-        </Button>
-      ),
+      width: 195,
+      render: (_: any, record: User) => {
+        const isLocked = record.isActive === false;
+        const canManage = canLockOrEditUser(record);
+        return (
+          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            <Button
+              type="primary"
+              size="small"
+              icon={<EyeOutlined />}
+              onClick={() => setSelectedUser(record)}
+              style={{ fontSize: 11 }}
+            >
+              Chi tiết
+            </Button>
+            {canManage && (
+              isLocked ? (
+                <Popconfirm
+                  title="Mở khóa tài khoản nhân sự này?"
+                  description="Nhân sự sẽ có thể đăng nhập lại vào hệ thống."
+                  onConfirm={() => handleToggleUserStatus(record, true)}
+                  okText="Mở khóa"
+                  cancelText="Hủy"
+                >
+                  <Button
+                    size="small"
+                    icon={<UnlockOutlined />}
+                    className="!text-[11px] !text-emerald-700 !border-emerald-300 !bg-emerald-50 hover:!bg-emerald-100 font-semibold"
+                  >
+                    Mở khóa
+                  </Button>
+                </Popconfirm>
+              ) : (
+                <Popconfirm
+                  title={`Xóa (Khóa trạng thái) "${record.name}"?`}
+                  description="Tài khoản sẽ chuyển sang trạng thái Đã khóa và không thể đăng nhập hệ thống (dữ liệu lịch sử vẫn được giữ nguyên)."
+                  onConfirm={() => handleToggleUserStatus(record, false)}
+                  okText="Xóa (Khóa)"
+                  okButtonProps={{ danger: true }}
+                  cancelText="Hủy"
+                >
+                  <Button
+                    size="small"
+                    danger
+                    icon={<DeleteOutlined />}
+                    style={{ fontSize: 11 }}
+                    title="Xóa (Chuyển trạng thái khóa tài khoản)"
+                  >
+                    Xóa
+                  </Button>
+                </Popconfirm>
+              )
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -367,7 +642,15 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
-                onClick={() => setIsAddUserModalVisible(true)}
+                onClick={() => {
+                  formAddUser.resetFields();
+                  formAddUser.setFieldsValue({
+                    role: 'EMPLOYEE',
+                    department: ['TECHNICAL'],
+                    baseSalary: 0,
+                  });
+                  setIsAddUserModalVisible(true);
+                }}
                 className="font-semibold"
               >
                 Thêm Nhân Viên
@@ -386,13 +669,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 }}
                 size="small"
                 variant="borderless"
-                className="w-32 font-semibold text-slate-800"
-                options={[
-                  { value: '11-2026', label: 'Tháng 11/2026' },
-                  { value: '10-2026', label: 'Tháng 10/2026' },
-                  { value: '9-2026', label: 'Tháng 09/2026' },
-                  { value: '8-2026', label: 'Tháng 08/2026' },
-                ]}
+                className="w-36 font-semibold text-slate-800"
+                options={periodOptions}
                 popupMatchSelectWidth={false}
               />
             </div>
@@ -409,7 +687,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4">
           {[
             {
               icon: <TeamOutlined />,
@@ -426,17 +704,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               accent: '#0284c7',
             },
             {
-              icon: <WalletOutlined />,
-              label: 'Tổng Thù Lao Phát Sinh',
-              value: formatVND(totalPayroll),
-              sub: `Toàn bộ ekip T${selectedMonth}`,
-              accent: '#059669',
-            },
-            {
               icon: <TrophyOutlined />,
-              label: 'Top Thù Lao',
-              value: topEarner.name || '—',
-              sub: topEarner.val > 0 ? `+${formatVND(topEarner.val)}` : 'Chưa có dữ liệu',
+              label: isEmployee ? `Top Job · ${getDeptLabel(currentUser?.department)}` : 'Top Job',
+              value: topJobMember.name || '—',
+              sub: topJobMember.count > 0 ? `${topJobMember.count} Job trong tháng` : 'Chưa có dữ liệu',
               accent: '#d97706',
             },
           ].map((item, i) => (
@@ -457,43 +728,42 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
       <div className="bg-white rounded-xl border border-slate-300 px-3.5 sm:px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
-          <Select
-            value={filterDepartment}
-            onChange={setFilterDepartment}
-            size="middle"
-            className="w-full sm:w-52"
-            options={[
-              { value: 'ALL', label: 'Tất cả khối chuyên môn' },
-              ...(specializations.length > 0
-                ? specializations.map((s) => ({
-                    value: s.code,
-                    label: `${s.name} (${s.code})`,
-                  }))
-                : [
-                    { value: 'CONTENT', label: 'Biên tập / Content' },
-                    { value: 'MC', label: 'Dẫn chương trình (MC)' },
-                    { value: 'TECHNICAL', label: 'Kỹ thuật / Quay dựng' },
-                    { value: 'LOGISTICS', label: 'Hậu cần / Sản xuất' },
-                    { value: 'DESIGN', label: 'Thiết kế ấn phẩm' },
-                  ]),
-            ]}
-          />
-          <Select
-            value={filterRole}
-            onChange={setFilterRole}
-            size="middle"
-            className="w-full sm:w-40"
-            options={[
-              { value: 'ALL', label: 'Tất cả vai trò' },
-              { value: 'ADMIN', label: 'Ban Quản Lý' },
-              { value: 'SUPER_ADMIN', label: 'Thống Trị' },
-              { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
-            ]}
-          />
-          {(filterDepartment !== 'ALL' || filterRole !== 'ALL' || searchText) && (
+          {!isEmployee && (
+            <Select
+              value={filterRole}
+              onChange={setFilterRole}
+              size="middle"
+              className="w-full sm:w-44"
+              options={[
+                { value: 'ALL', label: 'Tất cả vai trò' },
+                { value: 'ADMIN', label: 'Ban Quản Lý' },
+                { value: 'SUPER_ADMIN', label: 'Thống Trị' },
+                { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
+              ]}
+            />
+          )}
+          {!isEmployee && (
+            <Select
+              value={filterStatus}
+              onChange={setFilterStatus}
+              size="middle"
+              className="w-full sm:w-52"
+              options={[
+                { value: 'ACTIVE', label: `🟢 Đang hoạt động (${activeUsersCount})` },
+                { value: 'INACTIVE', label: `🔴 Đã khóa / Ngừng HĐ (${lockedUsersCount})` },
+                { value: 'ALL', label: `📋 Tất cả trạng thái (${users.length})` },
+              ]}
+            />
+          )}
+          {(filterRole !== 'ALL' || filterStatus !== 'ACTIVE' || searchText) && (
             <Button
               size="middle"
-              onClick={() => { setFilterDepartment('ALL'); setFilterRole('ALL'); setSearchText(''); }}
+              onClick={() => {
+                setFilterDepartment('ALL');
+                setFilterRole('ALL');
+                setFilterStatus('ACTIVE');
+                setSearchText('');
+              }}
               className="text-xs text-slate-600"
             >
               Xoá bộ lọc
@@ -506,7 +776,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             Hiển thị <strong className="text-slate-800">{filteredUsers.length}</strong>/{users.length} nhân sự
           </span>
           <Input
-            placeholder="Tìm theo tên, email, SĐT, số TK..."
+            placeholder={isEmployee ? 'Tìm theo tên, email, SĐT...' : 'Tìm theo tên, email, SĐT, số TK...'}
             prefix={<SearchOutlined className="text-slate-400" />}
             size="middle"
             className="w-full sm:w-72"
@@ -521,11 +791,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         <div className="bg-white rounded-xl border border-slate-300 overflow-hidden">
           <Table
             dataSource={filteredUsers}
-            columns={tableColumns}
+            columns={isEmployee ? employeeTableColumns : tableColumns}
             rowKey="id"
             pagination={{ pageSize: 10, size: 'small' }}
             size="middle"
-            rowClassName="hover:bg-slate-50 cursor-pointer"
+            rowClassName={isEmployee ? 'hover:bg-slate-50' : 'hover:bg-slate-50 cursor-pointer'}
             scroll={{ x: 760 }}
           />
         </div>
@@ -535,18 +805,29 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             const stats = getUserMonthStats(user.id);
             const roleInfo = getRoleInfo(user.role);
             const initials = user.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase();
-            const deptColor = getDeptColor(user.department);
+            const isLocked = user.isActive === false;
+            const canManage = canLockOrEditUser(user);
 
             return (
               <div
                 key={user.id}
                 onClick={() => setSelectedUser(user)}
-                className="group cursor-pointer rounded-xl bg-white border border-slate-300 hover:border-[#007a73] transition-colors duration-150 overflow-hidden flex flex-col min-w-0"
+                className={`group cursor-pointer rounded-xl bg-white border transition-colors duration-150 overflow-hidden flex flex-col min-w-0 ${
+                  isLocked
+                    ? 'border-rose-300 bg-rose-50/20 opacity-85'
+                    : 'border-slate-300 hover:border-[#007a73]'
+                }`}
               >
                 <div className="p-4 flex flex-col flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2 mb-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-11 h-11 rounded-lg bg-[#007a73] text-white border border-[#005f5a] flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
+                      <div
+                        className={`w-11 h-11 rounded-lg text-white border flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden ${
+                          isLocked
+                            ? 'bg-slate-400 border-slate-500'
+                            : 'bg-[#007a73] border-[#005f5a]'
+                        }`}
+                      >
                         {user.avatarUrl ? (
                           <img src={user.avatarUrl} alt={user.name} className="w-full h-full object-cover" />
                         ) : (
@@ -554,20 +835,35 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="font-bold text-slate-900 text-sm group-hover:text-[#007a73] transition-colors leading-tight truncate">
-                          {user.name}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <div
+                            className={`font-bold text-sm transition-colors leading-tight truncate ${
+                              isLocked
+                                ? 'text-slate-500 line-through'
+                                : 'text-slate-900 group-hover:text-[#007a73]'
+                            }`}
+                          >
+                            {user.name}
+                          </div>
+                          {isLocked && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-300">
+                              🔴 Đã khóa
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-600 mt-0.5 truncate">{getDeptLabel(user.department)}</div>
-                        <span
-                          className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded border leading-none"
-                          style={{ color: roleInfo.color, background: roleInfo.bg, borderColor: roleInfo.border }}
-                        >
-                          {roleInfo.label}
-                        </span>
+                        {!isEmployee && (
+                          <span
+                            className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded border leading-none"
+                            style={{ color: roleInfo.color, background: roleInfo.bg, borderColor: roleInfo.border }}
+                          >
+                            {roleInfo.label}
+                          </span>
+                        )}
                       </div>
                     </div>
 
-                    {stats.userJobCount > 0 && (
+                    {!isEmployee && stats.userJobCount > 0 && (
                       <div className="text-center px-2.5 py-1 rounded-md bg-[#e6f7f5] border border-[#80cbc4] flex-shrink-0">
                         <div className="text-sm font-bold text-[#005f5a] leading-none">
                           {stats.userJobCount}
@@ -587,7 +883,17 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                         <PhoneOutlined className="text-slate-400 text-xs" />
                         <span>{user.phone || 'Chưa có SĐT'}</span>
                       </span>
-                      {user.bankName && (
+                      {user.phone && (
+                        <a
+                          href={`tel:${user.phone}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 transition-colors"
+                          title="Bấm để gọi điện"
+                        >
+                          <PhoneOutlined /> Gọi
+                        </a>
+                      )}
+                      {!isEmployee && user.bankName && (
                         <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-300">
                           <BankOutlined className="text-slate-500 text-[10px]" />
                           {user.bankName}
@@ -596,29 +902,78 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 mt-auto">
-                    <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
-                      <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
-                        Job Tháng {selectedMonth}
-                      </div>
-                      <div className="font-bold text-xs text-slate-900">
-                        {stats.userJobCount} <span className="font-normal text-[11px] text-slate-500">sự kiện</span>
-                      </div>
+                  {isEmployee ? (
+                    <div className="mt-auto pt-2.5 flex items-center justify-between text-xs font-bold text-[#007a73] border-t border-slate-200">
+                      <span>Xem hồ sơ & gọi thoại</span>
+                      <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
                     </div>
-                    <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
-                      <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
-                        Thù Lao Phát Sinh
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-2 gap-2 mt-auto">
+                        <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
+                          <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
+                            Job Tháng {selectedMonth}
+                          </div>
+                          <div className="font-bold text-xs text-slate-900">
+                            {stats.userJobCount} <span className="font-normal text-[11px] text-slate-500">sự kiện</span>
+                          </div>
+                        </div>
+                        <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
+                          <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
+                            Thù Lao Phát Sinh
+                          </div>
+                          <div className="font-bold text-xs truncate text-[#047857]">
+                            {stats.totalVariable > 0 ? `+${formatVND(stats.totalVariable)}` : '0 đ'}
+                          </div>
+                        </div>
                       </div>
-                      <div className="font-bold text-xs truncate text-[#047857]">
-                        {stats.totalVariable > 0 ? `+${formatVND(stats.totalVariable)}` : '0 đ'}
-                      </div>
-                    </div>
-                  </div>
 
-                  <div className="mt-3 pt-2.5 flex items-center justify-between text-xs font-bold text-slate-600 group-hover:text-[#007a73] transition-colors border-t border-slate-200">
-                    <span>Xem các Job đã tham gia</span>
-                    <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
+                      <div className="mt-3 pt-2.5 flex items-center justify-between text-xs font-bold text-slate-600 group-hover:text-[#007a73] transition-colors border-t border-slate-200">
+                        <span>Xem các Job đã tham gia</span>
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                          {canManage && (
+                            isLocked ? (
+                              <Popconfirm
+                                title="Mở khóa tài khoản nhân sự này?"
+                                description="Khôi phục quyền đăng nhập hệ thống cho nhân sự."
+                                onConfirm={() => handleToggleUserStatus(user, true)}
+                                okText="Mở khóa"
+                                cancelText="Hủy"
+                              >
+                                <Button
+                                  size="small"
+                                  icon={<UnlockOutlined />}
+                                  className="!text-[11px] !h-6 !px-2 !text-emerald-700 !border-emerald-300 !bg-emerald-50"
+                                >
+                                  Mở khóa
+                                </Button>
+                              </Popconfirm>
+                            ) : (
+                              <Popconfirm
+                                title={`Xóa (Khóa trạng thái) "${user.name}"?`}
+                                description="Chỉ chuyển trạng thái sang Đã khóa (không thể đăng nhập), giữ nguyên lịch sử dữ liệu."
+                                onConfirm={() => handleToggleUserStatus(user, false)}
+                                okText="Xóa (Khóa)"
+                                okButtonProps={{ danger: true }}
+                                cancelText="Hủy"
+                              >
+                                <Button
+                                  size="small"
+                                  danger
+                                  icon={<DeleteOutlined />}
+                                  className="!text-[11px] !h-6 !px-2"
+                                  title="Xóa (Chuyển trạng thái khóa tài khoản)"
+                                >
+                                  Xóa
+                                </Button>
+                              </Popconfirm>
+                            )
+                          )}
+                          <RightOutlined className="text-[10px] text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             );
@@ -647,7 +1002,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           )
         }
         placement="right"
-        width={700}
+        width={isEmployee ? 460 : 700}
         onClose={() => setSelectedUser(null)}
         open={Boolean(selectedUser)}
         styles={{
@@ -656,29 +1011,169 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         }}
       >
         {selectedUser && (
-          <div className="space-y-4">
+          isEmployee ? (
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center shadow-xs">
+                <div className="w-24 h-24 rounded-2xl bg-[#007a73] text-white border-2 border-[#005f5a] flex items-center justify-center font-bold text-3xl mx-auto overflow-hidden shadow-sm">
+                  {selectedUser.avatarUrl ? (
+                    <img src={selectedUser.avatarUrl} alt={selectedUser.name} className="w-full h-full object-cover" />
+                  ) : (
+                    selectedUser.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase()
+                  )}
+                </div>
+                <h3 className="text-xl font-bold text-slate-900 mt-3.5 m-0" style={{ fontFamily: 'var(--font-display)' }}>
+                  {selectedUser.name}
+                </h3>
+                <div className="text-sm font-semibold text-[#007a73] mt-1">
+                  {getDeptLabel(selectedUser.department)}
+                </div>
+
+                <div className="mt-6 space-y-3">
+                  {selectedUser.phone ? (
+                    <a
+                      href={`tel:${selectedUser.phone}`}
+                      className="inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base shadow-md transition-all active:scale-98"
+                    >
+                      <PhoneOutlined className="text-lg" /> Gọi Điện Ngay: {selectedUser.phone}
+                    </a>
+                  ) : (
+                    <div className="py-3 px-4 rounded-xl bg-slate-100 text-slate-400 text-xs font-medium border border-slate-200">
+                      Chưa cập nhật số điện thoại
+                    </div>
+                  )}
+
+                  {selectedUser.email && (
+                    <a
+                      href={`mailto:${selectedUser.email}`}
+                      className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs border border-slate-300 transition-all"
+                    >
+                      <MailOutlined className="text-sm" /> Gửi Email: {selectedUser.email}
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-100">
+                  Hồ Sơ Thành Viên Media
+                </div>
+
+                <div className="flex items-center justify-between text-xs py-1">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <UserOutlined className="text-slate-400" /> Họ và tên
+                  </span>
+                  <span className="font-bold text-slate-800 text-sm">
+                    {selectedUser.name}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-xs py-1">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <TeamOutlined className="text-slate-400" /> Ban chuyên môn
+                  </span>
+                  <span className="font-bold text-[#007a73]">
+                    {getDeptLabel(selectedUser.department)}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-xs py-1">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <PhoneOutlined className="text-slate-400" /> Số điện thoại
+                  </span>
+                  <span className="font-mono font-bold text-slate-800">
+                    {selectedUser.phone ? (
+                      <a href={`tel:${selectedUser.phone}`} className="text-emerald-700 hover:underline">
+                        {selectedUser.phone}
+                      </a>
+                    ) : (
+                      'Chưa cập nhật'
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between text-xs py-1">
+                  <span className="text-slate-500 flex items-center gap-2">
+                    <MailOutlined className="text-slate-400" /> Email công vụ
+                  </span>
+                  <span className="font-semibold text-slate-800 truncate max-w-[220px]">
+                    <a href={`mailto:${selectedUser.email}`} className="text-[#007a73] hover:underline">
+                      {selectedUser.email}
+                    </a>
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
 
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
               <div className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="text-[11px] text-slate-400 mb-1 font-semibold uppercase tracking-wide">Kỳ Chấm Công</div>
-                    <Select
-                      value={`${selectedMonth}-${selectedYear}`}
-                      onChange={(val) => {
-                        const [m, y] = val.split('-').map(Number);
-                        setSelectedMonth(m);
-                        setSelectedYear(y);
-                      }}
-                      size="middle"
-                      className="w-44 font-bold"
-                      options={[
-                        { value: '11-2026', label: 'Tháng 11/2026' },
-                        { value: '10-2026', label: 'Tháng 10/2026' },
-                        { value: '9-2026', label: 'Tháng 09/2026' },
-                        { value: '8-2026', label: 'Tháng 08/2026' },
-                      ]}
-                    />
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div>
+                      <div className="text-[11px] text-slate-400 mb-1 font-semibold uppercase tracking-wide">Kỳ Chấm Công</div>
+                      <Select
+                        value={`${selectedMonth}-${selectedYear}`}
+                        onChange={(val) => {
+                          const [m, y] = val.split('-').map(Number);
+                          setSelectedMonth(m);
+                          setSelectedYear(y);
+                        }}
+                        size="middle"
+                        className="w-44 font-bold"
+                        options={periodOptions}
+                      />
+                    </div>
+                    {(currentUser?.role === 'SUPER_ADMIN' ||
+                      (currentUser?.role === 'ADMIN' && selectedUser.role === 'EMPLOYEE')) && (
+                      <>
+                        <Button
+                          size="middle"
+                          icon={<EditOutlined />}
+                          onClick={() => openEditUserModal(selectedUser)}
+                          className="font-semibold text-[#007a73] border-[#99f6e4] bg-[#f0fdfa]"
+                        >
+                          Chỉnh sửa hồ sơ
+                        </Button>
+                        {canLockOrEditUser(selectedUser) && (
+                          selectedUser.isActive === false ? (
+                            <Popconfirm
+                              title="Mở khóa tài khoản nhân sự này?"
+                              description="Nhân sự này sẽ có thể đăng nhập lại vào hệ thống."
+                              onConfirm={() => handleToggleUserStatus(selectedUser, true)}
+                              okText="Mở khóa"
+                              cancelText="Hủy"
+                            >
+                              <Button
+                                size="middle"
+                                icon={<UnlockOutlined />}
+                                className="font-semibold text-emerald-700 border-emerald-300 bg-emerald-50"
+                              >
+                                Mở khóa tài khoản
+                              </Button>
+                            </Popconfirm>
+                          ) : (
+                            <Popconfirm
+                              title={`Xóa (Khóa trạng thái) "${selectedUser.name}"?`}
+                              description="Tài khoản sẽ chuyển sang trạng thái Đã khóa (ngừng hoạt động) và không thể đăng nhập, nhưng giữ nguyên lịch sử dữ liệu."
+                              onConfirm={() => handleToggleUserStatus(selectedUser, false)}
+                              okText="Xóa (Khóa tài khoản)"
+                              okButtonProps={{ danger: true }}
+                              cancelText="Hủy"
+                            >
+                              <Button
+                                size="middle"
+                                danger
+                                icon={<LockOutlined />}
+                                className="font-semibold"
+                              >
+                                Xóa (Khóa TK)
+                              </Button>
+                            </Popconfirm>
+                          )
+                        )}
+                      </>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -782,7 +1277,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               ) : (
                 <div className="space-y-3">
                   {userJobs.map((job, jobIdx) => {
-                    const myAssign = job.assignments.find((a) => a.userId === selectedUser.id);
+                    const myAssigns = job.assignments.filter((a) => a.userId === selectedUser.id);
+                    const myTotalPay = myAssigns.reduce((sum, a) => sum + (Number(a.dailyPay) || 0), 0);
+                    const myRolesText = myAssigns
+                      .map((a) => a.roleTitle || getDeptLabel(a.role))
+                      .join(' & ');
                     const crewCount = job.assignments.length;
                     const pal = JOB_PALETTES[jobIdx % JOB_PALETTES.length];
 
@@ -809,7 +1308,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                   className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
                                   style={{ background: pal.dateBg, color: pal.dateText }}
                                 >
-                                  {job.status === 'COMPLETED' ? '✓ Nghiệm thu' : job.status}
+                                  {job.status === 'COMPLETED' ? '✓ Đã nghiệm thu' : 'Đang triển khai'}
                                 </span>
                               </div>
 
@@ -838,10 +1337,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                               style={{ background: pal.payBg, border: `1px solid ${pal.divider}` }}
                             >
                               <div className="text-[9px] font-semibold mb-0.5" style={{ color: pal.payText, opacity: 0.7 }}>
-                                THÙ LAO
+                                THÙ LAO {myAssigns.length > 1 ? `(${myAssigns.length} vai trò)` : ''}
                               </div>
                               <div className="font-black text-sm leading-none" style={{ color: pal.payText }}>
-                                +{formatVND(myAssign?.dailyPay || 0)}
+                                +{formatVND(myTotalPay)}
                               </div>
                             </div>
                           </div>
@@ -856,7 +1355,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                 className="font-bold px-2 py-0.5 rounded-full text-[11px]"
                                 style={{ background: pal.dateBg, color: pal.dateText, border: `1px solid ${pal.divider}` }}
                               >
-                                {myAssign?.roleTitle || myAssign?.role}
+                                {myRolesText || 'Thành viên'}
                               </span>
                             </div>
 
@@ -877,6 +1376,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               )}
             </div>
           </div>
+          )
         )}
       </Drawer>
 
@@ -1145,109 +1645,113 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           form={formAddUser}
           layout="vertical"
           className="mt-4"
+          autoComplete="off"
         >
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-4">
-              <Form.Item
-                name="name"
-                label="Họ và Tên"
-                rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
-              >
-                <Input placeholder="VD: Nguyễn Văn A" />
-              </Form.Item>
+          {/* Khối 1: Thông tin cá nhân & tài khoản (Bố cục cân đối 3 hàng x 2 cột) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+            <Form.Item
+              name="name"
+              label="Họ và Tên"
+              rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
+            >
+              <Input placeholder="VD: Nguyễn Văn A" autoComplete="off" />
+            </Form.Item>
 
-              <Form.Item
-                name="email"
-                label="Email"
-                rules={[
-                  { required: true, message: 'Vui lòng nhập email!' },
-                  { type: 'email', message: 'Email không hợp lệ!' }
+            <Form.Item
+              name="phone"
+              label="Số Điện Thoại"
+            >
+              <Input placeholder="VD: 0901234567" autoComplete="off" />
+            </Form.Item>
+
+            <Form.Item
+              name="email"
+              label="Email Đăng Nhập"
+              rules={[
+                { required: true, message: 'Vui lòng nhập email!' },
+                { type: 'email', message: 'Email không hợp lệ!' },
+              ]}
+            >
+              <Input placeholder="VD: nguyenvana@uth.edu.vn" autoComplete="new-password" />
+            </Form.Item>
+
+            <Form.Item
+              name="password"
+              label="Mật Khẩu Khởi Tạo"
+              rules={[
+                { required: true, message: 'Vui lòng nhập mật khẩu!' },
+                { min: 6, message: 'Mật khẩu tối thiểu 6 ký tự!' },
+              ]}
+            >
+              <Input.Password placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)" autoComplete="new-password" />
+            </Form.Item>
+
+            <Form.Item
+              name="department"
+              label="Khối / Bộ Phận Làm Việc (Có thể chọn nhiều khối)"
+              initialValue={['TECHNICAL']}
+              rules={[{ required: true, message: 'Vui lòng chọn ít nhất một bộ phận làm việc!' }]}
+              tooltip="Nhân sự có thể kiêm nhiệm nhiều chuyên môn: Kỹ Thuật (Quay, Dựng, Thiết kế), Biên Tập (Content, Kịch bản, MC), Hậu Cần (Sản xuất, Đạo cụ)."
+            >
+              <Select
+                mode="multiple"
+                placeholder="Chọn các khối / bộ phận làm việc"
+                options={[
+                  { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
+                  { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
+                  { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Đạo cụ)' },
                 ]}
-              >
-                <Input placeholder="VD: nguyenvana@uth.edu.vn" />
-              </Form.Item>
+              />
+            </Form.Item>
 
-              <Form.Item
-                name="password"
-                label="Mật khẩu"
-                rules={[{ required: true, message: 'Vui lòng nhập mật khẩu!' }]}
-              >
-                <Input.Password placeholder="Mật khẩu đăng nhập" />
-              </Form.Item>
+            <Form.Item
+              name="role"
+              label="Vai Trò Hệ Thống"
+              initialValue="EMPLOYEE"
+              rules={[{ required: true, message: 'Vui lòng chọn vai trò!' }]}
+            >
+              <Select
+                placeholder="Chọn vai trò"
+                options={[
+                  { value: 'EMPLOYEE', label: 'Nhân Viên / CTV' },
+                  ...(currentUser?.role === 'SUPER_ADMIN'
+                    ? [
+                        { value: 'ADMIN', label: 'Ban Quản Lý (Admin)' },
+                        { value: 'SUPER_ADMIN', label: 'Thống Trị (Super Admin - Không nhận lương)' },
+                      ]
+                    : []),
+                ]}
+              />
+            </Form.Item>
 
-              <Form.Item
-                name="phone"
-                label="Số Điện Thoại"
-              >
-                <Input placeholder="VD: 0901234567" />
-              </Form.Item>
-            </div>
-
-            <div className="space-y-4">
-              <Form.Item
-                name="role"
-                label="Vai Trò"
-                rules={[{ required: true, message: 'Vui lòng chọn vai trò!' }]}
-              >
-                <Select
-                  placeholder="Chọn vai trò"
-                  options={[
-                    { value: 'EMPLOYEE', label: 'Nhân Viên / CTV' },
-                    ...(currentUser?.role === 'SUPER_ADMIN'
-                      ? [
-                          { value: 'ADMIN', label: 'Ban Quản Lý (Admin)' },
-                          { value: 'SUPER_ADMIN', label: 'Thống Trị (Super Admin - Không nhận lương)' },
-                        ]
-                      : []),
-                  ]}
-                />
-              </Form.Item>
-
-              <Form.Item
-                name="department"
-                label="Khối Chuyên Môn"
-                rules={[{ required: true, message: 'Vui lòng chọn khối!' }]}
-              >
-                <Select
-                  placeholder="Chọn khối chuyên môn"
-                  options={
-                    specializations.length > 0
-                      ? specializations.map((s) => ({
-                          value: s.code,
-                          label: `${s.name} (${s.code})`,
-                        }))
-                      : [
-                          { value: 'CONTENT', label: 'Biên Tập / Content' },
-                          { value: 'MC', label: 'Dẫn Chương Trình (MC)' },
-                          { value: 'TECHNICAL', label: 'Kỹ Thuật / Quay Dựng' },
-                          { value: 'LOGISTICS', label: 'Hậu Cần / Sản Xuất' },
-                          { value: 'DESIGN', label: 'Thiết Kế Ấn Phẩm' },
-                          { value: 'MANAGEMENT', label: 'Quản Lý' },
-                        ]
-                  }
-                />
-              </Form.Item>
-
-              <Form.Item
-                noStyle
-                shouldUpdate={(prev, curr) => prev.role !== curr.role}
-              >
-                {({ getFieldValue }) =>
-                  getFieldValue('role') !== 'SUPER_ADMIN' && (
-                    <Form.Item
-                      name="baseSalary"
-                      label="Lương Cứng (VNĐ)"
-                      initialValue={0}
-                    >
-                      <Input type="number" placeholder="VD: 1500000" />
-                    </Form.Item>
-                  )
-                }
-              </Form.Item>
-            </div>
+            <Form.Item
+              noStyle
+              shouldUpdate={(prev, curr) => prev.role !== curr.role}
+            >
+              {({ getFieldValue }) => {
+                const isSuperRole = getFieldValue('role') === 'SUPER_ADMIN';
+                return (
+                  <Form.Item
+                    name="baseSalary"
+                    label="Lương Cứng Mặc Định (VNĐ)"
+                    initialValue={0}
+                  >
+                    <InputNumber
+                      className="w-full"
+                      disabled={isSuperRole}
+                      min={0}
+                      step={100000}
+                      formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                      parser={(val) => (val ? val.replace(/\$\s?|(,*)/g, '') : '') as any}
+                      placeholder="VD: 1,500,000"
+                    />
+                  </Form.Item>
+                );
+              }}
+            </Form.Item>
           </div>
 
-          <div className="border-t pt-4 mt-2">
+          <div className="border-t pt-4 mt-1">
             <div className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
               <BankOutlined className="text-blue-600" />
               Thông Tin Ngân Hàng (Tùy chọn)
@@ -1256,6 +1760,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Form.Item
                 name="bankName"
                 label="Ngân Hàng"
+                className="mb-1"
               >
                 <Select
                   showSearch
@@ -1281,15 +1786,151 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Form.Item
                 name="bankNumber"
                 label="Số Tài Khoản"
+                className="mb-1"
               >
                 <Input placeholder="VD: 0123456789" />
               </Form.Item>
 
               <Form.Item
                 name="bankHolder"
-                label="Tên Chủ TK"
+                label="Tên Chủ TK (IN HOA)"
+                className="mb-1"
               >
-                <Input placeholder="VD: NGUYEN VAN A" />
+                <Input
+                  placeholder="VD: NGUYEN VAN A"
+                  onChange={(e) =>
+                    formAddUser.setFieldsValue({ bankHolder: e.target.value.toUpperCase() })
+                  }
+                />
+              </Form.Item>
+            </div>
+          </div>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={
+          <div className="flex items-center gap-2">
+            <EditOutlined className="text-[#007a73]" />
+            <span>Chỉnh Sửa Hồ Sơ & Phân Quyền — {selectedUser?.name}</span>
+          </div>
+        }
+        open={isEditUserModalVisible}
+        onOk={handleEditUser}
+        onCancel={() => setIsEditUserModalVisible(false)}
+        okText="Lưu Thay Đổi"
+        cancelText="Hủy"
+        confirmLoading={isEditingUser}
+        width={680}
+      >
+        <Form form={formEditUser} layout="vertical" className="mt-4">
+          {/* Bố cục cân đối 3 hàng x 2 cột */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+            <Form.Item
+              name="name"
+              label="Họ và Tên"
+              rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
+            >
+              <Input />
+            </Form.Item>
+
+            <Form.Item name="phone" label="Số Điện Thoại">
+              <Input placeholder="VD: 0901234567" />
+            </Form.Item>
+
+            <Form.Item name="email" label="Email Công Vụ (Cố định)">
+              <Input disabled className="bg-slate-50 text-slate-500" />
+            </Form.Item>
+
+            <Form.Item name="isActive" label="Trạng Thái Tài Khoản">
+              <Select
+                disabled={selectedUser?.id === currentUser?.id}
+                options={[
+                  { value: true, label: '🟢 Đang hoạt động' },
+                  { value: false, label: '🔴 Đã khóa (Ngừng hoạt động)' },
+                ]}
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="department"
+              label="Khối / Bộ Phận Làm Việc (Có thể chọn nhiều khối)"
+              rules={[{ required: true, message: 'Vui lòng chọn ít nhất một bộ phận làm việc!' }]}
+            >
+              <Select
+                mode="multiple"
+                placeholder="Chọn các khối / bộ phận làm việc"
+                options={[
+                  { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
+                  { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
+                  { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Đạo cụ)' },
+                ]}
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="role"
+              label="Vai Trò Hệ Thống"
+              rules={[{ required: true, message: 'Vui lòng chọn vai trò!' }]}
+            >
+              <Select
+                disabled={currentUser?.role !== 'SUPER_ADMIN' || selectedUser?.id === currentUser?.id}
+                options={[
+                  { value: 'EMPLOYEE', label: 'Thành Viên / CTV (EMPLOYEE)' },
+                  { value: 'ADMIN', label: 'Ban Quản Lý (ADMIN)' },
+                  { value: 'SUPER_ADMIN', label: 'Thống Trị (SUPER_ADMIN)' },
+                ]}
+              />
+            </Form.Item>
+
+            <Form.Item name="baseSalary" label="Lương Cứng Mặc Định (VNĐ)">
+              <InputNumber
+                className="w-full"
+                min={0}
+                step={100000}
+                formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                parser={(val) => (val ? val.replace(/\$\s?|(,*)/g, '') : '') as any}
+                disabled={currentUser?.role !== 'SUPER_ADMIN' && selectedUser?.role === 'ADMIN'}
+              />
+            </Form.Item>
+          </div>
+
+          <div className="border-t pt-4 mt-1">
+            <div className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+              <BankOutlined className="text-blue-600" />
+              Thông Tin Ngân Hàng Nhận Lương
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <Form.Item name="bankName" label="Ngân Hàng" className="mb-1">
+                <Select
+                  showSearch
+                  allowClear
+                  placeholder="Chọn ngân hàng"
+                  options={
+                    banks.length > 0
+                      ? banks.map((b) => ({
+                          value: b.shortName || b.code,
+                          label: `${b.shortName || b.code} - ${b.name}`,
+                        }))
+                      : VIETNAM_BANKS.map((b) => ({
+                          value: b.code,
+                          label: `${b.code} - ${b.name}`,
+                        }))
+                  }
+                />
+              </Form.Item>
+
+              <Form.Item name="bankNumber" label="Số Tài Khoản" className="mb-1">
+                <Input placeholder="VD: 0123456789" />
+              </Form.Item>
+
+              <Form.Item name="bankHolder" label="Tên Chủ TK (IN HOA)" className="mb-1">
+                <Input
+                  placeholder="VD: NGUYEN VAN A"
+                  onChange={(e) =>
+                    formEditUser.setFieldsValue({ bankHolder: e.target.value.toUpperCase() })
+                  }
+                />
               </Form.Item>
             </div>
           </div>

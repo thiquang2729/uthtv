@@ -24,7 +24,7 @@ export const payrollRepository = {
       .eq('is_active', true)
       .maybeSingle();
 
-    if (error) return null;
+    if (error) throw error;
     return data ? mapSalaryPeriod(data) : null;
   },
 
@@ -73,7 +73,7 @@ export const payrollRepository = {
       .eq('period_id', periodId)
       .eq('is_active', true);
 
-    if (error) return [];
+    if (error) throw error;
     return data || [];
   },
 
@@ -107,7 +107,7 @@ export const payrollRepository = {
       .eq('period_id', periodId)
       .eq('is_active', true);
 
-    if (error) return [];
+    if (error) throw error;
     return data || [];
   },
 
@@ -141,7 +141,7 @@ export const payrollRepository = {
       .eq('is_active', true)
       .order('created_at', { ascending: true });
 
-    if (error) return [];
+    if (error) throw error;
     return (data || []).map(mapPayoutRouting);
   },
 

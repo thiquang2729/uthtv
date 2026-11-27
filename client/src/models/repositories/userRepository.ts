@@ -48,6 +48,28 @@ export const userRepository = {
     return rows.map(mapUser);
   },
 
+  findAllIncludingInactive: async (): Promise<User[]> => {
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .order('is_active', { ascending: false })
+      .order('role', { ascending: true })
+      .order('name', { ascending: true });
+
+    if (error) throw error;
+    const rows = data || [];
+
+    if (rows.length <= 1) {
+      const { data: dirData } = await supabase.rpc('get_user_directory');
+      if (Array.isArray(dirData) && dirData.length > rows.length) {
+        const selfMap = new Map(rows.map((r) => [r.id, r]));
+        return dirData.map((d: any) => mapUser(selfMap.get(d.id) || { ...d, is_active: true }));
+      }
+    }
+
+    return rows.map(mapUser);
+  },
+
   getDirectoryMap: async (): Promise<Map<string, User>> => {
     const map = new Map<string, User>();
     try {
@@ -156,7 +178,7 @@ export const userRepository = {
       const rawErr = String(result?.error || '');
       if (rawErr.includes("'active' column")) {
         throw new Error(
-          'Cần chạy file SQL "supabase/migrations/006_fix_create_user.sql" trong Supabase SQL Editor để đồng bộ cột active cho chức năng tạo tài khoản!'
+          'Cần chạy file SQL "supabase/database_complete.sql" trong Supabase SQL Editor để đồng bộ cấu trúc cơ sở dữ liệu mới nhất!'
         );
       }
       throw new Error(rawErr || 'Không thể tạo nhân sự mới');

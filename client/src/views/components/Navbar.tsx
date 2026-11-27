@@ -19,6 +19,8 @@ import {
   MenuUnfoldOutlined,
   CheckOutlined,
   ReadOutlined,
+  GoldOutlined,
+  TrophyOutlined,
 } from '@ant-design/icons';
 import { authApi } from '../../controllers';
 import { useNotifications } from '../../hooks';
@@ -31,23 +33,22 @@ interface NavbarProps {
   children?: React.ReactNode;
 }
 
+interface NavSection {
+  key: string;
+  title: string;
+}
+
+const NAV_SECTIONS: NavSection[] = [
+  { key: 'OPERATIONS', title: 'Tác Nghiệp & Sản Xuất' },
+  { key: 'FINANCE', title: 'Tài Chính & Thù Lao' },
+  { key: 'MANAGEMENT', title: 'Quản Trị & Hệ Thống' },
+];
+
 const NAV_ITEMS = [
-  {
-    key: 'matrix',
-    label: 'Bảng Chấm Công Ma Trận',
-    shortLabel: 'Bảng Lương Ma Trận',
-    subtitle: 'Tổng hợp lương cứng, thù lao theo Job & thưởng kỳ lương',
-    icon: <TableOutlined />,
-  },
-  {
-    key: 'personnel',
-    label: 'Hồ Sơ Nhân Sự & Job',
-    shortLabel: 'Nhân Sự & Hồ Sơ',
-    subtitle: 'Quản lý danh bạ thành viên, chuyên môn & lịch sử tham gia Job',
-    icon: <TeamOutlined />,
-  },
+  // 1. TÁC NGHIỆP & SẢN XUẤT (Vận hành hàng ngày)
   {
     key: 'jobs',
+    section: 'OPERATIONS',
     label: 'Quản Lý Job Theo Ngày',
     shortLabel: 'Lịch Quay & Job',
     subtitle: 'Phân công ekip sản xuất, chấm công ca quay & bàn giao thiết bị',
@@ -55,38 +56,79 @@ const NAV_ITEMS = [
   },
   {
     key: 'devices',
+    section: 'OPERATIONS',
     label: 'Quản Lý Thiết Bị',
     shortLabel: 'Kho Thiết Bị',
     subtitle: 'Theo dõi tình trạng máy quay, ống kính, đèn & phiếu mượn trả',
     icon: <VideoCameraOutlined />,
   },
   {
+    key: 'leaderboard',
+    section: 'OPERATIONS',
+    label: 'Bảng Xếp Hạng Chuyên Môn',
+    shortLabel: 'Bảng Xếp Hạng',
+    subtitle: 'Vinh danh thành viên tác nghiệp xuất sắc & dẫn đầu số lượng Job theo chuyên môn',
+    icon: <TrophyOutlined />,
+  },
+  {
+    key: 'portal',
+    section: 'OPERATIONS',
+    label: 'Cổng Cá Nhân (CTV)',
+    shortLabel: 'Cổng Cá Nhân',
+    subtitle: 'Xem lịch quay cá nhân, phiếu lương, thiết bị đang giữ & thông tin ngân hàng',
+    icon: <UserOutlined />,
+  },
+
+  // 2. TÀI CHÍNH & THÙ LAO (Bảng lương & Định mức - Chỉ Admin / Thống Trị)
+  {
+    key: 'matrix',
+    section: 'FINANCE',
+    label: 'Bảng Chấm Công Ma Trận',
+    shortLabel: 'Bảng Lương Ma Trận',
+    subtitle: 'Tổng hợp lương cứng, thù lao theo Job & thưởng kỳ lương',
+    icon: <TableOutlined />,
+  },
+  {
     key: 'payout',
+    section: 'FINANCE',
     label: 'Luồng Chi Trả (Routing)',
     shortLabel: 'Luồng Chi Trả',
     subtitle: 'Điều phối nguồn tiền và đại diện nhận gom chuyển khoản',
     icon: <DollarOutlined />,
   },
   {
-    key: 'portal',
-    label: 'Cổng Cá Nhân (CTV)',
-    shortLabel: 'Cổng Cá Nhân',
-    subtitle: 'Xem lịch quay cá nhân, phiếu lương, thiết bị đang giữ & thông tin ngân hàng',
-    icon: <UserOutlined />,
+    key: 'job-rates',
+    section: 'FINANCE',
+    label: 'Cấu Hình Đơn Giá Job Level',
+    shortLabel: 'Định Mức Job',
+    subtitle: 'Thiết lập định mức thù lao tự động cho từng cấp độ Job',
+    icon: <GoldOutlined />,
   },
+
+  // 3. QUẢN TRỊ & HỆ THỐNG
   {
-    key: 'guide',
-    label: 'Cẩm Nang & Hướng Dẫn Sử Dụng Hệ Thống',
-    shortLabel: 'Hướng Dẫn Sử Dụng',
-    subtitle: 'Quy trình nghiệp vụ chuẩn & phân quyền chi tiết cho Thống Trị, Admin và Nhân Viên',
-    icon: <ReadOutlined />,
+    key: 'personnel',
+    section: 'MANAGEMENT',
+    label: 'Hồ Sơ Nhân Sự & Job',
+    shortLabel: 'Nhân Sự & Hồ Sơ',
+    subtitle: 'Quản lý danh bạ thành viên, chuyên môn & lịch sử tham gia Job',
+    icon: <TeamOutlined />,
   },
   {
     key: 'audit',
+    section: 'MANAGEMENT',
     label: 'Nhật Ký Hệ Thống',
     shortLabel: 'Nhật Ký Audit',
     subtitle: 'Lịch sử thao tác và kiểm toán bảo mật toàn hệ thống',
     icon: <HistoryOutlined />,
+  },
+  {
+    key: 'guide',
+    section: 'MANAGEMENT',
+    label: 'Cẩm Nang & Hướng Dẫn Sử Dụng Hệ Thống',
+    shortLabel: 'Hướng Dẫn Sử Dụng',
+    subtitle: 'Quy trình nghiệp vụ chuẩn & phân quyền chi tiết cho Thống Trị, Admin và Nhân Viên',
+    icon: <ReadOutlined />,
   },
 ];
 
@@ -111,9 +153,14 @@ export const Navbar: React.FC<NavbarProps> = ({
     markAllAsRead,
   } = useNotifications(currentUser?.id);
 
+  const isLeadOrAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN';
+
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.key === 'audit') {
       return currentUser?.role === 'SUPER_ADMIN';
+    }
+    if (item.key === 'payout' || item.key === 'job-rates' || item.key === 'matrix') {
+      return isLeadOrAdmin;
     }
     return true;
   });
@@ -319,7 +366,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div
           className="ed-sidebar-brand"
           onClick={() => {
-            setActiveTab('matrix');
+            setActiveTab(currentUser?.role === 'EMPLOYEE' ? 'portal' : 'jobs');
             setMobileOpen(false);
           }}
         >
@@ -343,32 +390,46 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         <nav className="ed-sidebar-nav">
-          {!collapsed && (
-            <div className="ed-sidebar-section-label">Điều Hướng Hệ Thống</div>
-          )}
-          {visibleNavItems.map((item) => {
-            const isActive = activeTab === item.key;
-            const btn = (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => {
-                  setActiveTab(item.key);
-                  setMobileOpen(false);
-                }}
-                className={`ed-nav-item ${isActive ? 'active' : ''}`}
-              >
-                <span className="ed-nav-icon">{item.icon}</span>
-                {!collapsed && <span className="truncate">{item.shortLabel}</span>}
-              </button>
-            );
+          {NAV_SECTIONS.map((sec, secIdx) => {
+            const secItems = visibleNavItems.filter((item) => (item as any).section === sec.key);
+            if (secItems.length === 0) return null;
 
-            return collapsed ? (
-              <Tooltip key={item.key} title={item.label} placement="right">
-                {btn}
-              </Tooltip>
-            ) : (
-              btn
+            return (
+              <div key={sec.key} className={secIdx > 0 ? 'mt-2 pt-2 border-t border-slate-200/60' : ''}>
+                {!collapsed && (
+                  <div className="ed-sidebar-section-label">{sec.title}</div>
+                )}
+                {collapsed && secIdx > 0 && (
+                  <div className="my-1 border-t border-slate-200" />
+                )}
+                <div className="flex flex-col gap-1">
+                  {secItems.map((item) => {
+                    const isActive = activeTab === item.key;
+                    const btn = (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => {
+                          setActiveTab(item.key);
+                          setMobileOpen(false);
+                        }}
+                        className={`ed-nav-item ${isActive ? 'active' : ''}`}
+                      >
+                        <span className="ed-nav-icon">{item.icon}</span>
+                        {!collapsed && <span className="truncate">{item.shortLabel}</span>}
+                      </button>
+                    );
+
+                    return collapsed ? (
+                      <Tooltip key={item.key} title={item.label} placement="right">
+                        {btn}
+                      </Tooltip>
+                    ) : (
+                      btn
+                    );
+                  })}
+                </div>
+              </div>
             );
           })}
         </nav>
@@ -481,20 +542,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <div className="ed-main-scroll">
           <main className="ed-content-area">{children}</main>
-
-          <footer className="bg-white border-t border-zinc-200 py-3 px-3 sm:px-6 text-xs text-zinc-500 flex-shrink-0">
-            <div className="max-w-[1680px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <span className="atrium-pill-badge atrium-pill-badge-black">UTH-TV v2.1</span>
-                <span className="font-medium text-zinc-700">
-                  Hệ Thống Quản Lý Sản Xuất Media, Chấm Công Theo Job & Thiết Bị
-                </span>
-              </div>
-              <div className="text-zinc-400 font-medium">
-                Trường Đại Học Giao Thông Vận Tải TP.HCM • UTH Media Hub
-              </div>
-            </div>
-          </footer>
         </div>
       </div>
 

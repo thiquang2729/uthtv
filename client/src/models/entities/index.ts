@@ -121,11 +121,21 @@ export interface MatrixResponse {
     shiftTime?: string;
     location?: string;
     assignments: {
+      id?: string;
+      assignmentId?: string;
       userId: string;
       dailyPay: number;
       roleTitle?: string;
       role?: string;
       status: string;
+      checkInAt?: string;
+      checkInLocation?: string;
+      checkInProofUrl?: string;
+      checkOutAt?: string;
+      checkOutLocation?: string;
+      checkOutProofUrl?: string;
+      completedAt?: string;
+      isSuperAdminOverride?: boolean;
     }[];
   }[];
 }
@@ -138,8 +148,17 @@ export interface JobAssignment {
   roleTitle?: string;
   dailyPay: number;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  checkInAt?: string;
+  checkInLocation?: string;
+  checkInProofUrl?: string;
+  checkOutAt?: string;
+  checkOutLocation?: string;
+  checkOutProofUrl?: string;
+  completedAt?: string;
+  isSuperAdminOverride?: boolean;
   isActive?: boolean;
   user?: User;
+  job?: Job;
 }
 
 export interface Campaign {
@@ -175,8 +194,15 @@ export interface DeviceAssignment {
   returnDate?: string;
   shiftTime?: string;
   status: 'BORROWED' | 'RETURNED' | 'ISSUE';
+  ownershipType?: 'UTH_MEDIA' | 'PERSONAL';
   handoverNote?: string;
   returnNote?: string;
+  checkInAt?: string;
+  checkInLocation?: string;
+  checkInProofUrl?: string;
+  checkOutAt?: string;
+  checkOutLocation?: string;
+  checkOutProofUrl?: string;
   isActive?: boolean;
   device?: Device | null;
   operator?: User;
@@ -187,16 +213,33 @@ export interface Job {
   id: string;
   campaignId?: string;
   date: string;
+  endDate?: string;
   title: string;
   location?: string;
   shiftTime?: string;
   description?: string;
+  driveFolderUrl?: string;
+  level?: 'LEVEL_1' | 'LEVEL_2' | 'OTHER' | string;
+  maxParticipants?: number | null;
+  department?: 'TECHNICAL' | 'CONTENT' | 'LOGISTICS' | 'ALL' | string;
   status: string;
   isActive?: boolean;
   campaign?: { id: string; name: string };
   assignments: JobAssignment[];
   deviceAssignments: DeviceAssignment[];
   deliverables?: JobMediaDeliverable[];
+}
+
+export interface JobLevelSetting {
+  id?: string;
+  code: string;
+  name: string;
+  description?: string;
+  defaultPay: number;
+  color?: string;
+  icon?: string;
+  isActive: boolean;
+  sortOrder?: number;
 }
 
 export interface Device {

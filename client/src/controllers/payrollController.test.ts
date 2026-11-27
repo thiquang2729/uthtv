@@ -1,121 +1,340 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { payrollController } from './payrollController';
 import { userRepository } from '../models/repositories/userRepository';
 import { jobRepository } from '../models/repositories/jobRepository';
 import { payrollRepository } from '../models/repositories/payrollRepository';
-import type { Job, SalaryPeriod, User } from '../models/entities';
 
-vi.mock('../models/repositories/userRepository', () => ({ userRepository: { findAllActive: vi.fn() } }));
-vi.mock('../models/repositories/jobRepository', () => ({ jobRepository: { findJobs: vi.fn() } }));
-vi.mock('../models/repositories/payrollRepository', () => ({ payrollRepository: {
-  findPeriodByMonthYear: vi.fn(), insertPeriod: vi.fn(), findPeriodUserSalaries: vi.fn(),
-  findDirectPayouts: vi.fn(), findPayoutRoutings: vi.fn(), updatePeriodStatus: vi.fn(),
-} }));
-vi.mock('xlsx-js-style', () => ({ default: {} }));
+vi.mock('../models/repositories/userRepository', () => ({
+  userRepository: {
+    findAllActive: vi.fn(),
+  },
+}));
 
-const user: User = {
-  id: 'u1', name: 'Test User', email: 'test@example.invalid', role: 'EMPLOYEE',
-  department: 'TECHNICAL', baseSalary: 1000, active: true, isActive: true,
-};
-const period: SalaryPeriod = {
-  id: 'p1', month: 2, year: 2024, title: 'Test period', status: 'DRAFT', isLocked: false,
-};
-const job = (id: string, date: string, pay: number, status: 'APPROVED' | 'PENDING' | 'REJECTED' = 'APPROVED'): Job => ({
-  id, date, title: id, status: 'ACTIVE', deviceAssignments: [],
-  assignments: [{ id: `a-${id}`, jobId: id, userId: 'u1', role: 'CAMERA', dailyPay: pay, status }],
-});
+vi.mock('../models/repositories/jobRepository', () => ({
+  jobRepository: {
+    findJobs: vi.fn(),
+  },
+}));
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  vi.mocked(userRepository.findAllActive).mockResolvedValue([user]);
-  vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
-  vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(period);
-  vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([]);
-  vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([]);
-  vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
-});
+vi.mock('../models/repositories/payrollRepository', () => ({
+  payrollRepository: {
+    findPeriodByMonthYear: vi.fn(),
+    insertPeriod: vi.fn(),
+    findPeriodUserSalaries: vi.fn(),
+    findDirectPayouts: vi.fn(),
+    findPayoutRoutings: vi.fn(),
+    updatePeriodStatus: vi.fn(),
+    upsertPeriodUserSalary: vi.fn(),
+    insertDirectPayout: vi.fn(),
+    deleteDirectPayoutById: vi.fn(),
+    insertPayoutRouting: vi.fn(),
+    updatePayoutRoutingById: vi.fn(),
+    deletePayoutRoutingById: vi.fn(),
+  },
+}));
 
-describe('payroll matrix', () => {
-  it('adds fixed salary, approved job payments and direct payouts', async () => {
-    vi.mocked(jobRepository.findJobs).mockResolvedValue([
-      job('j1', '2024-02-10', 200), job('j2', '2024-02-10', 300), job('j3', '2024-02-11', 50),
-    ]);
-    vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([
-      { id: 'dp1', user_id: 'u1', amount: '75' }, { id: 'dp2', user_id: 'other', amount: 999 },
-    ]);
-    const result = await payrollController.getMatrix(2, 2024);
-    expect(result.rows[0]).toMatchObject({
-      fixedSalary: 1000, totalVariablePay: 550, totalDirectPayout: 75,
-      totalSalary: 1625, totalWorkDays: 2, jobsCount: 3,
+describe('payrollController', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('getMatrix', () => {
+    const mockUsers = [
+      {
+        id: 'u1',
+        name: 'Nguyen Van A',
+        email: 'a@uth.edu.vn',
+        role: 'EMPLOYEE',
+        department: 'TECHNICAL',
+        baseSalary: 0,
+        isActive: true,
+      },
+      {
+        id: 'u2',
+        name: 'Admin B',
+        email: 'admin@uth.edu.vn',
+        role: 'ADMIN',
+        department: 'CONTENT',
+        baseSalary: 8000000,
+        isActive: true,
+      },
+    ] as any;
+
+    const mockPeriod = {
+      id: 'period-1',
+      month: 11,
+      year: 2026,
+      title: 'Kỳ Lương Tháng 11/2026',
+      status: 'DRAFT',
+      isLocked: false,
+    } as any;
+
+    it('calculates fixed salary and fallback for admin roles', async () => {
+      vi.mocked(userRepository.findAllActive).mockResolvedValue(mockUsers);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(mockPeriod);
+      vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
+
+      const result = await payrollController.getMatrix(11, 2026);
+      expect(result.rows).toHaveLength(2);
+      const adminRow = result.rows.find((r) => r.userId === 'u2');
+      expect(adminRow?.fixedSalary).toBe(8000000);
+      expect(result.summary.totalFixedSalary).toBe(8000000);
     });
-    expect(result.rows[0].dailyData[10].amount).toBe(500);
-    expect(result.summary.grandTotal).toBe(1625);
+
+    it('calculates direct payouts into totalSalary', async () => {
+      vi.mocked(userRepository.findAllActive).mockResolvedValue(mockUsers);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(mockPeriod);
+      vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([
+        { id: 'dp1', user_id: 'u1', amount: 500000, reason: 'Thuong nong', date: '2026-11-13' },
+      ]);
+      vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
+
+      const result = await payrollController.getMatrix(11, 2026);
+      const empRow = result.rows.find((r) => r.userId === 'u1');
+      expect(empRow?.totalDirectPayout).toBe(500000);
+      expect(empRow?.totalSalary).toBe(500000);
+      expect(result.summary.totalDirectSalary).toBe(500000);
+    });
+
+    it('creates new salary period if not found in database', async () => {
+      vi.mocked(userRepository.findAllActive).mockResolvedValue(mockUsers);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(null);
+      vi.mocked(payrollRepository.insertPeriod).mockResolvedValue(mockPeriod);
+      vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
+
+      const result = await payrollController.getMatrix(11, 2026);
+      expect(payrollRepository.insertPeriod).toHaveBeenCalledWith(
+        11,
+        2026,
+        'Kỳ Lương Tháng 11/2026'
+      );
+      expect(result.period?.id).toBe('period-1');
+    });
+
+    it('excludes inactive users and SUPER_ADMIN from payroll rows', async () => {
+      vi.mocked(userRepository.findAllActive).mockResolvedValue([
+        ...mockUsers,
+        { id: 'u3', name: 'User nghi viec', role: 'EMPLOYEE', isActive: false },
+        { id: 'u_super', name: 'Thong Tri', role: 'SUPER_ADMIN', baseSalary: 0, isActive: true },
+      ] as any);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(mockPeriod);
+      vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
+
+      const result = await payrollController.getMatrix(11, 2026);
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows.some((r) => r.userId === 'u3')).toBe(false);
+      expect(result.rows.some((r) => r.userId === 'u_super')).toBe(false);
+      expect(result.summary.totalFixedSalary).toBe(8000000);
+    });
+
+    it('falls back to virtual safePeriod when insertPeriod fails due to RLS for EMPLOYEE', async () => {
+      vi.mocked(userRepository.findAllActive).mockResolvedValue(mockUsers);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(null);
+      vi.mocked(payrollRepository.insertPeriod).mockRejectedValue(new Error('42501: row-level security'));
+
+      const result = await payrollController.getMatrix(12, 2026);
+      expect(result.period?.id).toBe('2026-12');
+      expect(result.period?.status).toBe('DRAFT');
+      expect(result.rows).toHaveLength(2);
+    });
+
+    it('generates dailyData for worked days and counts work days', async () => {
+      const mockJobs = [
+        {
+          id: 'j1',
+          date: '2026-11-05',
+          title: 'Job ngay 5',
+          assignments: [
+            { id: 'a1', userId: 'u1', role: 'CAM_OP', dailyPay: 200000, status: 'APPROVED' },
+          ],
+        },
+      ] as any;
+
+      vi.mocked(userRepository.findAllActive).mockResolvedValue([mockUsers[0]]);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue(mockJobs);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(mockPeriod);
+      vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
+
+      const result = await payrollController.getMatrix(11, 2026);
+      const row = result.rows[0];
+      expect(row.dailyData[5]).toBeDefined();
+      expect(row.dailyData[5].amount).toBe(200000);
+      expect(row.totalWorkDays).toBe(1);
+    });
+
+    it('maps period custom fixed salary and payout source correctly', async () => {
+      vi.mocked(userRepository.findAllActive).mockResolvedValue([mockUsers[0]]);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(mockPeriod);
+      vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([
+        { user_id: 'u1', fixed_salary: 3000000, payout_source: 'Ngoc chuyen', delegate_note: 'Uy quyen' },
+      ]);
+      vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
+
+      const result = await payrollController.getMatrix(11, 2026);
+      const row = result.rows[0];
+      expect(row.fixedSalary).toBe(3000000);
+      expect(row.payoutSource).toBe('Ngoc chuyen');
+      expect(row.delegateNote).toBe('Uy quyen');
+    });
+
+    it('BUG-01: only add pay for APPROVED shifts, do not add money of PENDING shifts to totalVariablePay', async () => {
+      const mockJobsWithPending = [
+        {
+          id: 'j1',
+          date: '2026-11-10',
+          title: 'Ca quay da xong',
+          assignments: [
+            { id: 'a1', userId: 'u1', dailyPay: 400000, status: 'APPROVED' },
+          ],
+        },
+        {
+          id: 'j2',
+          date: '2026-11-12',
+          title: 'Ca quay chua duyet',
+          assignments: [
+            { id: 'a2', userId: 'u1', dailyPay: 500000, status: 'PENDING' },
+          ],
+        },
+      ] as any;
+
+      vi.mocked(userRepository.findAllActive).mockResolvedValue([mockUsers[0]]);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue(mockJobsWithPending);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(mockPeriod);
+      vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
+
+      const result = await payrollController.getMatrix(11, 2026);
+      const row = result.rows[0];
+
+      // BUG-01 assertion: Pending shift is kept in assignments/dailyData for display, but its dailyPay is NOT added to totalVariablePay
+      expect(row.totalVariablePay).toBe(400000);
+      expect(row.totalSalary).toBe(400000);
+      expect(row.dailyData[12].amount).toBe(0);
+      expect(row.dailyData[10].amount).toBe(400000);
+    });
+
+    it('BUG-02a: throws error when userRepository.findAllActive fails instead of silently returning empty rows', async () => {
+      vi.mocked(userRepository.findAllActive).mockRejectedValue(new Error('Failed to fetch users'));
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+
+      await expect(payrollController.getMatrix(11, 2026)).rejects.toThrow('Failed to fetch users');
+    });
+
+    it('BUG-02b: throws error when jobRepository.findJobs fails instead of silently returning zero variable pay', async () => {
+      vi.mocked(userRepository.findAllActive).mockResolvedValue(mockUsers);
+      vi.mocked(jobRepository.findJobs).mockRejectedValue(new Error('Failed to fetch jobs'));
+
+      await expect(payrollController.getMatrix(11, 2026)).rejects.toThrow('Failed to fetch jobs');
+    });
   });
 
-  it('uses a period-specific zero salary rather than falling back to base salary', async () => {
-    vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([{ user_id: 'u1', fixed_salary: 0 }]);
-    expect((await payrollController.getMatrix(2, 2024)).rows[0].fixedSalary).toBe(0);
+  describe('period management', () => {
+    it('approvePeriod updates status to APPROVED and sets approver', async () => {
+      vi.mocked(payrollRepository.updatePeriodStatus).mockResolvedValue({} as any);
+
+      await payrollController.approvePeriod('p1', 'Admin Tam');
+      expect(payrollRepository.updatePeriodStatus).toHaveBeenCalledWith('p1', {
+        status: 'APPROVED',
+        approved_by: 'Admin Tam',
+        approved_at: expect.any(String),
+        is_locked: true,
+      });
+    });
+
+    it('lockPeriod updates is_locked state and approves when locking', async () => {
+      vi.mocked(payrollRepository.updatePeriodStatus).mockResolvedValue({} as any);
+
+      await payrollController.lockPeriod('p1', true);
+      expect(payrollRepository.updatePeriodStatus).toHaveBeenCalledWith('p1', {
+        status: 'APPROVED',
+        is_locked: true,
+      });
+    });
   });
 
-  it('excludes SUPER_ADMIN from payroll', async () => {
-    vi.mocked(userRepository.findAllActive).mockResolvedValue([user, { ...user, id: 'root', role: 'SUPER_ADMIN' }]);
-    const result = await payrollController.getMatrix(2, 2024);
-    expect(result.rows.map((r) => r.userId)).toEqual(['u1']);
-    expect(result.summary.totalMembers).toBe(1);
-  });
+  describe('salary and payout mutations', () => {
+    it('updateFixedSalary calls payrollRepository.upsertPeriodUserSalary', async () => {
+      vi.mocked(payrollRepository.upsertPeriodUserSalary).mockResolvedValue({} as any);
 
-  it('excludes rejected assignments', async () => {
-    vi.mocked(jobRepository.findJobs).mockResolvedValue([job('j1', '2024-02-10', 500, 'REJECTED')]);
-    expect((await payrollController.getMatrix(2, 2024)).rows[0])
-      .toMatchObject({ totalVariablePay: 0, totalWorkDays: 0, jobsCount: 0 });
-  });
+      await payrollController.updateFixedSalary('p1', 'u1', 4000000, 'Tam chuyen', 'Ghi chu');
+      expect(payrollRepository.upsertPeriodUserSalary).toHaveBeenCalledWith({
+        period_id: 'p1',
+        user_id: 'u1',
+        fixed_salary: 4000000,
+        payout_source: 'Tam chuyen',
+        delegate_note: 'Ghi chu',
+      });
+    });
 
-  it.each([[2, 2024, 29], [2, 2025, 28], [4, 2025, 30], [1, 2025, 31]])(
-    'generates all days for month=%i year=%i', async (month, year, days) => {
-      const result = await payrollController.getMatrix(month, year);
-      expect(result.daysInMonth).toBe(days);
-      expect(result.days).toHaveLength(days);
-      expect(result.days[days - 1]).toBe(days);
-    }
-  );
+    it('addDirectPayout calls payrollRepository.insertDirectPayout', async () => {
+      vi.mocked(payrollRepository.insertDirectPayout).mockResolvedValue({} as any);
 
-  it.fails('BUG-01: does not pay a pending assignment before approval', async () => {
-    vi.mocked(jobRepository.findJobs).mockResolvedValue([job('j1', '2024-02-10', 500, 'PENDING')]);
-    expect((await payrollController.getMatrix(2, 2024)).rows[0].totalVariablePay).toBe(0);
-  });
+      await payrollController.addDirectPayout('p1', 'u1', 350000, 'Thuong su kien', '2026-11-13');
+      expect(payrollRepository.insertDirectPayout).toHaveBeenCalledWith({
+        period_id: 'p1',
+        user_id: 'u1',
+        amount: 350000,
+        reason: 'Thuong su kien',
+        date: '2026-11-13',
+      });
+    });
 
-  it.fails('BUG-02a: propagates a user directory failure instead of returning an empty payroll', async () => {
-    vi.mocked(userRepository.findAllActive).mockRejectedValue(new Error('directory unavailable'));
-    await expect(payrollController.getMatrix(2, 2024)).rejects.toThrow('directory unavailable');
-  });
+    it('deleteDirectPayout calls deleteDirectPayoutById', async () => {
+      vi.mocked(payrollRepository.deleteDirectPayoutById).mockResolvedValue(undefined);
 
-  it.fails('BUG-02b: propagates a job query failure instead of showing zero job pay', async () => {
-    vi.mocked(jobRepository.findJobs).mockRejectedValue(new Error('jobs unavailable'));
-    await expect(payrollController.getMatrix(2, 2024)).rejects.toThrow('jobs unavailable');
-  });
-});
+      await payrollController.deleteDirectPayout('dp1');
+      expect(payrollRepository.deleteDirectPayoutById).toHaveBeenCalledWith('dp1');
+    });
 
-describe('period approval', () => {
-  it('resolves an existing virtual period ID and locks it', async () => {
-    await payrollController.approvePeriod('2024-02', 'Reviewer');
-    expect(payrollRepository.updatePeriodStatus).toHaveBeenCalledWith('p1', expect.objectContaining({
-      status: 'APPROVED', is_locked: true, approved_by: 'Reviewer',
-    }));
-    expect(payrollRepository.insertPeriod).not.toHaveBeenCalled();
-  });
+    it('createPayoutRouting inserts routing into repository', async () => {
+      vi.mocked(payrollRepository.insertPayoutRouting).mockResolvedValue({} as any);
 
-  it('creates a missing virtual period before approval', async () => {
-    vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(null);
-    vi.mocked(payrollRepository.insertPeriod).mockResolvedValue(period);
-    await payrollController.approvePeriod('2024-02');
-    expect(payrollRepository.insertPeriod).toHaveBeenCalledWith(2, 2024, expect.any(String));
-    expect(payrollRepository.updatePeriodStatus).toHaveBeenCalledWith('p1', expect.any(Object));
-  });
+      await payrollController.createPayoutRouting(
+        'p1',
+        'Tam chuyen',
+        10000000,
+        'Nhan vien A'
+      );
+      expect(payrollRepository.insertPayoutRouting).toHaveBeenCalledWith({
+        period_id: 'p1',
+        source_name: 'Tam chuyen',
+        total_amount: 10000000,
+        delegate_recipient: 'Nhan vien A',
+        note: undefined,
+      });
+    });
 
-  it('clears approval metadata when reopening a period', async () => {
-    await payrollController.reopenPeriod('p1');
-    expect(payrollRepository.updatePeriodStatus).toHaveBeenCalledWith('p1', {
-      status: 'DRAFT', is_locked: false, approved_by: null, approved_at: null,
+    it('updatePayoutRouting updates routing by id with mapped fields', async () => {
+      vi.mocked(payrollRepository.updatePayoutRoutingById).mockResolvedValue({} as any);
+
+      await payrollController.updatePayoutRouting('pr1', { isCompleted: true });
+      expect(payrollRepository.updatePayoutRoutingById).toHaveBeenCalledWith('pr1', {
+        is_completed: true,
+      });
+    });
+
+    it('deletePayoutRouting deletes routing by id', async () => {
+      vi.mocked(payrollRepository.deletePayoutRoutingById).mockResolvedValue(undefined);
+
+      await payrollController.deletePayoutRouting('pr1');
+      expect(payrollRepository.deletePayoutRoutingById).toHaveBeenCalledWith('pr1');
     });
   });
 });

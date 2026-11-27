@@ -18,6 +18,13 @@ const CATEGORY_PREFIX_MAP: Record<string, string> = {
   ACCESSORY: 'ACC',
 };
 
+const formatLocalDate = (d: Date = new Date()): string => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export const generateAutoDeviceCode = (
   categoryCode: string = 'CAMERA',
   existingDevices: Array<{ code?: string }> = []
@@ -79,22 +86,27 @@ export const deviceController = {
   },
 
   update: async (id: string, deviceData: any): Promise<Device> => {
-    const statusValue =
-      deviceData.status === 'BORROWED'
-        ? 'IN_USE'
-        : deviceData.status || deviceData.condition;
+    const payload: Record<string, any> = {};
 
-    return deviceRepository.updateDeviceById(id, {
-      name: deviceData.name,
-      category: deviceData.category || deviceData.type,
-      category_id: deviceData.categoryId || null,
-      ownership: deviceData.ownership,
-      owner_id: deviceData.ownerId || null,
-      owner_name: deviceData.ownerName,
-      status: statusValue,
-      specs: deviceData.specs,
-      notes: deviceData.notes,
-    });
+    if (deviceData.name !== undefined) payload.name = deviceData.name;
+    if (deviceData.category !== undefined || deviceData.type !== undefined) {
+      payload.category = deviceData.category ?? deviceData.type;
+    }
+    if (deviceData.categoryId !== undefined) payload.category_id = deviceData.categoryId;
+    if (deviceData.category_id !== undefined) payload.category_id = deviceData.category_id;
+    if (deviceData.ownership !== undefined) payload.ownership = deviceData.ownership;
+    if (deviceData.ownerId !== undefined) payload.owner_id = deviceData.ownerId;
+    if (deviceData.owner_id !== undefined) payload.owner_id = deviceData.owner_id;
+    if (deviceData.ownerName !== undefined) payload.owner_name = deviceData.ownerName;
+    if (deviceData.owner_name !== undefined) payload.owner_name = deviceData.owner_name;
+    if (deviceData.status !== undefined || deviceData.condition !== undefined) {
+      const rawStatus = deviceData.status ?? deviceData.condition;
+      payload.status = rawStatus === 'BORROWED' ? 'IN_USE' : rawStatus;
+    }
+    if (deviceData.specs !== undefined) payload.specs = deviceData.specs;
+    if (deviceData.notes !== undefined) payload.notes = deviceData.notes;
+
+    return deviceRepository.updateDeviceById(id, payload);
   },
 
   delete: async (id: string): Promise<void> => {
@@ -106,16 +118,43 @@ export const deviceController = {
   },
 
   assignDevice: async (assignmentData: any): Promise<any> => {
-    const existingActive = await deviceRepository.findActiveBorrowedByDeviceId(assignmentData.deviceId);
+    const targetBorrowDate = assignmentData.borrowDate
+      ? String(assignmentData.borrowDate).slice(0, 10)
+      : undefined;
+    const existingActive = await deviceRepository.findActiveBorrowedByDeviceId(
+      assignmentData.deviceId,
+      targetBorrowDate
+    );
 
     if (existingActive) {
-      const holderName = (existingActive.operator as any)?.name || 'thành viên khác';
-      const jobTitle = (existingActive.job as any)?.title || 'Job khác';
-      throw new AppError(
-        `Thiết bị này đã được bàn giao cho ${holderName} (${jobTitle}). Một thiết bị chỉ có thể phân công cho 1 người phụ trách tại một thời điểm!`,
-        'DEVICE_ALREADY_ASSIGNED',
-        409
-      );
+      const todayStr = formatLocalDate();
+      const existingJobDate = (existingActive.job as any)?.date
+        ? String((existingActive.job as any).date).slice(0, 10)
+        : (existingActive as any).borrow_date
+        ? String((existingActive as any).borrow_date).slice(0, 10)
+        : null;
+
+      // Nếu thiết bị đang kẹt ở một Job cũ đã qua ngày, tự động đóng phiếu mượn cũ để tránh xung đột
+      if (existingJobDate && existingJobDate < todayStr) {
+        await deviceRepository
+          .updateAssignmentById(existingActive.id, {
+            status: 'RETURNED',
+            return_date: new Date().toISOString(),
+            return_note: 'Hệ thống tự động đóng phiếu mượn do Job đã qua ngày',
+          })
+          .catch(() => {});
+        await deviceRepository
+          .updateDeviceById(assignmentData.deviceId, { status: 'AVAILABLE' })
+          .catch(() => {});
+      } else if (!existingJobDate || !targetBorrowDate || existingJobDate === targetBorrowDate) {
+        const holderName = (existingActive.operator as any)?.name || 'thành viên khác';
+        const jobTitle = (existingActive.job as any)?.title || 'Job khác';
+        throw new AppError(
+          `Thiết bị này đã được bàn giao cho ${holderName} (${jobTitle}) trong ngày này. Một thiết bị chỉ có thể phân công cho 1 người phụ trách tại một thời điểm!`,
+          'DEVICE_ALREADY_ASSIGNED',
+          409
+        );
+      }
     }
 
     try {
@@ -127,6 +166,7 @@ export const deviceController = {
         shift_time: assignmentData.shiftTime || null,
         handover_note: assignmentData.handoverNote || null,
         status: 'BORROWED',
+        ownership_type: assignmentData.ownershipType || 'UTH_MEDIA',
       });
 
       await deviceRepository.updateDeviceById(assignmentData.deviceId, { status: 'IN_USE' }).catch(() => {});
@@ -137,18 +177,59 @@ export const deviceController = {
     }
   },
 
+  checkInDevice: async (
+    assignmentId: string,
+    data: { proofUrl: string; location?: string; checkInAt?: string }
+  ): Promise<DeviceAssignment> => {
+    const cleanUrl = (data.proofUrl || '').trim();
+    if (!cleanUrl) {
+      throw new AppError(
+        'Vui lòng nhập link ảnh / thư mục Timemark Check-in nhận thiết bị trên Google Drive!',
+        'MISSING_PROOF_URL',
+        400
+      );
+    }
+    return deviceRepository.updateAssignmentById(assignmentId, {
+      check_in_at: data.checkInAt || new Date().toISOString(),
+      check_in_location: data.location?.trim() || null,
+      check_in_proof_url: cleanUrl,
+    });
+  },
+
   returnDevice: async (
     assignmentId: string,
-    returnData: { returnNote?: string; deviceCondition?: string }
+    returnData: {
+      returnNote?: string;
+      deviceCondition?: string;
+      checkOutProofUrl?: string;
+      checkOutLocation?: string;
+      checkInProofUrl?: string;
+      checkInLocation?: string;
+    }
   ): Promise<DeviceAssignment> => {
     const isIssue = returnData.deviceCondition === 'MAINTENANCE';
     const assignmentStatus: 'RETURNED' | 'ISSUE' = isIssue ? 'ISSUE' : 'RETURNED';
+    const nowIso = new Date().toISOString();
 
-    const updated = await deviceRepository.updateAssignmentById(assignmentId, {
+    const updatePayload: Record<string, any> = {
       status: assignmentStatus,
-      return_date: new Date().toISOString(),
+      return_date: nowIso,
       return_note: returnData.returnNote || null,
-    });
+    };
+
+    if (returnData.checkOutProofUrl?.trim()) {
+      updatePayload.check_out_at = nowIso;
+      updatePayload.check_out_proof_url = returnData.checkOutProofUrl.trim();
+      updatePayload.check_out_location = returnData.checkOutLocation?.trim() || null;
+    }
+
+    if (returnData.checkInProofUrl?.trim()) {
+      updatePayload.check_in_at = nowIso;
+      updatePayload.check_in_proof_url = returnData.checkInProofUrl.trim();
+      updatePayload.check_in_location = returnData.checkInLocation?.trim() || null;
+    }
+
+    const updated = await deviceRepository.updateAssignmentById(assignmentId, updatePayload);
 
     if (updated.deviceId) {
       const nextDeviceStatus = isIssue ? 'MAINTENANCE' : 'AVAILABLE';
@@ -162,7 +243,7 @@ export const deviceController = {
             responsible_user_id: updated.operatorId || null,
             issue_description: returnData.returnNote || 'Phát hiện sự cố / hỏng hóc khi hoàn trả từ Job',
             status: 'IN_PROGRESS',
-            sent_date: new Date().toISOString().split('T')[0],
+            sent_date: formatLocalDate(),
           })
           .catch(() => {});
       }
@@ -192,11 +273,11 @@ export const deviceController = {
       issue_description: payload.issueDescription,
       repair_cost: payload.repairCost || 0,
       repair_vendor: payload.repairVendor || null,
-      sent_date: payload.sentDate || new Date().toISOString().split('T')[0],
+      sent_date: payload.sentDate || formatLocalDate(),
       notes: payload.notes || null,
     });
 
-    await deviceRepository.updateDeviceById(payload.deviceId, { status: 'MAINTENANCE' }).catch(() => {});
+    await deviceRepository.updateDeviceById(payload.deviceId, { status: 'MAINTENANCE' });
     return created;
   },
 
@@ -217,11 +298,20 @@ export const deviceController = {
     if (payload.repairVendor !== undefined) updatePayload.repair_vendor = payload.repairVendor || null;
     if (payload.notes !== undefined) updatePayload.notes = payload.notes || null;
     if (payload.status === 'FIXED') {
-      updatePayload.returned_date = payload.returnedDate || new Date().toISOString().split('T')[0];
+      updatePayload.returned_date = payload.returnedDate || formatLocalDate();
     }
 
     const updated = await deviceRepository.updateMaintenanceLogById(id, updatePayload);
-    const targetDeviceId = payload.deviceId || updated.deviceId;
+
+    if (payload.deviceId && updated.deviceId && payload.deviceId !== updated.deviceId) {
+      throw new AppError(
+        'Mã thiết bị không khớp với biên bản bảo trì',
+        'DEVICE_ID_MISMATCH',
+        400
+      );
+    }
+
+    const targetDeviceId = updated.deviceId || payload.deviceId;
     if (targetDeviceId && payload.status) {
       const nextStatus =
         payload.status === 'FIXED'
@@ -229,7 +319,7 @@ export const deviceController = {
           : payload.status === 'CANT_FIX'
           ? 'RETIRED'
           : 'MAINTENANCE';
-      await deviceRepository.updateDeviceById(targetDeviceId, { status: nextStatus }).catch(() => {});
+      await deviceRepository.updateDeviceById(targetDeviceId, { status: nextStatus });
     }
 
     return updated;

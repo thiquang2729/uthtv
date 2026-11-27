@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Table,
   Button,
@@ -33,6 +33,9 @@ import {
   RightOutlined,
   FileTextOutlined,
   ThunderboltOutlined,
+  EnvironmentOutlined,
+  ClockCircleOutlined,
+  PrinterOutlined,
 } from '@ant-design/icons';
 import { MatrixResponse, MatrixRow, User } from '../../models/entities';
 import dayjs from 'dayjs';
@@ -49,6 +52,13 @@ interface SelectedJobForPay {
   role: string;
   dailyPay: number;
   status: string;
+  checkInAt?: string;
+  checkInLocation?: string;
+  checkInProofUrl?: string;
+  checkOutAt?: string;
+  checkOutLocation?: string;
+  checkOutProofUrl?: string;
+  isSuperAdminOverride?: boolean;
 }
 
 interface MatrixPayrollProps {
@@ -75,6 +85,10 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   onRefresh,
   onSelectPeriod,
 }) => {
+  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
+  const isAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
+
   const [selectedUserForSalary, setSelectedUserForSalary] = useState<MatrixRow | null>(null);
   const [selectedJobForPay, setSelectedJobForPay] = useState<SelectedJobForPay | null>(null);
   const [payslipRow, setPayslipRow] = useState<MatrixRow | null>(null);
@@ -83,14 +97,107 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const [isDirectPayoutModalVisible, setIsDirectPayoutModalVisible] = useState(false);
   const [filterDepartment, setFilterDepartment] = useState<string>('ALL');
   const [searchText, setSearchText] = useState<string>('');
-  const [viewMode, setViewMode] = useState<'board' | 'grid'>('board');
+  const [viewMode, setViewMode] = useState<'matrix' | 'daily' | 'board' | 'grid'>(isEmployee ? 'daily' : 'matrix');
   const [filterActiveDaysOnly, setFilterActiveDaysOnly] = useState<boolean>(true);
   const [formSalary] = Form.useForm();
   const [formJobPay] = Form.useForm();
   const [formDirectPayout] = Form.useForm();
 
-  const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
-  const isAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
+  const eligibleRows = useMemo(() => {
+    const rows = (data?.rows || []).filter((r) => r.role !== 'SUPER_ADMIN');
+    if (isEmployee) {
+      return rows.filter((r) => r.userId === currentUser?.id);
+    }
+    return rows;
+  }, [data?.rows, isEmployee, currentUser?.id]);
+
+  // Nhóm các jobs theo ngày tăng dần để hiển thị bảng sự kiện chuẩn PDF
+  const jobsByDate = useMemo(() => {
+    const map: Record<string, any[]> = {};
+    (data?.jobs || []).forEach((j) => {
+      const dStr = j.date || '';
+      if (!map[dStr]) map[dStr] = [];
+      map[dStr].push(j);
+    });
+
+    return Object.keys(map)
+      .sort()
+      .map((dateKey) => ({
+        date: dateKey,
+        dateLabel: dayjs(dateKey).isValid() ? dayjs(dateKey).format('DD/MM/YYYY') : dateKey,
+        jobs: map[dateKey],
+      }));
+  }, [data?.jobs]);
+
+  const allJobsFlat = useMemo(() => {
+    return jobsByDate.flatMap((group) =>
+      group.jobs.map((job) => ({
+        ...job,
+        dateLabel: group.dateLabel,
+      }))
+    );
+  }, [jobsByDate]);
+
+  const tamTransferTotal = useMemo(() => {
+    return eligibleRows
+      .filter((r) => (r.payoutSource || '').toLowerCase().includes('tâm'))
+      .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+  }, [eligibleRows]);
+
+  const ngocTransferTotal = useMemo(() => {
+    return eligibleRows
+      .filter((r) => {
+        const src = (r.payoutSource || '').toLowerCase();
+        return src.includes('ngọc') || src === 'nc';
+      })
+      .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+  }, [eligibleRows]);
+
+  const otherTransferTotal = useMemo(() => {
+    return eligibleRows
+      .filter((r) => {
+        const src = (r.payoutSource || '').toLowerCase();
+        return !src.includes('tâm') && !src.includes('ngọc') && src !== 'nc';
+      })
+      .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+  }, [eligibleRows]);
+
+  const allDirectPayouts = useMemo(() => {
+    const list: { id: string; userId: string; userName: string; amount: number; reason: string; date?: string }[] = [];
+    eligibleRows.forEach((r) => {
+      (r.directPayouts || []).forEach((dp: any) => {
+        list.push({
+          id: dp.id,
+          userId: r.userId,
+          userName: r.name,
+          amount: Number(dp.amount) || 0,
+          reason: dp.reason || 'Thưởng / Phụ cấp',
+          date: dp.date,
+        });
+      });
+    });
+    return list;
+  }, [eligibleRows]);
+
+  const handlePrintPDF = () => {
+    window.print();
+  };
+
+  const summaryGrandTotal = useMemo(() => {
+    return eligibleRows.reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+  }, [eligibleRows]);
+
+  const summaryFixed = useMemo(() => {
+    return eligibleRows.reduce((sum, r) => sum + (r.fixedSalary || 0), 0);
+  }, [eligibleRows]);
+
+  const summaryVariable = useMemo(() => {
+    return eligibleRows.reduce((sum, r) => sum + (r.totalVariablePay || 0), 0);
+  }, [eligibleRows]);
+
+  const summaryDirect = useMemo(() => {
+    return eligibleRows.reduce((sum, r) => sum + (r.totalDirectPayout || 0), 0);
+  }, [eligibleRows]);
 
   const formatVND = (num: number = 0) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
@@ -262,8 +369,17 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
   if (!data) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Spin tip="Đang tải dữ liệu bảng lương..." />
+      <div className="flex flex-col items-center justify-center h-64 gap-3">
+        {loading ? (
+          <Spin tip="Đang tải dữ liệu bảng lương..." />
+        ) : (
+          <>
+            <p className="text-zinc-500 text-sm">Chưa có dữ liệu bảng lương hoặc kết nối bị gián đoạn.</p>
+            <Button type="primary" onClick={onRefresh} className="bg-[#007a73]">
+              Tải lại bảng lương
+            </Button>
+          </>
+        )}
       </div>
     );
   }
@@ -277,12 +393,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     if (isSuperAdmin) return true;
     return row.role !== 'ADMIN' && row.role !== 'SUPER_ADMIN';
   };
-
-  const eligibleRows = (data.rows || []).filter((row) => {
-    if (row.role === 'SUPER_ADMIN') return false;
-    if (currentUser?.role === 'EMPLOYEE' && row.userId !== currentUser.id) return false;
-    return true;
-  });
 
   const filteredRows = eligibleRows.filter((row) => {
     const matchesDept = filterDepartment === 'ALL' || row.department === filterDepartment;
@@ -300,11 +410,25 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       assignmentId: string;
       dayNum: number;
       dateLabel: string;
+      jobDate?: string;
       jobId: string;
       jobTitle: string;
+      location?: string;
+      shiftTime?: string;
+      driveUrl?: string;
       role: string;
       dailyPay: number;
       status: string;
+      checkInAt?: string;
+      checkInLocation?: string;
+      checkInProofUrl?: string;
+      checkOutAt?: string;
+      checkOutLocation?: string;
+      checkOutProofUrl?: string;
+      isSuperAdminOverride?: boolean;
+      hasPersonalDevice?: boolean;
+      canComplete?: boolean;
+      missingReasons?: string[];
     }> = [];
 
     Object.entries(record.dailyData || {}).forEach(([dayKey, cell]) => {
@@ -315,11 +439,25 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             assignmentId: j.assignmentId || j.id || '',
             dayNum,
             dateLabel: `${String(dayNum).padStart(2, '0')}/${String(data.month).padStart(2, '0')}`,
+            jobDate: j.jobDate,
             jobId: j.jobId,
             jobTitle: j.jobTitle || `Job ngày ${dayNum}`,
+            location: j.location,
+            shiftTime: j.shiftTime,
+            driveUrl: j.driveUrl,
             role: j.roleTitle || j.role || 'Thành viên',
             dailyPay: Number(j.dailyPay) || 0,
             status: j.status || 'APPROVED',
+            checkInAt: j.checkInAt,
+            checkInLocation: j.checkInLocation,
+            checkInProofUrl: j.checkInProofUrl,
+            checkOutAt: j.checkOutAt,
+            checkOutLocation: j.checkOutLocation,
+            checkOutProofUrl: j.checkOutProofUrl,
+            isSuperAdminOverride: j.isSuperAdminOverride,
+            hasPersonalDevice: j.hasPersonalDevice,
+            canComplete: j.canComplete,
+            missingReasons: j.missingReasons,
           });
         });
       }
@@ -332,10 +470,118 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     ? eligibleRows.find((r) => r.userId === payslipRow.userId) || payslipRow
     : null;
 
-  const grandTotal = Math.max(data.summary.grandTotal, 1);
-  const fixedPct = Math.round((data.summary.totalFixedSalary / grandTotal) * 100);
-  const varPct = Math.round((data.summary.totalVariableSalary / grandTotal) * 100);
-  const directPct = Math.round((data.summary.totalDirectSalary / grandTotal) * 100);
+  const myRow = isEmployee ? filteredRows[0] : null;
+  const myWorkedJobs = myRow ? getRowWorkedJobs(myRow) : [];
+
+  const dailyColumns: any[] = [
+    {
+      title: '#',
+      key: 'index',
+      width: 48,
+      align: 'center' as const,
+      render: (_: any, __: any, i: number) => (
+        <span className="text-slate-400 font-bold text-xs">{i + 1}</span>
+      ),
+    },
+    {
+      title: 'Ngày Tác Nghiệp',
+      key: 'date',
+      width: 140,
+      render: (item: any) => {
+        const dObj = dayjs(item.jobDate || `${data.year}-${data.month}-${item.dayNum}`);
+        const dayOfWeek = dObj.isValid()
+          ? ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][dObj.day()]
+          : '';
+        return (
+          <div className="flex flex-col">
+            <span className="font-mono font-bold text-xs text-[#005f5a]">
+              {item.dateLabel}/{data.year}
+            </span>
+            <span className="text-[11px] text-slate-500 font-medium">
+              {dayOfWeek}
+            </span>
+          </div>
+        );
+      },
+    },
+    {
+      title: 'Tên Job / Sự Kiện & Địa Điểm',
+      key: 'jobTitle',
+      render: (item: any) => (
+        <div>
+          <div className="font-bold text-slate-900 text-xs">
+            {item.jobTitle}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 mt-1">
+            {item.shiftTime && (
+              <span className="flex items-center gap-1">
+                <ClockCircleOutlined className="text-slate-400" /> {item.shiftTime}
+              </span>
+            )}
+            {item.location && (
+              <span className="flex items-center gap-1">
+                <EnvironmentOutlined className="text-slate-400" /> {item.location}
+              </span>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Vai Trò Phân Công',
+      key: 'role',
+      width: 160,
+      render: (item: any) => (
+        <span className="inline-flex items-center text-xs font-semibold px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+          {item.role}
+        </span>
+      ),
+    },
+    {
+      title: 'Trạng Thái Chấm Công',
+      key: 'status',
+      width: 160,
+      align: 'center' as const,
+      render: (item: any) => {
+        const isApproved = item.status === 'APPROVED';
+        return isApproved ? (
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-300">
+            <CheckCircleOutlined /> Đã duyệt công
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-300">
+            <ClockCircleOutlined /> Đang làm / Chờ duyệt
+          </span>
+        );
+      },
+    },
+    {
+      title: 'Thù Lao Job',
+      key: 'dailyPay',
+      width: 160,
+      align: 'right' as const,
+      render: (item: any) => {
+        const isApproved = item.status === 'APPROVED';
+        return (
+          <div className="text-right">
+            {isApproved && item.dailyPay > 0 ? (
+              <span className="font-extrabold text-xs text-emerald-700">
+                +{formatVND(item.dailyPay)}
+              </span>
+            ) : item.dailyPay > 0 ? (
+              <span className="font-semibold text-xs text-amber-600" title="Chờ Ban Quản Lý duyệt công">
+                +{formatVND(item.dailyPay)} (chờ duyệt)
+              </span>
+            ) : (
+              <span className="text-xs text-slate-400 italic">
+                Chờ nghiệm thu
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   const boardColumns: any[] = [
     {
@@ -491,19 +737,52 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                           {item.dateLabel}/{data.year}
                         </strong>
                       </div>
+                      {item.hasPersonalDevice && (
+                        <div className="text-[10px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                          📷 Sử dụng thiết bị cá nhân (+15%)
+                        </div>
+                      )}
                       <div className="text-slate-500">
                         Nhiệm vụ: <strong className="text-[#007a73]">{item.role}</strong>
                       </div>
                       <div className="text-slate-500">
                         Trạng thái Job:{' '}
                         {isJobDone ? (
-                          <strong className="text-emerald-700">Đã hoàn thành</strong>
+                          <strong className="text-emerald-700">
+                            {item.isSuperAdminOverride ? '⚡ Đã duyệt đặc cách' : '✅ Đã hoàn thành'}
+                          </strong>
                         ) : (
                           <strong className="text-amber-600">
-                            Đang làm (Chưa xác nhận xong)
+                            Đang làm (Chưa ấn Hoàn thành)
                           </strong>
                         )}
                       </div>
+
+                      {(item.checkInProofUrl || item.checkOutProofUrl) && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          {item.checkInProofUrl && (
+                            <a
+                              href={item.checkInProofUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:underline"
+                            >
+                              📍 Timemark Check-in ↗
+                            </a>
+                          )}
+                          {item.checkOutProofUrl && (
+                            <a
+                              href={item.checkOutProofUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:underline"
+                            >
+                              🏁 Timemark Check-out ↗
+                            </a>
+                          )}
+                        </div>
+                      )}
+
                       {editable && isJobDone && (
                         <div className="pt-1 border-t border-slate-100">
                           <Button
@@ -518,8 +797,51 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         </div>
                       )}
                       {editable && !isJobDone && (
-                        <div className="pt-1 border-t border-slate-100 text-[11px] text-amber-700">
-                          Chỉ khi hoàn thành Job mới có thể nhập thù lao tại bảng lương.
+                        <div className="pt-1.5 border-t border-slate-100 space-y-1.5">
+                          <div className="text-[11px] text-amber-700">
+                            🔒 Cần hoàn tất Check-in/Check-out Timemark & ấn <strong>Hoàn thành Job</strong> mới mở khóa nhập lương.
+                            {item.missingReasons && item.missingReasons.length > 0 && (
+                              <ul className="list-disc pl-4 mt-1 text-[10px] text-rose-600 space-y-0.5">
+                                {item.missingReasons.map((r, i) => (
+                                  <li key={i}>{r}</li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                          {isSuperAdmin && item.assignmentId && (
+                            <Popconfirm
+                              title="Duyệt đặc cách hoàn thành Job?"
+                              description="Mở khóa đặc cách cho nhân sự này và nhập mức lương ngay?"
+                              onConfirm={async () => {
+                                try {
+                                  await jobsApi.updateAssignment(item.assignmentId, {
+                                    status: 'APPROVED',
+                                    completedAt: new Date().toISOString(),
+                                    isSuperAdminOverride: true,
+                                  });
+                                  message.success('⚡ Đã duyệt đặc cách hoàn thành Job! Mời nhập mức lương.');
+                                  onRefresh();
+                                  handleOpenJobPayModal(record, {
+                                    ...item,
+                                    status: 'APPROVED',
+                                  });
+                                } catch (err: any) {
+                                  message.error(err?.message || 'Duyệt đặc cách thất bại!');
+                                }
+                              }}
+                              okText="Duyệt đặc cách"
+                              cancelText="Hủy"
+                            >
+                              <Button
+                                size="small"
+                                block
+                                icon={<ThunderboltOutlined />}
+                                className="!text-[11px] !bg-amber-50 !text-amber-800 !border-amber-300 hover:!bg-amber-100 font-bold"
+                              >
+                                ⚡ Duyệt đặc cách & Nhập lương
+                              </Button>
+                            </Popconfirm>
+                          )}
                         </div>
                       )}
                     </div>
@@ -554,6 +876,10 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       </span>
                     ) : hasPay ? (
                       <span className="mp-job-chip-pay">+{formatShort(item.dailyPay)}</span>
+                    ) : isEmployee ? (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Đã xong
+                      </span>
                     ) : (
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
                         {editable ? '+ Nhập lương' : 'Chờ nhập'}
@@ -886,52 +1212,282 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     }
   );
 
+  const visibleBoardColumns = isEmployee
+    ? boardColumns.filter((c) => c.key !== 'fixedSalary')
+    : boardColumns;
+
+  const visibleGridColumns = isEmployee
+    ? gridColumns.filter((c) => c.key !== 'fixedSalary')
+    : gridColumns;
+
+  const eventMatrixColumns: any[] = (() => {
+    if (!data) return [];
+
+    const cols: any[] = [
+      {
+        title: '#',
+        key: 'index',
+        width: 44,
+        fixed: 'left' as const,
+        align: 'center' as const,
+        render: (_: any, __: any, idx: number) => (
+          <span className="text-slate-400 font-bold text-xs">{idx + 1}</span>
+        ),
+      },
+      {
+        title: 'Họ và tên',
+        dataIndex: 'name',
+        key: 'name',
+        width: 190,
+        fixed: 'left' as const,
+        render: (name: string, record: MatrixRow) => (
+          <div className="cursor-pointer" onClick={() => setPayslipRow(record)}>
+            <div className="font-bold text-slate-800 text-xs hover:text-[#007a73] transition-colors">{name}</div>
+            <div className="text-[10px] text-slate-400 truncate">
+              {record.bankNumber ? `${record.bankName} · ${record.bankNumber}` : 'Chưa có STK'}
+            </div>
+          </div>
+        ),
+      },
+    ];
+
+    if (!isEmployee) {
+      cols.push({
+        title: 'Lương cứng',
+        dataIndex: 'fixedSalary',
+        key: 'fixedSalary',
+        width: 110,
+        fixed: 'left' as const,
+        align: 'right' as const,
+        render: (val: number, record: MatrixRow) => {
+          const editable = canEditTargetRow(record);
+          return (
+            <div
+              className={`font-bold text-xs ${editable ? 'cursor-pointer hover:underline' : ''} ${val > 0 ? 'text-sky-700' : 'text-slate-300'}`}
+              onClick={() => {
+                if (editable) {
+                  setSelectedUserForSalary(record);
+                  formSalary.setFieldsValue({
+                    fixedSalary: record.fixedSalary,
+                    payoutSource: record.payoutSource,
+                    delegateNote: record.delegateNote,
+                  });
+                  setIsSalaryModalVisible(true);
+                }
+              }}
+              title={editable ? 'Nhấp để sửa lương cứng' : undefined}
+            >
+              {val > 0 ? formatVND(val) : '0'}
+            </div>
+          );
+        },
+      });
+    }
+
+    // Các cột theo sự kiện trong tháng (nhóm theo ngày như file PDF)
+    jobsByDate.forEach((group) => {
+      cols.push({
+        title: (
+          <div className="text-center font-bold text-slate-800 text-[11px] py-0.5">
+            {group.dateLabel}
+          </div>
+        ),
+        children: group.jobs.map((job) => ({
+          title: (
+            <Tooltip title={job.title}>
+              <div
+                className="text-[11px] font-semibold text-slate-700 max-w-[150px] whitespace-normal mx-auto text-center line-clamp-3 leading-tight"
+                title={job.title}
+              >
+                {job.title}
+              </div>
+            </Tooltip>
+          ),
+          key: `job_${job.id}`,
+          width: 140,
+          align: 'right' as const,
+          render: (_: any, record: MatrixRow) => {
+            const assignment = (job.assignments || []).find((a: any) => a.userId === record.userId);
+            if (!assignment) {
+              return <span className="text-slate-200 text-xs select-none">·</span>;
+            }
+            const pay = Number(assignment.dailyPay) || 0;
+            const isDone = assignment.status === 'APPROVED';
+            const editable = canEditTargetRow(record);
+
+            return (
+              <div
+                className={`flex items-center justify-end ${editable ? 'cursor-pointer' : ''}`}
+                onClick={() => {
+                  if (editable) {
+                    handleOpenJobPayModal(record, {
+                      assignmentId: assignment.id || assignment.assignmentId || '',
+                      jobId: job.id,
+                      jobTitle: job.title,
+                      dateLabel: group.dateLabel,
+                      role: assignment.roleTitle || assignment.role || 'Thành viên',
+                      dailyPay: pay,
+                      status: assignment.status || 'APPROVED',
+                    });
+                  }
+                }}
+                title={editable ? 'Nhấp để chỉnh thù lao' : undefined}
+              >
+                {isDone ? (
+                  pay > 0 ? (
+                    <span className="font-bold text-xs text-emerald-700 hover:underline">
+                      {formatVND(pay)}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300">
+                      Nhập lương
+                    </span>
+                  )
+                ) : (
+                  <span className="text-[10px] text-slate-400">Đang làm</span>
+                )}
+              </div>
+            );
+          },
+        })),
+      });
+    });
+
+    cols.push(
+      {
+        title: 'PHÁT SINH',
+        dataIndex: 'totalVariablePay',
+        key: 'totalVariablePay',
+        width: 125,
+        fixed: 'right' as const,
+        align: 'right' as const,
+        render: (val: number) => (
+          <span className={`font-bold text-xs ${val > 0 ? 'text-emerald-700' : 'text-slate-300'}`}>
+            {val > 0 ? formatVND(val) : '0'}
+          </span>
+        ),
+      },
+      {
+        title: 'TỔNG',
+        dataIndex: 'totalSalary',
+        key: 'totalSalary',
+        width: 135,
+        fixed: 'right' as const,
+        align: 'right' as const,
+        render: (val: number, record: MatrixRow) => {
+          const displayTotal = isEmployee
+            ? (record.totalVariablePay || 0) + (record.totalDirectPayout || 0)
+            : val;
+          return (
+            <span className="font-extrabold text-xs text-[#005f5a] bg-[#f0fdfa] px-2 py-1 rounded border border-[#99f6e4]">
+              {formatVND(displayTotal)}
+            </span>
+          );
+        },
+      },
+      {
+        title: 'NOTE',
+        dataIndex: 'payoutSource',
+        key: 'payoutSource',
+        width: 120,
+        fixed: 'right' as const,
+        align: 'center' as const,
+        render: (source: string, record: MatrixRow) => {
+          const isTam = (source || '').toLowerCase().includes('tâm');
+          const isNgoc = (source || '').toLowerCase().includes('ngọc') || (source || '').toLowerCase() === 'nc';
+          const badgeClass = isTam
+            ? 'bg-blue-50 text-blue-700 border-blue-200'
+            : isNgoc
+            ? 'bg-purple-50 text-purple-700 border-purple-200'
+            : 'bg-slate-50 text-slate-700 border-slate-200';
+          const editable = canEditTargetRow(record);
+          return (
+            <span
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${badgeClass} ${editable ? 'cursor-pointer hover:opacity-80' : ''}`}
+              onClick={() => {
+                if (editable) {
+                  setSelectedUserForSalary(record);
+                  formSalary.setFieldsValue({
+                    fixedSalary: record.fixedSalary,
+                    payoutSource: record.payoutSource,
+                    delegateNote: record.delegateNote,
+                  });
+                  setIsSalaryModalVisible(true);
+                }
+              }}
+              title={editable ? 'Nhấp để đổi nguồn chi trả / ghi chú' : undefined}
+            >
+              {source || 'Tâm chuyển'}
+            </span>
+          );
+        },
+      }
+    );
+
+    return cols;
+  })();
+
+  if (isEmployee) {
+    return (
+      <div className="p-8 text-center bg-white rounded-3xl border border-slate-200 max-w-lg mx-auto my-12 shadow-sm">
+        <div className="text-4xl mb-3">🔒</div>
+        <h3 className="text-lg font-bold text-slate-800 mb-1">Khu Vực Bảo Mật Tiền Lương</h3>
+        <p className="text-sm text-slate-500 mb-0">
+          Theo quy định bảo mật hệ thống, thành viên không có quyền truy cập Bảng Lương Ma Trận. Vui lòng theo dõi lịch tác nghiệp và chấm công tại Cổng Cá Nhân hoặc Quản Lý Job.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mp-container">
+      {/* Khung điều khiển hợp nhất gọn gàng */}
+      <div className="mp-unified-bar">
+        {/* Hàng 1: Stepper, Tiêu đề, Badge, Tóm tắt số liệu & Cụm nút hành động */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-2.5 border-b border-slate-200/80">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="mp-period-stepper">
+              <button
+                type="button"
+                className="mp-step-btn"
+                onClick={() => handleStepPeriod(-1)}
+                title="Tháng trước"
+              >
+                <LeftOutlined style={{ fontSize: 12 }} />
+              </button>
+              <Select
+                value={`${data.month}-${data.year}`}
+                onChange={(val) => {
+                  const [m, y] = val.split('-').map(Number);
+                  onSelectPeriod(m, y);
+                }}
+                variant="borderless"
+                size="small"
+                className="w-36 font-bold text-slate-800"
+                options={Array.from({ length: 48 }, (_, idx) => {
+                  const m = (idx % 12) + 1;
+                  const y = 2024 + Math.floor(idx / 12);
+                  return {
+                    value: `${m}-${y}`,
+                    label: `Tháng ${String(m).padStart(2, '0')}/${y}`,
+                  };
+                })}
+              />
+              <button
+                type="button"
+                className="mp-step-btn"
+                onClick={() => handleStepPeriod(1)}
+                title="Tháng sau"
+              >
+                <RightOutlined style={{ fontSize: 12 }} />
+              </button>
+            </div>
 
-      <div className="mp-command-bar">
-        <div className="mp-period-cluster">
-          <div className="mp-period-stepper">
-            <button
-              type="button"
-              className="mp-step-btn"
-              onClick={() => handleStepPeriod(-1)}
-              title="Tháng trước"
-            >
-              <LeftOutlined style={{ fontSize: 12 }} />
-            </button>
-            <Select
-              value={`${data.month}-${data.year}`}
-              onChange={(val) => {
-                const [m, y] = val.split('-').map(Number);
-                onSelectPeriod(m, y);
-              }}
-              variant="borderless"
-              size="small"
-              className="w-36 font-bold text-slate-800"
-              options={Array.from({ length: 24 }, (_, idx) => {
-                const m = (idx % 12) + 1;
-                const y = 2025 + Math.floor(idx / 12);
-                return {
-                  value: `${m}-${y}`,
-                  label: `Tháng ${String(m).padStart(2, '0')}/${y}`,
-                };
-              })}
-            />
-            <button
-              type="button"
-              className="mp-step-btn"
-              onClick={() => handleStepPeriod(1)}
-              title="Tháng sau"
-            >
-              <RightOutlined style={{ fontSize: 12 }} />
-            </button>
-          </div>
-
-          <div className="mp-title-block">
-            <div className="mp-title-row">
-              <h2 className="mp-main-heading">
-                {data.period?.title || `Bảng Lương & Chấm Công Tháng ${data.month}/${data.year}`}
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-base font-extrabold text-slate-900 m-0 leading-none">
+                {isEmployee
+                  ? `Bảng Chấm Công Tháng ${data.month}/${data.year}`
+                  : `Bảng Lương Tháng ${String(data.month).padStart(2, '0')}/${String(data.year).slice(-2)}`}
               </h2>
               {isLocked ? (
                 <span className="mp-badge mp-badge-approved">
@@ -941,221 +1497,193 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 <span className="mp-badge mp-badge-pending">Chưa duyệt (Đang mở)</span>
               )}
             </div>
-            <p className="mp-subtitle">
-              {isLocked
-                ? `Bảng lương đã được phê duyệt${data.period?.approvedBy ? ` bởi ${data.period.approvedBy}` : ''} và khóa chỉnh sửa. Chỉ Thống Trị mới có quyền mở lại.`
-                : 'Tổng hợp tự động từ lương cứng, chấm công sự kiện theo ngày và các khoản thưởng trực tiếp'}
-            </p>
+
+            {/* Tóm tắt nhanh số liệu inline gọn gàng */}
+            <div className="flex items-center gap-3 text-xs pl-3 border-l border-slate-300/80 text-slate-600 flex-wrap">
+              {!isEmployee && (
+                <span>
+                  Chính: <strong className="text-sky-700 font-extrabold">{formatVND(summaryFixed)}</strong>
+                </span>
+              )}
+              <span>
+                Phát sinh: <strong className="text-emerald-700 font-extrabold">{formatVND(summaryVariable + summaryDirect)}</strong>
+              </span>
+              <span>
+                Sự kiện: <strong className="text-slate-800 font-extrabold">{allJobsFlat.length} Job</strong>
+              </span>
+            </div>
           </div>
-        </div>
 
-        <div className="mp-action-cluster">
-          <Button
-            icon={<FileExcelOutlined />}
-            onClick={handleExportExcel}
-            style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5' }}
-          >
-            Xuất Excel
-          </Button>
-
-          {canEditPayroll && data.period && (
-            <>
+          {/* Cụm nút hành động duy nhất */}
+          <div className="flex items-center gap-2 flex-wrap no-print">
+            {viewMode === 'matrix' && (
               <Button
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  formDirectPayout.resetFields();
-                  setIsDirectPayoutModalVisible(true);
-                }}
-                style={{ color: '#b45309', borderColor: '#fde68a', background: '#fffbeb' }}
+                type="primary"
+                icon={<PrinterOutlined />}
+                onClick={handlePrintPDF}
+                className="bg-[#007a73] hover:bg-[#005f5a] font-bold text-xs"
               >
-                Thêm Thưởng
+                In / Xuất PDF
               </Button>
+            )}
 
-              <Popconfirm
-                title="Xác nhận duyệt và khóa bảng lương?"
-                description="Sau khi duyệt, bảng lương sẽ khóa hoàn toàn. Admin không thể sửa nữa (chỉ Thống Trị mới mở lại được)."
-                onConfirm={handleApprovePeriod}
-                okText="Duyệt & Khóa Sổ"
-                cancelText="Hủy"
+            {isAdmin && (
+              <Button
+                icon={<FileExcelOutlined />}
+                onClick={handleExportExcel}
+                className="font-bold text-xs"
+                style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5' }}
               >
-                <Button type="primary" icon={<CheckCircleOutlined />}>
-                  Duyệt Bảng Lương
+                Xuất Excel
+              </Button>
+            )}
+
+            {canEditPayroll && data.period && (
+              <>
+                <Button
+                  icon={<PlusOutlined />}
+                  onClick={() => {
+                    formDirectPayout.resetFields();
+                    setIsDirectPayoutModalVisible(true);
+                  }}
+                  className="font-bold text-xs"
+                  style={{ color: '#b45309', borderColor: '#fde68a', background: '#fffbeb' }}
+                >
+                  Thêm Thưởng
+                </Button>
+
+                <Popconfirm
+                  title="Xác nhận duyệt và khóa bảng lương?"
+                  description="Sau khi duyệt, bảng lương sẽ khóa hoàn toàn. Admin không thể sửa nữa (chỉ Thống Trị mới mở lại được)."
+                  onConfirm={handleApprovePeriod}
+                  okText="Duyệt & Khóa Sổ"
+                  cancelText="Hủy"
+                >
+                  <Button type="primary" icon={<CheckCircleOutlined />} className="font-bold text-xs bg-emerald-600 hover:bg-emerald-700">
+                    Duyệt Bảng Lương
+                  </Button>
+                </Popconfirm>
+              </>
+            )}
+
+            {isLocked && isSuperAdmin && data.period && (
+              <Popconfirm
+                title="Mở khóa & chuyển về trạng thái Chưa duyệt?"
+                description="Bảng lương sẽ được mở lại để Admin chỉnh sửa lương cứng, thưởng và chấm công."
+                onConfirm={handleReopenPeriod}
+                okText="Mở Khóa & Hủy Duyệt"
+                cancelText="Đóng"
+              >
+                <Button danger icon={<UnlockOutlined />} className="font-bold text-xs">
+                  Mở Lại (Chuyển Về Chưa Duyệt)
                 </Button>
               </Popconfirm>
-            </>
+            )}
+
+            {isLocked && !isSuperAdmin && isAdmin && (
+              <Tooltip title="Bảng lương đã được duyệt. Chỉ tài khoản Thống Trị mới có quyền mở khóa lại.">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md select-none">
+                  <LockOutlined /> Đã chốt sổ
+                </span>
+              </Tooltip>
+            )}
+          </div>
+        </div>
+
+        {/* Hàng 2: Bộ lọc chuyên môn, Tìm kiếm & Chế độ xem */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5">
+          {!isEmployee ? (
+            <div className="mp-dept-pills">
+              {Object.entries(DEPT_META).map(([key, meta]) => {
+                const count =
+                  key === 'ALL'
+                    ? eligibleRows.length
+                    : eligibleRows.filter((r) => r.department === key).length;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setFilterDepartment(key)}
+                    className={`mp-dept-pill ${filterDepartment === key ? 'active' : ''}`}
+                  >
+                    <span>{meta.short}</span>
+                    <span className="mp-dept-count">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="text-xs font-semibold text-slate-700 flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+              Bảng chấm công cá nhân của:{' '}
+              <strong className="text-slate-900 font-bold">{currentUser?.name}</strong> ({currentUser?.department})
+            </div>
           )}
-
-          {isLocked && isSuperAdmin && data.period && (
-            <Popconfirm
-              title="Mở khóa & chuyển về trạng thái Chưa duyệt?"
-              description="Bảng lương sẽ được mở lại để Admin chỉnh sửa lương cứng, thưởng và chấm công."
-              onConfirm={handleReopenPeriod}
-              okText="Mở Khóa & Hủy Duyệt"
-              cancelText="Đóng"
-            >
-              <Button danger icon={<UnlockOutlined />} className="font-semibold">
-                Mở Lại (Chuyển Về Chưa Duyệt)
-              </Button>
-            </Popconfirm>
-          )}
-
-          {isLocked && !isSuperAdmin && isAdmin && (
-            <Tooltip title="Bảng lương đã được duyệt. Chỉ tài khoản Thống Trị mới có quyền mở khóa lại.">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg select-none">
-                <LockOutlined /> Đã chốt sổ (Chỉ Thống Trị mở lại)
-              </span>
-            </Tooltip>
-          )}
-        </div>
-      </div>
-
-      <div className="mp-bento-grid">
-        <div className="mp-bento-card primary-card">
-          <div className="mp-bento-top">
-            <span className="mp-bento-label" style={{ color: '#005f5a' }}>
-              Tổng Thực Chi Kỳ Lương
-            </span>
-            <div className="mp-bento-icon" style={{ background: '#007a73', color: '#ffffff' }}>
-              <WalletOutlined />
-            </div>
-          </div>
-          <div className="mp-bento-amount" style={{ color: '#005f5a' }}>
-            {formatVND(data.summary.grandTotal)}
-          </div>
-          <div className="mp-bento-footer">
-            <div className="mp-progress-track">
-              <div className="mp-progress-fill" style={{ width: '100%', background: '#007a73' }} />
-            </div>
-            <div className="mp-bento-meta">
-              <span>{eligibleRows.length} nhân sự trong bảng lương</span>
-              <span className="font-bold text-[#005f5a]">100% ngân sách</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mp-bento-card fixed-card">
-          <div className="mp-bento-top">
-            <span className="mp-bento-label">Quỹ Lương Cứng (Fixed)</span>
-            <div className="mp-bento-icon" style={{ background: '#0284c7', color: '#ffffff' }}>
-              <BankOutlined />
-            </div>
-          </div>
-          <div className="mp-bento-amount">{formatVND(data.summary.totalFixedSalary)}</div>
-          <div className="mp-bento-footer">
-            <div className="mp-progress-track">
-              <div
-                className="mp-progress-fill"
-                style={{ width: `${fixedPct}%`, background: '#0284c7' }}
-              />
-            </div>
-            <div className="mp-bento-meta">
-              <span>Định mức cố định hàng tháng</span>
-              <span className="font-bold text-sky-700">{fixedPct}% tỷ trọng</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mp-bento-card variable-card">
-          <div className="mp-bento-top">
-            <span className="mp-bento-label">Thù Lao Chạy Job (Variable)</span>
-            <div className="mp-bento-icon" style={{ background: '#059669', color: '#ffffff' }}>
-              <ThunderboltOutlined />
-            </div>
-          </div>
-          <div className="mp-bento-amount" style={{ color: '#047857' }}>
-            +{formatVND(data.summary.totalVariableSalary)}
-          </div>
-          <div className="mp-bento-footer">
-            <div className="mp-progress-track">
-              <div
-                className="mp-progress-fill"
-                style={{ width: `${varPct}%`, background: '#059669' }}
-              />
-            </div>
-            <div className="mp-bento-meta">
-              <span>Tổng hợp từ {data.summary.totalActiveJobs} sự kiện</span>
-              <span className="font-bold text-emerald-700">{varPct}% tỷ trọng</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mp-bento-card direct-card">
-          <div className="mp-bento-top">
-            <span className="mp-bento-label">Thưởng & Chi Trực Tiếp</span>
-            <div className="mp-bento-icon" style={{ background: '#d97706', color: '#ffffff' }}>
-              <GiftOutlined />
-            </div>
-          </div>
-          <div className="mp-bento-amount" style={{ color: '#b45309' }}>
-            +{formatVND(data.summary.totalDirectSalary)}
-          </div>
-          <div className="mp-bento-footer">
-            <div className="mp-progress-track">
-              <div
-                className="mp-progress-fill"
-                style={{ width: `${directPct}%`, background: '#d97706' }}
-              />
-            </div>
-            <div className="mp-bento-meta">
-              <span>Phụ cấp & thưởng nóng sự kiện</span>
-              <span className="font-bold text-amber-700">{directPct}% tỷ trọng</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {currentUser?.role !== 'EMPLOYEE' && (
-        <div className="mp-toolbar">
-          <div className="mp-dept-pills">
-            {Object.entries(DEPT_META).map(([key, meta]) => {
-              const count =
-                key === 'ALL'
-                  ? eligibleRows.length
-                  : eligibleRows.filter((r) => r.department === key).length;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setFilterDepartment(key)}
-                  className={`mp-dept-pill ${filterDepartment === key ? 'active' : ''}`}
-                >
-                  <span>{meta.short}</span>
-                  <span className="mp-dept-count">{count}</span>
-                </button>
-              );
-            })}
-          </div>
 
           <div className="mp-toolbar-right">
-            <Input
-              placeholder="Tìm tên nhân sự, STK, nguồn chi..."
-              prefix={<SearchOutlined className="text-slate-400 text-xs" />}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              allowClear
-              className="w-full sm:w-64"
-            />
+            {!isEmployee && (
+              <Input
+                placeholder="Tìm tên nhân sự, STK, nguồn chi..."
+                prefix={<SearchOutlined className="text-slate-400 text-xs" />}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                allowClear
+                className="w-full sm:w-60"
+                size="small"
+              />
+            )}
 
             <div className="mp-view-switcher">
-              <button
-                type="button"
-                onClick={() => setViewMode('board')}
-                className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
-              >
-                <AppstoreOutlined />
-                <span>Bảng Tổng Hợp</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={`mp-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
-              >
-                <TableOutlined />
-                <span>Lưới Theo Ngày</span>
-              </button>
+              {isEmployee ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('daily')}
+                    className={`mp-view-btn ${viewMode === 'daily' ? 'active' : ''}`}
+                  >
+                    <CalendarOutlined />
+                    <span>Dọc Theo Từng Ngày</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('board')}
+                    className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
+                  >
+                    <AppstoreOutlined />
+                    <span>Bảng Tổng Hợp</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('matrix')}
+                    className={`mp-view-btn ${viewMode === 'matrix' ? 'active' : ''}`}
+                  >
+                    <FileTextOutlined />
+                    <span>Bảng Sự Kiện (PDF)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('board')}
+                    className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
+                  >
+                    <AppstoreOutlined />
+                    <span>Bảng Tổng Hợp</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode('grid')}
+                    className={`mp-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
+                  >
+                    <TableOutlined />
+                    <span>Lưới Theo Ngày</span>
+                  </button>
+                </>
+              )}
             </div>
 
-            {viewMode === 'grid' && (
+            {!isEmployee && viewMode === 'grid' && (
               <div className="mp-view-switcher">
                 <button
                   type="button"
@@ -1175,24 +1703,297 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             )}
           </div>
         </div>
-      )}
+      </div>
 
       <div className="mp-board-card">
-        {viewMode === 'board' ? (
+        {viewMode === 'matrix' ? (
+          <div className="mp-pdf-printable-area p-4 space-y-4">
+            {/* Header chuẩn PDF: chỉ hiển thị khi in tài liệu hoặc xuất PDF */}
+            <div className="mp-pdf-header-print mb-3 pb-2 border-b border-slate-300">
+              <h2 className="text-xl font-black text-[#005f5a] tracking-tight uppercase m-0">
+                BẢNG LƯƠNG THÁNG {String(data.month).padStart(2, '0')}/{String(data.year).slice(-2)}
+              </h2>
+              <div className="flex items-center gap-5 mt-1 text-xs text-slate-700">
+                {!isEmployee && (
+                  <div>
+                    <span className="font-semibold">Tổng số chính: </span>
+                    <strong className="font-bold">{formatVND(summaryFixed)}</strong>
+                  </div>
+                )}
+                <div>
+                  <span className="font-semibold">Tổng số phát sinh: </span>
+                  <strong className="font-bold">
+                    {formatVND(summaryVariable + summaryDirect)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="font-semibold">Tổng số sự kiện / Job: </span>
+                  <strong className="font-bold">{allJobsFlat.length} Job</strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Bảng Ma Trận Sự Kiện Theo Ngày (Chuẩn PDF) */}
+            <Table
+              bordered
+              dataSource={filteredRows}
+              columns={eventMatrixColumns}
+              rowKey="userId"
+              loading={loading}
+              pagination={false}
+              size="small"
+              className="mp-pdf-table"
+              scroll={{ x: 'max-content', y: 560 }}
+              summary={(pageData) => {
+                const totalFixed = pageData.reduce((s, r) => s + (r.fixedSalary || 0), 0);
+                const totalVar = pageData.reduce((s, r) => s + (r.totalVariablePay || 0), 0);
+                const totalGrand = isEmployee
+                  ? totalVar + pageData.reduce((s, r) => s + (r.totalDirectPayout || 0), 0)
+                  : pageData.reduce((s, r) => s + (r.totalSalary || 0), 0);
+
+                return (
+                  <Table.Summary fixed>
+                    <Table.Summary.Row className="bg-[#f0fdfa] font-bold text-xs">
+                      <Table.Summary.Cell index={0} align="center">
+                        ∑
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell index={1}>
+                        <span className="font-black text-[#005f5a] uppercase">TỔNG CỘNG</span>
+                      </Table.Summary.Cell>
+                      {!isEmployee && (
+                        <Table.Summary.Cell index={2} align="right">
+                          <span className="font-bold text-sky-700">{formatVND(totalFixed)}</span>
+                        </Table.Summary.Cell>
+                      )}
+                      {allJobsFlat.map((j, idx) => {
+                        const jobSum = pageData.reduce((s, r) => {
+                          const a = (j.assignments || []).find((x: any) => x.userId === r.userId);
+                          return s + (a && a.status === 'APPROVED' ? (Number(a.dailyPay) || 0) : 0);
+                        }, 0);
+                        return (
+                          <Table.Summary.Cell
+                            key={`sum_${j.id}`}
+                            index={(isEmployee ? 2 : 3) + idx}
+                            align="right"
+                          >
+                            <span className="font-semibold text-emerald-800">
+                              {jobSum > 0 ? formatVND(jobSum) : '—'}
+                            </span>
+                          </Table.Summary.Cell>
+                        );
+                      })}
+                      <Table.Summary.Cell
+                        index={(isEmployee ? 2 : 3) + allJobsFlat.length}
+                        align="right"
+                      >
+                        <span className="font-black text-emerald-700">{formatVND(totalVar)}</span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell
+                        index={(isEmployee ? 3 : 4) + allJobsFlat.length}
+                        align="right"
+                      >
+                        <span className="font-black text-[#005f5a] text-sm">{formatVND(totalGrand)}</span>
+                      </Table.Summary.Cell>
+                      <Table.Summary.Cell
+                        index={(isEmployee ? 4 : 5) + allJobsFlat.length}
+                        align="center"
+                      >
+                        —
+                      </Table.Summary.Cell>
+                    </Table.Summary.Row>
+                  </Table.Summary>
+                );
+              }}
+            />
+
+            {/* Khối Thông Tin Đối Soát Nguồn Chuyển Khoản & Phát Sinh Ngoài (Chuẩn PDF) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-2.5">
+                  Đối Soát Nguồn Chuyển Khoản
+                </div>
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-blue-50/80 border border-blue-200">
+                    <span className="font-bold text-blue-900">Tâm chuyển</span>
+                    <span className="font-extrabold text-blue-800 text-sm">{formatVND(tamTransferTotal)}</span>
+                  </div>
+                  <div className="flex items-center justify-between p-2 rounded-lg bg-purple-50/80 border border-purple-200">
+                    <span className="font-bold text-purple-900">Ngọc chuyển</span>
+                    <span className="font-extrabold text-purple-800 text-sm">{formatVND(ngocTransferTotal)}</span>
+                  </div>
+                  {otherTransferTotal > 0 && (
+                    <div className="flex items-center justify-between p-2 rounded-lg bg-slate-100 border border-slate-200">
+                      <span className="font-bold text-slate-800">Nguồn khác</span>
+                      <span className="font-extrabold text-slate-700 text-sm">{formatVND(otherTransferTotal)}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#f0fdfa] border-2 border-[#5eead4]">
+                    <span className="font-black text-[#005f5a] uppercase">TỔNG LƯƠNG</span>
+                    <span className="font-black text-[#005f5a] text-base">{formatVND(summaryGrandTotal)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                <div className="flex items-center justify-between mb-2.5">
+                  <div className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                    Ghi Chú Phát Sinh Ngoài & Thưởng Riêng
+                  </div>
+                  {isAdmin && !isLocked && (
+                    <Button
+                      size="small"
+                      type="dashed"
+                      icon={<PlusOutlined />}
+                      className="text-xs no-print"
+                      onClick={() => {
+                        formDirectPayout.resetFields();
+                        setIsDirectPayoutModalVisible(true);
+                      }}
+                    >
+                      Thêm phát sinh
+                    </Button>
+                  )}
+                </div>
+                {allDirectPayouts.length === 0 ? (
+                  <div className="text-xs text-slate-400 italic p-3 text-center bg-white rounded-lg border border-slate-100">
+                    Chưa có khoản phụ cấp hoặc phát sinh ngoài nào trong tháng này.
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {allDirectPayouts.map((dp) => (
+                      <div
+                        key={dp.id}
+                        className="flex items-center justify-between p-2 rounded-lg bg-white border border-slate-200 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-800">{dp.userName}</span>
+                          <span className="text-slate-400 mx-1.5">·</span>
+                          <span className="text-slate-600 italic">{dp.reason}</span>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <strong className="text-amber-700 font-bold">+{formatVND(dp.amount)}</strong>
+                          {isAdmin && !isLocked && (
+                            <Button
+                              type="text"
+                              danger
+                              size="small"
+                              icon={<DeleteOutlined style={{ fontSize: 10 }} />}
+                              onClick={() => handleDeleteDirectPayout(dp.id)}
+                              className="no-print h-5 w-5 p-0"
+                            />
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : viewMode === 'daily' ? (
+          <div>
+            <Table
+              dataSource={myWorkedJobs}
+              columns={dailyColumns}
+              rowKey={(item, idx) => `${item.jobId}_${idx}`}
+              loading={loading}
+              pagination={false}
+              size="middle"
+              scroll={{ x: 800 }}
+              locale={{
+                emptyText: 'Chưa có ca làm việc nào được ghi nhận trong tháng này',
+              }}
+            />
+            {myRow && (
+              <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-4 text-slate-600">
+                  {!isEmployee && (
+                    <div>
+                      Lương cứng: <strong className="text-slate-900 font-bold">{formatVND(myRow.fixedSalary)}</strong>
+                    </div>
+                  )}
+                  <div>
+                    Thù lao Job ({myWorkedJobs.length} ca):{' '}
+                    <strong className="text-emerald-700 font-bold">+{formatVND(myRow.totalVariablePay)}</strong>
+                  </div>
+                  {myRow.totalDirectPayout > 0 && (
+                    <div>
+                      Thưởng / Khác:{' '}
+                      <strong className="text-amber-700 font-bold">+{formatVND(myRow.totalDirectPayout)}</strong>
+                    </div>
+                  )}
+                  <div>
+                    Nguồn chi: <strong className="text-[#005f5a] font-bold">{myRow.payoutSource || 'Tâm chuyển'}</strong>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="text-sm">
+                    <span className="text-slate-500 font-semibold mr-1.5">Tổng thực lĩnh:</span>
+                    <strong className="text-base font-black text-[#005f5a]" style={{ fontFamily: 'var(--font-display)' }}>
+                      {isEmployee
+                        ? formatVND((myRow.totalVariablePay || 0) + (myRow.totalDirectPayout || 0))
+                        : formatVND(myRow.totalSalary)}
+                    </strong>
+                  </div>
+                  <Button
+                    type="primary"
+                    size="small"
+                    icon={<FileTextOutlined />}
+                    onClick={() => setPayslipRow(myRow)}
+                    style={{ backgroundColor: '#007a73', borderColor: '#005f5a' }}
+                  >
+                    Xem Phiếu Lương
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : viewMode === 'board' ? (
           <Table
             dataSource={filteredRows}
-            columns={boardColumns}
+            columns={visibleBoardColumns}
             rowKey="userId"
             loading={loading}
             pagination={false}
             size="middle"
             scroll={{ x: 1080 }}
+            expandable={
+              !isEmployee
+                ? {
+                    expandedRowRender: (record: MatrixRow) => {
+                      const jobs = getRowWorkedJobs(record);
+                      if (jobs.length === 0) {
+                        return (
+                          <div className="p-3 text-xs text-slate-400 italic bg-slate-50 rounded">
+                            Chưa có ca làm việc nào trong tháng này
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+                          <div className="text-xs font-bold text-slate-700 mb-2">
+                            Chi tiết chấm công từng ngày của {record.name}:
+                          </div>
+                          <Table
+                            dataSource={jobs}
+                            columns={dailyColumns}
+                            rowKey={(j, i) => `${j.jobId}_${i}`}
+                            pagination={false}
+                            size="small"
+                          />
+                        </div>
+                      );
+                    },
+                  }
+                : undefined
+            }
           />
         ) : (
           <Table
             bordered
             dataSource={filteredRows}
-            columns={gridColumns}
+            columns={visibleGridColumns}
             rowKey="userId"
             loading={loading}
             pagination={false}
@@ -1233,7 +2034,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     Tổng Thực Lĩnh Tháng {data.month}/{data.year}
                   </div>
                   <div className="text-2xl font-black text-[#005f5a] mt-1" style={{ fontFamily: 'var(--font-display)' }}>
-                    {formatVND(activePayslipRow.totalSalary)}
+                    {isEmployee
+                      ? formatVND((activePayslipRow.totalVariablePay || 0) + (activePayslipRow.totalDirectPayout || 0))
+                      : formatVND(activePayslipRow.totalSalary)}
                   </div>
                 </div>
                 <span className="text-xs font-semibold px-3 py-1 rounded-full bg-white border border-[#99f6e4] text-[#007a73]">
@@ -1241,13 +2044,15 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4 pt-3 border-t border-[#ccfbf1]">
-                <div className="bg-white p-2.5 rounded-xl border border-slate-200">
-                  <div className="text-[10px] text-slate-500 font-semibold">Lương cứng</div>
-                  <div className="text-xs font-bold text-slate-800 mt-0.5">
-                    {formatVND(activePayslipRow.fixedSalary)}
+              <div className={`grid grid-cols-1 sm:grid-cols-${isEmployee ? '2' : '3'} gap-2.5 mt-4 pt-3 border-t border-[#ccfbf1]`}>
+                {!isEmployee && (
+                  <div className="bg-white p-2.5 rounded-xl border border-slate-200">
+                    <div className="text-[10px] text-slate-500 font-semibold">Lương cứng</div>
+                    <div className="text-xs font-bold text-slate-800 mt-0.5">
+                      {formatVND(activePayslipRow.fixedSalary)}
+                    </div>
                   </div>
-                </div>
+                )}
                 <div className="bg-white p-2.5 rounded-xl border border-slate-200">
                   <div className="text-[10px] text-slate-500 font-semibold">Thù lao Job</div>
                   <div className="text-xs font-bold text-emerald-700 mt-0.5">
@@ -1279,7 +2084,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   </div>
                 )}
               </div>
-              {canEditTargetRow(activePayslipRow) && (
+              {canEditTargetRow(activePayslipRow) && !isEmployee && (
                 <Button
                   size="small"
                   icon={<EditOutlined />}
@@ -1334,9 +2139,16 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            Ngày {j.dateLabel}/{data.year} · Vai trò:{' '}
-                            <span className="font-semibold text-[#007a73]">{j.role}</span>
+                          <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                            <span>
+                              Ngày {j.dateLabel}/{data.year} · Vai trò:{' '}
+                              <span className="font-semibold text-[#007a73]">{j.role}</span>
+                            </span>
+                            {j.hasPersonalDevice && (
+                              <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-300">
+                                📷 Máy cá nhân (+15%)
+                              </span>
+                            )}
                           </div>
                         </div>
 
@@ -1348,7 +2160,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                               </span>
                             ) : (
                               <span className="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                Chờ nhập lương
+                                {isEmployee ? '✓ Đã tính công (Chờ nhập mức)' : 'Chờ nhập lương'}
                               </span>
                             )
                           ) : (
@@ -1401,8 +2213,35 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 <strong className="text-[#007a73]">{selectedJobForPay.role}</strong>
               </div>
               <div className="text-emerald-700 font-semibold">
-                Trạng thái: Đã hoàn thành Job (Đủ điều kiện nhập thù lao)
+                Trạng thái:{' '}
+                {selectedJobForPay.isSuperAdminOverride
+                  ? '⚡ Đã duyệt đặc cách bởi Thống Trị (Mở khóa nhập thù lao)'
+                  : '✅ Đã hoàn thành Job đủ Check-in / Check-out Timemark'}
               </div>
+              {(selectedJobForPay.checkInProofUrl || selectedJobForPay.checkOutProofUrl) && (
+                <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200 mt-1.5">
+                  {selectedJobForPay.checkInProofUrl && (
+                    <a
+                      href={selectedJobForPay.checkInProofUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:underline"
+                    >
+                      📍 Xem Timemark Check-in ↗
+                    </a>
+                  )}
+                  {selectedJobForPay.checkOutProofUrl && (
+                    <a
+                      href={selectedJobForPay.checkOutProofUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:underline"
+                    >
+                      🏁 Xem Timemark Check-out ↗
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
 
             <Form form={formJobPay} layout="vertical">
@@ -1410,6 +2249,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 name="dailyPay"
                 label="Mức thù lao ca làm việc này (VNĐ)"
                 rules={[{ required: true, message: 'Vui lòng nhập mức thù lao!' }]}
+                extra="💡 Nếu nhân sự sử dụng thiết bị cá nhân, hệ thống đã tự động tính tăng 15% thù lao theo chính sách."
               >
                 <InputNumber
                   className="w-full"
@@ -1454,6 +2294,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 { value: 'Ngọc chuyển', label: 'Ngọc chuyển' },
                 { value: 'Nc', label: 'Nc' },
                 { value: 'Chủ nhiệm duyệt', label: 'Chủ nhiệm duyệt' },
+                { value: 'Quỹ UTH-TV', label: 'Quỹ UTH-TV' },
               ]}
             />
           </Form.Item>

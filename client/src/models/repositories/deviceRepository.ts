@@ -19,18 +19,15 @@ export const deviceRepository = {
       .order('code', { ascending: true });
 
     if (error) throw error;
-
     const rows = data || [];
+
     const needsDir = rows.some((d: any) =>
       d.assignments?.some((a: any) => !a.operator && a.operator_id)
     );
     const dirMap = needsDir ? await userRepository.getDirectoryMap() : new Map();
 
     return rows.map((d: any) => {
-      const activeBorrowed = Array.isArray(d.assignments)
-        ? d.assignments.filter((a: any) => a.status === 'BORROWED' && a.is_active !== false)
-        : [];
-      const mapped = mapDevice({ ...d, assignments: activeBorrowed });
+      const mapped = mapDevice(d);
       if (dirMap.size > 0 && mapped.assignments) {
         mapped.assignments = mapped.assignments.map((a) => ({
           ...a,
@@ -95,17 +92,28 @@ export const deviceRepository = {
     });
   },
 
-  findActiveBorrowedByDeviceId: async (deviceId: string) => {
+  findActiveBorrowedByDeviceId: async (deviceId: string, targetDate?: string) => {
     const { data, error } = await supabase
       .from('device_assignments')
-      .select('id, operator_id, operator:users(name), job:jobs(title)')
+      .select('id, borrow_date, operator_id, operator:users(name), job:jobs(title, date)')
       .eq('device_id', deviceId)
       .eq('status', 'BORROWED')
-      .eq('is_active', true)
-      .maybeSingle();
+      .eq('is_active', true);
 
     if (error) throw error;
-    return data;
+    const rows = Array.isArray(data) ? data : data ? [data] : [];
+    if (rows.length === 0) return null;
+
+    if (targetDate) {
+      const cleanTarget = String(targetDate).slice(0, 10);
+      const matched = rows.find((r: any) => {
+        const jDate = r.job?.date ? String(r.job.date).slice(0, 10) : String(r.borrow_date || '').slice(0, 10);
+        return jDate === cleanTarget;
+      });
+      return matched || null;
+    }
+
+    return rows[0] || null;
   },
 
   insertAssignment: async (payload: {
@@ -116,6 +124,7 @@ export const deviceRepository = {
     shift_time?: string | null;
     handover_note?: string | null;
     status: 'BORROWED';
+    ownership_type?: 'UTH_MEDIA' | 'PERSONAL';
   }): Promise<DeviceAssignment> => {
     const { data: inJob } = await supabase
       .from('job_assignments')
@@ -124,9 +133,10 @@ export const deviceRepository = {
       .eq('user_id', payload.operator_id)
       .eq('is_active', true)
       .neq('status', 'REJECTED')
-      .maybeSingle();
+      .limit(1);
 
-    if (!inJob) {
+    const hasInJob = Array.isArray(inJob) ? inJob.length > 0 : Boolean(inJob);
+    if (!hasInJob) {
       throw new Error(
         'Chỉ nhân sự đã được phân công trong Ekip của Job này mới được nhận bàn giao thiết bị!'
       );
@@ -135,26 +145,48 @@ export const deviceRepository = {
     const { data, error } = await supabase
       .from('device_assignments')
       .insert({ ...payload, is_active: true })
-      .select()
+      .select(`
+        *,
+        device:devices(*),
+        operator:users(*),
+        job:jobs(*)
+      `)
       .single();
 
-    if (error) throw error;
+    if (error) {
+      if (error.message?.includes('Thiết bị này đã có người mượn') || (error as any).code === 'P0001') {
+        throw new Error(error.message);
+      }
+      throw error;
+    }
+
     return mapDeviceAssignment(data);
   },
 
   updateAssignmentById: async (
     assignmentId: string,
     payload: {
-      status: 'RETURNED' | 'ISSUE';
-      return_date: string;
+      status?: 'BORROWED' | 'RETURNED' | 'ISSUE';
+      return_date?: string;
       return_note?: string | null;
+      check_in_at?: string | null;
+      check_in_location?: string | null;
+      check_in_proof_url?: string | null;
+      check_out_at?: string | null;
+      check_out_location?: string | null;
+      check_out_proof_url?: string | null;
     }
   ): Promise<DeviceAssignment> => {
     const { data, error } = await supabase
       .from('device_assignments')
       .update(payload)
       .eq('id', assignmentId)
-      .select()
+      .select(`
+        *,
+        device:devices(*),
+        operator:users(*),
+        job:jobs(*)
+      `)
       .single();
 
     if (error) throw error;

@@ -17,8 +17,31 @@ const formatDateVN = (dateStr?: string): string => {
 
 export const auditRepository = {
   findLogs: async (limit: number = 200): Promise<AuditLog[]> => {
+    const logsRes = await supabase
+      .from('audit_logs')
+      .select('*')
+      .eq('is_active', true)
+      .not('resource', 'in', '("banks","specializations","device_categories","notifications")')
+      .neq('action', 'INIT_SYSTEM')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    if (logsRes.error) throw logsRes.error;
+    const rawLogs = logsRes.data || [];
+    if (rawLogs.length === 0) return [];
+
+    const salIds = new Set<string>();
+    const jaIds = new Set<string>();
+    const daIds = new Set<string>();
+
+    for (const r of rawLogs) {
+      if (!r.resource_id) continue;
+      if (r.resource === 'period_user_salaries') salIds.add(r.resource_id);
+      else if (r.resource === 'job_assignments') jaIds.add(r.resource_id);
+      else if (r.resource === 'device_assignments') daIds.add(r.resource_id);
+    }
+
     const [
-      logsRes,
       usersRes,
       devicesRes,
       jobsRes,
@@ -27,24 +50,29 @@ export const auditRepository = {
       jobAssignRes,
       devAssignRes,
     ] = await Promise.all([
-      supabase
-        .from('audit_logs')
-        .select('*')
-        .eq('is_active', true)
-        .not('resource', 'in', '("banks","specializations","device_categories","notifications")')
-        .neq('action', 'INIT_SYSTEM')
-        .order('created_at', { ascending: false })
-        .limit(limit),
-      supabase.from('users').select('id, name, email, role, department'),
-      supabase.from('devices').select('id, code, name, category'),
-      supabase.from('jobs').select('id, title, date'),
-      supabase.from('salary_periods').select('id, title, month, year'),
-      supabase.from('period_user_salaries').select('id, user_id, period_id, fixed_salary, payout_source'),
-      supabase.from('job_assignments').select('id, user_id, job_id, role, role_title, daily_pay'),
-      supabase.from('device_assignments').select('id, device_id, operator_id, job_id'),
+      supabase.from('users').select('id, name, email, role, department').limit(1000),
+      supabase.from('devices').select('id, code, name, category').limit(1000),
+      supabase.from('jobs').select('id, title, date').order('date', { ascending: false }).limit(1000),
+      supabase.from('salary_periods').select('id, title, month, year').order('year', { ascending: false }).limit(200),
+      salIds.size > 0
+        ? supabase
+            .from('period_user_salaries')
+            .select('id, user_id, period_id, fixed_salary, payout_source')
+            .in('id', Array.from(salIds))
+        : Promise.resolve({ data: [] }),
+      jaIds.size > 0
+        ? supabase
+            .from('job_assignments')
+            .select('id, user_id, job_id, role, role_title, daily_pay')
+            .in('id', Array.from(jaIds))
+        : Promise.resolve({ data: [] }),
+      daIds.size > 0
+        ? supabase
+            .from('device_assignments')
+            .select('id, device_id, operator_id, job_id')
+            .in('id', Array.from(daIds))
+        : Promise.resolve({ data: [] }),
     ]);
-
-    if (logsRes.error) throw logsRes.error;
 
     const userMap = new Map<string, any>();
     (usersRes.data || []).forEach((u: any) => userMap.set(u.id, u));
@@ -67,7 +95,6 @@ export const auditRepository = {
     const devAssignMap = new Map<string, any>();
     (devAssignRes.data || []).forEach((da: any) => devAssignMap.set(da.id, da));
 
-    const rawLogs = logsRes.data || [];
     const enrichedLogs: AuditLog[] = [];
 
     for (const raw of rawLogs) {
@@ -364,6 +391,15 @@ export const auditRepository = {
         } else if (parsed?.role && typeof parsed.role === 'object' && 'new' in parsed.role) {
           mapped.actionLabel = 'Phân quyền nhân sự';
           mapped.summary = `Thay đổi vai trò của ${targetName}: ${parsed.role.old} → ${parsed.role.new}`;
+        } else if (
+          (parsed?.is_active && typeof parsed.is_active === 'object' && 'new' in parsed.is_active) ||
+          (parsed?.active && typeof parsed.active === 'object' && 'new' in parsed.active)
+        ) {
+          const isNowActive = Boolean(parsed?.is_active?.new ?? parsed?.active?.new);
+          mapped.actionLabel = isNowActive ? 'Mở khóa nhân sự' : 'Xóa / Khóa nhân sự';
+          mapped.summary = isNowActive
+            ? `Khôi phục trạng thái hoạt động tài khoản của ${targetName}`
+            : `Chuyển trạng thái khóa tài khoản (ngừng hoạt động) đối với ${targetName}`;
         } else {
           mapped.actionLabel = 'Cập nhật hồ sơ';
           const fields: string[] = [];

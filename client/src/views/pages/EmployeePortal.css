@@ -299,25 +299,17 @@
 
 @media (min-width: 1280px) {
   .ep-workspace {
-    height: calc(100vh - 132px);
-    height: calc(100dvh - 132px);
-    overflow: hidden;
+    min-height: 100%;
+    overflow: visible;
   }
 
   .ep-main-grid {
-    flex: 1;
-    min-height: 0;
-    height: 100%;
+    align-items: flex-start;
   }
 
   .ep-left-scroll,
   .ep-right-scroll {
-    max-height: calc(100vh - 216px);
-    max-height: calc(100dvh - 216px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-right: 6px;
-    padding-bottom: 12px;
+    overflow: visible;
   }
 }
 

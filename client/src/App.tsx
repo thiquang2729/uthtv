@@ -5,8 +5,10 @@ import { Navbar } from './views/components/Navbar';
 import { MatrixPayroll } from './views/pages/MatrixPayroll';
 import { PersonnelDirectory } from './views/pages/PersonnelDirectory';
 import { DailyJobs } from './views/pages/DailyJobs';
+import { SpecializationLeaderboardView } from './views/pages/SpecializationLeaderboardView';
 import { EquipmentManagement } from './views/pages/EquipmentManagement';
 import { PayoutRoutingView } from './views/pages/PayoutRoutingView';
+import { JobLevelRatesView } from './views/pages/JobLevelRatesView';
 import { EmployeePortal } from './views/pages/EmployeePortal';
 import { AuditLogView } from './views/pages/AuditLogView';
 import { UserGuideView } from './views/pages/UserGuideView';
@@ -16,7 +18,7 @@ import { authApi, payrollApi } from './controllers';
 import { supabase, getStoredSessionToken, setStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<string>('matrix');
+  const [activeTab, setActiveTab] = useState<string>('jobs');
   const [users, setUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
@@ -32,8 +34,20 @@ export const App: React.FC = () => {
     loginTime: string;
   } | null>(null);
   const sessionCheckRef = useRef<number | null>(null);
+  const currentUserRef = useRef<User | null>(null);
 
   useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  useEffect(() => {
+    let isMounted = true;
+    const safetyTimeout = setTimeout(() => {
+      if (isMounted) {
+        setIsLoadingAuth(false);
+      }
+    }, 6000);
+
     const initAuth = async () => {
       try {
         if (!isSupabaseConfigured) {
@@ -44,23 +58,35 @@ export const App: React.FC = () => {
         localStorage.removeItem('uth_saved_password');
         const restoredUser = await authApi.restoreSession();
 
-        if (restoredUser) {
+        if (isMounted && restoredUser) {
           setCurrentUser(restoredUser);
           setIsAuthenticated(true);
           localStorage.setItem('uth_current_user', JSON.stringify(restoredUser));
-        } else {
+          if (restoredUser.role === 'EMPLOYEE') {
+            setActiveTab((prev) => (prev === 'payout' || prev === 'job-rates' || prev === 'matrix' ? 'portal' : prev));
+          }
+        } else if (isMounted) {
           localStorage.removeItem('uth_current_user');
           localStorage.removeItem('uth_access_token');
         }
       } catch (error: any) {
-        setError(error?.message || 'Không thể kết nối Supabase');
-        message.error('Không thể kết nối Supabase! Kiểm tra cấu hình môi trường');
+        if (isMounted) {
+          setError(error?.message || 'Không thể kết nối Supabase');
+          message.error('Không thể kết nối Supabase! Kiểm tra cấu hình môi trường');
+        }
       } finally {
-        setIsLoadingAuth(false);
+        if (isMounted) {
+          setIsLoadingAuth(false);
+          clearTimeout(safetyTimeout);
+        }
       }
     };
 
     initAuth();
+    return () => {
+      isMounted = false;
+      clearTimeout(safetyTimeout);
+    };
   }, []);
 
   useEffect(() => {
@@ -163,8 +189,18 @@ export const App: React.FC = () => {
     localStorage.setItem('uth_current_user', JSON.stringify(user));
     message.success(`Chào mừng ${user.name}!`);
 
+    if (user.role === 'EMPLOYEE') {
+      setActiveTab('portal');
+    }
+
     startSessionCheck();
   };
+
+  useEffect(() => {
+    if (currentUser?.role === 'EMPLOYEE' && activeTab === 'payout') {
+      setActiveTab('portal');
+    }
+  }, [currentUser?.role, activeTab]);
 
   const handleLogout = () => {
     if (sessionCheckRef.current) {
@@ -194,7 +230,7 @@ export const App: React.FC = () => {
 
     sessionCheckRef.current = window.setInterval(async () => {
       const sessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
-      const user = currentUser || JSON.parse(localStorage.getItem('uth_current_user') || 'null');
+      const user = currentUserRef.current || JSON.parse(localStorage.getItem('uth_current_user') || 'null');
 
       if (sessionToken && user) {
         try {
@@ -217,6 +253,7 @@ export const App: React.FC = () => {
             localStorage.removeItem('uth_current_user');
             localStorage.removeItem('uth_access_token');
             localStorage.removeItem('uth_remember_me');
+            await supabase.auth.signOut().catch(() => {});
           } else {
             await authApi.updateSessionActivity(sessionToken);
           }
@@ -275,6 +312,7 @@ export const App: React.FC = () => {
       localStorage.removeItem('uth_current_user');
       localStorage.removeItem('uth_access_token');
       localStorage.removeItem('uth_remember_me');
+      supabase.auth.signOut().catch(() => {});
     };
 
     channel.on('broadcast', { event: 'CONCURRENT_LOGIN_KICK' }, (msg) => {
@@ -298,6 +336,34 @@ export const App: React.FC = () => {
       setMatrixData(data);
     } catch {
       message.error('Không thể tải bảng tổng hợp ma trận kỳ lương!');
+      const lastDay = new Date(y, m, 0).getDate();
+      const days = Array.from({ length: lastDay }, (_, i) => i + 1);
+      setMatrixData({
+        period: {
+          id: `${y}-${String(m).padStart(2, '0')}`,
+          month: m,
+          year: y,
+          title: `Kỳ Lương Tháng ${String(m).padStart(2, '0')}/${y}`,
+          status: 'DRAFT',
+          isLocked: false,
+          isActive: true,
+        },
+        month: m,
+        year: y,
+        daysInMonth: lastDay,
+        days,
+        rows: [],
+        payoutRoutings: [],
+        jobs: [],
+        summary: {
+          totalFixedSalary: 0,
+          totalVariableSalary: 0,
+          totalDirectSalary: 0,
+          grandTotal: 0,
+          totalMembers: 0,
+          totalActiveJobs: 0,
+        },
+      });
     } finally {
       setLoadingMatrix(false);
     }
@@ -345,8 +411,8 @@ export const App: React.FC = () => {
               Cấu hình 2 biến môi trường trên Vercel (hoặc file <code className="bg-zinc-100 px-2 py-1 rounded">client/.env.local</code>):
             </p>
             <pre className="bg-zinc-100 p-3 rounded-xl text-xs overflow-auto border border-zinc-200">
-              VITE_SUPABASE_URL=https://gyttsftsqxapggejnnel.supabase.co{'\n'}
-              VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1Ni...
+              VITE_SUPABASE_URL=https://your-project.supabase.co{'\n'}
+              VITE_SUPABASE_ANON_KEY=your-anon-key-here
             </pre>
             <button
               onClick={() => window.location.reload()}
@@ -371,7 +437,7 @@ export const App: React.FC = () => {
           currentUser={currentUser}
           onLogout={handleLogout}
         >
-          {activeTab === 'matrix' && (
+          {activeTab === 'matrix' && currentUser?.role !== 'EMPLOYEE' && (
             <MatrixPayroll
               data={matrixData}
               loading={loadingMatrix}
@@ -401,6 +467,13 @@ export const App: React.FC = () => {
             />
           )}
 
+          {activeTab === 'leaderboard' && (
+            <SpecializationLeaderboardView
+              currentUser={currentUser}
+              users={users}
+            />
+          )}
+
           {activeTab === 'devices' && (
             <EquipmentManagement
               currentUser={currentUser}
@@ -408,12 +481,16 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'payout' && (
+          {activeTab === 'payout' && currentUser?.role !== 'EMPLOYEE' && (
             <PayoutRoutingView
               data={matrixData}
               currentUser={currentUser}
               onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
             />
+          )}
+
+          {activeTab === 'job-rates' && currentUser?.role !== 'EMPLOYEE' && (
+            <JobLevelRatesView currentUser={currentUser} />
           )}
 
           {activeTab === 'portal' && (

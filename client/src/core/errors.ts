@@ -18,6 +18,9 @@ export const normalizeErrorMessage = (error: unknown, fallback = 'Đã xảy ra 
     if (msg.includes('idx_unique_active_device_borrowed') || msg.includes('device_assignments_unique_job_device')) {
       return 'Thiết bị này đang được bàn giao cho thành viên khác. Một thiết bị chỉ phân cho 1 người tại một thời điểm!';
     }
+    if (msg.includes('idx_jobs_unique') || msg.includes('JOB_ALREADY_EXISTS')) {
+      return 'Job này đã được tạo vào ngày này trên hệ thống! Vui lòng không tạo trùng lặp.';
+    }
     if (msg.includes('42501') || msg.includes('row-level security')) {
       return 'Bạn không có quyền thực hiện thao tác này!';
     }

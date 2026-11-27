@@ -170,13 +170,21 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     if (!selectedAssignment) return;
     try {
       const values = await formReturn.validateFields();
-      await devicesApi.returnDevice(selectedAssignment.id, values);
-      message.success('Đã hoàn trả thiết bị thành công!');
+      await devicesApi.returnDevice(selectedAssignment.id, {
+        deviceCondition: values.deviceCondition,
+        returnNote: values.returnNote,
+        checkOutProofUrl: values.checkOutProofUrl,
+        checkOutLocation: values.location,
+        checkInProofUrl: !selectedAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
+        checkInLocation: !selectedAssignment.checkInProofUrl ? values.location : undefined,
+      });
+      message.success('Đã hoàn trả thiết bị kèm minh chứng Timemark thành công!');
       setIsReturnModalVisible(false);
       formReturn.resetFields();
       loadData();
-    } catch {
-      message.error('Hoàn trả thiết bị thất bại!');
+    } catch (err: any) {
+      if (err?.errorFields) return;
+      message.error(err?.message || 'Hoàn trả thiết bị thất bại!');
     }
   };
 
@@ -276,7 +284,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         <div>
           {own === 'PERSONAL' ? (
             <div>
-              <span className="eq-owner-pill personal">CÁ NHÂN HỖ TRỢ</span>
+              <span className="eq-owner-pill personal">Cá nhân</span>
               <div className="text-[11px] text-slate-600 mt-1">
                 Chủ máy:{' '}
                 <strong className="text-slate-800">
@@ -459,22 +467,29 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Hoàn Trả',
       key: 'action',
-      width: 115,
+      width: 135,
       align: 'center' as const,
       render: (_: any, record: any) => (
         <div>
-          {record.status === 'BORROWED' ? (
+          {record.status === 'BORROWED' || !record.checkOutProofUrl ? (
             <Button
               type="primary"
               size="small"
               icon={<RollbackOutlined />}
               onClick={() => {
                 setSelectedAssignment(record);
+                formReturn.setFieldsValue({
+                  deviceCondition: record.status === 'ISSUE' ? 'MAINTENANCE' : 'AVAILABLE',
+                  returnNote: record.returnNote || '',
+                  checkInProofUrl: record.checkInProofUrl || '',
+                  checkOutProofUrl: record.checkOutProofUrl || '',
+                  location: record.checkOutLocation || record.job?.location || '',
+                });
                 setIsReturnModalVisible(true);
               }}
               className="text-xs"
             >
-              Hoàn trả
+              {record.status === 'BORROWED' ? 'Hoàn trả' : 'Bổ sung Timemark'}
             </Button>
           ) : (
             <span className="text-[11px] text-slate-400 font-medium">Đã xong</span>
@@ -653,7 +668,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             </div>
           </div>
           <div className="rounded-lg p-3 bg-[#fffbeb] border border-[#fcd34d]">
-            <div className="text-[11px] text-amber-800 font-bold uppercase tracking-wide">Thiết Bị Cá Nhân Hỗ Trợ</div>
+            <div className="text-[11px] text-amber-800 font-bold uppercase tracking-wide">Thiết Bị Cá Nhân</div>
             <div className="text-xl font-black text-amber-900 mt-0.5">
               {devices.filter((d) => d.ownership === 'PERSONAL').length}
             </div>
@@ -679,8 +694,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                       className="w-full sm:w-52"
                       options={[
                         { value: 'ALL', label: 'Tất cả nguồn gốc sở hữu' },
-                        { value: 'UTH_MEDIA', label: 'CÔNG TY / MEDIA UTH' },
-                        { value: 'PERSONAL', label: 'CÁ NHÂN thành viên' },
+                        { value: 'UTH_MEDIA', label: 'Media UTH' },
+                        { value: 'PERSONAL', label: 'Cá nhân' },
                       ]}
                     />
 
@@ -697,14 +712,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                               label: `${c.name} (${c.code})`,
                             }))
                           : [
-                              { value: 'CAMERA', label: 'Máy ảnh / Camera' },
-                              { value: 'LENS', label: 'Ống kính (Lens)' },
-                              { value: 'AUDIO', label: 'Thiết bị Âm thanh' },
-                              { value: 'LIGHTING', label: 'Thiết bị Ánh sáng' },
-                              { value: 'GIMBAL', label: 'Gimbal / Stabilizer' },
-                              { value: 'DRONE', label: 'Flycam / Drone' },
-                              { value: 'STORAGE', label: 'Thẻ nhớ / Ổ cứng' },
-                              { value: 'ACCESSORY', label: 'Phụ kiện khác' },
+                              { value: 'CAMERA', label: 'Máy ảnh / Camera (CAMERA)' },
+                              { value: 'LENS', label: 'Ống kính (LENS)' },
+                              { value: 'LIGHT', label: 'Đèn quay / Studio (LIGHT)' },
+                              { value: 'AUDIO', label: 'Thu âm / Micro (AUDIO)' },
+                              { value: 'GIMBAL', label: 'Gimbal / Chân máy (GIMBAL)' },
+                              { value: 'ACCESSORY', label: 'Phụ kiện khác (ACCESSORY)' },
                             ]),
                       ]}
                     />
@@ -824,14 +837,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                         label: `${c.name} (${c.code})`,
                       }))
                     : [
-                        { value: 'CAMERA', label: 'Máy ảnh / Camera' },
-                        { value: 'LENS', label: 'Ống kính (Lens)' },
-                        { value: 'AUDIO', label: 'Thiết bị Âm thanh' },
-                        { value: 'LIGHTING', label: 'Thiết bị Ánh sáng' },
-                        { value: 'GIMBAL', label: 'Gimbal / Stabilizer' },
-                        { value: 'DRONE', label: 'Flycam / Drone' },
-                        { value: 'STORAGE', label: 'Thẻ nhớ / Ổ cứng' },
-                        { value: 'ACCESSORY', label: 'Phụ kiện khác' },
+                        { value: 'CAMERA', label: 'Máy ảnh / Camera (CAMERA)' },
+                        { value: 'LENS', label: 'Ống kính (LENS)' },
+                        { value: 'LIGHT', label: 'Đèn quay / Studio (LIGHT)' },
+                        { value: 'AUDIO', label: 'Thu âm / Micro (AUDIO)' },
+                        { value: 'GIMBAL', label: 'Gimbal / Chân máy (GIMBAL)' },
+                        { value: 'ACCESSORY', label: 'Phụ kiện khác (ACCESSORY)' },
                       ]
                 }
               />
@@ -866,8 +877,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             >
               <Select
                 options={[
-                  { value: 'UTH_MEDIA', label: 'CÔNG TY / MEDIA UTH' },
-                  { value: 'PERSONAL', label: 'CÁ NHÂN thành viên' },
+                  { value: 'UTH_MEDIA', label: 'Media UTH' },
+                  { value: 'PERSONAL', label: 'Cá nhân' },
                 ]}
               />
             </Form.Item>
@@ -905,6 +916,38 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         cancelText="Hủy"
       >
         <Form form={formReturn} layout="vertical">
+          {!selectedAssignment?.checkInProofUrl && (
+            <Form.Item
+              name="checkInProofUrl"
+              label="Link ảnh Timemark lúc NHẬN thiết bị (Google Drive)"
+              rules={[
+                {
+                  required: true,
+                  message: 'Vui lòng dán link ảnh/thư mục Timemark lúc nhận thiết bị trên Google Drive!',
+                },
+              ]}
+            >
+              <Input placeholder="https://drive.google.com/..." />
+            </Form.Item>
+          )}
+
+          <Form.Item
+            name="checkOutProofUrl"
+            label="Link ảnh Timemark lúc TRẢ thiết bị trên Google Drive"
+            rules={[
+              {
+                required: true,
+                message: 'Bắt buộc phải dán link ảnh/thư mục Timemark lúc trả thiết bị trên Google Drive!',
+              },
+            ]}
+          >
+            <Input placeholder="https://drive.google.com/..." />
+          </Form.Item>
+
+          <Form.Item name="location" label="Vị trí bàn giao trả máy">
+            <Input placeholder="VD: Phòng Studio Media UTH..." />
+          </Form.Item>
+
           <Form.Item
             name="deviceCondition"
             label="Tình trạng máy sau khi sử dụng"
@@ -963,10 +1006,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               <Select
                 allowClear
                 placeholder="Chọn nhân sự (nếu có)"
-                options={users.map((u) => ({
-                  value: u.id,
-                  label: `${u.name} (${u.department})`,
-                }))}
+                options={users
+                  .filter((u) => u.isActive !== false)
+                  .map((u) => ({
+                    value: u.id,
+                    label: `${u.name} (${u.department})`,
+                  }))}
               />
             </Form.Item>
 
