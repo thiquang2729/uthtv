@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
-import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { Toaster } from '@/components/ui/sonner';
+import { Toaster, toast } from '@/components/ui/toast';
 import { Navbar } from './views/components/Navbar';
 import { MatrixPayroll } from './views/pages/MatrixPayroll';
 import { PersonnelDirectory } from './views/pages/PersonnelDirectory';

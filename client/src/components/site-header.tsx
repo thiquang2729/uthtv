@@ -4,6 +4,7 @@ import { Bell, CheckCheck } from "lucide-react"
 
 import { NAV_ITEMS, type NavItemConfig } from "@/components/app-sidebar"
 import { RoleBadge } from "@/components/nav-user"
+import { Badge } from "@/components/ui/badge"
 import {
   Popover,
   PopoverContent,
@@ -148,9 +149,12 @@ export function SiteHeader({
             >
               <Bell className="size-4" />
               {unreadCount > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#eb4d38] px-1 text-[10px] font-bold leading-none text-white shadow-sm">
+                <Badge
+                  variant="destructive"
+                  className="absolute -right-1.5 -top-1.5 h-[18px] min-w-[18px] px-1 text-[10px] font-bold leading-none shadow-sm"
+                >
                   {unreadCount > 99 ? "99+" : unreadCount}
-                </span>
+                </Badge>
               )}
             </button>
           </PopoverTrigger>
@@ -165,9 +169,9 @@ export function SiteHeader({
                   Thông Báo Nội Bộ
                 </span>
                 {unreadCount > 0 && (
-                  <span className="atrium-pill-badge atrium-pill-badge-coral">
+                  <Badge variant="error">
                     {unreadCount} mới
-                  </span>
+                  </Badge>
                 )}
               </div>
               {unreadCount > 0 && (

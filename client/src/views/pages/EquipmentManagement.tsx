@@ -2,19 +2,18 @@ import React, { useState, useEffect } from 'react';
 import {
   Table,
   Button,
-  Tag,
   Modal,
   Form,
   Input,
   Select,
-  message,
   Card,
   Popconfirm,
-  Badge,
-  Tabs,
   Space,
   InputNumber,
 } from 'antd';
+import { toast } from '@/components/ui/toast';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   PlusOutlined,
   VideoCameraOutlined,
@@ -74,7 +73,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       setAssignments(assignList);
       setMaintenanceLogs(maintList);
     } catch {
-      message.error('Không thể tải danh sách thiết bị!');
+      toast.error('Không thể tải danh sách thiết bị!');
     } finally {
       setLoading(false);
     }
@@ -106,12 +105,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         category: categoryCode,
         categoryId: matchedCat?.id || null,
       });
-      message.success(`Đã thêm thiết bị mới (${autoCode}) vào danh mục!`);
+      toast.success(`Đã thêm thiết bị mới (${autoCode}) vào danh mục!`);
       setIsModalVisible(false);
       form.resetFields();
       loadData();
     } catch (err: any) {
-      message.error(err.response?.data?.message || 'Thêm thiết bị thất bại!');
+      toast.error(err.response?.data?.message || 'Thêm thiết bị thất bại!');
     }
   };
 
@@ -127,12 +126,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         repairVendor: values.repairVendor || undefined,
         notes: values.notes || undefined,
       });
-      message.success('Đã ghi nhận phiếu bảo trì và chuyển trạng thái thiết bị sang Bảo trì!');
+      toast.success('Đã ghi nhận phiếu bảo trì và chuyển trạng thái thiết bị sang Bảo trì!');
       setIsMaintenanceModalVisible(false);
       formMaintenance.resetFields();
       loadData();
     } catch (err: any) {
-      message.error(err.message || 'Không thể tạo phiếu bảo trì!');
+      toast.error(err.message || 'Không thể tạo phiếu bảo trì!');
     }
   };
 
@@ -145,24 +144,24 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         deviceId: log.deviceId,
         status,
       });
-      message.success(
+      toast.success(
         status === 'FIXED'
           ? 'Đã xác nhận hoàn tất sửa chữa! Thiết bị đã sẵn sàng tác nghiệp.'
           : 'Đã cập nhật trạng thái bảo trì!'
       );
       loadData();
     } catch {
-      message.error('Cập nhật trạng thái bảo trì thất bại!');
+      toast.error('Cập nhật trạng thái bảo trì thất bại!');
     }
   };
 
   const handleDeleteMaintenanceLog = async (id: string) => {
     try {
       await devicesApi.deleteMaintenanceLog(id);
-      message.success('Đã xóa nhật ký bảo trì!');
+      toast.success('Đã xóa nhật ký bảo trì!');
       loadData();
     } catch {
-      message.error('Xóa nhật ký bảo trì thất bại!');
+      toast.error('Xóa nhật ký bảo trì thất bại!');
     }
   };
 
@@ -178,23 +177,23 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         checkInProofUrl: !selectedAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
         checkInLocation: !selectedAssignment.checkInProofUrl ? values.location : undefined,
       });
-      message.success('Đã hoàn trả thiết bị kèm minh chứng Timemark thành công!');
+      toast.success('Đã hoàn trả thiết bị kèm minh chứng Timemark thành công!');
       setIsReturnModalVisible(false);
       formReturn.resetFields();
       loadData();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Hoàn trả thiết bị thất bại!');
+      toast.error(err?.message || 'Hoàn trả thiết bị thất bại!');
     }
   };
 
   const handleDeleteDevice = async (id: string) => {
     try {
       await devicesApi.delete(id);
-      message.success('Đã xóa thiết bị!');
+      toast.success('Đã xóa thiết bị!');
       loadData();
     } catch {
-      message.error('Không thể xóa thiết bị đang được sử dụng!');
+      toast.error('Không thể xóa thiết bị đang được sử dụng!');
     }
   };
 
@@ -202,24 +201,24 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     switch (status) {
       case 'AVAILABLE':
         return (
-          <span className="eq-status-pill available">
+          <Badge variant="success">
             <CheckCircleOutlined /> Sẵn sàng trong kho
-          </span>
+          </Badge>
         );
       case 'IN_USE':
         return (
-          <span className="eq-status-pill in-use">
+          <Badge variant="info">
             <SyncOutlined spin /> Đang đi Job
-          </span>
+          </Badge>
         );
       case 'MAINTENANCE':
         return (
-          <span className="eq-status-pill maintenance">
+          <Badge variant="warning">
             <ToolOutlined /> Bảo trì / Hỏng
-          </span>
+          </Badge>
         );
       default:
-        return <Tag>{status}</Tag>;
+        return <Badge variant="secondary">{status}</Badge>;
     }
   };
 
@@ -236,7 +235,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       width: 245,
       render: (_: any, record: Device) => (
         <div className="eq-device-cell">
-          <span className="eq-code-pill">{record.code}</span>
+          <Badge variant="outline" className="font-mono font-bold text-[11px]">{record.code}</Badge>
           <div className="min-w-0">
             <div className="eq-device-name truncate">{record.name}</div>
             <div className="eq-device-specs truncate">
@@ -269,9 +268,9 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           ACCESSORY: '🧰 Phụ kiện khác',
         };
         return (
-          <span className="eq-cat-chip">
+          <Badge variant="secondary">
             {catMap[cat] || fromDb?.name || cat}
-          </span>
+          </Badge>
         );
       },
     },
@@ -284,7 +283,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         <div>
           {own === 'PERSONAL' ? (
             <div>
-              <span className="eq-owner-pill personal">Cá nhân</span>
+              <Badge variant="purple">Cá nhân</Badge>
               <div className="text-[11px] text-slate-600 mt-1">
                 Chủ máy:{' '}
                 <strong className="text-slate-800">
@@ -294,7 +293,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             </div>
           ) : (
             <div>
-              <span className="eq-owner-pill uth">CÔNG TY / MEDIA UTH</span>
+              <Badge variant="teal">CÔNG TY / MEDIA UTH</Badge>
               <div className="text-[11px] text-slate-500 mt-1">Tài sản CLB / Studio</div>
             </div>
           )}
@@ -394,7 +393,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       width: 235,
       render: (_: any, record: any) => (
         <div className="eq-device-cell">
-          <span className="eq-code-pill">{record.device?.code || 'TB'}</span>
+          <Badge variant="outline" className="font-mono font-bold text-[11px]">{record.device?.code || 'TB'}</Badge>
           <div className="min-w-0">
             <div className="eq-device-name truncate">{record.device?.name}</div>
             <div className="text-[11px] text-slate-500 mt-0.5">
@@ -448,13 +447,13 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       render: (_: any, record: any) => (
         <div>
           {record.status === 'BORROWED' ? (
-            <span className="eq-status-pill in-use">
+            <Badge variant="info">
               <SyncOutlined spin /> Đang giữ máy
-            </span>
+            </Badge>
           ) : (
-            <span className="eq-status-pill available">
+            <Badge variant="success">
               <CheckCircleOutlined /> Đã hoàn trả
-            </span>
+            </Badge>
           )}
           {record.returnNote && (
             <div className="text-[11px] text-slate-500 mt-1">
@@ -575,12 +574,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       width: 140,
       render: (status: string) => {
         if (status === 'FIXED') {
-          return <Tag color="success" icon={<CheckCircleOutlined />}>Đã khắc phục</Tag>;
+          return <Badge variant="success"><CheckCircleOutlined /> Đã khắc phục</Badge>;
         }
         if (status === 'CANT_FIX') {
-          return <Tag color="error" icon={<WarningOutlined />}>Không thể sửa</Tag>;
+          return <Badge variant="error"><WarningOutlined /> Không thể sửa</Badge>;
         }
-        return <Tag color="warning" icon={<ToolOutlined />}>Đang sửa chữa</Tag>;
+        return <Badge variant="warning"><ToolOutlined /> Đang sửa chữa</Badge>;
       },
     },
     {
@@ -678,134 +677,129 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
 
       <div className="equipment-table-card">
         <Tabs
-          activeKey={activeSubTab}
-          onChange={setActiveSubTab}
-          items={[
-            {
-              key: 'list',
-              label: <span className="font-semibold text-xs">Danh Mục Máy Móc & Nguồn Gốc</span>,
-              children: (
-                <div className="space-y-3">
-                  <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
-                    <Select
-                      value={filterOwnership}
-                      onChange={setFilterOwnership}
-                      size="middle"
-                      className="w-full sm:w-52"
-                      options={[
-                        { value: 'ALL', label: 'Tất cả nguồn gốc sở hữu' },
-                        { value: 'UTH_MEDIA', label: 'Media UTH' },
-                        { value: 'PERSONAL', label: 'Cá nhân' },
-                      ]}
-                    />
+          value={activeSubTab}
+          onValueChange={(val) => setActiveSubTab(String(val))}
+          className="w-full gap-4"
+        >
+          <TabsList className="flex-wrap h-auto">
+            <TabsTrigger value="list" className="text-xs font-semibold">
+              Danh Mục Máy Móc & Nguồn Gốc
+            </TabsTrigger>
+            <TabsTrigger value="assignments" className="text-xs font-semibold">
+              <span>Nhật Ký Mượn - Trả & Phụ Trách</span>
+              {assignments.filter((a) => a.status === 'BORROWED').length > 0 && (
+                <Badge variant="destructive" className="h-5 min-w-[20px] px-1.5 text-[11px] font-bold">
+                  {assignments.filter((a) => a.status === 'BORROWED').length}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="maintenance" className="text-xs font-semibold">
+              <span>Nhật Ký Bảo Trì & Sửa Chữa</span>
+              {maintenanceLogs.filter((m) => m.status === 'IN_PROGRESS').length > 0 && (
+                <Badge variant="warning" className="h-5 min-w-[20px] px-1.5 text-[11px] font-bold">
+                  {maintenanceLogs.filter((m) => m.status === 'IN_PROGRESS').length}
+                </Badge>
+              )}
+            </TabsTrigger>
+          </TabsList>
 
-                    <Select
-                      value={filterCategory}
-                      onChange={setFilterCategory}
-                      size="middle"
-                      className="w-full sm:w-56"
-                      options={[
-                        { value: 'ALL', label: 'Tất cả chủng loại thiết bị' },
-                        ...(deviceCategories.length > 0
-                          ? deviceCategories.map((c) => ({
-                              value: c.code,
-                              label: `${c.name} (${c.code})`,
-                            }))
-                          : [
-                              { value: 'CAMERA', label: 'Máy ảnh / Camera (CAMERA)' },
-                              { value: 'LENS', label: 'Ống kính (LENS)' },
-                              { value: 'LIGHT', label: 'Đèn quay / Studio (LIGHT)' },
-                              { value: 'AUDIO', label: 'Thu âm / Micro (AUDIO)' },
-                              { value: 'GIMBAL', label: 'Gimbal / Chân máy (GIMBAL)' },
-                              { value: 'ACCESSORY', label: 'Phụ kiện khác (ACCESSORY)' },
-                            ]),
-                      ]}
-                    />
-                  </div>
-
-                  <Table
-                    dataSource={filteredDevices}
-                    columns={deviceColumns}
-                    rowKey="id"
-                    loading={loading}
-                    pagination={{ pageSize: 8 }}
-                    size="middle"
-                    scroll={{ x: 1120 }}
-                  />
-                </div>
-              ),
-            },
-            {
-              key: 'assignments',
-              label: (
-                <span className="font-semibold text-xs flex items-center gap-1.5">
-                  Nhật Ký Mượn - Trả & Phụ Trách
-                  {assignments.filter((a) => a.status === 'BORROWED').length > 0 && (
-                    <Badge count={assignments.filter((a) => a.status === 'BORROWED').length} />
-                  )}
-                </span>
-              ),
-              children: (
-                <Table
-                  dataSource={assignments}
-                  columns={assignmentColumns}
-                  rowKey="id"
-                  loading={loading}
-                  pagination={{ pageSize: 8 }}
+          <TabsContent value="list">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
+                <Select
+                  value={filterOwnership}
+                  onChange={setFilterOwnership}
                   size="middle"
-                  scroll={{ x: 1060 }}
+                  className="w-full sm:w-52"
+                  options={[
+                    { value: 'ALL', label: 'Tất cả nguồn gốc sở hữu' },
+                    { value: 'UTH_MEDIA', label: 'Media UTH' },
+                    { value: 'PERSONAL', label: 'Cá nhân' },
+                  ]}
                 />
-              ),
-            },
-            {
-              key: 'maintenance',
-              label: (
-                <span className="font-semibold text-xs flex items-center gap-1.5">
-                  Nhật Ký Bảo Trì & Sửa Chữa
-                  {maintenanceLogs.filter((m) => m.status === 'IN_PROGRESS').length > 0 && (
-                    <Badge
-                      count={maintenanceLogs.filter((m) => m.status === 'IN_PROGRESS').length}
-                      color="#f59e0b"
-                    />
-                  )}
-                </span>
-              ),
-              children: (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-slate-500">
-                      Tổng chi phí sửa chữa đã ghi nhận:{' '}
-                      <strong className="text-rose-600">
-                        {formatVND(maintenanceLogs.reduce((s, m) => s + (m.repairCost || 0), 0))}
-                      </strong>
-                    </div>
-                    <Button
-                      type="primary"
-                      size="small"
-                      icon={<ToolOutlined />}
-                      onClick={() => {
-                        formMaintenance.resetFields();
-                        setIsMaintenanceModalVisible(true);
-                      }}
-                    >
-                      + Báo Cáo Bảo Trì / Hỏng Hóc
-                    </Button>
-                  </div>
 
-                  <Table
-                    dataSource={maintenanceLogs}
-                    columns={maintenanceColumns}
-                    rowKey="id"
-                    loading={loading}
-                    pagination={{ pageSize: 8 }}
-                    size="middle"
-                    scroll={{ x: 900 }}
-                  />
+                <Select
+                  value={filterCategory}
+                  onChange={setFilterCategory}
+                  size="middle"
+                  className="w-full sm:w-56"
+                  options={[
+                    { value: 'ALL', label: 'Tất cả chủng loại thiết bị' },
+                    ...(deviceCategories.length > 0
+                      ? deviceCategories.map((c) => ({
+                          value: c.code,
+                          label: `${c.name} (${c.code})`,
+                        }))
+                      : [
+                          { value: 'CAMERA', label: 'Máy ảnh / Camera (CAMERA)' },
+                          { value: 'LENS', label: 'Ống kính (LENS)' },
+                          { value: 'LIGHT', label: 'Đèn quay / Studio (LIGHT)' },
+                          { value: 'AUDIO', label: 'Thu âm / Micro (AUDIO)' },
+                          { value: 'GIMBAL', label: 'Gimbal / Chân máy (GIMBAL)' },
+                          { value: 'ACCESSORY', label: 'Phụ kiện khác (ACCESSORY)' },
+                        ]),
+                  ]}
+                />
+              </div>
+
+              <Table
+                dataSource={filteredDevices}
+                columns={deviceColumns}
+                rowKey="id"
+                loading={loading}
+                pagination={{ pageSize: 8 }}
+                size="middle"
+                scroll={{ x: 1120 }}
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="assignments">
+            <Table
+              dataSource={assignments}
+              columns={assignmentColumns}
+              rowKey="id"
+              loading={loading}
+              pagination={{ pageSize: 8 }}
+              size="middle"
+              scroll={{ x: 1060 }}
+            />
+          </TabsContent>
+
+          <TabsContent value="maintenance">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-slate-500">
+                  Tổng chi phí sửa chữa đã ghi nhận:{' '}
+                  <strong className="text-rose-600">
+                    {formatVND(maintenanceLogs.reduce((s, m) => s + (m.repairCost || 0), 0))}
+                  </strong>
                 </div>
-              ),
-            },
-          ]}
-        />
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<ToolOutlined />}
+                  onClick={() => {
+                    formMaintenance.resetFields();
+                    setIsMaintenanceModalVisible(true);
+                  }}
+                >
+                  + Báo Cáo Bảo Trì / Hỏng Hóc
+                </Button>
+              </div>
+
+              <Table
+                dataSource={maintenanceLogs}
+                columns={maintenanceColumns}
+                rowKey="id"
+                loading={loading}
+                pagination={{ pageSize: 8 }}
+                size="middle"
+                scroll={{ x: 900 }}
+              />
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
 
       <Modal

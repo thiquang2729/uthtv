@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Tag, Button, Input } from 'antd';
+import { Table, Button, Input } from 'antd';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   HistoryOutlined,
   SearchOutlined,
@@ -43,29 +45,29 @@ export const AuditLogView: React.FC = () => {
 
     if (cat === 'PAYROLL') {
       return (
-        <Tag color="gold" className="font-semibold text-xs m-0 px-2.5 py-0.5 rounded-md">
+        <Badge variant="gold" className="font-semibold">
           💰 {label}
-        </Tag>
+        </Badge>
       );
     }
     if (cat === 'DEVICE') {
       return (
-        <Tag color="cyan" className="font-semibold text-xs m-0 px-2.5 py-0.5 rounded-md">
+        <Badge variant="cyan" className="font-semibold">
           📷 {label}
-        </Tag>
+        </Badge>
       );
     }
     if (cat === 'JOB') {
       return (
-        <Tag color="blue" className="font-semibold text-xs m-0 px-2.5 py-0.5 rounded-md">
+        <Badge variant="info" className="font-semibold">
           🎬 {label}
-        </Tag>
+        </Badge>
       );
     }
     return (
-      <Tag color="purple" className="font-semibold text-xs m-0 px-2.5 py-0.5 rounded-md">
+      <Badge variant="purple" className="font-semibold">
         👥 {label}
-      </Tag>
+      </Badge>
     );
   };
 
@@ -179,38 +181,29 @@ export const AuditLogView: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 mt-4 pt-3.5 border-t border-slate-100">
-          {[
-            { key: 'ALL', label: 'Tất cả hoạt động', icon: <HistoryOutlined /> },
-            { key: 'PAYROLL', label: 'Lương, Thưởng & Kỳ Lương', icon: <DollarOutlined /> },
-            { key: 'DEVICE', label: 'Thêm Thiết Bị & Bàn Giao Máy', icon: <VideoCameraOutlined /> },
-            { key: 'JOB', label: 'Tạo Job & Sửa Thù Lao', icon: <CalendarOutlined /> },
-            { key: 'PERSONNEL', label: 'Quản Lý Nhân Sự', icon: <TeamOutlined /> },
-          ].map((tab) => {
-            const active = categoryFilter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setCategoryFilter(tab.key)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
-                  active
-                    ? 'bg-[#007a73] text-white border-[#005f5a]'
-                    : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-[#007a73] hover:text-[#007a73]'
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-                <span
-                  className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
-                    active ? 'bg-[#005f5a] text-white' : 'bg-slate-200 text-slate-700'
-                  }`}
-                >
-                  {countByCat(tab.key)}
-                </span>
-              </button>
-            );
-          })}
+        <div className="mt-4 pt-3.5 border-t border-slate-100">
+          <Tabs
+            value={categoryFilter}
+            onValueChange={(val) => setCategoryFilter(String(val))}
+          >
+            <TabsList className="flex-wrap h-auto">
+              {[
+                { key: 'ALL', label: 'Tất cả hoạt động', icon: <HistoryOutlined /> },
+                { key: 'PAYROLL', label: 'Lương, Thưởng & Kỳ Lương', icon: <DollarOutlined /> },
+                { key: 'DEVICE', label: 'Thêm Thiết Bị & Bàn Giao Máy', icon: <VideoCameraOutlined /> },
+                { key: 'JOB', label: 'Tạo Job & Sửa Thù Lao', icon: <CalendarOutlined /> },
+                { key: 'PERSONNEL', label: 'Quản Lý Nhân Sự', icon: <TeamOutlined /> },
+              ].map((tab) => (
+                <TabsTrigger key={tab.key} value={tab.key} className="text-xs font-semibold">
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold">
+                    {countByCat(tab.key)}
+                  </Badge>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         </div>
       </div>
 

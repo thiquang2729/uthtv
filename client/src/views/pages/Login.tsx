@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Form, Input, Checkbox, message, Modal } from "antd";
+import { Form, Input, Checkbox, Modal } from "antd";
+import { toast } from '@/components/ui/toast';
 import { ArrowRight, Mail, Lock, Phone, HelpCircle } from "lucide-react";
 import gsap from "gsap";
 import { User } from "../../models/entities";
@@ -222,7 +223,7 @@ export const Login: React.FC<LoginProps> = ({
     setLoading(true);
     try {
       const response = await authApi.login(values.email, values.password);
-      message.success(`Chào mừng ${response.user.name}!`);
+      toast.success(`Chào mừng ${response.user.name}!`);
 
       localStorage.removeItem("uth_saved_password");
       if (values.remember) {
@@ -235,7 +236,7 @@ export const Login: React.FC<LoginProps> = ({
 
       onLoginSuccess(response.user);
     } catch (error: any) {
-      message.error(error?.message || "Đăng nhập thất bại! Email hoặc mật khẩu không đúng");
+      toast.error(error?.message || "Đăng nhập thất bại! Email hoặc mật khẩu không đúng");
     } finally {
       setLoading(false);
     }

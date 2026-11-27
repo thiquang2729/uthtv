@@ -11,6 +11,7 @@ import {
   AvatarFallback,
   AvatarImage,
 } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -38,23 +39,11 @@ function getInitials(name?: string): string {
 export function RoleBadge({ role }: { role?: string }) {
   switch (role) {
     case "SUPER_ADMIN":
-      return (
-        <span className="atrium-pill-badge atrium-pill-badge-teal">
-          Thống Trị
-        </span>
-      )
+      return <Badge variant="teal">Thống Trị</Badge>
     case "ADMIN":
-      return (
-        <span className="atrium-pill-badge atrium-pill-badge-coral">
-          Admin
-        </span>
-      )
+      return <Badge variant="error">Admin</Badge>
     default:
-      return (
-        <span className="atrium-pill-badge atrium-pill-badge-gray">
-          Thành Viên
-        </span>
-      )
+      return <Badge variant="neutral">Thành Viên</Badge>
   }
 }
 

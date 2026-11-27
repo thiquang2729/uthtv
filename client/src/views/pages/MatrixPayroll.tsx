@@ -7,13 +7,15 @@ import {
   InputNumber,
   Input,
   Select,
-  message,
   Popover,
   Tooltip,
   Popconfirm,
   Spin,
   Drawer,
 } from 'antd';
+import { toast } from '@/components/ui/toast';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   FileExcelOutlined,
   CheckCircleOutlined,
@@ -217,17 +219,17 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const handleExportExcel = () => {
     if (!data) return;
     payrollApi.exportExcel(data);
-    message.success('Đang tạo và tải file Excel bảng lương UTH-TV...');
+    toast.success('Đang tạo và tải file Excel bảng lương UTH-TV...');
   };
 
   const handleApprovePeriod = async () => {
     if (!data || !data.period) return;
     try {
       await payrollApi.approvePeriod(data.period.id, currentUser?.name || 'Admin');
-      message.success('Đã phê duyệt và khóa sổ bảng lương kỳ này! Mọi chỉnh sửa đã bị khóa.');
+      toast.success('Đã phê duyệt và khóa sổ bảng lương kỳ này! Mọi chỉnh sửa đã bị khóa.');
       onRefresh();
     } catch (err: any) {
-      message.error(err?.message || 'Duyệt bảng lương thất bại!');
+      toast.error(err?.message || 'Duyệt bảng lương thất bại!');
     }
   };
 
@@ -235,17 +237,17 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     if (!data || !data.period || !isSuperAdmin) return;
     try {
       await payrollApi.reopenPeriod(data.period.id);
-      message.success('Đã mở khóa bảng lương và chuyển về trạng thái Chưa duyệt!');
+      toast.success('Đã mở khóa bảng lương và chuyển về trạng thái Chưa duyệt!');
       onRefresh();
     } catch (err: any) {
-      message.error(err?.message || 'Mở khóa bảng lương thất bại!');
+      toast.error(err?.message || 'Mở khóa bảng lương thất bại!');
     }
   };
 
   const handleSaveFixedSalary = async () => {
     if (!data || !data.period || !selectedUserForSalary) return;
     if (!isSuperAdmin && selectedUserForSalary.role === 'ADMIN') {
-      message.error('Chỉ Thống Trị mới có quyền chỉnh sửa lương của Admin!');
+      toast.error('Chỉ Thống Trị mới có quyền chỉnh sửa lương của Admin!');
       return;
     }
     try {
@@ -257,11 +259,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         values.payoutSource,
         values.delegateNote
       );
-      message.success(`Đã cập nhật lương cứng cho ${selectedUserForSalary.name}!`);
+      toast.success(`Đã cập nhật lương cứng cho ${selectedUserForSalary.name}!`);
       setIsSalaryModalVisible(false);
       onRefresh();
     } catch (err: any) {
-      message.error(err?.message || 'Lưu thông tin thất bại!');
+      toast.error(err?.message || 'Lưu thông tin thất bại!');
     }
   };
 
@@ -271,7 +273,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       const values = await formDirectPayout.validateFields();
       const targetRow = (data.rows || []).find((r) => r.userId === values.userId);
       if (!isSuperAdmin && targetRow?.role === 'ADMIN') {
-        message.error('Chỉ Thống Trị mới có quyền thêm thưởng / khoản chi cho Admin!');
+        toast.error('Chỉ Thống Trị mới có quyền thêm thưởng / khoản chi cho Admin!');
         return;
       }
       await payrollApi.addDirectPayout(
@@ -281,22 +283,22 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         values.reason,
         values.date
       );
-      message.success('Đã thêm khoản chi trực tiếp / Thưởng sự kiện!');
+      toast.success('Đã thêm khoản chi trực tiếp / Thưởng sự kiện!');
       formDirectPayout.resetFields();
       setIsDirectPayoutModalVisible(false);
       onRefresh();
     } catch (err: any) {
-      message.error(err?.message || 'Thêm khoản chi thất bại!');
+      toast.error(err?.message || 'Thêm khoản chi thất bại!');
     }
   };
 
   const handleDeleteDirectPayout = async (id: string) => {
     try {
       await payrollApi.deleteDirectPayout(id);
-      message.success('Đã xóa khoản chi!');
+      toast.success('Đã xóa khoản chi!');
       onRefresh();
     } catch {
-      message.error('Xóa thất bại!');
+      toast.error('Xóa thất bại!');
     }
   };
 
@@ -313,22 +315,22 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     }
   ) => {
     if (Boolean(data?.period?.isLocked || data?.period?.status === 'APPROVED')) {
-      message.warning('Bảng lương kỳ này đã được duyệt và khóa sổ!');
+      toast.warning('Bảng lương kỳ này đã được duyệt và khóa sổ!');
       return;
     }
     if (!isSuperAdmin && row.role === 'ADMIN') {
-      message.error('Chỉ Thống Trị mới có quyền nhập / chỉnh sửa thù lao của Admin!');
+      toast.error('Chỉ Thống Trị mới có quyền nhập / chỉnh sửa thù lao của Admin!');
       return;
     }
     if (!isAdmin) return;
     if (jobItem.status !== 'APPROVED') {
-      message.warning(
+      toast.warning(
         'Ca làm việc này chưa xác nhận hoàn thành! Vui lòng xác nhận hoàn thành Job trước khi nhập thù lao.'
       );
       return;
     }
     if (!jobItem.assignmentId) {
-      message.error('Không tìm thấy mã phân công ca làm việc!');
+      toast.error('Không tìm thấy mã phân công ca làm việc!');
       return;
     }
     setSelectedJobForPay({
@@ -344,11 +346,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const handleSaveJobPay = async () => {
     if (!selectedJobForPay) return;
     if (!isSuperAdmin && selectedJobForPay.row.role === 'ADMIN') {
-      message.error('Chỉ Thống Trị mới có quyền nhập / chỉnh sửa thù lao của Admin!');
+      toast.error('Chỉ Thống Trị mới có quyền nhập / chỉnh sửa thù lao của Admin!');
       return;
     }
     if (selectedJobForPay.status !== 'APPROVED') {
-      message.error('Chỉ được nhập thù lao sau khi Job đã hoàn thành!');
+      toast.error('Chỉ được nhập thù lao sau khi Job đã hoàn thành!');
       return;
     }
     try {
@@ -356,14 +358,14 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       await jobsApi.updateAssignment(selectedJobForPay.assignmentId, {
         dailyPay: Number(values.dailyPay) || 0,
       });
-      message.success(
+      toast.success(
         `Đã cập nhật thù lao Job "${selectedJobForPay.jobTitle}" cho ${selectedJobForPay.row.name}!`
       );
       setIsJobPayModalVisible(false);
       setSelectedJobForPay(null);
       onRefresh();
     } catch (err: any) {
-      message.error(err?.message || 'Cập nhật thù lao Job thất bại!');
+      toast.error(err?.message || 'Cập nhật thù lao Job thất bại!');
     }
   };
 
@@ -819,14 +821,14 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                                     completedAt: new Date().toISOString(),
                                     isSuperAdminOverride: true,
                                   });
-                                  message.success('⚡ Đã duyệt đặc cách hoàn thành Job! Mời nhập mức lương.');
+                                  toast.success('⚡ Đã duyệt đặc cách hoàn thành Job! Mời nhập mức lương.');
                                   onRefresh();
                                   handleOpenJobPayModal(record, {
                                     ...item,
                                     status: 'APPROVED',
                                   });
                                 } catch (err: any) {
-                                  message.error(err?.message || 'Duyệt đặc cách thất bại!');
+                                  toast.error(err?.message || 'Duyệt đặc cách thất bại!');
                                 }
                               }}
                               okText="Duyệt đặc cách"
@@ -1003,9 +1005,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       render: (src: string, record: MatrixRow) => (
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full inline-block">
+            <Badge variant="neutral" className="text-[11px] font-semibold">
               {src || 'Tâm chuyển'}
-            </span>
+            </Badge>
             {record.delegateNote && (
               <div className="text-[10px] text-slate-400 italic mt-0.5 truncate max-w-[110px]">
                 {record.delegateNote}
@@ -1395,15 +1397,12 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         render: (source: string, record: MatrixRow) => {
           const isTam = (source || '').toLowerCase().includes('tâm');
           const isNgoc = (source || '').toLowerCase().includes('ngọc') || (source || '').toLowerCase() === 'nc';
-          const badgeClass = isTam
-            ? 'bg-blue-50 text-blue-700 border-blue-200'
-            : isNgoc
-            ? 'bg-purple-50 text-purple-700 border-purple-200'
-            : 'bg-slate-50 text-slate-700 border-slate-200';
+          const badgeVariant = isTam ? 'info' : isNgoc ? 'purple' : 'neutral';
           const editable = canEditTargetRow(record);
           return (
-            <span
-              className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${badgeClass} ${editable ? 'cursor-pointer hover:opacity-80' : ''}`}
+            <Badge
+              variant={badgeVariant}
+              className={`text-[11px] font-semibold ${editable ? 'cursor-pointer hover:opacity-80' : ''}`}
               onClick={() => {
                 if (editable) {
                   setSelectedUserForSalary(record);
@@ -1418,7 +1417,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               title={editable ? 'Nhấp để đổi nguồn chi trả / ghi chú' : undefined}
             >
               {source || 'Tâm chuyển'}
-            </span>
+            </Badge>
           );
         },
       }
@@ -1490,11 +1489,13 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   : `Bảng Lương Tháng ${String(data.month).padStart(2, '0')}/${String(data.year).slice(-2)}`}
               </h2>
               {isLocked ? (
-                <span className="mp-badge mp-badge-approved">
+                <Badge variant="success" className="font-semibold">
                   <LockOutlined /> Đã duyệt & Khóa sổ
-                </span>
+                </Badge>
               ) : (
-                <span className="mp-badge mp-badge-pending">Chưa duyệt (Đang mở)</span>
+                <Badge variant="warning" className="font-semibold">
+                  Chưa duyệt (Đang mở)
+                </Badge>
               )}
             </div>
 
@@ -1633,55 +1634,40 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               />
             )}
 
-            <div className="mp-view-switcher">
-              {isEmployee ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('daily')}
-                    className={`mp-view-btn ${viewMode === 'daily' ? 'active' : ''}`}
-                  >
-                    <CalendarOutlined />
-                    <span>Dọc Theo Từng Ngày</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('board')}
-                    className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
-                  >
-                    <AppstoreOutlined />
-                    <span>Bảng Tổng Hợp</span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('matrix')}
-                    className={`mp-view-btn ${viewMode === 'matrix' ? 'active' : ''}`}
-                  >
-                    <FileTextOutlined />
-                    <span>Bảng Sự Kiện (PDF)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('board')}
-                    className={`mp-view-btn ${viewMode === 'board' ? 'active' : ''}`}
-                  >
-                    <AppstoreOutlined />
-                    <span>Bảng Tổng Hợp</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('grid')}
-                    className={`mp-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
-                  >
-                    <TableOutlined />
-                    <span>Lưới Theo Ngày</span>
-                  </button>
-                </>
-              )}
-            </div>
+            <Tabs
+              value={viewMode}
+              onValueChange={(val) => setViewMode(val as 'matrix' | 'daily' | 'board' | 'grid')}
+            >
+              <TabsList className="flex-wrap h-auto">
+                {isEmployee ? (
+                  <>
+                    <TabsTrigger value="daily" className="text-xs font-semibold">
+                      <CalendarOutlined />
+                      <span>Dọc Theo Từng Ngày</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="board" className="text-xs font-semibold">
+                      <AppstoreOutlined />
+                      <span>Bảng Tổng Hợp</span>
+                    </TabsTrigger>
+                  </>
+                ) : (
+                  <>
+                    <TabsTrigger value="matrix" className="text-xs font-semibold">
+                      <FileTextOutlined />
+                      <span>Bảng Sự Kiện (PDF)</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="board" className="text-xs font-semibold">
+                      <AppstoreOutlined />
+                      <span>Bảng Tổng Hợp</span>
+                    </TabsTrigger>
+                    <TabsTrigger value="grid" className="text-xs font-semibold">
+                      <TableOutlined />
+                      <span>Lưới Theo Ngày</span>
+                    </TabsTrigger>
+                  </>
+                )}
+              </TabsList>
+            </Tabs>
 
             {!isEmployee && viewMode === 'grid' && (
               <div className="mp-view-switcher">
@@ -2039,9 +2025,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       : formatVND(activePayslipRow.totalSalary)}
                   </div>
                 </div>
-                <span className="text-xs font-semibold px-3 py-1 rounded-full bg-white border border-[#99f6e4] text-[#007a73]">
+                <Badge variant="teal" className="px-3 py-1 font-semibold">
                   {activePayslipRow.payoutSource || 'Tâm chuyển'}
-                </span>
+                </Badge>
               </div>
 
               <div className={`grid grid-cols-1 sm:grid-cols-${isEmployee ? '2' : '3'} gap-2.5 mt-4 pt-3 border-t border-[#ccfbf1]`}>

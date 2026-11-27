@@ -3,7 +3,6 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Table,
   Button,
-  Tag,
   Modal,
   Form,
   Input,
@@ -12,14 +11,14 @@ import {
   TimePicker,
   AutoComplete,
   Select,
-  message,
   Popconfirm,
-  Badge,
   Card,
   Space,
   Alert,
   Tooltip,
 } from 'antd';
+import { toast } from '@/components/ui/toast';
+import { Badge, mapColorToBadgeVariant } from '@/components/ui/badge';
 import {
   PlusOutlined,
   CalendarOutlined,
@@ -114,7 +113,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   const fetchJobLocationGps = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      message.warning('Trình duyệt không hỗ trợ lấy vị trí GPS!');
+      toast.warning('Trình duyệt không hỗ trợ lấy vị trí GPS!');
       return;
     }
     setIsFetchingJobLocationGps(true);
@@ -129,7 +128,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         setIsFetchingJobLocationGps(false);
       },
       () => {
-        message.warning('Không thể lấy vị trí GPS hiện tại. Bạn có thể chọn hoặc nhập địa điểm trực tiếp.');
+        toast.warning('Không thể lấy vị trí GPS hiện tại. Bạn có thể chọn hoặc nhập địa điểm trực tiếp.');
         setIsFetchingJobLocationGps(false);
       },
       { enableHighAccuracy: true, timeout: 6000 }
@@ -289,7 +288,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       );
       setIsMonthLocked(Boolean(matchedPeriod?.status === 'APPROVED' || matchedPeriod?.isLocked));
     } catch {
-      message.error('Không thể tải danh sách công việc theo ngày!');
+      toast.error('Không thể tải danh sách công việc theo ngày!');
     } finally {
       setLoading(false);
     }
@@ -328,7 +327,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const handleCreateJob = async () => {
     if (isSubmittingJobRef.current) return;
     if (duplicateJobWarning) {
-      message.warning('Job này đã tồn tại vào ngày này trên hệ thống! Vui lòng không tạo trùng lặp.');
+      toast.warning('Job này đã tồn tại vào ngày này trên hệ thống! Vui lòng không tạo trùng lặp.');
       return;
     }
     try {
@@ -340,7 +339,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const maxParticipants = values.maxParticipants ? Number(values.maxParticipants) : null;
 
       if (!maxParticipants || maxParticipants < 1) {
-        message.warning('Vui lòng nhập số lượng người tham gia Job trước!');
+        toast.warning('Vui lòng nhập số lượng người tham gia Job trước!');
         isSubmittingJobRef.current = false;
         setIsSubmittingJob(false);
         return;
@@ -354,7 +353,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           if (item?.userId && item?.role) {
             if (seenUserIds.has(item.userId)) {
               const matchedMember = users.find((u) => u.id === item.userId);
-              message.warning(
+              toast.warning(
                 `Nhân sự "${matchedMember?.name || 'được chọn'}" bị trùng lặp! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.`
               );
               isSubmittingJobRef.current = false;
@@ -387,7 +386,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       }
 
       if (initialCrew.length > maxParticipants) {
-        message.warning(
+        toast.warning(
           `Số lượng nhân sự phân công ban đầu (${initialCrew.length}) vượt quá số lượng tối đa của Job (${maxParticipants} người)!`
         );
         isSubmittingJobRef.current = false;
@@ -401,13 +400,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const endDateStr = (values.endDate || values.date).format('YYYY-MM-DD');
 
       if (startDateStr < nowDateStr) {
-        message.warning('Không thể chọn ngày bắt đầu thấp hơn ngày hiện tại!');
+        toast.warning('Không thể chọn ngày bắt đầu thấp hơn ngày hiện tại!');
         isSubmittingJobRef.current = false;
         setIsSubmittingJob(false);
         return;
       }
       if (endDateStr < nowDateStr || endDateStr < startDateStr) {
-        message.warning('Ngày kết thúc không được nhỏ hơn ngày hiện tại và ngày bắt đầu!');
+        toast.warning('Ngày kết thúc không được nhỏ hơn ngày hiện tại và ngày bắt đầu!');
         isSubmittingJobRef.current = false;
         setIsSubmittingJob(false);
         return;
@@ -415,7 +414,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       const startTimeStr = values.startTime ? values.startTime.format('HH:mm') : '';
       if (!startTimeStr) {
-        message.warning('Vui lòng chọn hoặc nhập giờ bắt đầu tác nghiệp!');
+        toast.warning('Vui lòng chọn hoặc nhập giờ bắt đầu tác nghiệp!');
         isSubmittingJobRef.current = false;
         setIsSubmittingJob(false);
         return;
@@ -424,7 +423,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const curMinutes = now.hour() * 60 + now.minute();
       const startMinutes = dayjs(values.startTime).hour() * 60 + dayjs(values.startTime).minute();
       if (startDateStr === nowDateStr && startMinutes < curMinutes) {
-        message.warning(`Không thể chọn giờ bắt đầu thấp hơn giờ hiện tại (${now.format('HH:mm')})!`);
+        toast.warning(`Không thể chọn giờ bắt đầu thấp hơn giờ hiện tại (${now.format('HH:mm')})!`);
         isSubmittingJobRef.current = false;
         setIsSubmittingJob(false);
         return;
@@ -434,13 +433,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       if (values.endTime) {
         const endMinutes = dayjs(values.endTime).hour() * 60 + dayjs(values.endTime).minute();
         if (endDateStr === startDateStr && endMinutes < startMinutes) {
-          message.warning('Giờ kết thúc không được thấp hơn giờ bắt đầu!');
+          toast.warning('Giờ kết thúc không được thấp hơn giờ bắt đầu!');
           isSubmittingJobRef.current = false;
           setIsSubmittingJob(false);
           return;
         }
         if (endDateStr === nowDateStr && endMinutes < curMinutes) {
-          message.warning(`Không thể chọn giờ kết thúc thấp hơn giờ hiện tại (${now.format('HH:mm')})!`);
+          toast.warning(`Không thể chọn giờ kết thúc thấp hơn giờ hiện tại (${now.format('HH:mm')})!`);
           isSubmittingJobRef.current = false;
           setIsSubmittingJob(false);
           return;
@@ -450,7 +449,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       const cleanLocation = (values.location || '').trim();
       if (!cleanLocation) {
-        message.warning('Vui lòng chọn hoặc nhập địa điểm diễn ra!');
+        toast.warning('Vui lòng chọn hoặc nhập địa điểm diễn ra!');
         isSubmittingJobRef.current = false;
         setIsSubmittingJob(false);
         return;
@@ -490,7 +489,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         }
       }
 
-      message.success(
+      toast.success(
         isEmployee
           ? 'Đã thêm Job mới thành công! Bạn đã được gán vào Ekip của Job này.'
           : 'Đã thêm Job theo ngày mới!'
@@ -502,7 +501,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       onDataChanged();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Thêm Job thất bại!');
+      toast.error(err?.message || 'Thêm Job thất bại!');
     } finally {
       isSubmittingJobRef.current = false;
       setIsSubmittingJob(false);
@@ -513,22 +512,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     try {
       const targetJob = jobs.find((j) => j.id === id);
       if (hasJobCompletedCrew(targetJob)) {
-        message.warning('Không thể xóa Job vì đã có nhân sự hoàn thành công việc!');
+        toast.warning('Không thể xóa Job vì đã có nhân sự hoàn thành công việc!');
         return;
       }
       await jobsApi.deleteJob(id, targetJob);
-      message.success('Đã xóa Job!');
+      toast.success('Đã xóa Job!');
       loadData();
       onDataChanged();
     } catch (err: any) {
-      message.error(err?.message || 'Xóa thất bại!');
+      toast.error(err?.message || 'Xóa thất bại!');
     }
   };
 
   const openEmployeeJoinModal = (job: Job) => {
     if (!currentUser) return;
     if ((job.assignments || []).some((a) => a.userId === currentUser.id)) {
-      message.warning('Bạn đã tham gia dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
+      toast.warning('Bạn đã tham gia dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
       return;
     }
     const jobDept = job.department || 'TECHNICAL';
@@ -539,7 +538,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           : jobDept === 'CONTENT'
           ? 'Khối Biên Tập'
           : 'Khối Kỹ Thuật';
-      message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn đang thuộc ${formatUserDepartmentsLabel(currentUser.department)}.`);
+      toast.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn đang thuộc ${formatUserDepartmentsLabel(currentUser.department)}.`);
       return;
     }
     const userDept = currentUser.department || job.department || 'TECHNICAL';
@@ -566,7 +565,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       const targetUserId = isEmployee ? currentUser?.id : values.userId;
       if (!targetUserId) {
-        message.warning('Không xác định được thông tin nhân sự!');
+        toast.warning('Không xác định được thông tin nhân sự!');
         return;
       }
 
@@ -574,7 +573,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       if (isEmployee) {
         if (selectedJob.maxParticipants && currentCrewCount >= selectedJob.maxParticipants) {
-          message.warning(
+          toast.warning(
             `Dự án này đã đủ số lượng người tham gia (${currentCrewCount}/${selectedJob.maxParticipants} người)!`
           );
           return;
@@ -584,12 +583,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           values.maxParticipants ?? selectedJob.maxParticipants ?? 0
         );
         if (!targetMaxParticipants || targetMaxParticipants < 1) {
-          message.warning('Phải có số lượng người tham gia Job trước khi phân công nhân sự!');
+          toast.warning('Phải có số lượng người tham gia Job trước khi phân công nhân sự!');
           return;
         }
 
         if (currentCrewCount >= targetMaxParticipants) {
-          message.warning(
+          toast.warning(
             `Job này đã đủ số lượng người tham gia (${currentCrewCount}/${targetMaxParticipants} người)! Vui lòng tăng giới hạn số lượng người nếu muốn phân công thêm.`
           );
           return;
@@ -610,7 +609,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         (a) => a.userId === targetUserId
       );
       if (alreadyInJob) {
-        message.warning(
+        toast.warning(
           isEmployee
             ? 'Bạn đã tham gia một vị trí trong dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.'
             : 'Nhân sự này đã có tên trong Ekip của Job! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.'
@@ -649,11 +648,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             ownershipType: devItem?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA',
           });
         } catch (devErr: any) {
-          message.warning(devErr?.message || 'Không thể mượn một thiết bị đã chọn!');
+          toast.warning(devErr?.message || 'Không thể mượn một thiết bị đã chọn!');
         }
       }
 
-      message.success(
+      toast.success(
         isEmployee
           ? `Bạn đã tham gia dự án "${selectedJob.title}"${
               selectedDeviceIds.length > 0 ? ` và chọn ${selectedDeviceIds.length} thiết bị` : ''
@@ -666,7 +665,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       onDataChanged();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || (isEmployee ? 'Tham gia dự án thất bại!' : 'Phân công thất bại!'));
+      toast.error(err?.message || (isEmployee ? 'Tham gia dự án thất bại!' : 'Phân công thất bại!'));
     } finally {
       isSubmittingAssignRef.current = false;
       setIsSubmittingAssign(false);
@@ -676,11 +675,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const handleDeleteAssignment = async (assignmentId: string, isSelfLeave = false) => {
     try {
       await jobsApi.removeAssignment(assignmentId);
-      message.success(isSelfLeave ? 'Đã hủy tham gia vai trò trong dự án!' : 'Đã xóa phân công!');
+      toast.success(isSelfLeave ? 'Đã hủy tham gia vai trò trong dự án!' : 'Đã xóa phân công!');
       loadData();
       onDataChanged();
     } catch {
-      message.error(isSelfLeave ? 'Hủy tham gia thất bại!' : 'Xóa phân công thất bại!');
+      toast.error(isSelfLeave ? 'Hủy tham gia thất bại!' : 'Xóa phân công thất bại!');
     }
   };
 
@@ -766,18 +765,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        message.success('📍 Đã Check-in có mặt tại sự kiện kèm minh chứng Timemark!');
+        toast.success('📍 Đã Check-in có mặt tại sự kiện kèm minh chứng Timemark!');
       } else if (mode === 'EVENT_CHECKOUT' && assignment) {
         await jobsApi.checkOutAssignment(assignment.id, {
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        message.success('🏁 Đã Check-out kết thúc sự kiện kèm minh chứng Timemark!');
+        toast.success('🏁 Đã Check-out kết thúc sự kiện kèm minh chứng Timemark!');
       } else if (mode === 'DEVICE_CHECKIN' && deviceAssignment) {
         await devicesApi.checkInDevice(deviceAssignment.id, {
           proofUrl: values.proofUrl,
         });
-        message.success(`📷 Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
+        toast.success(`📷 Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
       } else if (mode === 'DEVICE_CHECKOUT' && deviceAssignment) {
         await devicesApi.returnDevice(deviceAssignment.id, {
           checkOutProofUrl: values.proofUrl,
@@ -785,7 +784,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           deviceCondition: values.deviceCondition || 'AVAILABLE',
           returnNote: values.returnNote,
         });
-        message.success(`📷 Đã Check-out & hoàn trả thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
+        toast.success(`📷 Đã Check-out & hoàn trả thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
       }
 
       setCheckInOutModalState((prev) => ({ ...prev, open: false }));
@@ -794,7 +793,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       onDataChanged();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Lưu thông tin Check-in / Check-out thất bại!');
+      toast.error(err?.message || 'Lưu thông tin Check-in / Check-out thất bại!');
     } finally {
       setIsSubmittingCheckInOut(false);
     }
@@ -816,7 +815,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const payNotice = !isEmployee && finalRate > 0
         ? ` Đã tự động áp dụng thù lao: ${finalRate.toLocaleString('vi-VN')} ₫${usesPersonal ? ' (đã bao gồm +15% máy cá nhân)' : ''}.`
         : '';
-      message.success(
+      toast.success(
         isSuperAdminOverride
           ? `⚡ Đã duyệt đặc cách hoàn thành Job cho ${assignment.user?.name || 'nhân sự'}!${payNotice}`
           : `✅ Đã xác nhận hoàn thành Job cho ${assignment.user?.name || 'bạn'}!${payNotice}`
@@ -824,7 +823,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       loadData();
       onDataChanged();
     } catch (err: any) {
-      message.error(err?.message || 'Chưa đủ điều kiện Check-in / Check-out để hoàn thành Job!');
+      toast.error(err?.message || 'Chưa đủ điều kiện Check-in / Check-out để hoàn thành Job!');
     }
   };
 
@@ -840,7 +839,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         (a) => a.userId === targetOperatorId && a.status !== 'REJECTED'
       );
       if (!isOperatorInJob) {
-        message.warning('Chỉ nhân sự đã tham gia trong Ekip của Job này mới được chọn / nhận thiết bị!');
+        toast.warning('Chỉ nhân sự đã tham gia trong Ekip của Job này mới được chọn / nhận thiết bị!');
         return;
       }
 
@@ -851,7 +850,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         (a) => isLogisticsRole(a.role) || isLogisticsRole(a.roleTitle)
       );
       if (isOnlyLogistics) {
-        message.warning(
+        toast.warning(
           isEmployee
             ? 'Bạn đang tham gia vai trò Hậu cần nên không nhận mượn thiết bị máy móc!'
             : 'Nhân sự này đảm nhận vai trò Hậu cần, không thuộc khối sử dụng thiết bị máy móc!'
@@ -879,7 +878,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         });
         if (res?.hasConflict) {
           hasAnyConflict = true;
-          message.warning('Phát hiện trùng lịch thiết bị!');
+          toast.warning('Phát hiện trùng lịch thiết bị!');
           setConflictAlert(res.conflictWarning);
         }
       }
@@ -903,7 +902,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       if (!hasAnyConflict) {
         const opUser = users.find((u) => u.id === targetOperatorId);
         const opName = isEmployee ? 'bạn' : (opUser?.name || 'nhân sự');
-        message.success(
+        toast.success(
           isPersonal
             ? isEmployee
               ? '✨ Đã ghi nhận bàn giao thiết bị cá nhân thành công cho bạn!'
@@ -918,7 +917,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       loadData();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err.message || err.response?.data?.message || 'Chọn / gán thiết bị thất bại!');
+      toast.error(err.message || err.response?.data?.message || 'Chọn / gán thiết bị thất bại!');
     } finally {
       isSubmittingDeviceRef.current = false;
       setIsSubmittingDevice(false);
@@ -931,7 +930,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const values = await formDeliverable.validateFields();
       const finalDriveUrl = (values.driveUrl || selectedJob.driveFolderUrl || '').trim();
       if (!finalDriveUrl) {
-        message.error('Vui lòng gắn link thư mục / file Google Drive cho sản phẩm!');
+        toast.error('Vui lòng gắn link thư mục / file Google Drive cho sản phẩm!');
         return;
       }
 
@@ -946,13 +945,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         publishedUrl: values.publishedUrl?.trim() || undefined,
         notes: values.notes?.trim() || undefined,
       });
-      message.success('Đã nộp sản phẩm Media bàn giao thành công!');
+      toast.success('Đã nộp sản phẩm Media bàn giao thành công!');
       setIsDeliverableModalVisible(false);
       formDeliverable.resetFields();
       loadData();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err.message || 'Nộp sản phẩm Media thất bại!');
+      toast.error(err.message || 'Nộp sản phẩm Media thất bại!');
     } finally {
       isSubmittingDeliverableRef.current = false;
       setIsSubmittingDeliverable(false);
@@ -965,20 +964,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   ) => {
     try {
       await jobsApi.updateDeliverable(deliverableId, { status });
-      message.success('Đã cập nhật trạng thái sản phẩm Media!');
+      toast.success('Đã cập nhật trạng thái sản phẩm Media!');
       loadData();
     } catch {
-      message.error('Cập nhật trạng thái thất bại!');
+      toast.error('Cập nhật trạng thái thất bại!');
     }
   };
 
   const handleDeleteDeliverable = async (deliverableId: string) => {
     try {
       await jobsApi.deleteDeliverable(deliverableId);
-      message.success('Đã xóa sản phẩm bàn giao!');
+      toast.success('Đã xóa sản phẩm bàn giao!');
       loadData();
     } catch {
-      message.error('Xóa sản phẩm thất bại!');
+      toast.error('Xóa sản phẩm thất bại!');
     }
   };
 
@@ -991,22 +990,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         startDate: values.startDate ? values.startDate.format('YYYY-MM-DD') : undefined,
         endDate: values.endDate ? values.endDate.format('YYYY-MM-DD') : undefined,
       });
-      message.success('Đã tạo chiến dịch truyền thông mới!');
+      toast.success('Đã tạo chiến dịch truyền thông mới!');
       formCampaign.resetFields();
       loadData();
     } catch {
-      message.error('Tạo chiến dịch thất bại!');
+      toast.error('Tạo chiến dịch thất bại!');
     }
   };
 
   const handleDeleteCampaign = async (id: string) => {
     try {
       await jobsApi.deleteCampaign(id);
-      message.success('Đã xóa chiến dịch!');
+      toast.success('Đã xóa chiến dịch!');
       if (selectedCampaignFilter === id) setSelectedCampaignFilter('ALL');
       loadData();
     } catch {
-      message.error('Không thể xóa chiến dịch đang có Job gắn kèm!');
+      toast.error('Không thể xóa chiến dịch đang có Job gắn kèm!');
     }
   };
 
@@ -1065,29 +1064,29 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 const dept = record.department || 'TECHNICAL';
                 if (dept === 'LOGISTICS') {
                   return (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
+                    <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
                       📦 Hậu Cần
-                    </span>
+                    </Badge>
                   );
                 }
                 if (dept === 'CONTENT') {
                   return (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-800 border border-purple-300 shadow-xs">
+                    <Badge variant="purple" className="text-[10px] py-0 px-2 font-bold">
                       ✍️ Biên Tập
-                    </span>
+                    </Badge>
                   );
                 }
                 if (dept === 'ALL') {
                   return (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-300 shadow-xs">
+                    <Badge variant="info" className="text-[10px] py-0 px-2 font-bold">
                       🌐 Toàn Đội
-                    </span>
+                    </Badge>
                   );
                 }
                 return (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-300 shadow-xs">
+                  <Badge variant="teal" className="text-[10px] py-0 px-2 font-bold">
                     🛠️ Kỹ Thuật
-                  </span>
+                  </Badge>
                 );
               })()}
               {!isEmployee && (
@@ -1097,36 +1096,39 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     const cleanLevelName = matchedLevel.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '').split('(')[0].trim();
                     return (
                       <Tooltip title={`Mức thù lao: ${matchedLevel.defaultPay.toLocaleString('vi-VN')} ₫ / người`}>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-xs cursor-help">
+                        <Badge variant="neutral" className="text-[10px] py-0 px-2 font-bold cursor-help">
                           {cleanLevelName}
-                        </span>
+                        </Badge>
                       </Tooltip>
                     );
                   }
                   if (record.level === 'LEVEL_1') {
                     return (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-xs">
+                      <Badge variant="neutral" className="text-[10px] py-0 px-2 font-bold">
                         Level 1
-                      </span>
+                      </Badge>
                     );
                   }
                   if (record.level === 'LEVEL_2') {
                     return (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shadow-xs">
+                      <Badge variant="neutral" className="text-[10px] py-0 px-2 font-bold">
                         Level 2
-                      </span>
+                      </Badge>
                     );
                   }
                   return (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shadow-xs">
+                    <Badge variant="neutral" className="text-[10px] py-0 px-2 font-bold">
                       Khác
-                    </span>
+                    </Badge>
                   );
                 })()
               )}
-              <span className={`dj-status-pill ${isCompleted ? 'completed' : isPastDate ? 'bg-slate-100 text-slate-600 border-slate-300' : 'active'}`}>
+              <Badge
+                variant={isCompleted ? 'success' : isPastDate ? 'neutral' : 'info'}
+                className="text-[10px] py-0 px-2 font-bold"
+              >
                 {isCompleted ? 'Đã nghiệm thu' : isPastDate ? 'Đã qua ngày' : 'Đang triển khai'}
-              </span>
+              </Badge>
             </div>
 
             <div className="dj-meta-list">
@@ -1735,7 +1737,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     (a) => a.status !== 'REJECTED'
                   );
                   if (activeCrew.length === 0) {
-                    message.warning(
+                    toast.warning(
                       'Vui lòng tham gia vào Ekip của Job này trước khi chọn thiết bị!'
                     );
                     return;
@@ -1805,9 +1807,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             ]}
                           />
                         ) : (
-                          <Tag color={meta.color} className="m-0 text-[10px]">
+                          <Badge variant={mapColorToBadgeVariant(meta.color)} className="text-[10px] py-0 px-2">
                             {meta.label}
-                          </Tag>
+                          </Badge>
                         )}
                       </div>
 
@@ -2262,7 +2264,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     'initialAssignments',
                     ensuredList.slice(0, maxVal)
                   );
-                  message.info(
+                  toast.info(
                     `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
                   );
                 } else if (currentInitial.length === 0) {
@@ -2276,7 +2278,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     'initialAssignments',
                     currentInitial.slice(0, maxVal)
                   );
-                  message.info(
+                  toast.info(
                     `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
                   );
                 }
@@ -2901,11 +2903,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               disabled={!hasValidMax || isMaxReached}
                               onClick={() => {
                                 if (!hasValidMax) {
-                                  message.warning('Vui lòng nhập số lượng người tham gia Job trước!');
+                                  toast.warning('Vui lòng nhập số lượng người tham gia Job trước!');
                                   return;
                                 }
                                 if (fields.length >= maxParticipantsVal) {
-                                  message.warning(`Đã đạt tối đa ${maxParticipantsVal} người tham gia!`);
+                                  toast.warning(`Đã đạt tối đa ${maxParticipantsVal} người tham gia!`);
                                   return;
                                 }
                                 add();

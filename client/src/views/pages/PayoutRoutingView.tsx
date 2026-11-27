@@ -2,17 +2,16 @@ import React, { useState } from 'react';
 import {
   Table,
   Button,
-  Tag,
   Modal,
   Form,
   Input,
   InputNumber,
   Select,
-  message,
   Card,
   Popconfirm,
-  Badge,
 } from 'antd';
+import { toast } from '@/components/ui/toast';
+import { Badge } from '@/components/ui/badge';
 import {
   PlusOutlined,
   DollarOutlined,
@@ -59,12 +58,12 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
         values.delegateRecipient,
         values.note
       );
-      message.success('Đã thêm lệnh chuyển tiền ủy quyền mới!');
+      toast.success('Đã thêm lệnh chuyển tiền ủy quyền mới!');
       setIsModalVisible(false);
       form.resetFields();
       onRefresh();
     } catch {
-      message.error('Thêm thất bại!');
+      toast.error('Thêm thất bại!');
     }
   };
 
@@ -73,22 +72,22 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
       await payrollApi.updatePayoutRouting(routing.id, {
         isCompleted: !routing.isCompleted,
       });
-      message.success(
+      toast.success(
         routing.isCompleted ? 'Đã chuyển về trạng thái Chưa hoàn tất' : 'Đã xác nhận hoàn tất chuyển tiền!'
       );
       onRefresh();
     } catch {
-      message.error('Cập nhật thất bại!');
+      toast.error('Cập nhật thất bại!');
     }
   };
 
   const handleDeleteRouting = async (id: string) => {
     try {
       await payrollApi.deletePayoutRouting(id);
-      message.success('Đã xóa lệnh ủy quyền!');
+      toast.success('Đã xóa lệnh ủy quyền!');
       onRefresh();
     } catch {
-      message.error('Xóa thất bại!');
+      toast.error('Xóa thất bại!');
     }
   };
 
@@ -121,9 +120,9 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
       key: 'sourceName',
       width: 160,
       render: (src: string) => (
-        <Tag color="blue" className="font-bold text-xs">
+        <Badge variant="info" className="font-semibold">
           💳 {src}
-        </Tag>
+        </Badge>
       ),
     },
     {
@@ -167,13 +166,15 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
       render: (done: boolean) => (
         <div>
           {done ? (
-            <Tag color="success" icon={<CheckCircleOutlined />} className="font-semibold">
+            <Badge variant="success" className="font-semibold">
+              <CheckCircleOutlined />
               Đã chuyển khoản
-            </Tag>
+            </Badge>
           ) : (
-            <Tag color="warning" icon={<ClockCircleOutlined />}>
+            <Badge variant="warning" className="font-semibold">
+              <ClockCircleOutlined />
               Chờ giải ngân
-            </Tag>
+            </Badge>
           )}
         </div>
       ),

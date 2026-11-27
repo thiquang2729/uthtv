@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 import { Eye, EyeOff, KeyRound, Loader2, Lock } from "lucide-react"
-import { toast } from "sonner"
+import { toast } from '@/components/ui/toast'
 
 import {
   AppSidebar,

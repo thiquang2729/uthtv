@@ -2,22 +2,21 @@ import React, { useState, useEffect } from 'react';
 import {
   Image,
   Table,
-  Tag,
   Button,
   Modal,
   Drawer,
   Select,
   Input,
   InputNumber,
-  Badge,
   Spin,
   Tooltip,
-  Segmented,
   Statistic,
   Form,
   Popconfirm,
-  message,
-} from 'antd';
+  } from 'antd';
+import { toast } from '@/components/ui/toast';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   TeamOutlined,
   UserOutlined,
@@ -264,19 +263,19 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         baseSalary: values.baseSalary || 0,
       });
 
-      message.success(`Đã thêm nhân viên ${values.name} thành công!`);
+      toast.success(`Đã thêm nhân viên ${values.name} thành công!`);
       setIsAddUserModalVisible(false);
       formAddUser.resetFields();
       onRefresh();
     } catch (error: any) {
       if (error?.errorFields) {
-        message.error('Vui lòng điền đầy đủ thông tin bắt buộc!');
+        toast.error('Vui lòng điền đầy đủ thông tin bắt buộc!');
       } else if (error?.response?.data?.message) {
-        message.error(error.response.data.message);
+        toast.error(error.response.data.message);
       } else if (error?.message) {
-        message.error(error.message);
+        toast.error(error.message);
       } else {
-        message.error('Thêm nhân viên thất bại!');
+        toast.error('Thêm nhân viên thất bại!');
       }
     } finally {
       setIsAddingUser(false);
@@ -337,13 +336,13 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       }
 
       const updated = await authApi.updateUser(selectedUser.id, payload);
-      message.success(`Đã cập nhật hồ sơ nhân sự ${updated.name}!`);
+      toast.success(`Đã cập nhật hồ sơ nhân sự ${updated.name}!`);
       setSelectedUser(updated);
       setIsEditUserModalVisible(false);
       onRefresh();
     } catch (error: any) {
       if (error?.errorFields) return;
-      message.error(error?.message || 'Cập nhật hồ sơ thất bại!');
+      toast.error(error?.message || 'Cập nhật hồ sơ thất bại!');
     } finally {
       setIsEditingUser(false);
     }
@@ -351,15 +350,15 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
   const handleToggleUserStatus = async (targetUser: User, nextActive: boolean) => {
     if (!canLockOrEditUser(targetUser)) {
-      message.warning('Bạn không có quyền thay đổi trạng thái tài khoản này!');
+      toast.warning('Bạn không có quyền thay đổi trạng thái tài khoản này!');
       return;
     }
     try {
       const updated = await authApi.setUserActiveStatus(targetUser.id, nextActive);
       if (nextActive) {
-        message.success(`Đã mở khóa khôi phục hoạt động cho tài khoản "${targetUser.name}"!`);
+        toast.success(`Đã mở khóa khôi phục hoạt động cho tài khoản "${targetUser.name}"!`);
       } else {
-        message.success(
+        toast.success(
           `Đã xóa (chuyển trạng thái khóa) tài khoản "${targetUser.name}"! Nhân sự này đã bị thu hồi phiên và không thể đăng nhập.`
         );
       }
@@ -368,7 +367,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       }
       onRefresh();
     } catch (error: any) {
-      message.error(error?.message || 'Không thể thay đổi trạng thái tài khoản!');
+      toast.error(error?.message || 'Không thể thay đổi trạng thái tài khoản!');
     }
   };
 
@@ -510,10 +509,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       width: 150,
       render: (role: string) => {
         const r = getRoleInfo(role);
+        const roleVariant = role === 'SUPER_ADMIN' ? 'teal' : role === 'ADMIN' ? 'error' : 'neutral';
         return (
-          <span className="text-xs font-semibold px-2 py-1 rounded-full border" style={{ color: r.color, background: r.bg, borderColor: r.border }}>
+          <Badge variant={roleVariant} className="font-semibold">
             {r.label}
-          </span>
+          </Badge>
         );
       },
     },
@@ -675,15 +675,21 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               />
             </div>
 
-            <Segmented
+            <Tabs
               value={viewMode}
-              onChange={(val) => setViewMode(val as 'grid' | 'table')}
-              options={[
-                { value: 'grid', icon: <AppstoreOutlined />, label: 'Thẻ' },
-                { value: 'table', icon: <UnorderedListOutlined />, label: 'Bảng' },
-              ]}
-              size="small"
-            />
+              onValueChange={(val) => setViewMode(val as 'grid' | 'table')}
+            >
+              <TabsList>
+                <TabsTrigger value="grid" className="text-xs font-semibold">
+                  <AppstoreOutlined />
+                  <span>Thẻ</span>
+                </TabsTrigger>
+                <TabsTrigger value="table" className="text-xs font-semibold">
+                  <UnorderedListOutlined />
+                  <span>Bảng</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
         </div>
 
@@ -1257,12 +1263,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     Danh Sách Job Đã Chạy — Tháng {selectedMonth}/{selectedYear}
                   </span>
                 </div>
-                <span
-                  className="text-xs font-bold px-2.5 py-1 rounded-full"
-                  style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}
-                >
+                <Badge variant="info" className="font-bold">
                   {userJobs.length} sự kiện
-                </span>
+                </Badge>
               </div>
 
               {loadingUserJobs ? (
@@ -1298,18 +1301,19 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
                               <div className="flex items-center gap-2 mb-1.5">
-                                <span
-                                  className="text-[10px] font-black px-2 py-0.5 rounded-full"
+                                <Badge
+                                  variant="default"
+                                  className="text-[10px] py-0 px-2 font-black"
                                   style={{ background: pal.borderL, color: 'white' }}
                                 >
                                   #{jobIdx + 1}
-                                </span>
-                                <span
-                                  className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                                  style={{ background: pal.dateBg, color: pal.dateText }}
+                                </Badge>
+                                <Badge
+                                  variant={job.status === 'COMPLETED' ? 'success' : 'info'}
+                                  className="text-[10px] py-0 px-2 font-semibold"
                                 >
                                   {job.status === 'COMPLETED' ? '✓ Đã nghiệm thu' : 'Đang triển khai'}
-                                </span>
+                                </Badge>
                               </div>
 
                               <div className="font-black text-slate-800 text-sm leading-snug mb-2">
@@ -1351,12 +1355,13 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           >
                             <div className="flex items-center gap-2 text-xs">
                               <span className="text-slate-500">Vai trò:</span>
-                              <span
-                                className="font-bold px-2 py-0.5 rounded-full text-[11px]"
-                                style={{ background: pal.dateBg, color: pal.dateText, border: `1px solid ${pal.divider}` }}
+                              <Badge
+                                variant="secondary"
+                                className="font-bold text-[11px]"
+                                style={{ background: pal.dateBg, color: pal.dateText, borderColor: pal.divider }}
                               >
                                 {myRolesText || 'Thành viên'}
-                              </span>
+                              </Badge>
                             </div>
 
                             <button

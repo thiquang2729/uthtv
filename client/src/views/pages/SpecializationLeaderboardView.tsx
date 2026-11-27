@@ -5,13 +5,10 @@ import {
   Button,
   Select,
   Input,
-  Tag,
-  Badge,
   Avatar,
   Progress,
   Modal,
   Tooltip,
-  Segmented,
   Row,
   Col,
   Statistic,
@@ -19,6 +16,8 @@ import {
   Spin,
   Alert,
 } from 'antd';
+import { Badge, mapColorToBadgeVariant } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   TrophyOutlined,
   CrownOutlined,
@@ -541,14 +540,14 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               <div className="font-bold text-slate-900 hover:text-emerald-700 transition-colors flex items-center gap-2">
                 <span>{record.name}</span>
                 {record.user?.role === 'SUPER_ADMIN' && (
-                  <Tag color="cyan" className="text-[10px] py-0 px-1.5 leading-4 m-0 font-medium">
+                  <Badge variant="teal" className="text-[10px] py-0 px-2">
                     Thống Trị
-                  </Tag>
+                  </Badge>
                 )}
                 {record.user?.role === 'ADMIN' && (
-                  <Tag color="magenta" className="text-[10px] py-0 px-1.5 leading-4 m-0 font-medium">
+                  <Badge variant="error" className="text-[10px] py-0 px-2">
                     Admin
-                  </Tag>
+                  </Badge>
                 )}
               </div>
               <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
@@ -571,15 +570,19 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         width: 170,
         render: (_: any, record: SpecLeaderboardRow) => {
           const spec = SPEC_CONFIG[record.specCode] || SPEC_CONFIG.OTHER;
+          const specVariant =
+            record.specCode === 'TECHNICAL'
+              ? 'info'
+              : record.specCode === 'CONTENT'
+              ? 'purple'
+              : record.specCode === 'LOGISTICS'
+              ? 'success'
+              : 'neutral';
           return (
-            <Tag
-              color={spec.color}
-              icon={spec.icon}
-              className="py-1 px-2.5 rounded-full font-medium text-xs flex items-center gap-1.5 w-fit border-0"
-              style={{ color: '#ffffff' }}
-            >
-              {spec.name}
-            </Tag>
+            <Badge variant={specVariant} className="py-0.5 px-2.5">
+              {spec.icon}
+              <span>{spec.name}</span>
+            </Badge>
           );
         },
       },
@@ -643,9 +646,10 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
           }
           return (
             <Tooltip title={`Đã sử dụng thiết bị cá nhân trong ${count} Job`}>
-              <Tag color="cyan" icon={<LaptopOutlined />} className="px-2 py-0.5 rounded-full font-semibold text-xs border-cyan-200">
-                {count} Job (+15%)
-              </Tag>
+              <Badge variant="cyan" className="font-semibold">
+                <LaptopOutlined />
+                <span>{count} Job (+15%)</span>
+              </Badge>
             </Tooltip>
           );
         },
@@ -677,9 +681,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         key: 'honorTitle',
         width: 180,
         render: (_: any, record: SpecLeaderboardRow) => (
-          <Tag
-            color={record.honorBadgeColor}
-            className="px-2.5 py-1 rounded-md font-semibold text-xs flex items-center gap-1 w-fit border-0"
+          <Badge
+            variant={mapColorToBadgeVariant(record.honorBadgeColor)}
+            className="font-semibold"
           >
             {record.honorTitle.includes('Vàng') || record.honorTitle.includes('Quán Quân') ? (
               <CrownOutlined />
@@ -687,7 +691,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               <FireOutlined />
             )}
             <span>{record.honorTitle}</span>
-          </Tag>
+          </Badge>
         ),
       },
       {
@@ -775,16 +779,16 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               ]}
             />
 
-            <Segmented
+            <Tabs
               value={timeRangeType}
-              onChange={(val) => setTimeRangeType(val as any)}
-              options={[
-                { label: 'Tháng', value: 'MONTH' },
-                { label: 'Năm', value: 'YEAR' },
-                { label: 'Tất cả', value: 'ALL' },
-              ]}
-              className="bg-slate-100 font-medium text-xs"
-            />
+              onValueChange={(val) => setTimeRangeType(val as any)}
+            >
+              <TabsList>
+                <TabsTrigger value="MONTH" className="text-xs font-medium">Tháng</TabsTrigger>
+                <TabsTrigger value="YEAR" className="text-xs font-medium">Năm</TabsTrigger>
+                <TabsTrigger value="ALL" className="text-xs font-medium">Tất cả</TabsTrigger>
+              </TabsList>
+            </Tabs>
 
             {timeRangeType === 'MONTH' && (
               <div className="flex items-center gap-1">
@@ -850,15 +854,15 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               style={{ width: 165 }}
             />
 
-            <Segmented
+            <Tabs
               value={viewMode}
-              onChange={(val) => setViewMode(val as any)}
-              options={[
-                { label: '📋 Bảng', value: 'TABLE' },
-                { label: '🏆 Bục Vinh Danh', value: 'PODIUM' },
-              ]}
-              className="bg-slate-100 font-semibold text-xs"
-            />
+              onValueChange={(val) => setViewMode(val as any)}
+            >
+              <TabsList>
+                <TabsTrigger value="TABLE" className="text-xs font-semibold">📋 Bảng</TabsTrigger>
+                <TabsTrigger value="PODIUM" className="text-xs font-semibold">🏆 Bục Vinh Danh</TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
         </div>
       </Card>
@@ -974,9 +978,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                       </div>
                     </div>
 
-                    <Tag color="cyan" className="font-semibold text-xs py-0.5 px-2">
+                    <Badge variant="cyan" className="font-semibold">
                       {podiumTop3[1].honorTitle}
-                    </Tag>
+                    </Badge>
                   </div>
                 )}
 
@@ -984,9 +988,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                 {podiumTop3[0] && (
                   <div className="order-1 md:order-2 bg-gradient-to-t from-amber-100 via-amber-50 to-yellow-50 p-5 rounded-2xl border-2 border-amber-400 text-center shadow-md relative transform md:-translate-y-2">
                     <div className="absolute -top-3.5 left-1/2 transform -translate-x-1/2">
-                      <span className="px-2.5 py-0.5 bg-amber-500 text-white font-black text-[11px] rounded-full shadow-sm flex items-center gap-1">
+                      <Badge variant="gold" className="bg-amber-500 text-white border-amber-500 font-black text-[11px] shadow-sm">
                         <CrownOutlined /> QUÁN QUÂN
-                      </span>
+                      </Badge>
                     </div>
 
                     <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-yellow-500 text-white font-black text-xl shadow border-2 border-amber-200 mb-1.5 mt-1">
@@ -1019,9 +1023,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                       </div>
                     </div>
 
-                    <Tag color="gold" className="font-bold text-xs py-0.5 px-2.5 rounded-md border-amber-300">
+                    <Badge variant="gold" className="font-bold">
                       👑 {podiumTop3[0].honorTitle}
-                    </Tag>
+                    </Badge>
                   </div>
                 )}
 
@@ -1053,9 +1057,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                       </div>
                     </div>
 
-                    <Tag color="blue" className="font-semibold text-xs py-0.5 px-2">
+                    <Badge variant="info" className="font-semibold">
                       {podiumTop3[2].honorTitle}
-                    </Tag>
+                    </Badge>
                   </div>
                 )}
               </div>
@@ -1129,9 +1133,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                             </div>
 
                             <div className="text-center pt-0.5">
-                              <Tag color="gold" className="text-[10px] py-0 px-1.5 font-semibold m-0 border-amber-200">
+                              <Badge variant="gold" className="text-[10px] py-0 px-2 font-semibold">
                                 {conf.titleMvp}
-                              </Tag>
+                              </Badge>
                             </div>
                           </div>
                         ) : (
@@ -1194,9 +1198,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                 <div>
                   <h3 className="font-bold text-slate-900 text-base m-0 flex items-center gap-2">
                     {selectedDetail.name}
-                    <Tag color={selectedDetail.honorBadgeColor} className="text-xs font-semibold py-0.5 px-2">
+                    <Badge variant={mapColorToBadgeVariant(selectedDetail.honorBadgeColor)} className="font-semibold">
                       {selectedDetail.honorTitle}
-                    </Tag>
+                    </Badge>
                   </h3>
                   <div className="text-xs text-slate-500 mt-0.5">
                     {selectedDetail.email} • {selectedDetail.department || 'UTH Media'}
@@ -1261,14 +1265,14 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                       <div className="font-bold text-slate-800 flex items-center gap-2">
                         <span>{j.jobTitle}</span>
                         {j.level && (
-                          <Tag color="gold" className="text-[10px] py-0 px-1.5 leading-4 m-0 font-bold">
+                          <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
                             {j.level}
-                          </Tag>
+                          </Badge>
                         )}
                         {j.hasPersonalDevice && (
-                          <Tag color="cyan" className="text-[10px] py-0 px-1.5 leading-4 m-0 font-medium">
+                          <Badge variant="cyan" className="text-[10px] py-0 px-2">
                             Máy cá nhân (+15%)
-                          </Tag>
+                          </Badge>
                         )}
                       </div>
                       <div className="text-slate-500 flex items-center gap-3">
@@ -1281,17 +1285,17 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                     <div className="text-right shrink-0">
                       <div>
                         {j.status === 'APPROVED' ? (
-                          <Tag color="success" className="font-semibold m-0">
+                          <Badge variant="success" className="font-semibold">
                             Hoàn thành
-                          </Tag>
+                          </Badge>
                         ) : j.status === 'PENDING' ? (
-                          <Tag color="warning" className="font-semibold m-0">
+                          <Badge variant="warning" className="font-semibold">
                             Đang xử lý
-                          </Tag>
+                          </Badge>
                         ) : (
-                          <Tag color="error" className="font-semibold m-0">
+                          <Badge variant="error" className="font-semibold">
                             Từ chối
-                          </Tag>
+                          </Badge>
                         )}
                       </div>
                       {!isEmployee && (

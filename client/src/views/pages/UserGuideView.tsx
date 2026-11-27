@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   ReadOutlined,
   SafetyCertificateOutlined,
@@ -65,43 +67,36 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
         </div>
 
         {/* Chuyển vai trò */}
-        <div className="ug-compact-tabs">
-          {visibleRoles.includes('EMPLOYEE') && (
-            <button
-              type="button"
-              onClick={() => setSelectedRole('EMPLOYEE')}
-              className={`ug-compact-tab ${activeRole === 'EMPLOYEE' ? 'active-emp' : ''}`}
-            >
-              <UserOutlined />
-              <span>Nhân Viên / CTV</span>
-              {userRole === 'EMPLOYEE' && <span className="ug-mini-tag">Bạn</span>}
-            </button>
-          )}
+        <Tabs
+          value={activeRole}
+          onValueChange={(val) => setSelectedRole(val as RoleGuideKey)}
+        >
+          <TabsList className="flex-wrap h-auto">
+            {visibleRoles.includes('EMPLOYEE') && (
+              <TabsTrigger value="EMPLOYEE" className="text-xs font-semibold">
+                <UserOutlined />
+                <span>Nhân Viên / CTV</span>
+                {userRole === 'EMPLOYEE' && <Badge variant="teal" className="text-[10px] py-0 px-1.5">Bạn</Badge>}
+              </TabsTrigger>
+            )}
 
-          {visibleRoles.includes('ADMIN') && (
-            <button
-              type="button"
-              onClick={() => setSelectedRole('ADMIN')}
-              className={`ug-compact-tab ${activeRole === 'ADMIN' ? 'active-adm' : ''}`}
-            >
-              <UserSwitchOutlined />
-              <span>Quản Trị Viên (Admin)</span>
-              {userRole === 'ADMIN' && <span className="ug-mini-tag">Bạn</span>}
-            </button>
-          )}
+            {visibleRoles.includes('ADMIN') && (
+              <TabsTrigger value="ADMIN" className="text-xs font-semibold">
+                <UserSwitchOutlined />
+                <span>Quản Trị Viên (Admin)</span>
+                {userRole === 'ADMIN' && <Badge variant="error" className="text-[10px] py-0 px-1.5">Bạn</Badge>}
+              </TabsTrigger>
+            )}
 
-          {visibleRoles.includes('SUPER_ADMIN') && (
-            <button
-              type="button"
-              onClick={() => setSelectedRole('SUPER_ADMIN')}
-              className={`ug-compact-tab ${activeRole === 'SUPER_ADMIN' ? 'active-sup' : ''}`}
-            >
-              <SafetyCertificateOutlined />
-              <span>Thống Trị</span>
-              {userRole === 'SUPER_ADMIN' && <span className="ug-mini-tag">Bạn</span>}
-            </button>
-          )}
-        </div>
+            {visibleRoles.includes('SUPER_ADMIN') && (
+              <TabsTrigger value="SUPER_ADMIN" className="text-xs font-semibold">
+                <SafetyCertificateOutlined />
+                <span>Thống Trị</span>
+                {userRole === 'SUPER_ADMIN' && <Badge variant="teal" className="text-[10px] py-0 px-1.5">Bạn</Badge>}
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </Tabs>
       </div>
 
       {/* Nội dung 3 bước theo vai trò */}

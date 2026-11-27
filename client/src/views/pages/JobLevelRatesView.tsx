@@ -10,10 +10,10 @@ import {
   Switch,
   Space,
   Popconfirm,
-  message,
   Tooltip,
   Select,
 } from 'antd';
+import { toast } from '@/components/ui/toast';
 import {
   GoldOutlined,
   PlusOutlined,
@@ -51,7 +51,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       const data = await jobLevelsApi.getJobLevels();
       setLevels(data);
     } catch (err: any) {
-      message.error(err?.message || 'Không thể tải cấu hình cấp độ Job!');
+      toast.error(err?.message || 'Không thể tải cấu hình cấp độ Job!');
     } finally {
       setLoading(false);
     }
@@ -104,7 +104,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       };
 
       await jobLevelsApi.saveJobLevel(payload);
-      message.success(
+      toast.success(
         editingLevel
           ? `Đã cập nhật cấp độ "${values.name}" thành công!`
           : `Đã thêm mới cấp độ "${values.name}" thành công!`
@@ -113,7 +113,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       loadData();
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Lưu cấp độ Job thất bại!');
+      toast.error(err?.message || 'Lưu cấp độ Job thất bại!');
     } finally {
       setIsSubmitting(false);
     }
@@ -122,20 +122,20 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
   const handleDelete = async (code: string) => {
     try {
       await jobLevelsApi.deleteJobLevel(code);
-      message.success('Đã xóa cấp độ thành công!');
+      toast.success('Đã xóa cấp độ thành công!');
       loadData();
     } catch (err: any) {
-      message.error(err?.message || 'Không thể xóa cấp độ này!');
+      toast.error(err?.message || 'Không thể xóa cấp độ này!');
     }
   };
 
   const handleResetDefaults = async () => {
     try {
       await jobLevelsApi.resetDefaults();
-      message.success('Đã khôi phục các cấp độ tiêu chuẩn (Level 1: 300k, Level 2: 200k, Khác: 150k)!');
+      toast.success('Đã khôi phục các cấp độ tiêu chuẩn (Level 1: 300k, Level 2: 200k, Khác: 150k)!');
       loadData();
     } catch (err: any) {
-      message.error(err?.message || 'Không thể khôi phục mặc định!');
+      toast.error(err?.message || 'Không thể khôi phục mặc định!');
     }
   };
 
@@ -145,10 +145,10 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
         ...record,
         isActive: checked,
       });
-      message.success(`Đã ${checked ? 'kích hoạt' : 'tạm dừng'} cấp độ "${record.name}"`);
+      toast.success(`Đã ${checked ? 'kích hoạt' : 'tạm dừng'} cấp độ "${record.name}"`);
       loadData();
     } catch (err: any) {
-      message.error(err?.message || 'Không thể cập nhật trạng thái!');
+      toast.error(err?.message || 'Không thể cập nhật trạng thái!');
     }
   };
 

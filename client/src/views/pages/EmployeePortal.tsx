@@ -1,18 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Tag,
   Button,
   Modal,
   Form,
   Input,
   Select,
-  message,
   Upload,
   Image,
   Spin,
   Tooltip,
   Popconfirm,
 } from 'antd';
+import { toast } from '@/components/ui/toast';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -266,7 +267,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const handleCopyAccount = () => {
     if (!currentUser?.bankNumber) return;
     navigator.clipboard.writeText(currentUser.bankNumber);
-    message.success(`Đã sao chép số tài khoản ${currentUser.bankNumber}!`);
+    toast.success(`Đã sao chép số tài khoản ${currentUser.bankNumber}!`);
   };
 
   const openEditProfileModal = () => {
@@ -286,7 +287,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const openJoinModal = (job: Job) => {
     if (!currentUser) return;
     if ((job.assignments || []).some((a) => a.userId === currentUser.id)) {
-      message.warning('Bạn đã tham gia dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
+      toast.warning('Bạn đã tham gia dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
       return;
     }
     const jobDept = job.department || 'TECHNICAL';
@@ -297,7 +298,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           : jobDept === 'CONTENT'
           ? 'Khối Biên Tập'
           : 'Khối Kỹ Thuật';
-      message.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn đang thuộc ${formatUserDepartmentsLabel(currentUser.department)}.`);
+      toast.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn đang thuộc ${formatUserDepartmentsLabel(currentUser.department)}.`);
       return;
     }
     const userDept = currentUser.department || job.department || 'TECHNICAL';
@@ -322,7 +323,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
       const currentCrewCount = (selectedJobForJoin.assignments || []).length;
       if (selectedJobForJoin.maxParticipants && currentCrewCount >= selectedJobForJoin.maxParticipants) {
-        message.warning(
+        toast.warning(
           `Dự án này đã đủ số lượng người tham gia (${currentCrewCount}/${selectedJobForJoin.maxParticipants} người)!`
         );
         return;
@@ -338,7 +339,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         (a) => a.userId === currentUser.id
       );
       if (alreadyInJob) {
-        message.warning('Bạn đã có tên trong Ekip của dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
+        toast.warning('Bạn đã có tên trong Ekip của dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
         return;
       }
 
@@ -373,11 +374,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             ownershipType: devItem?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA',
           });
         } catch (devErr: any) {
-          message.warning(devErr?.message || 'Không thể mượn một thiết bị đã chọn!');
+          toast.warning(devErr?.message || 'Không thể mượn một thiết bị đã chọn!');
         }
       }
 
-      message.success(
+      toast.success(
         `Đã tham gia dự án "${selectedJobForJoin.title}"${
           selectedDeviceIds.length > 0 ? ` và chọn ${selectedDeviceIds.length} thiết bị` : ''
         }!`
@@ -388,7 +389,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       loadPersonalData(selectedMonth, selectedYear);
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Tham gia dự án thất bại!');
+      toast.error(err?.message || 'Tham gia dự án thất bại!');
     } finally {
       isSubmittingJoinRef.current = false;
       setIsSubmittingJoin(false);
@@ -398,7 +399,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const handleBorrowDevicesForJob = async () => {
     if (!selectedJobForBorrow || !currentUser || isSubmittingBorrowRef.current) return;
     if (isLogisticsRole(selectedJobForBorrow.roleCode || selectedJobForBorrow.role)) {
-      message.warning('Bạn đang tham gia vai trò Hậu cần nên không cần mượn thiết bị máy móc!');
+      toast.warning('Bạn đang tham gia vai trò Hậu cần nên không cần mượn thiết bị máy móc!');
       return;
     }
     try {
@@ -421,14 +422,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         });
       }
 
-      message.success('Đã chọn mượn thiết bị thành công! Hãy nhớ Check-in Timemark khi nhận máy.');
+      toast.success('Đã chọn mượn thiết bị thành công! Hãy nhớ Check-in Timemark khi nhận máy.');
       setIsBorrowDeviceModalVisible(false);
       formBorrowDevice.resetFields();
       onRefresh();
       loadPersonalData(selectedMonth, selectedYear);
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Chọn mượn thiết bị thất bại!');
+      toast.error(err?.message || 'Chọn mượn thiết bị thất bại!');
     } finally {
       isSubmittingBorrowRef.current = false;
       setIsSubmittingBorrow(false);
@@ -438,11 +439,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const handleSelfLeaveJob = async (assignmentId: string) => {
     try {
       await jobsApi.removeAssignment(assignmentId);
-      message.success('Đã hủy tham gia dự án!');
+      toast.success('Đã hủy tham gia dự án!');
       onRefresh();
       loadPersonalData(selectedMonth, selectedYear);
     } catch {
-      message.error('Hủy tham gia thất bại!');
+      toast.error('Hủy tham gia thất bại!');
     }
   };
 
@@ -452,7 +453,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       const values = await formDeliverable.validateFields();
       const finalDriveUrl = (values.driveUrl || selectedJobForDeliverable.driveFolderUrl || '').trim();
       if (!finalDriveUrl) {
-        message.error('Vui lòng đính kèm link Google Drive để nộp bài!');
+        toast.error('Vui lòng đính kèm link Google Drive để nộp bài!');
         return;
       }
 
@@ -467,13 +468,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         publishedUrl: values.publishedUrl?.trim() || undefined,
         notes: values.notes?.trim() || undefined,
       });
-      message.success('Đã nộp sản phẩm Media thành công!');
+      toast.success('Đã nộp sản phẩm Media thành công!');
       setIsDeliverableModalVisible(false);
       formDeliverable.resetFields();
       loadPersonalData(selectedMonth, selectedYear);
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Nộp sản phẩm thất bại!');
+      toast.error(err?.message || 'Nộp sản phẩm thất bại!');
     } finally {
       isSubmittingDeliverableRef.current = false;
       setIsSubmittingDeliverable(false);
@@ -554,18 +555,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        message.success('📍 Đã Check-in có mặt tại sự kiện!');
+        toast.success('📍 Đã Check-in có mặt tại sự kiện!');
       } else if (mode === 'EVENT_CHECKOUT' && assignment) {
         await jobsApi.checkOutAssignment(assignment.id, {
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        message.success('🏁 Đã Check-out kết thúc sự kiện!');
+        toast.success('🏁 Đã Check-out kết thúc sự kiện!');
       } else if (mode === 'DEVICE_CHECKIN' && deviceAssignment) {
         await devicesApi.checkInDevice(deviceAssignment.id, {
           proofUrl: values.proofUrl,
         });
-        message.success(`📷 Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}"!`);
+        toast.success(`📷 Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}"!`);
       }
 
       setCheckInOutModal((prev) => ({ ...prev, open: false }));
@@ -574,7 +575,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       loadPersonalData(selectedMonth, selectedYear);
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Lưu thông tin Check-in / Check-out thất bại!');
+      toast.error(err?.message || 'Lưu thông tin Check-in / Check-out thất bại!');
     } finally {
       setIsSubmittingCheckInOut(false);
     }
@@ -596,13 +597,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       const payNotice = !isEmployee && finalRate > 0
         ? ` Đã ghi nhận mức thù lao ${finalRate.toLocaleString('vi-VN')} ₫${usesPersonal ? ' (đã bao gồm +15% máy cá nhân)' : ''}.`
         : '';
-      message.success(
+      toast.success(
         `✅ Đã hoàn thành Job "${jobItem.title}"!${payNotice}`
       );
       onRefresh();
       loadPersonalData(selectedMonth, selectedYear);
     } catch (err: any) {
-      message.error(err?.message || 'Chưa đủ điều kiện Check-in / Check-out để ấn Hoàn thành Job!');
+      toast.error(err?.message || 'Chưa đủ điều kiện Check-in / Check-out để ấn Hoàn thành Job!');
     }
   };
 
@@ -616,14 +617,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         checkOutProofUrl: values.checkOutProofUrl,
         checkInProofUrl: !selectedDeviceAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
       });
-      message.success('📷 Đã Check-out & trả thiết bị thành công!');
+      toast.success('📷 Đã Check-out & trả thiết bị thành công!');
       setIsReturnModalVisible(false);
       formReturn.resetFields();
       onRefresh();
       loadPersonalData(selectedMonth, selectedYear);
     } catch (err: any) {
       if (err?.errorFields) return;
-      message.error(err?.message || 'Hoàn trả thất bại!');
+      toast.error(err?.message || 'Hoàn trả thất bại!');
     }
   };
 
@@ -632,11 +633,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     try {
       const values = await formPassword.validateFields();
       await authApi.changePassword(values.currentPassword, values.newPassword);
-      message.success('Đổi mật khẩu thành công!');
+      toast.success('Đổi mật khẩu thành công!');
       setIsPasswordModalVisible(false);
       formPassword.resetFields();
     } catch (error: any) {
-      message.error(error.message || 'Đổi mật khẩu thất bại!');
+      toast.error(error.message || 'Đổi mật khẩu thất bại!');
     }
   };
 
@@ -706,7 +707,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       };
 
       await authApi.updateUser(currentUser.id, updateData);
-      message.success('Đã cập nhật hồ sơ & tài khoản ngân hàng!');
+      toast.success('Đã cập nhật hồ sơ & tài khoản ngân hàng!');
 
       const updatedUser = {
         ...currentUser,
@@ -725,7 +726,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       if (avatarBase64) setAvatarUrl(avatarBase64);
       onRefresh();
     } catch (error: any) {
-      message.error(
+      toast.error(
         'Cập nhật thất bại! ' + (error?.response?.data?.message || error?.message || 'Lỗi không xác định')
       );
     }
@@ -1332,22 +1333,22 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
             {/* 3 Tab lọc đơn giản, dễ hiểu */}
             <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                {[
-                  { key: 'ALL', label: `📋 Việc của tôi (${personalJobs.length})` },
-                  { key: 'OPEN_PROJECTS', label: `🟢 Nhận thêm việc mới (${openProjects.length})` },
-                  { key: 'APPROVED', label: `✅ Đã hoàn thành (${approvedJobCount})` },
-                ].map((tab) => (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setJobFilter(tab.key as any)}
-                    className={`ep-filter-tab ${jobFilter === tab.key ? 'active' : ''}`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
+              <Tabs
+                value={jobFilter}
+                onValueChange={(val) => setJobFilter(val as 'ALL' | 'OPEN_PROJECTS' | 'APPROVED')}
+              >
+                <TabsList className="flex-wrap h-auto">
+                  <TabsTrigger value="ALL" className="text-xs font-semibold">
+                    📋 Việc của tôi ({personalJobs.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="OPEN_PROJECTS" className="text-xs font-semibold">
+                    🟢 Nhận thêm việc mới ({openProjects.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="APPROVED" className="text-xs font-semibold">
+                    ✅ Đã hoàn thành ({approvedJobCount})
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
             </div>
 
             <div className="p-4">
@@ -1393,40 +1394,40 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     const dept = proj.department || 'TECHNICAL';
                                     if (dept === 'LOGISTICS') {
                                       return (
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
+                                        <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
                                           📦 Hậu Cần
-                                        </span>
+                                        </Badge>
                                       );
                                     }
                                     if (dept === 'CONTENT') {
                                       return (
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-300 shadow-xs">
+                                        <Badge variant="purple" className="text-[10px] py-0 px-2 font-bold">
                                           ✍️ Biên Tập
-                                        </span>
+                                        </Badge>
                                       );
                                     }
                                     if (dept === 'ALL') {
                                       return (
-                                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-300 shadow-xs">
+                                        <Badge variant="info" className="text-[10px] py-0 px-2 font-bold">
                                           🌐 Toàn Đội
-                                        </span>
+                                        </Badge>
                                       );
                                     }
                                     return (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-300 shadow-xs">
+                                      <Badge variant="teal" className="text-[10px] py-0 px-2 font-bold">
                                         🛠️ Kỹ Thuật
-                                      </span>
+                                      </Badge>
                                     );
                                   })()}
-                                  <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                  <Badge variant="success" className="text-[11px] font-bold">
                                     Đã có {totalCrew}
                                     {maxCrew ? `/${maxCrew}` : ''} người
                                     {maxCrew ? ` (Còn ${maxCrew - totalCrew} chỗ)` : ''}
-                                  </span>
+                                  </Badge>
                                   {hasJoined && (
-                                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#f0fdfa] text-[#007a73] border border-[#99f6e4]">
+                                    <Badge variant="teal" className="text-[11px] font-bold">
                                       ✓ Bạn đã tham gia
-                                    </span>
+                                    </Badge>
                                   )}
                                 </div>
 
@@ -1548,40 +1549,40 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   const dept = job.department || 'TECHNICAL';
                                   if (dept === 'LOGISTICS') {
                                     return (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
+                                      <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
                                         📦 Hậu Cần
-                                      </span>
+                                      </Badge>
                                     );
                                   }
                                   if (dept === 'CONTENT') {
                                     return (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-300 shadow-xs">
+                                      <Badge variant="purple" className="text-[10px] py-0 px-2 font-bold">
                                         ✍️ Biên Tập
-                                      </span>
+                                      </Badge>
                                     );
                                   }
                                   if (dept === 'ALL') {
                                     return (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-300 shadow-xs">
+                                      <Badge variant="info" className="text-[10px] py-0 px-2 font-bold">
                                         🌐 Toàn Đội
-                                      </span>
+                                      </Badge>
                                     );
                                   }
                                   return (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-300 shadow-xs">
+                                    <Badge variant="teal" className="text-[10px] py-0 px-2 font-bold">
                                       🛠️ Kỹ Thuật
-                                    </span>
+                                    </Badge>
                                   );
                                 })()}
 
-                                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                <Badge variant="info" className="text-[11px] font-bold">
                                   🎯 Vai trò: {getRoleDisplayLabel(job.roleCode, job.roleTitle)}
-                                </span>
+                                </Badge>
 
                                 {!isEmployee && isApproved && job.dailyPay > 0 && (
-                                  <span className="text-xs font-extrabold px-2 py-0.5 rounded bg-emerald-600 text-white">
+                                  <Badge variant="success" className="bg-emerald-600 text-white border-emerald-600 font-extrabold">
                                     +{formatVND(job.dailyPay)}
-                                  </span>
+                                  </Badge>
                                 )}
 
                                 {checkUserUsesPersonalDevice(currentUser?.id || '', job.deviceAssignments || []) && (

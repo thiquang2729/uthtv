@@ -162,8 +162,8 @@ export const authController = {
       throw new AppError('Email hoặc mật khẩu không đúng!', 'AUTH_INVALID', 401);
     }
 
-    const sessionToken = crypto.randomUUID();
-    setStoredSessionToken(sessionToken);
+    // Xóa session token cũ ở client trước khi truy vấn hồ sơ để không bị RLS chặn khi DB vẫn còn session_token phiên trước
+    setStoredSessionToken(null);
 
     const userProfile =
       (await userRepository.findById(data.user.id)) ||
@@ -185,7 +185,9 @@ export const authController = {
       );
     }
 
+    const sessionToken = crypto.randomUUID();
     const deviceInfo = await authController.createSession(userProfile.id, sessionToken);
+    setStoredSessionToken(sessionToken);
     await authController.broadcastSessionSuperseded(userProfile.id, sessionToken, deviceInfo);
 
     return {
