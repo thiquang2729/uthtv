@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Card,
-  Button,
-  Select,
   Input,
   Avatar,
   Progress,
@@ -14,9 +12,11 @@ import {
   Empty,
   Alert,
 } from 'antd';
+import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { Badge, mapColorToBadgeVariant } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   TrophyOutlined,
   CrownOutlined,
@@ -700,8 +700,8 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         align: 'center' as const,
         render: (_: any, record: SpecLeaderboardRow) => (
           <Button
-            type="text"
-            size="small"
+            variant="ghost"
+            size="sm"
             icon={<EyeOutlined />}
             onClick={() => {
               setSelectedDetail(record);
@@ -743,10 +743,10 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             <span>Nhân sự tác nghiệp: <strong className="text-emerald-700 font-mono">{displayedRows.length}</strong></span>
           </div>
 
-          <Button
+          <Button variant="outline"
             icon={<ReloadOutlined spin={loading} />}
             onClick={loadData}
-            size="middle"
+            size="default"
             className="text-xs font-semibold h-9 px-3"
           >
             Làm mới
@@ -764,19 +764,24 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             </span>
             <Select
               value={selectedSpec}
-              onChange={setSelectedSpec}
-              style={{ width: 195 }}
-              size="middle"
-              options={[
-                { value: 'ALL', label: '🌟 Tất cả chuyên môn' },
-                ...Object.keys(SPEC_CONFIG)
-                  .filter((k) => k !== 'OTHER')
-                  .map((specKey) => ({
-                    value: specKey,
-                    label: `${SPEC_CONFIG[specKey].name.split('/')[0].trim()}`,
-                  })),
-              ]}
-            />
+              onValueChange={(val) => val && setSelectedSpec(String(val))}
+            >
+              <SelectTrigger className="w-[195px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="ALL">🌟 Tất cả chuyên môn</SelectItem>
+                  {Object.keys(SPEC_CONFIG)
+                    .filter((k) => k !== 'OTHER')
+                    .map((specKey) => (
+                      <SelectItem key={specKey} value={specKey}>
+                        {SPEC_CONFIG[specKey].name.split('/')[0].trim()}
+                      </SelectItem>
+                    ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
 
             <Tabs
               value={timeRangeType}
@@ -792,39 +797,60 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             {timeRangeType === 'MONTH' && (
               <div className="flex items-center gap-1">
                 <Select
-                  value={selectedMonth}
-                  onChange={setSelectedMonth}
-                  options={Array.from({ length: 12 }, (_, i) => ({
-                    value: i + 1,
-                    label: `Tháng ${i + 1}`,
-                  }))}
-                  style={{ width: 95 }}
-                  size="middle"
-                />
+                  value={String(selectedMonth)}
+                  onValueChange={(val) => val && setSelectedMonth(Number(val))}
+                >
+                  <SelectTrigger className="w-[100px] text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {Array.from({ length: 12 }, (_, i) => (
+                        <SelectItem key={i + 1} value={String(i + 1)}>
+                          Tháng {i + 1}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
                 <Select
-                  value={selectedYear}
-                  onChange={setSelectedYear}
-                  options={[2024, 2025, 2026, 2027].map((y) => ({
-                    value: y,
-                    label: `${y}`,
-                  }))}
-                  style={{ width: 85 }}
-                  size="middle"
-                />
+                  value={String(selectedYear)}
+                  onValueChange={(val) => val && setSelectedYear(Number(val))}
+                >
+                  <SelectTrigger className="w-[85px] text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {[2024, 2025, 2026, 2027].map((y) => (
+                        <SelectItem key={y} value={String(y)}>
+                          {y}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
             )}
 
             {timeRangeType === 'YEAR' && (
               <Select
-                value={selectedYear}
-                onChange={setSelectedYear}
-                options={[2024, 2025, 2026, 2027].map((y) => ({
-                  value: y,
-                  label: `Năm ${y}`,
-                }))}
-                style={{ width: 95 }}
-                size="middle"
-              />
+                value={String(selectedYear)}
+                onValueChange={(val) => val && setSelectedYear(Number(val))}
+              >
+                <SelectTrigger className="w-[100px] text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {[2024, 2025, 2026, 2027].map((y) => (
+                      <SelectItem key={y} value={String(y)}>
+                        Năm {y}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             )}
           </div>
 
@@ -832,16 +858,22 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
           <div className="flex flex-wrap items-center gap-2">
             <Select
               value={sortMetric}
-              onChange={(val) => setSortMetric(val)}
-              style={{ width: 180 }}
-              size="middle"
-              options={[
-                { value: 'COMPLETED_JOBS', label: '🔥 Số Job hoàn thành' },
-                { value: 'TOTAL_JOBS', label: '📋 Tổng Job tham gia' },
-                { value: 'COMPLETION_RATE', label: '⚡ Tỷ lệ hoàn thành' },
-                ...(!isEmployee ? [{ value: 'EARNINGS', label: '💰 Thù lao chuyên môn' }] : []),
-              ]}
-            />
+              onValueChange={(val) => val && setSortMetric(val as any)}
+            >
+              <SelectTrigger className="w-[185px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="COMPLETED_JOBS">🔥 Số Job hoàn thành</SelectItem>
+                  <SelectItem value="TOTAL_JOBS">📋 Tổng Job tham gia</SelectItem>
+                  <SelectItem value="COMPLETION_RATE">⚡ Tỷ lệ hoàn thành</SelectItem>
+                  {!isEmployee && (
+                    <SelectItem value="EARNINGS">💰 Thù lao chuyên môn</SelectItem>
+                  )}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
 
             <Input
               placeholder="Tìm tên, email..."
@@ -1146,8 +1178,8 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
 
                       {mvp && (
                         <Button
-                          type="link"
-                          size="small"
+                          variant="link"
+                          size="sm"
                           onClick={() => {
                             setSelectedDetail(mvp);
                             setDetailModalOpen(true);
@@ -1171,7 +1203,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         open={detailModalOpen}
         onCancel={() => setDetailModalOpen(false)}
         footer={[
-          <Button key="close" type="primary" onClick={() => setDetailModalOpen(false)} className="bg-emerald-600">
+          <Button key="close" variant="default" onClick={() => setDetailModalOpen(false)} className="bg-emerald-600">
             Đóng
           </Button>,
         ]}

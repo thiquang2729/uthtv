@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { AutoComplete, Input, Button, Tooltip } from 'antd';
+import { AutoComplete, Input, Tooltip } from 'antd';
+import { Button } from '@/components/ui/button';
 import { AimOutlined, GlobalOutlined, EnvironmentOutlined } from '@ant-design/icons';
 
 interface GoogleMapLocationFieldProps {
@@ -101,8 +102,8 @@ export const GoogleMapLocationField: React.FC<GoogleMapLocationFieldProps> = ({
             onFetchGps ? (
               <Tooltip title="Lấy tọa độ vị trí GPS hiện tại và ghim vào bản đồ">
                 <Button
-                  type="text"
-                  size="small"
+                  variant="ghost"
+                  size="sm"
                   loading={isFetchingGps}
                   icon={<AimOutlined className="text-[#007a73]" />}
                   onMouseDown={(e) => e.preventDefault()}

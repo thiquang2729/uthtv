@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Button,
   Modal,
   Form,
   Input,
@@ -10,6 +9,8 @@ import {
   Tooltip,
   Popconfirm,
 } from 'antd';
+import { Button } from '@/components/ui/button';
+import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -1097,8 +1098,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           ✓ 1. Đã Check-in nhận máy
                         </a>
                       ) : (
-                        <Button
-                          size="small"
+                        <Button variant="outline"
+                          size="sm"
                           icon={<CameraOutlined />}
                           onClick={() =>
                             openPortalCheckInOutModal('DEVICE_CHECKIN', {
@@ -1114,8 +1115,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                       )}
 
                       <Button
-                        type="primary"
-                        size="small"
+                        variant="default"
+                        size="sm"
                         icon={<RollbackOutlined />}
                         onClick={() => {
                           setSelectedDeviceAssignment(da);
@@ -1270,44 +1271,46 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="ep-stepper">
-                  <button
-                    type="button"
-                    className="ep-step-btn"
+                <ButtonGroup>
+                  <Button
+                    variant="outline"
+                    size="icon"
                     onClick={() => handleStepPeriod(-1)}
                     title="Tháng trước"
                   >
                     <LeftOutlined style={{ fontSize: 11 }} />
-                  </button>
-                  <Select
-                    value={`${selectedMonth}/${selectedYear}`}
-                    onChange={(val) => {
-                      const [m, y] = val.split('/').map(Number);
-                      setSelectedMonth(m);
-                      setSelectedYear(y);
-                    }}
-                    variant="borderless"
-                    size="small"
-                    className="w-32 font-bold text-slate-900"
-                    popupMatchSelectWidth={false}
-                    options={[
-                      ...[2027, 2026, 2025].flatMap((yr) =>
-                        [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
-                          value: `${mo}/${yr}`,
-                          label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
-                        }))
-                      ),
-                    ]}
-                  />
-                  <button
-                    type="button"
-                    className="ep-step-btn"
+                  </Button>
+                  <ButtonGroupText className="bg-background px-1">
+                    <Select
+                      value={`${selectedMonth}/${selectedYear}`}
+                      onChange={(val) => {
+                        const [m, y] = val.split('/').map(Number);
+                        setSelectedMonth(m);
+                        setSelectedYear(y);
+                      }}
+                      variant="borderless"
+                      size="small"
+                      className="w-32 font-bold text-slate-900"
+                      popupMatchSelectWidth={false}
+                      options={[
+                        ...[2027, 2026, 2025].flatMap((yr) =>
+                          [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
+                            value: `${mo}/${yr}`,
+                            label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
+                          }))
+                        ),
+                      ]}
+                    />
+                  </ButtonGroupText>
+                  <Button
+                    variant="outline"
+                    size="icon"
                     onClick={() => handleStepPeriod(1)}
                     title="Tháng sau"
                   >
                     <RightOutlined style={{ fontSize: 11 }} />
-                  </button>
-                </div>
+                  </Button>
+                </ButtonGroup>
 
                 <button
                   type="button"
@@ -1457,8 +1460,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                             {!periodLocked && (
                               <Button
-                                size="small"
-                                type={hasJoined ? 'default' : 'primary'}
+                                size="sm"
+                                variant={hasJoined ? "outline" : "outline"}
                                 disabled={hasJoined}
                                 icon={hasJoined ? <CheckCircleOutlined /> : <PlusOutlined />}
                                 onClick={() => !hasJoined && openJoinModal(proj)}
@@ -1657,8 +1660,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           {/* CÁC NÚT THAO TÁC PHỤ BÊN PHẢI: CHỌN THIẾT BỊ, NỘP BÀI, RỜI JOB */}
                           <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
                             {!isApproved && !isPastJob && !periodLocked && !isLogisticsRole(job.roleCode || job.role) && (
-                              <Button
-                                size="small"
+                              <Button variant="outline"
+                                size="sm"
                                 icon={<VideoCameraOutlined />}
                                 onClick={() => {
                                   setSelectedJobForBorrow(job);
@@ -1671,8 +1674,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               </Button>
                             )}
 
-                            <Button
-                              size="small"
+                            <Button variant="outline"
+                              size="sm"
                               icon={<CloudUploadOutlined />}
                               onClick={() => {
                                 setSelectedJobForDeliverable(job);
@@ -1699,8 +1702,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 okText="Rời Job"
                                 cancelText="Giữ lại"
                               >
-                                <Button
-                                  size="small"
+                                <Button variant="outline"
+                                  size="sm"
                                   danger
                                   icon={<DeleteOutlined />}
                                   title="Rời khỏi Job"
@@ -1739,8 +1742,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                       ✓ Đã Check-in máy
                                     </a>
                                   ) : !periodLocked ? (
-                                    <Button
-                                      size="small"
+                                    <Button variant="outline"
+                                      size="sm"
                                       icon={<CameraOutlined />}
                                       onClick={() =>
                                         openPortalCheckInOutModal('DEVICE_CHECKIN', {
@@ -1767,8 +1770,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     </a>
                                   ) : !periodLocked ? (
                                     <Button
-                                      size="small"
-                                      type="primary"
+                                      size="sm"
+                                      variant="default"
                                       icon={<RollbackOutlined />}
                                       onClick={() => {
                                         setSelectedDeviceAssignment(da);
@@ -1808,8 +1811,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 </a>
                               ) : (
                                 <Button
-                                  size="small"
-                                  type="primary"
+                                  size="sm"
+                                  variant="default"
                                   icon={<AimOutlined />}
                                   onClick={() =>
                                     openPortalCheckInOutModal('EVENT_CHECKIN', {
@@ -1838,8 +1841,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   ✓ ② Đã Check-out xong việc
                                 </a>
                               ) : (
-                                <Button
-                                  size="small"
+                                <Button variant="outline"
+                                  size="sm"
                                   disabled={!readiness.hasEventCheckIn}
                                   icon={<FlagOutlined />}
                                   onClick={() =>
@@ -1861,8 +1864,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                             <div className="flex items-center gap-2">
                               {readiness.canComplete ? (
                                 <Button
-                                  size="small"
-                                  type="primary"
+                                  size="sm"
+                                  variant="default"
                                   icon={<CheckCircleOutlined />}
                                   onClick={() => handlePortalCompleteJob(job)}
                                   className="text-xs font-bold !bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600"
@@ -1912,8 +1915,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   {openProjects.length > 0 && (
                     <div className="mt-3">
                       <Button
-                        size="small"
-                        type="primary"
+                        size="sm"
+                        variant="default"
                         icon={<PlusOutlined />}
                         onClick={() => setJobFilter('OPEN_PROJECTS')}
                         style={{ backgroundColor: '#007a73', borderColor: '#005f5a' }}
@@ -2123,8 +2126,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   className="rounded-xl border border-slate-300 object-cover"
                 />
                 <Button
-                  type="link"
-                  size="small"
+                  variant="link"
+                  size="sm"
                   danger
                   onClick={() => setAvatarUrl('')}
                   className="px-0"
@@ -2240,8 +2243,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                       className="rounded border border-slate-300 object-contain bg-white p-1"
                     />
                     <Button
-                      type="link"
-                      size="small"
+                      variant="link"
+                      size="sm"
                       danger
                       onClick={() => setQrCodeUrl('')}
                     >
@@ -2458,8 +2461,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 <div className="flex items-center justify-between w-full gap-2">
                   <span>Vị trí hiện tại / Tọa độ GPS</span>
                   <Button
-                    type="link"
-                    size="small"
+                    variant="link"
+                    size="sm"
                     loading={isFetchingGps}
                     icon={<AimOutlined />}
                     onClick={() => fetchPortalGpsLocation(formCheckInOut, checkInOutModal.location)}

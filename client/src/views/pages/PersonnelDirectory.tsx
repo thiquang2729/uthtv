@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Image,
-  Button,
   Modal,
-  Drawer,
   Select,
   Input,
   InputNumber,
@@ -12,6 +10,8 @@ import {
   Form,
   Popconfirm,
   } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
@@ -448,8 +448,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       width: 120,
       render: (_: any, record: User) => (
         <Button
-          type="primary"
-          size="small"
+          variant="default"
+          size="sm"
           icon={<EyeOutlined />}
           onClick={() => setSelectedUser(record)}
           style={{ fontSize: 11, backgroundColor: '#007a73', borderColor: '#005f5a' }}
@@ -566,8 +566,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         return (
           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
             <Button
-              type="primary"
-              size="small"
+              variant="default"
+              size="sm"
               icon={<EyeOutlined />}
               onClick={() => setSelectedUser(record)}
               style={{ fontSize: 11 }}
@@ -583,8 +583,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   okText="Mở khóa"
                   cancelText="Hủy"
                 >
-                  <Button
-                    size="small"
+                  <Button variant="outline"
+                    size="sm"
                     icon={<UnlockOutlined />}
                     className="!text-[11px] !text-emerald-700 !border-emerald-300 !bg-emerald-50 hover:!bg-emerald-100 font-semibold"
                   >
@@ -600,8 +600,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   okButtonProps={{ danger: true }}
                   cancelText="Hủy"
                 >
-                  <Button
-                    size="small"
+                  <Button variant="outline"
+                    size="sm"
                     danger
                     icon={<DeleteOutlined />}
                     style={{ fontSize: 11 }}
@@ -640,7 +640,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {(currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN') && (
               <Button
-                type="primary"
+                variant="default"
                 icon={<PlusOutlined />}
                 onClick={() => {
                   formAddUser.resetFields();
@@ -762,8 +762,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             />
           )}
           {(filterRole !== 'ALL' || filterStatus !== 'ACTIVE' || searchText) && (
-            <Button
-              size="middle"
+            <Button variant="outline"
+              size="default"
               onClick={() => {
                 setFilterDepartment('ALL');
                 setFilterRole('ALL');
@@ -946,8 +946,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                 okText="Mở khóa"
                                 cancelText="Hủy"
                               >
-                                <Button
-                                  size="small"
+                                <Button variant="outline"
+                                  size="sm"
                                   icon={<UnlockOutlined />}
                                   className="!text-[11px] !h-6 !px-2 !text-emerald-700 !border-emerald-300 !bg-emerald-50"
                                 >
@@ -963,8 +963,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                 okButtonProps={{ danger: true }}
                                 cancelText="Hủy"
                               >
-                                <Button
-                                  size="small"
+                                <Button variant="outline"
+                                  size="sm"
                                   danger
                                   icon={<DeleteOutlined />}
                                   className="!text-[11px] !h-6 !px-2"
@@ -988,34 +988,35 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       )}
 
       <Drawer
-        title={
-          selectedUser && (
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
-                {selectedUser.avatarUrl ? (
-                  <img src={selectedUser.avatarUrl} alt={selectedUser.name} className="w-full h-full object-cover" />
-                ) : (
-                  selectedUser.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase()
-                )}
-              </div>
-              <div>
-                <div className="font-bold text-slate-800 text-base leading-none">{selectedUser.name}</div>
-                <div className="text-xs text-slate-400 font-normal mt-1">
-                  {getDeptLabel(selectedUser.department)} · {selectedUser.email}
-                </div>
-              </div>
-            </div>
-          )
-        }
-        placement="right"
-        width={isEmployee ? 460 : 700}
-        onClose={() => setSelectedUser(null)}
+        swipeDirection="right"
         open={Boolean(selectedUser)}
-        styles={{
-          header: { borderBottom: '1px solid #e2e8f0', paddingBottom: 14 },
-          body: { padding: 18, background: '#f8fafc' },
+        onOpenChange={(open) => {
+          if (!open) setSelectedUser(null);
         }}
       >
+        <DrawerContent className={isEmployee ? 'max-w-[460px]' : 'max-w-[700px]'}>
+          {selectedUser && (
+            <DrawerHeader>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
+                  {selectedUser.avatarUrl ? (
+                    <img src={selectedUser.avatarUrl} alt={selectedUser.name} className="w-full h-full object-cover" />
+                  ) : (
+                    selectedUser.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase()
+                  )}
+                </div>
+                <div>
+                  <DrawerTitle className="font-bold text-slate-800 text-base leading-none">
+                    {selectedUser.name}
+                  </DrawerTitle>
+                  <DrawerDescription className="text-xs text-slate-400 font-normal mt-1">
+                    {getDeptLabel(selectedUser.department)} · {selectedUser.email}
+                  </DrawerDescription>
+                </div>
+              </div>
+            </DrawerHeader>
+          )}
+          <div className="flex-1 overflow-y-auto p-5 bg-[#f8fafc]">
         {selectedUser && (
           isEmployee ? (
             <div className="space-y-4">
@@ -1133,8 +1134,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     {(currentUser?.role === 'SUPER_ADMIN' ||
                       (currentUser?.role === 'ADMIN' && selectedUser.role === 'EMPLOYEE')) && (
                       <>
-                        <Button
-                          size="middle"
+                        <Button variant="outline"
+                          size="default"
                           icon={<EditOutlined />}
                           onClick={() => openEditUserModal(selectedUser)}
                           className="font-semibold text-[#007a73] border-[#99f6e4] bg-[#f0fdfa]"
@@ -1150,8 +1151,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                               okText="Mở khóa"
                               cancelText="Hủy"
                             >
-                              <Button
-                                size="middle"
+                              <Button variant="outline"
+                                size="default"
                                 icon={<UnlockOutlined />}
                                 className="font-semibold text-emerald-700 border-emerald-300 bg-emerald-50"
                               >
@@ -1167,8 +1168,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                               okButtonProps={{ danger: true }}
                               cancelText="Hủy"
                             >
-                              <Button
-                                size="middle"
+                              <Button variant="outline"
+                                size="default"
                                 danger
                                 icon={<LockOutlined />}
                                 className="font-semibold"
@@ -1386,6 +1387,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           </div>
           )
         )}
+                </div>
+        </DrawerContent>
       </Drawer>
 
       <Modal
@@ -1412,7 +1415,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         onCancel={() => setIsJobModalVisible(false)}
         footer={
           <Button
-            type="primary"
+            variant="default"
             onClick={() => setIsJobModalVisible(false)}
             style={{ background: '#00529b', borderColor: '#00529b' }}
           >
@@ -1522,8 +1525,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
                         {!isMe && assignedUser && (
                           <Tooltip title={`Xem hồ sơ ${assignedUser.name}`}>
-                            <Button
-                              size="small"
+                            <Button variant="outline"
+                              size="sm"
                               icon={<UserOutlined />}
                               onClick={() => {
                                 const full = users.find((u) => u.id === assignedUser.id);

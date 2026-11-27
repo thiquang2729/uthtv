@@ -1,16 +1,18 @@
 import React, { useState, useMemo } from 'react';
 import {
-  Button,
   Modal,
   Form,
   InputNumber,
   Input,
   Select,
-  Popover,
   Tooltip,
   Popconfirm,
-  Drawer,
 } from 'antd';
+import { Button } from '@/components/ui/button';
+import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
@@ -380,7 +382,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         ) : (
           <>
             <p className="text-zinc-500 text-sm">Chưa có dữ liệu bảng lương hoặc kết nối bị gián đoạn.</p>
-            <Button type="primary" onClick={onRefresh} className="bg-[#007a73]">
+            <Button variant="default" onClick={onRefresh} className="bg-[#007a73]">
               Tải lại bảng lương
             </Button>
           </>
@@ -717,10 +719,50 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               const hasPay = item.dailyPay > 0;
 
               return (
-                <Popover
-                  key={`${item.jobId}_${idx}`}
-                  placement="top"
-                  content={
+                <Popover key={`${item.jobId}_${idx}`}>
+                  <PopoverTrigger openOnHover nativeButton={false} render={<span className="inline-flex" />}>
+                    <div
+                    className="mp-job-chip"
+                    onClick={() => {
+                      if (editable) {
+                        handleOpenJobPayModal(record, item);
+                      }
+                    }}
+                    style={{
+                      cursor: editable && isJobDone ? 'pointer' : 'default',
+                      borderColor: !isJobDone
+                        ? '#cbd5e1'
+                        : hasPay
+                        ? '#99f6e4'
+                        : '#fde68a',
+                      background: !isJobDone
+                        ? '#f8fafc'
+                        : hasPay
+                        ? '#ffffff'
+                        : '#fffbeb',
+                    }}
+                  >
+                    <span className="mp-job-chip-date">{item.dateLabel}</span>
+                    <span className="mp-job-chip-title">{item.jobTitle}</span>
+                    {!isJobDone ? (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
+                        Đang làm
+                      </span>
+                    ) : hasPay ? (
+                      <span className="mp-job-chip-pay">+{formatShort(item.dailyPay)}</span>
+                    ) : isEmployee ? (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Đã xong
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
+                        {editable ? '+ Nhập lương' : 'Chờ nhập'}
+                      </span>
+                    )}
+                  </div>
+                  </PopoverTrigger>
+                  <PopoverContent side="top" className="w-auto p-3">
+                    
                     <div className="w-64 text-xs space-y-1.5">
                       <div className="font-bold text-slate-800 pb-1 border-b border-slate-100 flex justify-between items-center gap-2">
                         <span>{item.jobTitle}</span>
@@ -791,8 +833,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       {editable && isJobDone && (
                         <div className="pt-1 border-t border-slate-100">
                           <Button
-                            type="primary"
-                            size="small"
+                            variant="default"
+                            size="sm"
                             block
                             icon={<EditOutlined />}
                             onClick={() => handleOpenJobPayModal(record, item)}
@@ -837,8 +879,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                               okText="Duyệt đặc cách"
                               cancelText="Hủy"
                             >
-                              <Button
-                                size="small"
+                              <Button variant="outline"
+                                size="sm"
                                 block
                                 icon={<ThunderboltOutlined />}
                                 className="!text-[11px] !bg-amber-50 !text-amber-800 !border-amber-300 hover:!bg-amber-100 font-bold"
@@ -850,47 +892,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         </div>
                       )}
                     </div>
-                  }
-                >
-                  <div
-                    className="mp-job-chip"
-                    onClick={() => {
-                      if (editable) {
-                        handleOpenJobPayModal(record, item);
-                      }
-                    }}
-                    style={{
-                      cursor: editable && isJobDone ? 'pointer' : 'default',
-                      borderColor: !isJobDone
-                        ? '#cbd5e1'
-                        : hasPay
-                        ? '#99f6e4'
-                        : '#fde68a',
-                      background: !isJobDone
-                        ? '#f8fafc'
-                        : hasPay
-                        ? '#ffffff'
-                        : '#fffbeb',
-                    }}
-                  >
-                    <span className="mp-job-chip-date">{item.dateLabel}</span>
-                    <span className="mp-job-chip-title">{item.jobTitle}</span>
-                    {!isJobDone ? (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">
-                        Đang làm
-                      </span>
-                    ) : hasPay ? (
-                      <span className="mp-job-chip-pay">+{formatShort(item.dailyPay)}</span>
-                    ) : isEmployee ? (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        Đã xong
-                      </span>
-                    ) : (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
-                        {editable ? '+ Nhập lương' : 'Chờ nhập'}
-                      </span>
-                    )}
-                  </div>
+                  
+                  </PopoverContent>
                 </Popover>
               );
             })}
@@ -946,9 +949,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     <span className="font-bold text-amber-600">+{formatVND(dp.amount)}</span>
                     {canEditTargetRow(record) && (
                       <Button
-                        type="text"
+                        variant="ghost"
                         danger
-                        size="small"
+                        size="sm"
                         icon={<DeleteOutlined style={{ fontSize: 10 }} />}
                         onClick={() => handleDeleteDirectPayout(dp.id)}
                       />
@@ -962,10 +965,17 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         return (
           <div className="flex items-center justify-end gap-1.5">
             {val > 0 ? (
-              <Popover content={detailPop} trigger="hover" placement="topRight">
+              <Popover>
+                <PopoverTrigger openOnHover nativeButton={false} render={<span className="inline-flex" />}>
+                  
                 <span className="font-bold text-xs text-amber-600 cursor-pointer underline decoration-dotted decoration-amber-300">
                   +{formatVND(val)}
                 </span>
+              
+                </PopoverTrigger>
+                <PopoverContent side="top" align="end" className="w-auto p-3">
+                  {detailPop}
+                </PopoverContent>
               </Popover>
             ) : (
               <span className="text-slate-300 text-xs">—</span>
@@ -1017,8 +1027,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               </div>
             )}
           </div>
-          <Button
-            size="small"
+          <Button variant="outline"
+            size="sm"
             icon={<FileTextOutlined />}
             onClick={() => setPayslipRow(record)}
             className="text-xs flex-shrink-0"
@@ -1105,9 +1115,26 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         const allPending = dayJobs.every((j: any) => j.status !== 'APPROVED');
 
         return (
-          <Popover
-            placement="top"
-            content={
+          <Popover>
+            <PopoverTrigger openOnHover nativeButton={false} render={<span className="inline-flex justify-center w-full" />}>
+              {allPending ? (
+              <div className="text-[10px] font-semibold rounded px-1.5 py-0.5 mx-auto w-fit bg-slate-100 text-slate-600 border border-slate-300">
+                Đang làm
+              </div>
+            ) : dailyInfo.amount > 0 ? (
+              <div className="text-[11px] font-bold cursor-pointer rounded px-1.5 py-0.5 mx-auto w-fit bg-emerald-50 text-emerald-700 border border-emerald-200">
+                {formatShort(dailyInfo.amount)}
+              </div>
+            ) : hasCompletedUnpaid ? (
+              <div className="text-[10px] font-bold cursor-pointer rounded px-1.5 py-0.5 mx-auto w-fit bg-amber-50 text-amber-800 border border-amber-300">
+                Nhập lương
+              </div>
+            ) : (
+              <span className="text-slate-200 text-xs select-none">·</span>
+            )}
+            </PopoverTrigger>
+            <PopoverContent side="top" className="w-auto p-3">
+              
               <div className="text-xs space-y-2 w-64">
                 <div className="font-bold text-slate-800 border-b pb-1">
                   Ngày {dayNum}/{data.month}/{data.year} — {record.name}
@@ -1143,8 +1170,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         )}
                         {editable && isDone && (
                           <Button
-                            size="small"
-                            type="primary"
+                            size="sm"
+                            variant="default"
                             icon={<EditOutlined style={{ fontSize: 10 }} />}
                             className="h-5 px-1.5 text-[10px]"
                             onClick={() =>
@@ -1165,23 +1192,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   );
                 })}
               </div>
-            }
-          >
-            {allPending ? (
-              <div className="text-[10px] font-semibold rounded px-1.5 py-0.5 mx-auto w-fit bg-slate-100 text-slate-600 border border-slate-300">
-                Đang làm
-              </div>
-            ) : dailyInfo.amount > 0 ? (
-              <div className="text-[11px] font-bold cursor-pointer rounded px-1.5 py-0.5 mx-auto w-fit bg-emerald-50 text-emerald-700 border border-emerald-200">
-                {formatShort(dailyInfo.amount)}
-              </div>
-            ) : hasCompletedUnpaid ? (
-              <div className="text-[10px] font-bold cursor-pointer rounded px-1.5 py-0.5 mx-auto w-fit bg-amber-50 text-amber-800 border border-amber-300">
-                Nhập lương
-              </div>
-            ) : (
-              <span className="text-slate-200 text-xs select-none">·</span>
-            )}
+            
+            </PopoverContent>
           </Popover>
         );
       },
@@ -1448,42 +1460,44 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         {/* Hàng 1: Stepper, Tiêu đề, Badge, Tóm tắt số liệu & Cụm nút hành động */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-2.5 border-b border-slate-200/80">
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="mp-period-stepper">
-              <button
-                type="button"
-                className="mp-step-btn"
+            <ButtonGroup>
+              <Button
+                variant="outline"
+                size="icon"
                 onClick={() => handleStepPeriod(-1)}
                 title="Tháng trước"
               >
                 <LeftOutlined style={{ fontSize: 12 }} />
-              </button>
-              <Select
-                value={`${data.month}-${data.year}`}
-                onChange={(val) => {
-                  const [m, y] = val.split('-').map(Number);
-                  onSelectPeriod(m, y);
-                }}
-                variant="borderless"
-                size="small"
-                className="w-36 font-bold text-slate-800"
-                options={Array.from({ length: 48 }, (_, idx) => {
-                  const m = (idx % 12) + 1;
-                  const y = 2024 + Math.floor(idx / 12);
-                  return {
-                    value: `${m}-${y}`,
-                    label: `Tháng ${String(m).padStart(2, '0')}/${y}`,
-                  };
-                })}
-              />
-              <button
-                type="button"
-                className="mp-step-btn"
+              </Button>
+              <ButtonGroupText className="bg-background px-1">
+                <Select
+                  value={`${data.month}-${data.year}`}
+                  onChange={(val) => {
+                    const [m, y] = val.split('-').map(Number);
+                    onSelectPeriod(m, y);
+                  }}
+                  variant="borderless"
+                  size="small"
+                  className="w-36 font-bold text-slate-800"
+                  options={Array.from({ length: 48 }, (_, idx) => {
+                    const m = (idx % 12) + 1;
+                    const y = 2024 + Math.floor(idx / 12);
+                    return {
+                      value: `${m}-${y}`,
+                      label: `Tháng ${String(m).padStart(2, '0')}/${y}`,
+                    };
+                  })}
+                />
+              </ButtonGroupText>
+              <Button
+                variant="outline"
+                size="icon"
                 onClick={() => handleStepPeriod(1)}
                 title="Tháng sau"
               >
                 <RightOutlined style={{ fontSize: 12 }} />
-              </button>
-            </div>
+              </Button>
+            </ButtonGroup>
 
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-base font-extrabold text-slate-900 m-0 leading-none">
@@ -1522,7 +1536,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           <div className="flex items-center gap-2 flex-wrap no-print">
             {viewMode === 'matrix' && (
               <Button
-                type="primary"
+                variant="default"
                 icon={<PrinterOutlined />}
                 onClick={handlePrintPDF}
                 className="bg-[#007a73] hover:bg-[#005f5a] font-bold text-xs"
@@ -1532,7 +1546,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             )}
 
             {isAdmin && (
-              <Button
+              <Button variant="outline"
                 icon={<FileExcelOutlined />}
                 onClick={handleExportExcel}
                 className="font-bold text-xs"
@@ -1544,7 +1558,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
             {canEditPayroll && data.period && (
               <>
-                <Button
+                <Button variant="outline"
                   icon={<PlusOutlined />}
                   onClick={() => {
                     formDirectPayout.resetFields();
@@ -1563,7 +1577,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   okText="Duyệt & Khóa Sổ"
                   cancelText="Hủy"
                 >
-                  <Button type="primary" icon={<CheckCircleOutlined />} className="font-bold text-xs bg-emerald-600 hover:bg-emerald-700">
+                  <Button variant="default" icon={<CheckCircleOutlined />} className="font-bold text-xs bg-emerald-600 hover:bg-emerald-700">
                     Duyệt Bảng Lương
                   </Button>
                 </Popconfirm>
@@ -1578,7 +1592,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 okText="Mở Khóa & Hủy Duyệt"
                 cancelText="Đóng"
               >
-                <Button danger icon={<UnlockOutlined />} className="font-bold text-xs">
+                <Button variant="outline" danger icon={<UnlockOutlined />} className="font-bold text-xs">
                   Mở Lại (Chuyển Về Chưa Duyệt)
                 </Button>
               </Popconfirm>
@@ -1597,25 +1611,35 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         {/* Hàng 2: Bộ lọc chuyên môn, Tìm kiếm & Chế độ xem */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5">
           {!isEmployee ? (
-            <div className="mp-dept-pills">
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={1}
+              value={[filterDepartment]}
+              onValueChange={(vals) => {
+                if (vals.length > 0) setFilterDepartment(String(vals[0]));
+              }}
+              className="flex-wrap"
+            >
               {Object.entries(DEPT_META).map(([key, meta]) => {
                 const count =
                   key === 'ALL'
                     ? eligibleRows.length
                     : eligibleRows.filter((r) => r.department === key).length;
                 return (
-                  <button
+                  <ToggleGroupItem
                     key={key}
-                    type="button"
-                    onClick={() => setFilterDepartment(key)}
-                    className={`mp-dept-pill ${filterDepartment === key ? 'active' : ''}`}
+                    value={key}
+                    className="gap-1.5 data-[pressed]:bg-primary data-[pressed]:text-primary-foreground data-[pressed]:border-primary"
                   >
                     <span>{meta.short}</span>
-                    <span className="mp-dept-count">{count}</span>
-                  </button>
+                    <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold">
+                      {count}
+                    </Badge>
+                  </ToggleGroupItem>
                 );
               })}
-            </div>
+            </ToggleGroup>
           ) : (
             <div className="text-xs font-semibold text-slate-700 flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
@@ -1673,22 +1697,22 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </Tabs>
 
             {!isEmployee && viewMode === 'grid' && (
-              <div className="mp-view-switcher">
-                <button
-                  type="button"
+              <ButtonGroup>
+                <Button
+                  size="sm"
+                  variant={filterActiveDaysOnly ? 'default' : 'outline'}
                   onClick={() => setFilterActiveDaysOnly(true)}
-                  className={`mp-view-btn ${filterActiveDaysOnly ? 'active' : ''}`}
                 >
                   Ngày có Job
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  size="sm"
+                  variant={!filterActiveDaysOnly ? 'default' : 'outline'}
                   onClick={() => setFilterActiveDaysOnly(false)}
-                  className={`mp-view-btn ${!filterActiveDaysOnly ? 'active' : ''}`}
                 >
                   Đủ 30 ngày
-                </button>
-              </div>
+                </Button>
+              </ButtonGroup>
             )}
           </div>
         </div>
@@ -1830,8 +1854,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   </div>
                   {isAdmin && !isLocked && (
                     <Button
-                      size="small"
-                      type="dashed"
+                      size="sm"
+                      variant="outline"
                       icon={<PlusOutlined />}
                       className="text-xs no-print"
                       onClick={() => {
@@ -1863,9 +1887,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                           <strong className="text-amber-700 font-bold">+{formatVND(dp.amount)}</strong>
                           {isAdmin && !isLocked && (
                             <Button
-                              type="text"
+                              variant="ghost"
                               danger
-                              size="small"
+                              size="sm"
                               icon={<DeleteOutlined style={{ fontSize: 10 }} />}
                               onClick={() => handleDeleteDirectPayout(dp.id)}
                               className="no-print h-5 w-5 p-0"
@@ -1926,8 +1950,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     </strong>
                   </div>
                   <Button
-                    type="primary"
-                    size="small"
+                    variant="default"
+                    size="sm"
                     icon={<FileTextOutlined />}
                     onClick={() => setPayslipRow(myRow)}
                     style={{ backgroundColor: '#007a73', borderColor: '#005f5a' }}
@@ -1993,26 +2017,25 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       </div>
 
       <Drawer
-        title={
-          activePayslipRow && (
-            <div className="flex items-center justify-between pr-4">
-              <div>
-                <div className="font-bold text-slate-900 text-base" style={{ fontFamily: 'var(--font-display)' }}>
-                  Phiếu Lương Cá Nhân — {activePayslipRow.name}
-                </div>
-                <div className="text-xs text-slate-500 font-normal mt-0.5">
-                  Kỳ lương Tháng {data.month}/{data.year} · Bộ phận:{' '}
-                  {DEPT_META[activePayslipRow.department]?.label || activePayslipRow.department}
-                </div>
-              </div>
-            </div>
-          )
-        }
-        placement="right"
-        width={540}
-        onClose={() => setPayslipRow(null)}
+        swipeDirection="right"
         open={Boolean(activePayslipRow)}
+        onOpenChange={(open) => {
+          if (!open) setPayslipRow(null);
+        }}
       >
+        <DrawerContent className="max-w-[540px]">
+          {activePayslipRow && (
+            <DrawerHeader>
+              <DrawerTitle className="font-bold text-slate-900 text-base" style={{ fontFamily: 'var(--font-display)' }}>
+                Phiếu Lương Cá Nhân — {activePayslipRow.name}
+              </DrawerTitle>
+              <DrawerDescription className="text-xs text-slate-500">
+                Kỳ lương Tháng {data.month}/{data.year} · Bộ phận:{' '}
+                {DEPT_META[activePayslipRow.department]?.label || activePayslipRow.department}
+              </DrawerDescription>
+            </DrawerHeader>
+          )}
+          <div className="flex-1 overflow-y-auto p-5">
         {activePayslipRow && (
           <div className="space-y-4">
 
@@ -2074,8 +2097,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 )}
               </div>
               {canEditTargetRow(activePayslipRow) && !isEmployee && (
-                <Button
-                  size="small"
+                <Button variant="outline"
+                  size="sm"
                   icon={<EditOutlined />}
                   onClick={() => {
                     setSelectedUserForSalary(activePayslipRow);
@@ -2160,8 +2183,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
                           {editable && isDone && (
                             <Button
-                              size="small"
-                              type={hasPay ? 'default' : 'primary'}
+                              size="sm"
+                              variant={hasPay ? "outline" : "outline"}
                               icon={<EditOutlined />}
                               onClick={() => handleOpenJobPayModal(activePayslipRow, j)}
                               className="text-xs"
@@ -2178,6 +2201,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </div>
           </div>
         )}
+                </div>
+        </DrawerContent>
       </Drawer>
 
       <Modal

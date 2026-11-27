@@ -1,12 +1,10 @@
 import { GoogleMapLocationField } from '../components/GoogleMapLocationField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Button,
   Modal,
   Form,
   Input,
   InputNumber,
-  DatePicker,
   TimePicker,
   AutoComplete,
   Select,
@@ -16,6 +14,9 @@ import {
   Alert,
   Tooltip,
 } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { DatePicker } from '@/components/ui/date-picker';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge, mapColorToBadgeVariant } from '@/components/ui/badge';
@@ -1427,8 +1428,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           <div className="flex items-center gap-1">
                             {readiness.canComplete ? (
                               <Button
-                                size="small"
-                                type="primary"
+                                size="sm"
+                                variant="default"
                                 icon={<CheckCircleOutlined />}
                                 className="!text-[10px] !h-6 !px-2 !bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600 font-bold"
                                 onClick={() => handleCompleteJobAssignment(record, a, false)}
@@ -1448,8 +1449,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   </div>
                                 }
                               >
-                                <Button
-                                  size="small"
+                                <Button variant="outline"
+                                  size="sm"
                                   disabled
                                   icon={<LockOutlined />}
                                   className="!text-[10px] !h-6 !px-2"
@@ -1468,8 +1469,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 cancelText="Hủy"
                               >
                                 <Tooltip title="Quyền Thống Trị: Duyệt đặc cách nếu quên chụp Timemark">
-                                  <Button
-                                    size="small"
+                                  <Button variant="outline"
+                                    size="sm"
                                     icon={<ThunderboltOutlined />}
                                     className="!text-[10px] !h-6 !px-1.5 !bg-amber-50 !text-amber-800 !border-amber-300 hover:!bg-amber-100 font-bold"
                                   />
@@ -1898,7 +1899,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               isJobCompleted ? (
                 <Tooltip title="Không thể xóa Job vì đã có nhân sự hoàn thành công việc">
                   <Button
-                    type="text"
+                    variant="ghost"
                     disabled
                     icon={<DeleteOutlined />}
                     className="border border-slate-200 bg-slate-100 text-slate-300 cursor-not-allowed rounded-lg"
@@ -1913,7 +1914,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   cancelText="Hủy"
                 >
                   <Button
-                    type="text"
+                    variant="ghost"
                     danger
                     icon={<DeleteOutlined />}
                     className="border border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg"
@@ -1956,7 +1957,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 flex-shrink-0 w-full md:w-auto">
             {isLeadOrAdmin && (
-              <Button
+              <Button variant="outline"
                 icon={<FlagOutlined />}
                 onClick={() => setIsCampaignModalVisible(true)}
                 className="font-semibold text-slate-700 flex-1 sm:flex-initial"
@@ -1966,7 +1967,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             )}
             {!isMonthLocked ? (
               <Button
-                type="primary"
+                variant="default"
                 icon={<PlusOutlined />}
                 onClick={() => {
                   setDuplicateJobWarning(null);
@@ -2320,8 +2321,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     {(!duplicateJobWarning.maxParticipants ||
                       (duplicateJobWarning.assignments || []).length < duplicateJobWarning.maxParticipants) && (
                       <Button
-                        size="small"
-                        type="primary"
+                        size="sm"
+                        variant="default"
                         icon={<PlusOutlined />}
                         onClick={() => {
                           const targetJob = duplicateJobWarning;
@@ -2760,7 +2761,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </div>
 
           <Form.Item name="description" label="Mô tả yêu cầu sản xuất" className="mb-3">
-            <Input.TextArea rows={2} placeholder="Nội dung kịch bản, quy cách bàn giao sản phẩm..." />
+            <Textarea rows={2} placeholder="Nội dung kịch bản, quy cách bàn giao sản phẩm..." />
           </Form.Item>
 
           <Form.Item
@@ -2886,7 +2887,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   </span>
                                 ) : (
                                   <Button
-                                    type="text"
+                                    variant="ghost"
                                     danger
                                     icon={<DeleteOutlined />}
                                     onClick={() => remove(name)}
@@ -2899,7 +2900,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
                           {!isEmployee && (
                             <Button
-                              type="dashed"
+                              variant="outline"
                               disabled={!hasValidMax || isMaxReached}
                               onClick={() => {
                                 if (!hasValidMax) {
@@ -3558,7 +3559,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </Form.Item>
 
           <Form.Item name="notes" label="Ghi chú bàn giao">
-            <Input.TextArea rows={2} placeholder="Thông số codec, lưu ý bản quyền nhạc, feedback chỉnh sửa..." />
+            <Textarea rows={2} placeholder="Thông số codec, lưu ý bản quyền nhạc, feedback chỉnh sửa..." />
           </Form.Item>
         </Form>
       </Modal>
@@ -3599,7 +3600,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               </Form.Item>
             </div>
             <div className="flex justify-end mt-1">
-              <Button type="primary" icon={<PlusOutlined />} onClick={handleCreateCampaign}>
+              <Button variant="default" icon={<PlusOutlined />} onClick={handleCreateCampaign}>
                 Tạo Chiến Dịch
               </Button>
             </div>
@@ -3627,7 +3628,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   okText="Xóa"
                   cancelText="Hủy"
                 >
-                  <Button type="text" danger icon={<DeleteOutlined />} size="small" />
+                  <Button variant="ghost" danger icon={<DeleteOutlined />} size="sm" />
                 </Popconfirm>
               </div>
             ))}
@@ -3743,8 +3744,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 <div className="flex items-center justify-between w-full gap-2">
                   <span>Vị trí có mặt tại sự kiện / Tọa độ GPS</span>
                   <Button
-                    type="link"
-                    size="small"
+                    variant="link"
+                    size="sm"
                     loading={isFetchingGps}
                     icon={<AimOutlined />}
                     onClick={() => fetchCurrentGpsLocation(checkInOutModalState.job?.location)}
@@ -3784,7 +3785,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               </Form.Item>
 
               <Form.Item name="returnNote" label="Ghi chú tình trạng máy / pin / thẻ nhớ">
-                <Input.TextArea
+                <Textarea
                   rows={2}
                   placeholder="VD: Đủ 2 pin, 1 thẻ nhớ 64GB, đã cất vào tủ chống ẩm..."
                 />

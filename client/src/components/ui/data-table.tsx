@@ -15,14 +15,18 @@ import {
   ArrowUp,
   ArrowUpDown,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
 } from "lucide-react"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination"
 import { Spinner } from "@/components/ui/spinner"
 import {
   Table,
@@ -435,56 +439,74 @@ function DataTableComponent<T = any>({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="mr-1">
-              Trang <strong className="text-foreground">{paginationState.pageIndex + 1}</strong> /{" "}
-              {table.getPageCount()}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-7 w-7"
-              onClick={() => table.setPageIndex(0)}
-              disabled={!table.getCanPreviousPage()}
-              aria-label="Trang đầu"
-            >
-              <ChevronsLeft className="size-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-7 w-7"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-              aria-label="Trang trước"
-            >
-              <ChevronLeft className="size-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-7 w-7"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-              aria-label="Trang sau"
-            >
-              <ChevronRight className="size-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              className="h-7 w-7"
-              onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-              disabled={!table.getCanNextPage()}
-              aria-label="Trang cuối"
-            >
-              <ChevronsRight className="size-3.5" />
-            </Button>
-          </div>
+          <Pagination className="mx-0 w-auto justify-end">
+            <PaginationContent>
+              <PaginationItem>
+                <PaginationPrevious
+                  href="#"
+                  disabled={!table.getCanPreviousPage()}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    table.previousPage()
+                  }}
+                />
+              </PaginationItem>
+
+              {(() => {
+                const totalPages = table.getPageCount()
+                const current = paginationState.pageIndex
+                const items: Array<number | "ellipsis-start" | "ellipsis-end"> = []
+
+                if (totalPages <= 5) {
+                  for (let i = 0; i < totalPages; i++) items.push(i)
+                } else {
+                  items.push(0)
+                  if (current > 2) items.push("ellipsis-start")
+                  const start = Math.max(1, current - 1)
+                  const end = Math.min(totalPages - 2, current + 1)
+                  for (let i = start; i <= end; i++) items.push(i)
+                  if (current < totalPages - 3) items.push("ellipsis-end")
+                  items.push(totalPages - 1)
+                }
+
+                return items.map((item) => {
+                  if (item === "ellipsis-start" || item === "ellipsis-end") {
+                    return (
+                      <PaginationItem key={item}>
+                        <PaginationEllipsis />
+                      </PaginationItem>
+                    )
+                  }
+                  return (
+                    <PaginationItem key={item}>
+                      <PaginationLink
+                        href="#"
+                        size="icon-sm"
+                        isActive={item === current}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          table.setPageIndex(item)
+                        }}
+                      >
+                        {item + 1}
+                      </PaginationLink>
+                    </PaginationItem>
+                  )
+                })
+              })()}
+
+              <PaginationItem>
+                <PaginationNext
+                  href="#"
+                  disabled={!table.getCanNextPage()}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    table.nextPage()
+                  }}
+                />
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
         </div>
       )}
     </div>

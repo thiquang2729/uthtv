@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Button, Input } from 'antd';
+import { Input } from 'antd';
+import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -176,7 +177,7 @@ export const AuditLogView: React.FC = () => {
               className="w-full sm:w-72"
               allowClear
             />
-            <Button icon={<ReloadOutlined />} onClick={loadLogs} size="middle" className="w-full sm:w-auto">
+            <Button variant="outline" icon={<ReloadOutlined />} onClick={loadLogs} size="default" className="w-full sm:w-auto">
               Làm mới
             </Button>
           </div>

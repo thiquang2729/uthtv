@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Button,
   Modal,
   Form,
   Input,
@@ -9,6 +8,8 @@ import {
   Card,
   Popconfirm,
 } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
@@ -189,8 +190,8 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
           {canEditRouting && (
             <>
               <Button
-                type="text"
-                size="small"
+                variant="ghost"
+                size="sm"
                 onClick={() => handleToggleComplete(record)}
                 className={`text-xs ${record.isCompleted ? 'text-slate-500' : 'text-emerald-600 font-semibold'}`}
               >
@@ -202,7 +203,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
                 okText="Xóa"
                 cancelText="Hủy"
               >
-                <Button type="text" danger icon={<DeleteOutlined />} size="small" />
+                <Button variant="ghost" danger icon={<DeleteOutlined />} size="sm" />
               </Popconfirm>
             </>
           )}
@@ -226,7 +227,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
 
           {canEditRouting && (
             <Button
-              type="primary"
+              variant="default"
               icon={<PlusOutlined />}
               onClick={() => {
                 form.resetFields();
@@ -289,8 +290,8 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
                   <span className="text-slate-500">({info.count} nhân sự)</span>
                   {canEditRouting && (
                     <Button
-                      size="small"
-                      type="link"
+                      size="sm"
+                      variant="link"
                       className="!p-0 !h-auto text-xs font-bold"
                       onClick={() => {
                         form.setFieldsValue({
@@ -372,7 +373,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
           </Form.Item>
 
           <Form.Item name="note" label="Ghi chú chi tiết mục đích ủy quyền">
-            <Input.TextArea
+            <Textarea
               rows={3}
               placeholder="VD: Tâm chuyển 15.920.000 VNĐ cho Thiện Nhân gom phát tiền mặt cho CTV..."
             />

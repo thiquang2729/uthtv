@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Button,
   Modal,
   Form,
   Input,
@@ -10,6 +9,8 @@ import {
   Space,
   InputNumber,
 } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
@@ -360,7 +361,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               cancelText="Hủy"
             >
               <Button
-                type="text"
+                variant="ghost"
                 danger
                 icon={<DeleteOutlined />}
                 className="border border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg"
@@ -472,8 +473,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         <div>
           {record.status === 'BORROWED' || !record.checkOutProofUrl ? (
             <Button
-              type="primary"
-              size="small"
+              variant="default"
+              size="sm"
               icon={<RollbackOutlined />}
               onClick={() => {
                 setSelectedAssignment(record);
@@ -591,8 +592,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         <Space size={4}>
           {isLeadOrAdmin && record.status === 'IN_PROGRESS' && (
             <Button
-              type="primary"
-              size="small"
+              variant="default"
+              size="sm"
               icon={<CheckCircleOutlined />}
               onClick={() => handleUpdateMaintenanceStatus(record, 'FIXED')}
               className="bg-emerald-600 hover:bg-emerald-500 text-xs"
@@ -607,7 +608,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               okText="Xóa"
               cancelText="Hủy"
             >
-              <Button type="text" danger icon={<DeleteOutlined />} size="small" />
+              <Button variant="ghost" danger icon={<DeleteOutlined />} size="sm" />
             </Popconfirm>
           )}
         </Space>
@@ -630,7 +631,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
 
           {isLeadOrAdmin && (
             <Button
-              type="primary"
+              variant="default"
               icon={<PlusOutlined />}
               onClick={() => {
                 const defaultCategory = deviceCategories[0]?.code || 'CAMERA';
@@ -776,8 +777,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                   </strong>
                 </div>
                 <Button
-                  type="primary"
-                  size="small"
+                  variant="default"
+                  size="sm"
                   icon={<ToolOutlined />}
                   onClick={() => {
                     formMaintenance.resetFields();
@@ -956,7 +957,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           </Form.Item>
 
           <Form.Item name="returnNote" label="Ghi chú khi nhận lại máy">
-            <Input.TextArea rows={3} placeholder="Kiểm tra pin, thẻ nhớ, thân máy và ống kính..." />
+            <Textarea rows={3} placeholder="Kiểm tra pin, thẻ nhớ, thân máy và ống kính..." />
           </Form.Item>
         </Form>
       </Modal>
@@ -992,7 +993,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             label="Mô tả chi tiết sự cố / hạng mục bảo trì"
             rules={[{ required: true, message: 'Vui lòng nhập mô tả sự cố!' }]}
           >
-            <Input.TextArea rows={2} placeholder="VD: Kẹt màn trập, lỗi chân kết nối mic, vệ sinh cảm biến..." />
+            <Textarea rows={2} placeholder="VD: Kẹt màn trập, lỗi chân kết nối mic, vệ sinh cảm biến..." />
           </Form.Item>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

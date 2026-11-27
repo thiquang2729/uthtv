@@ -17,8 +17,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { authApi } from "../../controllers"
 import type { User } from "../../models/entities"
@@ -151,90 +162,105 @@ export const Navbar: React.FC<NavbarProps> = ({
             💡 <strong>Lưu ý:</strong> Mật khẩu mới phải có tối thiểu 6 ký tự. Sau khi đổi mật khẩu, bạn sẽ sử dụng mật khẩu mới cho lần đăng nhập tiếp theo.
           </div>
 
-          <form onSubmit={handleChangePassword} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="uth-current-password" className="text-xs font-bold text-[#334155]">
-                Mật khẩu hiện tại
-              </Label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[#94a3b8]" />
-                <Input
-                  id="uth-current-password"
-                  type={showCurrentPw ? "text" : "password"}
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu hiện tại"
-                  className="h-10 rounded-lg border-[#cbd5e1] pl-9 pr-9 text-sm focus-visible:ring-[#007a73]"
-                  autoComplete="current-password"
-                />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => setShowCurrentPw((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#0f172a]"
-                >
-                  {showCurrentPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
+          <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="uth-current-password" className="text-xs font-bold text-[#334155]">
+                  Mật khẩu hiện tại
+                </FieldLabel>
+                <InputGroup className="h-10 border-[#cbd5e1]">
+                  <InputGroupAddon align="inline-start">
+                    <Lock className="size-4 text-[#94a3b8]" />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="uth-current-password"
+                    type={showCurrentPw ? "text" : "password"}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Nhập mật khẩu hiện tại"
+                    className="text-sm"
+                    autoComplete="current-password"
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      tabIndex={-1}
+                      onClick={() => setShowCurrentPw((v) => !v)}
+                      aria-label={showCurrentPw ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    >
+                      {showCurrentPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+              </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="uth-new-password" className="text-xs font-bold text-[#334155]">
-                Mật khẩu mới
-              </Label>
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[#94a3b8]" />
-                <Input
-                  id="uth-new-password"
-                  type={showNewPw ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu mới (tối thiểu 6 ký tự)"
-                  className="h-10 rounded-lg border-[#cbd5e1] pl-9 pr-9 text-sm focus-visible:ring-[#007a73]"
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => setShowNewPw((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#0f172a]"
-                >
-                  {showNewPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
+              <Field>
+                <FieldLabel htmlFor="uth-new-password" className="text-xs font-bold text-[#334155]">
+                  Mật khẩu mới
+                </FieldLabel>
+                <InputGroup className="h-10 border-[#cbd5e1]">
+                  <InputGroupAddon align="inline-start">
+                    <KeyRound className="size-4 text-[#94a3b8]" />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="uth-new-password"
+                    type={showNewPw ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Nhập mật khẩu mới (tối thiểu 6 ký tự)"
+                    className="text-sm"
+                    autoComplete="new-password"
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      tabIndex={-1}
+                      onClick={() => setShowNewPw((v) => !v)}
+                      aria-label={showNewPw ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    >
+                      {showNewPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+                <FieldDescription>Mật khẩu mới phải có tối thiểu 6 ký tự.</FieldDescription>
+              </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="uth-confirm-password" className="text-xs font-bold text-[#334155]">
-                Xác nhận mật khẩu mới
-              </Label>
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-[#94a3b8]" />
-                <Input
-                  id="uth-confirm-password"
-                  type={showConfirmPw ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Nhập lại mật khẩu mới"
-                  className="h-10 rounded-lg border-[#cbd5e1] pl-9 pr-9 text-sm focus-visible:ring-[#007a73]"
-                  autoComplete="new-password"
-                />
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => setShowConfirmPw((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#0f172a]"
-                >
-                  {showConfirmPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </div>
+              <Field>
+                <FieldLabel htmlFor="uth-confirm-password" className="text-xs font-bold text-[#334155]">
+                  Xác nhận mật khẩu mới
+                </FieldLabel>
+                <InputGroup className="h-10 border-[#cbd5e1]">
+                  <InputGroupAddon align="inline-start">
+                    <KeyRound className="size-4 text-[#94a3b8]" />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="uth-confirm-password"
+                    type={showConfirmPw ? "text" : "password"}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Nhập lại mật khẩu mới"
+                    className="text-sm"
+                    autoComplete="new-password"
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      tabIndex={-1}
+                      onClick={() => setShowConfirmPw((v) => !v)}
+                      aria-label={showConfirmPw ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    >
+                      {showConfirmPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+              </Field>
 
-            {passwordError && (
-              <div className="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 text-xs font-semibold text-[#b91c1c]">
-                {passwordError}
-              </div>
-            )}
+              {passwordError && (
+                <FieldError className="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 font-semibold text-[#b91c1c]">
+                  {passwordError}
+                </FieldError>
+              )}
+            </FieldGroup>
 
             <DialogFooter className="gap-2 pt-2">
               <Button

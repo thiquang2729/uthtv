@@ -140,23 +140,25 @@ export function SiteHeader({
         )}
 
         <Popover open={isNotifOpen} onOpenChange={setIsNotifOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              title="Thông báo nội bộ"
-              aria-label="Thông báo nội bộ"
-              className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#cbd5e1] bg-white text-[#334155] transition-colors hover:bg-[#f1f5f9] hover:text-[#0f172a]"
-            >
-              <Bell className="size-4" />
-              {unreadCount > 0 && (
-                <Badge
-                  variant="destructive"
-                  className="absolute -right-1.5 -top-1.5 h-[18px] min-w-[18px] px-1 text-[10px] font-bold leading-none shadow-sm"
-                >
-                  {unreadCount > 99 ? "99+" : unreadCount}
-                </Badge>
-              )}
-            </button>
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                title="Thông báo nội bộ"
+                aria-label="Thông báo nội bộ"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#cbd5e1] bg-white text-[#334155] transition-colors hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+              />
+            }
+          >
+            <Bell className="size-4" />
+            {unreadCount > 0 && (
+              <Badge
+                variant="destructive"
+                className="absolute -right-1.5 -top-1.5 h-[18px] min-w-[18px] px-1 text-[10px] font-bold leading-none shadow-sm"
+              >
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </Badge>
+            )}
           </PopoverTrigger>
           <PopoverContent
             align="end"

@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import {
   Card,
-  Button,
   Modal,
   Form,
   Input,
   InputNumber,
-  Switch,
   Space,
   Popconfirm,
   Tooltip,
   Select,
 } from 'antd';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import {
@@ -202,13 +203,16 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       width: 120,
       align: 'center' as const,
       render: (isActive: boolean, record: JobLevelSetting) => (
-        <Switch
-          checked={isActive !== false}
-          disabled={!isAdmin}
-          onChange={(checked) => handleToggleActive(record, checked)}
-          checkedChildren="Bật"
-          unCheckedChildren="Tắt"
-        />
+        <div className="inline-flex items-center justify-center gap-1.5">
+          <Switch
+            checked={isActive !== false}
+            disabled={!isAdmin}
+            onCheckedChange={(checked) => handleToggleActive(record, checked)}
+          />
+          <span className="text-[11px] font-medium text-slate-600">
+            {isActive !== false ? 'Bật' : 'Tắt'}
+          </span>
+        </div>
       ),
     },
     {
@@ -229,14 +233,14 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
         return (
           <Space size="small">
             <Button
-              type="text"
+              variant="ghost"
               icon={<EditOutlined className="text-blue-600" />}
               onClick={() => handleOpenEdit(record)}
               title="Chỉnh sửa định mức & thông tin"
             />
             {isSystemDefault ? (
               <Tooltip title="Cấp độ mặc định hệ thống: Không thể xóa (chỉ có thể sửa số tiền hoặc tắt)">
-                <Button type="text" disabled icon={<DeleteOutlined className="text-slate-300" />} />
+                <Button variant="ghost" disabled icon={<DeleteOutlined className="text-slate-300" />} />
               </Tooltip>
             ) : (
               <Popconfirm
@@ -247,7 +251,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
                 cancelText="Hủy"
                 okButtonProps={{ danger: true }}
               >
-                <Button type="text" danger icon={<DeleteOutlined />} title="Xóa cấp độ này" />
+                <Button variant="ghost" danger icon={<DeleteOutlined />} title="Xóa cấp độ này" />
               </Popconfirm>
             )}
           </Space>
@@ -276,7 +280,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
-            type="primary"
+            variant="default"
             icon={<PlusOutlined />}
             onClick={handleOpenCreate}
             className="bg-emerald-600 hover:bg-emerald-700 font-bold border-none shadow-xs text-xs h-9 px-3.5"
@@ -291,7 +295,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
             okText="Khôi phục"
             cancelText="Hủy"
           >
-            <Button
+            <Button variant="outline"
               icon={<ReloadOutlined />}
               className="text-xs font-semibold h-9 px-3"
             >
@@ -300,7 +304,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
           </Popconfirm>
 
           <Button
-            type="text"
+            variant="ghost"
             icon={<ReloadOutlined spin={loading} />}
             onClick={loadData}
             title="Làm mới dữ liệu"
@@ -431,7 +435,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
           </Form.Item>
 
           <Form.Item name="description" label="Mô Tả & Tiêu Chuẩn Nhiệm Vụ">
-            <Input.TextArea
+            <Textarea
               rows={3}
               placeholder="VD: Sự kiện quy mô lớn, khai giảng, bế giảng, yêu cầu kỹ thuật cao..."
             />
@@ -443,7 +447,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
             </Form.Item>
 
             <Form.Item name="isActive" label="Trạng Thái Kích Hoạt" valuePropName="checked">
-              <Switch checkedChildren="Đang dùng" unCheckedChildren="Tạm dừng" />
+              <Switch />
             </Form.Item>
           </div>
         </Form>
