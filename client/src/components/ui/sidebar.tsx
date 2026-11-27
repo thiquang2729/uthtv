@@ -543,76 +543,87 @@ const sidebarMenuButtonVariants = cva(
   }
 )
 
-function SidebarMenuButton({
-  render,
-  isActive = false,
-  variant = "default",
-  size = "default",
-  tooltip,
-  className,
-  ...props
-}: useRender.ComponentProps<"button"> & {
-  isActive?: boolean
-  tooltip?: string | React.ComponentProps<typeof TooltipContent>
-} & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const { isMobile, state } = useSidebar()
+const SidebarMenuButton = React.forwardRef<
+  HTMLButtonElement,
+  useRender.ComponentProps<"button"> & {
+    isActive?: boolean
+    tooltip?: string | React.ComponentProps<typeof TooltipContent>
+  } & VariantProps<typeof sidebarMenuButtonVariants>
+>(
+  (
+    {
+      render,
+      isActive = false,
+      variant = "default",
+      size = "default",
+      tooltip,
+      className,
+      ...props
+    },
+    ref
+  ) => {
+    const { isMobile, state } = useSidebar()
 
-  const button = useRender({
-    defaultTagName: "button",
-    render: !tooltip ? render : undefined,
-    props: mergeProps<"button">(
-      {
-        "data-sidebar": "menu-button",
-        "data-size": size,
-        "data-active": isActive,
-        className: cn(sidebarMenuButtonVariants({ variant, size }), className),
-      } as useRender.ComponentProps<"button">,
-      props
-    ),
-  })
+    const button = useRender({
+      defaultTagName: "button",
+      ref,
+      render: !tooltip ? render : undefined,
+      props: mergeProps<"button">(
+        {
+          "data-sidebar": "menu-button",
+          "data-size": size,
+          "data-active": isActive,
+          className: cn(sidebarMenuButtonVariants({ variant, size }), className),
+        } as useRender.ComponentProps<"button">,
+        props
+      ),
+    })
 
-  if (!tooltip) {
-    return button
+    if (!tooltip) {
+      return button
+    }
+
+    const tooltipProps =
+      typeof tooltip === "string" ? { children: tooltip } : tooltip
+
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            render
+              ? (triggerProps) =>
+                  useRender({
+                    defaultTagName: "button",
+                    ref,
+                    render,
+                    props: mergeProps<"button">(
+                      {
+                        "data-sidebar": "menu-button",
+                        "data-size": size,
+                        "data-active": isActive,
+                        className: cn(
+                          sidebarMenuButtonVariants({ variant, size }),
+                          className
+                        ),
+                      } as useRender.ComponentProps<"button">,
+                      props,
+                      triggerProps
+                    ),
+                  })
+              : button
+          }
+        />
+        <TooltipContent
+          side="right"
+          align="center"
+          hidden={state !== "collapsed" || isMobile}
+          {...tooltipProps}
+        />
+      </Tooltip>
+    )
   }
-
-  const tooltipProps =
-    typeof tooltip === "string" ? { children: tooltip } : tooltip
-
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          render
-            ? (triggerProps) =>
-                useRender({
-                  defaultTagName: "button",
-                  render,
-                  props: mergeProps<"button">(
-                    {
-                      "data-sidebar": "menu-button",
-                      "data-size": size,
-                      "data-active": isActive,
-                      className: cn(
-                        sidebarMenuButtonVariants({ variant, size }),
-                        className
-                      ),
-                    } as useRender.ComponentProps<"button">,
-                    props,
-                    triggerProps
-                  ),
-                })
-            : button
-        }
-      />
-      <TooltipContent
-        side="right"
-        align="center"
-        hidden={state !== "collapsed" || isMobile}
-        {...tooltipProps}
-      />
-    </Tooltip>
-  )
-}
+)
+SidebarMenuButton.displayName = "SidebarMenuButton"
 
 function SidebarMenuAction({
   className,

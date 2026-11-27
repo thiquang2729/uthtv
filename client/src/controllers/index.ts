@@ -20,6 +20,13 @@ import { catalogController } from './catalogController';
 import { notificationController } from './notificationController';
 import { auditController } from './auditController';
 import { jobLevelController } from './jobLevelController';
+import {
+  honorQuoteController,
+  getPreviousMonthPeriod,
+  type MonthlyTopHonorItem,
+  type MonthlyTopHonorsPayload,
+  type HonorSpecCode,
+} from './honorQuoteController';
 
 export {
   authController,
@@ -40,7 +47,11 @@ export {
   notificationController,
   auditController,
   jobLevelController,
+  honorQuoteController,
+  getPreviousMonthPeriod,
 };
+
+export type { MonthlyTopHonorItem, MonthlyTopHonorsPayload, HonorSpecCode };
 
 export const authApi = {
   ...authController,
@@ -54,3 +65,4 @@ export const catalogApi = catalogController;
 export const notificationApi = notificationController;
 export const auditApi = auditController;
 export const jobLevelsApi = jobLevelController;
+export const honorQuotesApi = honorQuoteController;

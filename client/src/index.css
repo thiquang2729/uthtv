@@ -198,6 +198,13 @@ body,
     --sidebar-accent-foreground: 222.2 47.4% 11.2%;
     --sidebar-border: 212.7 26.8% 83.9%;
     --sidebar-ring: 176.6 100% 23.9%;
+
+    --chart-1: #007a73;
+    --chart-2: #94a3b8;
+    --chart-3: #7c3aed;
+    --chart-4: #c4b5fd;
+    --chart-5: #d97706;
+    --chart-6: #fcd34d;
   }
 
   /* Zero-specificity (@layer base + :where) normalization for shadcn/ui Base UI so Tailwind utilities ALWAYS win */
@@ -212,6 +219,12 @@ body,
     [data-slot="calendar"] *,
     [data-slot="card"],
     [data-slot="card"] *,
+    [data-slot="carousel"],
+    [data-slot="carousel"] *,
+    [data-slot="chart"],
+    [data-slot="chart"] *,
+    [data-slot="chart-tooltip"],
+    [data-slot="chart-tooltip"] *,
     [data-slot="checkbox"],
     [data-slot="dropdown-menu-content"],
     [data-slot="dropdown-menu-content"] *,

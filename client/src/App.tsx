@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Toaster, toast } from '@/components/ui/toast';
 import { Spinner } from '@/components/ui/spinner';
 import { Navbar } from './views/components/Navbar';
+import { MonthlyTopHonorsDialog } from './views/components/MonthlyTopHonorsDialog';
 import { MatrixPayroll } from './views/pages/MatrixPayroll';
 import { PersonnelDirectory } from './views/pages/PersonnelDirectory';
 import { DailyJobs } from './views/pages/DailyJobs';
@@ -15,7 +16,13 @@ import { AuditLogView } from './views/pages/AuditLogView';
 import { UserGuideView } from './views/pages/UserGuideView';
 import { Login } from './views/pages/Login';
 import { User, MatrixResponse } from './models/entities';
-import { authApi, payrollApi } from './controllers';
+import {
+  authApi,
+  payrollApi,
+  honorQuotesApi,
+  type MonthlyTopHonorsPayload,
+  type HonorSpecCode,
+} from './controllers';
 import { supabase, getStoredSessionToken, setStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
 
 export const App: React.FC = () => {
@@ -34,6 +41,8 @@ export const App: React.FC = () => {
     deviceInfo: string;
     loginTime: string;
   } | null>(null);
+  const [monthlyHonors, setMonthlyHonors] = useState<MonthlyTopHonorsPayload | null>(null);
+  const [topHonorsModalOpen, setTopHonorsModalOpen] = useState<boolean>(false);
   const sessionCheckRef = useRef<number | null>(null);
   const currentUserRef = useRef<User | null>(null);
 
@@ -215,6 +224,8 @@ export const App: React.FC = () => {
 
     setUsers([]);
     setMatrixData(null);
+    setMonthlyHonors(null);
+    setTopHonorsModalOpen(false);
     setCurrentUser(null);
     setIsAuthenticated(false);
     localStorage.removeItem('uth_current_user');
@@ -381,6 +392,48 @@ export const App: React.FC = () => {
     }
   }, [isAuthenticated]);
 
+  // Tự động tải và bật bảng chúc mừng Top 1 tháng trước mỗi khi đăng nhập
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser?.id) return;
+
+    let cancelled = false;
+    const loadTopHonors = async () => {
+      try {
+        const fetchedUsers = await authApi.getUsers().catch(() => []);
+        const payload = await honorQuotesApi.getPreviousMonthTopHonors(fetchedUsers);
+        if (!cancelled && payload.honors.length > 0) {
+          setMonthlyHonors(payload);
+          setTopHonorsModalOpen(true);
+        }
+      } catch (err) {
+        console.warn('Không thể tải bảng vinh danh Top 1 tháng trước:', err);
+      }
+    };
+
+    void loadTopHonors();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, currentUser?.id]);
+
+  const handleHonorQuoteSaved = (
+    specCode: HonorSpecCode,
+    quote: string,
+    createdAt: string
+  ) => {
+    setMonthlyHonors((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        honors: prev.honors.map((item) =>
+          item.specCode === specCode
+            ? { ...item, quote, quoteSubmittedAt: createdAt }
+            : item
+        ),
+      };
+    });
+  };
+
   const handlePeriodChange = (m: number, y: number) => {
     setSelectedMonth(m);
     setSelectedYear(y);
@@ -505,6 +558,18 @@ export const App: React.FC = () => {
             <AuditLogView />
           )}
         </Navbar>
+      )}
+
+      {isAuthenticated && monthlyHonors && monthlyHonors.honors.length > 0 && (
+        <MonthlyTopHonorsDialog
+          open={topHonorsModalOpen}
+          onOpenChange={setTopHonorsModalOpen}
+          month={monthlyHonors.month}
+          year={monthlyHonors.year}
+          honors={monthlyHonors.honors}
+          currentUser={currentUser}
+          onQuoteSaved={handleHonorQuoteSaved}
+        />
       )}
 
       <Dialog

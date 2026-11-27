@@ -1,8 +1,52 @@
-import { supabase } from '../../core/supabaseClient';
+import { supabase, isSupabaseConfigured } from '../../core/supabaseClient';
 import { mapJob, mapJobAssignment, mapJobDeliverable, mapCampaign } from '../mappers';
 import { userRepository } from './userRepository';
 import type { Job, JobAssignment, JobMediaDeliverable, Campaign } from '../entities';
 import { AppError } from '../../core/errors';
+
+export const LEADERBOARD_REALTIME_CHANNEL = 'uth_leaderboard_realtime';
+export const LEADERBOARD_UPDATED_EVENT = 'LEADERBOARD_UPDATED';
+export const LEADERBOARD_WINDOW_EVENT = 'uth-leaderboard-updated';
+
+function emitLeaderboardRealtimeSignal() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(LEADERBOARD_WINDOW_EVENT));
+  }
+  if (!isSupabaseConfigured) return;
+  try {
+    const existing = supabase
+      .getChannels()
+      .find(
+        (ch) =>
+          ch.topic === `realtime:${LEADERBOARD_REALTIME_CHANNEL}` ||
+          ch.topic === LEADERBOARD_REALTIME_CHANNEL
+      );
+    if (existing) {
+      void existing.send({
+        type: 'broadcast',
+        event: LEADERBOARD_UPDATED_EVENT,
+        payload: { ts: Date.now() },
+      });
+      return;
+    }
+    const tempChannel = supabase.channel(LEADERBOARD_REALTIME_CHANNEL);
+    tempChannel.subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        void tempChannel
+          .send({
+            type: 'broadcast',
+            event: LEADERBOARD_UPDATED_EVENT,
+            payload: { ts: Date.now() },
+          })
+          .finally(() => {
+            void supabase.removeChannel(tempChannel);
+          });
+      }
+    });
+  } catch {
+    // Ignore realtime broadcast errors so mutations never fail
+  }
+}
 
 export const jobRepository = {
   findJobs: async (params?: {
@@ -155,6 +199,7 @@ export const jobRepository = {
       throw error;
     }
 
+    emitLeaderboardRealtimeSignal();
     return mapJob(data);
   },
 
@@ -180,6 +225,7 @@ export const jobRepository = {
       .single();
 
     if (error) throw error;
+    emitLeaderboardRealtimeSignal();
     return mapJob(data);
   },
 
@@ -195,6 +241,7 @@ export const jobRepository = {
       }
       throw error;
     }
+    emitLeaderboardRealtimeSignal();
   },
 
   insertAssignment: async (payload: {
@@ -227,6 +274,7 @@ export const jobRepository = {
       .single();
 
     if (error) throw error;
+    emitLeaderboardRealtimeSignal();
     return mapJobAssignment(data);
   },
 
@@ -239,12 +287,14 @@ export const jobRepository = {
       .single();
 
     if (error) throw error;
+    emitLeaderboardRealtimeSignal();
     return mapJobAssignment(data);
   },
 
   deleteAssignmentById: async (id: string): Promise<void> => {
     const { error } = await supabase.from('job_assignments').delete().eq('id', id);
     if (error) throw error;
+    emitLeaderboardRealtimeSignal();
   },
 
   findDeliverablesByJob: async (jobId: string): Promise<JobMediaDeliverable[]> => {

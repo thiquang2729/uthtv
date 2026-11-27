@@ -1,6 +1,53 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import Autoplay from 'embla-carousel-autoplay';
+import { Bar, BarChart, XAxis, YAxis } from 'recharts';
+import {
+  TrendingUp,
+  TrendingDown,
+  Minus,
+  Trophy,
+  Crown,
+  Flame,
+  Star,
+  Video,
+  PenLine,
+  Wrench,
+  User as UserIcon,
+  Search,
+  RefreshCw,
+  Eye,
+  CheckCircle2,
+  Laptop,
+  X,
+} from 'lucide-react';
+import dayjs from 'dayjs';
+
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { ButtonGroup } from '@/components/ui/button-group';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from '@/components/ui/chart';
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  type CarouselApi,
+} from '@/components/ui/carousel';
 import {
   Avatar,
   AvatarFallback,
@@ -36,26 +83,23 @@ import { SelectField } from '@/components/ui/select-field';
 import { DataTable } from '@/components/ui/data-table';
 import { Badge, mapColorToBadgeVariant } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Trophy,
-  Crown,
-  Flame,
-  Star,
-  Video,
-  PenLine,
-  Wrench,
-  User as UserIcon,
-  Search,
-  RefreshCw,
-  Eye,
-  CheckCircle2,
-  Laptop,
-  X,
-} from 'lucide-react';
-import dayjs from 'dayjs';
+import { Spinner } from '@/components/ui/spinner';
+
 import { User, Job } from '../../models/entities';
-import { jobsApi, authApi, checkUserUsesPersonalDevice } from '../../controllers';
+import {
+  jobsApi,
+  authApi,
+  checkUserUsesPersonalDevice,
+  parseUserDepartments,
+  userHasDepartment,
+} from '../../controllers';
 import { useCatalogs } from '../../hooks';
+import { supabase, isSupabaseConfigured } from '../../core/supabaseClient';
+import {
+  LEADERBOARD_REALTIME_CHANNEL,
+  LEADERBOARD_UPDATED_EVENT,
+  LEADERBOARD_WINDOW_EVENT,
+} from '../../models/repositories/jobRepository';
 
 interface SpecializationLeaderboardViewProps {
   currentUser: User | null;
@@ -243,26 +287,297 @@ function UserAvatar({
   );
 }
 
+interface LeaderboardChartDatum {
+  userId: string;
+  name: string;
+  shortName: string;
+  avatarUrl?: string;
+  initials: string;
+  rank: number;
+  currentMonth: number;
+  prevMonth: number;
+}
+
+function getInitials(name?: string): string {
+  if (!name) return 'U';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'U';
+  return parts
+    .slice(-2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
+}
+
+function getCompactMemberName(name?: string): string {
+  if (!name) return 'Thành viên';
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 2) return parts.join(' ');
+  return parts.slice(-2).join(' ');
+}
+
+function getPreviousPeriod(month: number, year: number): { month: number; year: number } {
+  if (month <= 1) {
+    return { month: 12, year: year - 1 };
+  }
+  return { month: month - 1, year };
+}
+
+interface LeaderboardBarShapeProps {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  fill?: string;
+  value?: number | [number, number];
+  payload?: LeaderboardChartDatum;
+  barType: 'current' | 'previous';
+  barGap: number;
+  accentHex: string;
+}
+
+const LeaderboardBarShape: React.FC<LeaderboardBarShapeProps> = ({
+  x = 0,
+  y = 0,
+  width = 0,
+  height = 0,
+  fill,
+  value,
+  payload,
+  barType,
+  barGap,
+  accentHex,
+}) => {
+  const numericValue = Array.isArray(value) ? Number(value[1] ?? 0) : Number(value ?? 0);
+  const safeHeight = Math.max(0, height);
+  const baselineY = y + safeHeight;
+  const barTopY = safeHeight > 0 ? y : baselineY - 3;
+  const barCenterX = x + width / 2;
+
+  const curVal = Number(payload?.currentMonth ?? 0);
+  const prevVal = Number(payload?.prevMonth ?? 0);
+  const isLeader = payload?.rank === 1 && (curVal > 0 || prevVal > 0);
+
+  // Chỉ vẽ 1 cụm Avatar tròn + Tên nằm chính giữa phía trên cột cao nhất của cặp 2 cột
+  const shouldRenderMemberTop =
+    barType === 'current' ? curVal >= prevVal : prevVal > curVal;
+
+  const pairCenterX =
+    barType === 'current' ? x + width + barGap / 2 : x - barGap / 2;
+
+  const r = Math.min(6, width / 2, safeHeight / 2);
+  const barPath =
+    safeHeight > 0
+      ? `M ${x},${baselineY} L ${x},${y + r} Q ${x},${y} ${x + r},${y} L ${
+          x + width - r
+        },${y} Q ${x + width},${y} ${x + width},${y + r} L ${
+          x + width
+        },${baselineY} Z`
+      : '';
+
+  return (
+    <g>
+      {safeHeight > 0 ? (
+        <path d={barPath} fill={fill} />
+      ) : (
+        <rect
+          x={x}
+          y={baselineY - 3}
+          width={width}
+          height={3}
+          rx={1.5}
+          ry={1.5}
+          fill={fill}
+          opacity={0.35}
+        />
+      )}
+
+      {/* Số lượng Job nằm ngay dưới chân mỗi cột */}
+      <text
+        x={barCenterX}
+        y={baselineY + 18}
+        textAnchor="middle"
+        fill={barType === 'current' ? accentHex : '#64748b'}
+        fontSize={12}
+        fontWeight={barType === 'current' ? 800 : 600}
+        style={{ fontVariantNumeric: 'tabular-nums' }}
+      >
+        {numericValue}
+      </text>
+
+      {/* Cụm Avatar tròn + Tên nhân sự ở đỉnh cột cao nhất của cặp 2 cột */}
+      {shouldRenderMemberTop && payload && (
+        <foreignObject
+          x={pairCenterX - 50}
+          y={barTopY - 58}
+          width={100}
+          height={54}
+          style={{ overflow: 'visible', pointerEvents: 'none' }}
+        >
+          <div className="flex flex-col items-center justify-end h-full w-full gap-1 select-none">
+            <div className="relative flex-shrink-0">
+              {payload.avatarUrl ? (
+                <img
+                  src={payload.avatarUrl}
+                  alt={payload.name}
+                  className={`size-8 rounded-full object-cover bg-slate-100 shadow-xs ${
+                    isLeader
+                      ? 'border-2 border-amber-400 ring-2 ring-amber-200/80'
+                      : 'border-2 border-white ring-1 ring-slate-300'
+                  }`}
+                />
+              ) : (
+                <div
+                  className={`size-8 rounded-full flex items-center justify-center text-[11px] font-extrabold shadow-xs ${
+                    isLeader
+                      ? 'bg-amber-50 text-amber-800 border-2 border-amber-400 ring-2 ring-amber-200/80'
+                      : 'bg-slate-100 text-slate-700 border-2 border-white ring-1 ring-slate-300'
+                  }`}
+                >
+                  {payload.initials}
+                </div>
+              )}
+
+              {isLeader && (
+                <span
+                  className="absolute -top-1.5 -right-1.5 size-4 rounded-full bg-amber-400 text-white flex items-center justify-center shadow-xs border border-white"
+                  title="Top 1 dẫn đầu khối"
+                >
+                  <Crown className="size-2.5" />
+                </span>
+              )}
+            </div>
+
+            <span
+              title={payload.name}
+              className={`max-w-[96px] truncate text-[11px] leading-tight text-center px-1 rounded ${
+                isLeader
+                  ? 'font-extrabold text-slate-950'
+                  : 'font-semibold text-slate-800'
+              }`}
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              {payload.shortName}
+            </span>
+          </div>
+        </foreignObject>
+      )}
+    </g>
+  );
+};
+
+function makeSampleAvatarSvg(initials: string, bg: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="${bg}"/><text x="32" y="37" text-anchor="middle" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#ffffff">${initials}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+const SAMPLE_TECHNICAL_MEMBERS: Array<{
+  id: string;
+  name: string;
+  email: string;
+  roleTitle: string;
+  bg: string;
+  currentMonth: number;
+  prevMonth: number;
+}> = [
+  { id: 'mock-tech-1', name: 'Lê Quang Thi', email: 'quangthi@uth.edu.vn', roleTitle: 'Quay phim chính', bg: '#007a73', currentMonth: 14, prevMonth: 10 },
+  { id: 'mock-tech-2', name: 'Nguyễn Minh Khôi', email: 'minhkhoi@uth.edu.vn', roleTitle: 'Dựng video Highlight', bg: '#0284c7', currentMonth: 12, prevMonth: 15 },
+  { id: 'mock-tech-3', name: 'Trần Quốc Bảo', email: 'quocbao@uth.edu.vn', roleTitle: 'Đạo diễn hình ảnh', bg: '#2563eb', currentMonth: 11, prevMonth: 8 },
+  { id: 'mock-tech-4', name: 'Phạm Hoàng Nam', email: 'hoangnam@uth.edu.vn', roleTitle: 'Kỹ thuật Livestream', bg: '#0d9488', currentMonth: 9, prevMonth: 9 },
+  { id: 'mock-tech-5', name: 'Võ Gia Huy', email: 'giahuy@uth.edu.vn', roleTitle: 'Thiết kế đồ họa', bg: '#4f46e5', currentMonth: 8, prevMonth: 5 },
+  { id: 'mock-tech-6', name: 'Đặng Tuấn Kiệt', email: 'tuankiet@uth.edu.vn', roleTitle: 'Quay Flycam / Gimbal', bg: '#0891b2', currentMonth: 7, prevMonth: 10 },
+  { id: 'mock-tech-7', name: 'Bùi Thanh Tùng', email: 'thanhtung@uth.edu.vn', roleTitle: 'Dựng clip TikTok', bg: '#059669', currentMonth: 6, prevMonth: 4 },
+  { id: 'mock-tech-8', name: 'Hoàng Đức Anh', email: 'ducanh@uth.edu.vn', roleTitle: 'Nhiếp ảnh sự kiện', bg: '#7c3aed', currentMonth: 5, prevMonth: 7 },
+  { id: 'mock-tech-9', name: 'Ngô Nhật Minh', email: 'nhatminh@uth.edu.vn', roleTitle: 'Kỹ thuật âm thanh', bg: '#ea580c', currentMonth: 4, prevMonth: 2 },
+  { id: 'mock-tech-10', name: 'Đỗ Hải Đăng', email: 'haidang@uth.edu.vn', roleTitle: 'Thiết kế Poster', bg: '#db2777', currentMonth: 3, prevMonth: 5 },
+];
+
+const CAROUSEL_BLOCKS: Array<{
+  specCode: 'TECHNICAL' | 'CONTENT' | 'LOGISTICS';
+  shortLabel: string;
+  title: string;
+  subtitle: string;
+  accentHex: string;
+  currentVar: string;
+  prevVar: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    specCode: 'TECHNICAL',
+    shortLabel: 'Khối Kỹ Thuật',
+    title: 'Bảng Xếp Hạng Khối Kỹ Thuật',
+    subtitle: 'Quay phim, Dựng clip, Kỹ thuật livestream & Thiết kế đồ họa',
+    accentHex: '#007a73',
+    currentVar: 'var(--chart-1)',
+    prevVar: 'var(--chart-2)',
+    icon: <Video className="size-4 text-[#007a73]" />,
+  },
+  {
+    specCode: 'CONTENT',
+    shortLabel: 'Khối Biên Tập',
+    title: 'Bảng Xếp Hạng Khối Biên Tập',
+    subtitle: 'Biên tập nội dung, Kịch bản truyền thông & Dẫn chương trình (MC)',
+    accentHex: '#7c3aed',
+    currentVar: 'var(--chart-3)',
+    prevVar: 'var(--chart-4)',
+    icon: <PenLine className="size-4 text-[#7c3aed]" />,
+  },
+  {
+    specCode: 'LOGISTICS',
+    shortLabel: 'Khối Hậu Cần',
+    title: 'Bảng Xếp Hạng Khối Hậu Cần',
+    subtitle: 'Sản xuất hiện trường, Điều phối sự kiện & Quản lý đạo cụ',
+    accentHex: '#d97706',
+    currentVar: 'var(--chart-5)',
+    prevVar: 'var(--chart-6)',
+    icon: <Wrench className="size-4 text-[#d97706]" />,
+  },
+];
+
 export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardViewProps> = ({
   currentUser,
   users: propUsers,
 }) => {
   const isEmployee = currentUser?.role === 'EMPLOYEE';
   useCatalogs();
+
   const [jobs, setJobs] = useState<Job[]>([]);
   const [usersList, setUsersList] = useState<User[]>(propUsers || []);
   const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
 
   const [selectedSpec, setSelectedSpec] = useState<string>('ALL');
   const [timeRangeType, setTimeRangeType] = useState<'MONTH' | 'YEAR' | 'ALL'>('MONTH');
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
-  const [sortMetric, setSortMetric] = useState<'COMPLETED_JOBS' | 'TOTAL_JOBS' | 'COMPLETION_RATE' | 'EARNINGS'>('COMPLETED_JOBS');
+  const [selectedMonth, setSelectedMonth] = useState<number>(() => new Date().getMonth() + 1);
+  const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
+  const [sortMetric, setSortMetric] = useState<
+    'COMPLETED_JOBS' | 'TOTAL_JOBS' | 'COMPLETION_RATE' | 'EARNINGS'
+  >('COMPLETED_JOBS');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'TABLE' | 'PODIUM'>('TABLE');
 
   const [detailModalOpen, setDetailModalOpen] = useState<boolean>(false);
   const [selectedDetail, setSelectedDetail] = useState<SpecLeaderboardRow | null>(null);
+
+  const [carouselApi, setCarouselApi] = useState<CarouselApi>();
+  const [activeSlideIndex, setActiveSlideIndex] = useState<number>(0);
+  const autoplayPlugin = useRef(
+    Autoplay({
+      delay: 10000,
+      stopOnInteraction: false,
+      stopOnMouseEnter: true,
+    })
+  );
+
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (isEmployee && sortMetric === 'EARNINGS') {
@@ -270,33 +585,143 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     }
   }, [isEmployee, sortMetric]);
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const [fetchedJobs, fetchedUsers] = await Promise.all([
-        jobsApi.getJobs({}),
-        propUsers && propUsers.length > 0 ? Promise.resolve(propUsers) : authApi.getUsers().catch(() => []),
-      ]);
-      setJobs(fetchedJobs || []);
-      if (fetchedUsers && fetchedUsers.length > 0) {
-        setUsersList(fetchedUsers);
+  const loadData = useCallback(
+    async (silent = false) => {
+      if (silent) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
       }
-    } catch (err) {
-      console.error('Lỗi khi tải dữ liệu bảng xếp hạng:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      try {
+        const [fetchedJobs, fetchedUsers] = await Promise.all([
+          jobsApi.getJobs({}),
+          propUsers && propUsers.length > 0
+            ? Promise.resolve(propUsers)
+            : authApi.getUsers().catch(() => []),
+        ]);
+        if (!isMountedRef.current) return;
+        setJobs(fetchedJobs || []);
+        if (fetchedUsers && fetchedUsers.length > 0) {
+          setUsersList(fetchedUsers);
+        }
+      } catch (err) {
+        console.error('Lỗi khi tải dữ liệu bảng xếp hạng:', err);
+      } finally {
+        if (isMountedRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [propUsers]
+  );
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData(false);
+  }, [loadData]);
 
   useEffect(() => {
     if (propUsers && propUsers.length > 0) {
       setUsersList(propUsers);
     }
   }, [propUsers]);
+
+  // Đồng bộ trạng thái slide hiện tại của Carousel
+  useEffect(() => {
+    if (!carouselApi) return;
+
+    const handleSelect = () => {
+      setActiveSlideIndex(carouselApi.selectedScrollSnap());
+    };
+
+    handleSelect();
+    carouselApi.on('select', handleSelect);
+    carouselApi.on('reInit', handleSelect);
+
+    return () => {
+      carouselApi.off('select', handleSelect);
+      carouselApi.off('reInit', handleSelect);
+    };
+  }, [carouselApi]);
+
+  // Lắng nghe Realtime (Supabase postgres_changes + broadcast + local custom event)
+  useEffect(() => {
+    const scheduleSilentRefresh = () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        void loadData(true);
+      }, 220);
+    };
+
+    window.addEventListener(LEADERBOARD_WINDOW_EVENT, scheduleSilentRefresh);
+
+    if (isSupabaseConfigured) {
+      const channelName = `${LEADERBOARD_REALTIME_CHANNEL}_listener`;
+      const existing = supabase
+        .getChannels()
+        .find(
+          (ch) =>
+            ch.topic === `realtime:${channelName}` || ch.topic === channelName
+        );
+      if (existing) {
+        void supabase.removeChannel(existing);
+      }
+
+      const channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'job_assignments' },
+          scheduleSilentRefresh
+        )
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'jobs' },
+          scheduleSilentRefresh
+        );
+
+      const broadcastChannelName = LEADERBOARD_REALTIME_CHANNEL;
+      const existingBroadcast = supabase
+        .getChannels()
+        .find(
+          (ch) =>
+            ch.topic === `realtime:${broadcastChannelName}` ||
+            ch.topic === broadcastChannelName
+        );
+      if (existingBroadcast) {
+        void supabase.removeChannel(existingBroadcast);
+      }
+
+      const broadcastChannel = supabase
+        .channel(broadcastChannelName)
+        .on(
+          'broadcast',
+          { event: LEADERBOARD_UPDATED_EVENT },
+          scheduleSilentRefresh
+        );
+
+      channel.subscribe();
+      broadcastChannel.subscribe();
+
+      return () => {
+        window.removeEventListener(LEADERBOARD_WINDOW_EVENT, scheduleSilentRefresh);
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+        }
+        void supabase.removeChannel(channel);
+        void supabase.removeChannel(broadcastChannel);
+      };
+    }
+
+    return () => {
+      window.removeEventListener(LEADERBOARD_WINDOW_EVENT, scheduleSilentRefresh);
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [loadData]);
 
   const usersMap = useMemo(() => {
     const map = new Map<string, User>();
@@ -306,8 +731,267 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     return map;
   }, [usersList]);
 
+  // --- Dữ liệu cho Carousel 2 Multiple Bar Chart (So sánh Tháng đang chọn với Tháng trước) ---
+  const prevPeriod = useMemo(
+    () => getPreviousPeriod(selectedMonth, selectedYear),
+    [selectedMonth, selectedYear]
+  );
+
+  // Dữ liệu mẫu Khối Kỹ Thuật (chỉ tạo trên bộ nhớ giao diện để xem thử, không ghi vào DB)
+  const effectiveJobs = useMemo(() => {
+    const mockMembers = SAMPLE_TECHNICAL_MEMBERS.map((sample) => {
+      const avatarUrl = makeSampleAvatarSvg(getInitials(sample.name), sample.bg);
+      const userObj: User = {
+        id: sample.id,
+        name: sample.name,
+        email: sample.email,
+        role: 'EMPLOYEE',
+        department: 'TECHNICAL',
+        baseSalary: 0,
+        avatarUrl,
+        active: true,
+        isActive: true,
+      };
+      return {
+        ...sample,
+        userObj,
+      };
+    });
+
+    const curPrefix = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`;
+    const prvPrefix = `${prevPeriod.year}-${String(prevPeriod.month).padStart(2, '0')}`;
+    const generatedJobs: Job[] = [];
+
+    const maxCur = Math.max(...mockMembers.map((m) => m.currentMonth));
+    for (let i = 0; i < maxCur; i++) {
+      const dayStr = String((i % 25) + 1).padStart(2, '0');
+      const jobId = `sample-tech-cur-${i + 1}`;
+      generatedJobs.push({
+        id: jobId,
+        date: `${curPrefix}-${dayStr}`,
+        title: `Sự kiện Media Kỹ Thuật #${i + 1} (Mẫu)`,
+        location: 'Hội trường A - Cơ sở chính UTH',
+        shiftTime: '08:00 - 11:30',
+        level: i % 2 === 0 ? 'LEVEL_1' : 'LEVEL_2',
+        department: 'TECHNICAL',
+        status: 'COMPLETED',
+        isActive: true,
+        assignments: mockMembers
+          .filter((m) => m.currentMonth > i)
+          .map((m) => ({
+            id: `${jobId}-${m.userObj.id}`,
+            jobId,
+            userId: m.userObj.id,
+            user: m.userObj,
+            role: 'TECHNICAL',
+            roleTitle: m.roleTitle,
+            dailyPay: 300000,
+            status: 'APPROVED',
+            isActive: true,
+          })),
+        deviceAssignments: [],
+      });
+    }
+
+    const maxPrv = Math.max(...mockMembers.map((m) => m.prevMonth));
+    for (let i = 0; i < maxPrv; i++) {
+      const dayStr = String((i % 25) + 1).padStart(2, '0');
+      const jobId = `sample-tech-prv-${i + 1}`;
+      generatedJobs.push({
+        id: jobId,
+        date: `${prvPrefix}-${dayStr}`,
+        title: `Sự kiện Media Tháng Trước #${i + 1} (Mẫu)`,
+        location: 'Cơ sở 1 - UTH',
+        shiftTime: '13:30 - 17:00',
+        level: 'LEVEL_1',
+        department: 'TECHNICAL',
+        status: 'COMPLETED',
+        isActive: true,
+        assignments: mockMembers
+          .filter((m) => m.prevMonth > i)
+          .map((m) => ({
+            id: `${jobId}-${m.userObj.id}`,
+            jobId,
+            userId: m.userObj.id,
+            user: m.userObj,
+            role: 'TECHNICAL',
+            roleTitle: m.roleTitle,
+            dailyPay: 300000,
+            status: 'APPROVED',
+            isActive: true,
+          })),
+        deviceAssignments: [],
+      });
+    }
+
+    return [...jobs, ...generatedJobs];
+  }, [jobs, usersList, selectedMonth, selectedYear, prevPeriod]);
+
+  const currentPeriodLabel = `Tháng ${String(selectedMonth).padStart(2, '0')}/${selectedYear}`;
+  const prevPeriodLabel = `Tháng ${String(prevPeriod.month).padStart(2, '0')}/${prevPeriod.year}`;
+
+  const slidesData = useMemo(() => {
+    const curJobs = effectiveJobs.filter((j) => {
+      if (!j.date) return false;
+      const d = dayjs(j.date);
+      return d.isValid() && d.month() + 1 === selectedMonth && d.year() === selectedYear;
+    });
+
+    const prvJobs = effectiveJobs.filter((j) => {
+      if (!j.date) return false;
+      const d = dayjs(j.date);
+      return (
+        d.isValid() &&
+        d.month() + 1 === prevPeriod.month &&
+        d.year() === prevPeriod.year
+      );
+    });
+
+    const resolveAssignmentSpec = (role?: string, roleTitle?: string) => {
+      const primary = normalizeSpecCode(role);
+      if (primary !== 'OTHER') return primary;
+      return normalizeSpecCode(roleTitle);
+    };
+
+    return CAROUSEL_BLOCKS.map((block) => {
+      const statsMap = new Map<
+        string,
+        {
+          userId: string;
+          name: string;
+          avatarUrl?: string;
+          currentMonth: number;
+          prevMonth: number;
+        }
+      >();
+
+      const ensureMemberEntry = (userId: string, fallbackUser?: User) => {
+        let entry = statsMap.get(userId);
+        if (!entry) {
+          const u = fallbackUser || usersMap.get(userId);
+          entry = {
+            userId,
+            name: u?.name || 'Thành viên',
+            avatarUrl: u?.avatarUrl,
+            currentMonth: 0,
+            prevMonth: 0,
+          };
+          statsMap.set(userId, entry);
+        }
+        return entry;
+      };
+
+      curJobs.forEach((job) => {
+        (job.assignments || []).forEach((a) => {
+          if (!a || !a.userId || a.isActive === false) return;
+          if (a.status !== 'APPROVED') return;
+          const spec = resolveAssignmentSpec(a.role, a.roleTitle);
+          if (spec !== block.specCode) return;
+          const entry = ensureMemberEntry(a.userId, a.user);
+          entry.currentMonth += 1;
+        });
+      });
+
+      prvJobs.forEach((job) => {
+        (job.assignments || []).forEach((a) => {
+          if (!a || !a.userId || a.isActive === false) return;
+          if (a.status !== 'APPROVED') return;
+          const spec = resolveAssignmentSpec(a.role, a.roleTitle);
+          if (spec !== block.specCode) return;
+          const entry = ensureMemberEntry(a.userId, a.user);
+          entry.prevMonth += 1;
+        });
+      });
+
+      usersList.forEach((u) => {
+        if (u.isActive === false || u.role === 'SUPER_ADMIN') return;
+        const belongsToBlock =
+          userHasDepartment(u.department, block.specCode) ||
+          parseUserDepartments(u.department).some(
+            (dept) => normalizeSpecCode(dept) === block.specCode
+          );
+        if (belongsToBlock && !statsMap.has(u.id)) {
+          statsMap.set(u.id, {
+            userId: u.id,
+            name: u.name,
+            avatarUrl: u.avatarUrl,
+            currentMonth: 0,
+            prevMonth: 0,
+          });
+        }
+      });
+
+      const sortedTop10: LeaderboardChartDatum[] = Array.from(statsMap.values())
+        .sort((a, b) => {
+          if (b.currentMonth !== a.currentMonth) {
+            return b.currentMonth - a.currentMonth;
+          }
+          if (b.prevMonth !== a.prevMonth) {
+            return b.prevMonth - a.prevMonth;
+          }
+          return a.name.localeCompare(b.name, 'vi');
+        })
+        .slice(0, 10)
+        .map((item, idx) => ({
+          userId: item.userId,
+          name: item.name,
+          shortName: getCompactMemberName(item.name),
+          avatarUrl: item.avatarUrl,
+          initials: getInitials(item.name),
+          rank: idx + 1,
+          currentMonth: item.currentMonth,
+          prevMonth: item.prevMonth,
+        }));
+
+      const totalCurrent = Array.from(statsMap.values()).reduce(
+        (sum, r) => sum + r.currentMonth,
+        0
+      );
+      const totalPrev = Array.from(statsMap.values()).reduce(
+        (sum, r) => sum + r.prevMonth,
+        0
+      );
+
+      let trendDiffPercent: number | null = null;
+      if (totalPrev > 0) {
+        trendDiffPercent =
+          Math.round(((totalCurrent - totalPrev) / totalPrev) * 1000) / 10;
+      }
+
+      const chartConfig = {
+        currentMonth: {
+          label: `${currentPeriodLabel} (Tháng chọn)`,
+          color: block.currentVar,
+        },
+        prevMonth: {
+          label: `${prevPeriodLabel} (Tháng trước)`,
+          color: block.prevVar,
+        },
+      } satisfies ChartConfig;
+
+      return {
+        ...block,
+        data: sortedTop10,
+        totalCurrent,
+        totalPrev,
+        trendDiffPercent,
+        chartConfig,
+      };
+    });
+  }, [
+    effectiveJobs,
+    selectedMonth,
+    selectedYear,
+    prevPeriod,
+    usersList,
+    usersMap,
+    currentPeriodLabel,
+    prevPeriodLabel,
+  ]);
+
+  // --- Dữ liệu cho Bảng danh sách chi tiết & Bục Vinh Danh phía dưới ---
   const filteredJobs = useMemo(() => {
-    return jobs.filter((job) => {
+    return effectiveJobs.filter((job) => {
       if (!job.date) return false;
       const jobDate = dayjs(job.date);
       if (!jobDate.isValid()) return false;
@@ -320,7 +1004,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
       }
       return true;
     });
-  }, [jobs, timeRangeType, selectedMonth, selectedYear]);
+  }, [effectiveJobs, timeRangeType, selectedMonth, selectedYear]);
 
   const aggregatedStats = useMemo(() => {
     const map = new Map<string, SpecLeaderboardRow>();
@@ -346,7 +1030,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         const isRejected = assignment.status === 'REJECTED';
 
         const hasPersonalDevice = checkUserUsesPersonalDevice(assignment.userId, jobDevices);
-        const pay = isApproved ? (Number(assignment.dailyPay) || 0) : 0;
+        const pay = isApproved ? Number(assignment.dailyPay) || 0 : 0;
 
         const jobEntry = {
           jobId: job.id,
@@ -732,60 +1416,283 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
   }, [isEmployee]);
 
   return (
-    <div className="p-3.5 sm:p-5 max-w-7xl mx-auto flex flex-col gap-3">
-      {/* Tiêu đề trang & Nút làm mới */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="size-9 rounded-xl bg-[#007a73] text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Trophy className="size-4" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
-              Bảng Xếp Hạng Đóng Góp Job Theo Chuyên Môn
-            </h1>
-            <p className="text-xs text-slate-500 m-0 truncate">
-              Vinh danh các thành viên dẫn đầu số lượng Job sản xuất hoàn thành trong từng khối tác nghiệp
-            </p>
-          </div>
+    <div className="w-full flex flex-col gap-3.5">
+      {/* Thanh chuyển khối nhanh */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white px-3.5 py-2.5 rounded-xl border border-slate-200 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <ButtonGroup>
+            {CAROUSEL_BLOCKS.map((b, idx) => (
+              <Button
+                key={b.specCode}
+                size="sm"
+                variant={activeSlideIndex === idx ? 'default' : 'outline'}
+                onClick={() => {
+                  carouselApi?.scrollTo(idx);
+                  autoplayPlugin.current.reset();
+                }}
+                className="h-8 text-xs font-semibold"
+              >
+                {b.shortLabel}
+              </Button>
+            ))}
+          </ButtonGroup>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <div className="hidden lg:flex items-center gap-2 text-xs bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-medium">
-            <span>Tổng Job: <strong className="text-slate-900 font-mono">{filteredJobs.length}</strong></span>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="hidden md:flex items-center gap-2 text-xs bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 font-medium">
+            <span>
+              Tổng Job: <strong className="text-slate-900 font-mono">{filteredJobs.length}</strong>
+            </span>
             <span className="text-slate-300">•</span>
-            <span>Nhân sự tác nghiệp: <strong className="text-emerald-700 font-mono">{displayedRows.length}</strong></span>
+            <span>
+              Nhân sự tác nghiệp:{' '}
+              <strong className="text-emerald-700 font-mono">{displayedRows.length}</strong>
+            </span>
           </div>
 
           <Button
             variant="outline"
-            onClick={loadData}
-            size="default"
-            className="text-xs font-semibold h-9 px-3"
+            onClick={() => void loadData(true)}
+            size="sm"
+            className="text-xs font-semibold h-8 px-3"
           >
-            <RefreshCw data-icon="inline-start" className={loading ? 'animate-spin' : undefined} />
+            <RefreshCw
+              data-icon="inline-start"
+              className={loading || refreshing ? 'animate-spin' : undefined}
+            />
             Làm mới
           </Button>
         </div>
       </div>
 
-      {/* Thanh điều khiển bộ lọc */}
-      <Card className="rounded-xl border-slate-200 shadow-xs py-2.5 px-3.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Chuyên môn:
-            </span>
+      {/* PHẦN 1: Carousel lồng 3 Multiple Bar Chart (Khối Kỹ Thuật, Biên Tập & Hậu Cần) */}
+      <div className="w-full">
+        <Carousel
+          setApi={setCarouselApi}
+          plugins={[autoplayPlugin.current]}
+          opts={{
+            align: 'start',
+            loop: true,
+          }}
+          className="w-full"
+        >
+          <CarouselContent>
+            {slidesData.map((slide) => {
+              const leader =
+                slide.data[0] &&
+                (slide.data[0].currentMonth > 0 || slide.data[0].prevMonth > 0)
+                  ? slide.data[0]
+                  : null;
+
+              return (
+                <CarouselItem key={slide.specCode}>
+                  <Card>
+                    <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2">
+                      <div className="flex flex-col gap-1">
+                        <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
+                          {slide.icon}
+                          <span>{slide.title}</span>
+                        </CardTitle>
+                        <CardDescription>
+                          {currentPeriodLabel} so với {prevPeriodLabel} · {slide.subtitle}
+                        </CardDescription>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {leader && (
+                          <Badge variant="gold" className="gap-1.5 py-1 px-2.5 text-xs font-semibold">
+                            <Crown className="size-3.5 text-amber-600" />
+                            <span>
+                              Top 1: {leader.name} ({leader.currentMonth} Job)
+                            </span>
+                          </Badge>
+                        )}
+                        <Badge variant="secondary" className="py-1 px-2.5 text-xs font-semibold">
+                          Top {slide.data.length} nhân sự
+                        </Badge>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="pt-2">
+                      {loading ? (
+                        <div className="h-[380px] flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                          <Spinner className="size-6 text-[#007a73]" />
+                          <span className="text-xs font-medium">
+                            Đang tải dữ liệu biểu đồ xếp hạng...
+                          </span>
+                        </div>
+                      ) : slide.data.length === 0 ? (
+                        <Empty className="h-[340px]">
+                          <EmptyHeader>
+                            <EmptyMedia variant="icon">
+                              <Trophy />
+                            </EmptyMedia>
+                            <EmptyTitle>Chưa có dữ liệu nhân sự trong khối này</EmptyTitle>
+                            <EmptyDescription>
+                              Khi có thành viên thuộc {slide.title.toLowerCase()} hoàn thành Job, cột xếp hạng sẽ tự động hiển thị tại đây.
+                            </EmptyDescription>
+                          </EmptyHeader>
+                        </Empty>
+                      ) : (
+                        <ChartContainer
+                          config={slide.chartConfig}
+                          className="h-[390px] w-full aspect-auto"
+                        >
+                          <BarChart
+                            accessibilityLayer
+                            data={slide.data}
+                            margin={{ top: 68, right: 16, left: 16, bottom: 28 }}
+                            barGap={6}
+                            barCategoryGap="22%"
+                          >
+                            <XAxis
+                              dataKey="name"
+                              tickLine={false}
+                              axisLine={false}
+                              tick={false}
+                              height={24}
+                            />
+                            <YAxis
+                              hide
+                              allowDecimals={false}
+                              domain={[0, (dataMax: number) => Math.max(dataMax + 1, 4)]}
+                            />
+                            <ChartTooltip
+                              cursor={{ fill: 'rgba(148, 163, 184, 0.12)' }}
+                              content={
+                                <ChartTooltipContent
+                                  indicator="dashed"
+                                  labelFormatter={(_label, payload) => {
+                                    const row = payload?.[0]?.payload as
+                                      | LeaderboardChartDatum
+                                      | undefined;
+                                    if (!row) return _label;
+                                    return `#${row.rank} · ${row.name}`;
+                                  }}
+                                />
+                              }
+                            />
+                            <ChartLegend content={<ChartLegendContent />} />
+                            <Bar
+                              dataKey="currentMonth"
+                              fill="var(--color-currentMonth)"
+                              radius={4}
+                              maxBarSize={36}
+                              shape={(props: any) => (
+                                <LeaderboardBarShape
+                                  {...props}
+                                  barType="current"
+                                  barGap={6}
+                                  accentHex={slide.accentHex}
+                                />
+                              )}
+                            />
+                            <Bar
+                              dataKey="prevMonth"
+                              fill="var(--color-prevMonth)"
+                              radius={4}
+                              maxBarSize={36}
+                              shape={(props: any) => (
+                                <LeaderboardBarShape
+                                  {...props}
+                                  barType="previous"
+                                  barGap={6}
+                                  accentHex={slide.accentHex}
+                                />
+                              )}
+                            />
+                          </BarChart>
+                        </ChartContainer>
+                      )}
+                    </CardContent>
+
+                    <CardFooter className="flex-col items-start gap-1.5 text-sm border-t border-border/60 pt-4">
+                      <div className="flex flex-wrap items-center gap-2 leading-none font-semibold text-foreground">
+                        {slide.trendDiffPercent === null ? (
+                          <>
+                            <span>
+                              Tổng cộng {slide.totalCurrent} Job hoàn thành trong {currentPeriodLabel} (so với {slide.totalPrev} Job ở {prevPeriodLabel})
+                            </span>
+                            <TrendingUp className="size-4 text-[#007a73]" />
+                          </>
+                        ) : slide.trendDiffPercent > 0 ? (
+                          <>
+                            <span>
+                              Tăng {slide.trendDiffPercent}% số Job hoàn thành trong {currentPeriodLabel} ({slide.totalCurrent} vs {slide.totalPrev} Job)
+                            </span>
+                            <TrendingUp className="size-4 text-emerald-600" />
+                          </>
+                        ) : slide.trendDiffPercent < 0 ? (
+                          <>
+                            <span>
+                              Giảm {Math.abs(slide.trendDiffPercent)}% so với {prevPeriodLabel} ({slide.totalCurrent} vs {slide.totalPrev} Job)
+                            </span>
+                            <TrendingDown className="size-4 text-amber-600" />
+                          </>
+                        ) : (
+                          <>
+                            <span>
+                              Bằng với {prevPeriodLabel} ({slide.totalCurrent} Job hoàn thành)
+                            </span>
+                            <Minus className="size-4 text-muted-foreground" />
+                          </>
+                        )}
+                      </div>
+                      <div className="leading-snug text-xs text-muted-foreground">
+                        Hiển thị Top 10 nhân sự dẫn đầu {slide.title.replace('Bảng Xếp Hạng ', '')} · Số bên dưới cột trái là {currentPeriodLabel}, cột phải là {prevPeriodLabel}
+                      </div>
+                    </CardFooter>
+                  </Card>
+                </CarouselItem>
+              );
+            })}
+          </CarouselContent>
+          <CarouselPrevious
+            onClick={() => autoplayPlugin.current.reset()}
+            className="left-2 sm:-left-3.5 bg-background hover:bg-muted border-slate-300"
+          />
+          <CarouselNext
+            onClick={() => autoplayPlugin.current.reset()}
+            className="right-2 sm:-right-3.5 bg-background hover:bg-muted border-slate-300"
+          />
+        </Carousel>
+
+        <div className="flex items-center justify-center gap-2 mt-2.5">
+          {CAROUSEL_BLOCKS.map((b, idx) => (
+            <button
+              key={b.specCode}
+              type="button"
+              onClick={() => {
+                carouselApi?.scrollTo(idx);
+                autoplayPlugin.current.reset();
+              }}
+              aria-label={`Chuyển tới ${b.title}`}
+              className={`h-2 rounded-full transition-all cursor-pointer border-0 ${
+                activeSlideIndex === idx
+                  ? 'w-7 bg-[#007a73]'
+                  : 'w-2 bg-slate-300 hover:bg-slate-400'
+              }`}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* PHẦN 2: Thanh điều khiển bộ lọc & Bảng danh sách chi tiết bên dưới */}
+      <Card className="rounded-xl border-slate-200 shadow-xs py-2 px-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <SelectField
+              size="sm"
               value={selectedSpec}
               onChange={(val) => val && setSelectedSpec(String(val))}
-              className="w-[195px]"
+              className="h-8 w-[155px] text-xs"
               options={[
                 { value: 'ALL', label: 'Tất cả chuyên môn' },
                 ...Object.keys(SPEC_CONFIG)
                   .filter((k) => k !== 'OTHER')
                   .map((specKey) => ({
                     value: specKey,
-                    label: SPEC_CONFIG[specKey].name.split('/')[0].trim(),
+                    label: SPEC_CONFIG[specKey].name.split('(')[0].trim(),
                   })),
               ]}
             />
@@ -794,28 +1701,30 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               value={timeRangeType}
               onValueChange={(val) => setTimeRangeType(val as any)}
             >
-              <TabsList>
-                <TabsTrigger value="MONTH" className="text-xs font-medium">Tháng</TabsTrigger>
-                <TabsTrigger value="YEAR" className="text-xs font-medium">Năm</TabsTrigger>
-                <TabsTrigger value="ALL" className="text-xs font-medium">Tất cả</TabsTrigger>
+              <TabsList className="h-8 p-0.5">
+                <TabsTrigger value="MONTH" className="h-7 px-2.5 text-xs font-medium">Tháng</TabsTrigger>
+                <TabsTrigger value="YEAR" className="h-7 px-2.5 text-xs font-medium">Năm</TabsTrigger>
+                <TabsTrigger value="ALL" className="h-7 px-2.5 text-xs font-medium">Tất cả</TabsTrigger>
               </TabsList>
             </Tabs>
 
             {timeRangeType === 'MONTH' && (
               <div className="flex items-center gap-1">
                 <SelectField
+                  size="sm"
                   value={selectedMonth}
                   onChange={(val) => val && setSelectedMonth(Number(val))}
-                  className="w-[105px]"
+                  className="h-8 w-[92px] text-xs"
                   options={Array.from({ length: 12 }, (_, i) => ({
                     value: i + 1,
                     label: `Tháng ${i + 1}`,
                   }))}
                 />
                 <SelectField
+                  size="sm"
                   value={selectedYear}
                   onChange={(val) => val && setSelectedYear(Number(val))}
-                  className="w-[90px]"
+                  className="h-8 w-[76px] text-xs"
                   options={[2024, 2025, 2026, 2027].map((y) => ({
                     value: y,
                     label: String(y),
@@ -826,22 +1735,22 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
 
             {timeRangeType === 'YEAR' && (
               <SelectField
+                size="sm"
                 value={selectedYear}
                 onChange={(val) => val && setSelectedYear(Number(val))}
-                className="w-[105px]"
+                className="h-8 w-[94px] text-xs"
                 options={[2024, 2025, 2026, 2027].map((y) => ({
                   value: y,
                   label: `Năm ${y}`,
                 }))}
               />
             )}
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
             <SelectField
+              size="sm"
               value={sortMetric}
               onChange={(val) => val && setSortMetric(val as any)}
-              className="w-[185px]"
+              className="h-8 w-[155px] text-xs"
               options={[
                 { value: 'COMPLETED_JOBS', label: 'Số Job hoàn thành' },
                 { value: 'TOTAL_JOBS', label: 'Tổng Job tham gia' },
@@ -849,8 +1758,10 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                 ...(!isEmployee ? [{ value: 'EARNINGS', label: 'Thù lao chuyên môn' }] : []),
               ]}
             />
+          </div>
 
-            <InputGroup className="w-[175px] bg-background">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <InputGroup className="h-8 w-[170px] bg-background">
               <InputGroupAddon align="inline-start">
                 <Search className="size-3.5 text-muted-foreground" />
               </InputGroupAddon>
@@ -877,16 +1788,16 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               value={viewMode}
               onValueChange={(val) => setViewMode(val as any)}
             >
-              <TabsList>
-                <TabsTrigger value="TABLE" className="text-xs font-semibold">Bảng</TabsTrigger>
-                <TabsTrigger value="PODIUM" className="text-xs font-semibold">Bục Vinh Danh</TabsTrigger>
+              <TabsList className="h-8 p-0.5">
+                <TabsTrigger value="TABLE" className="h-7 px-2.5 text-xs font-semibold">Bảng</TabsTrigger>
+                <TabsTrigger value="PODIUM" className="h-7 px-2.5 text-xs font-semibold">Bục Vinh Danh</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
         </div>
       </Card>
 
-      {/* Chế độ Bảng */}
+      {/* Chế độ Bảng chi tiết */}
       {viewMode === 'TABLE' && (
         <Card className="rounded-xl border-slate-200 shadow-xs overflow-hidden p-0">
           {podiumTop3.length > 0 && (

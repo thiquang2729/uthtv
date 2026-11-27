@@ -119,6 +119,11 @@ export function SiteHeader({
           orientation="vertical"
           className="mx-1.5 h-4 bg-[#cbd5e1]"
         />
+        {currentNav.key === "leaderboard" && (
+          <div className="size-8 rounded-lg bg-[#007a73] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <currentNav.icon className="size-4" />
+          </div>
+        )}
         <div className="min-w-0">
           <h1 className="font-editorial-title text-sm sm:text-base font-bold text-[#0f172a] truncate">
             {currentNav.label}
