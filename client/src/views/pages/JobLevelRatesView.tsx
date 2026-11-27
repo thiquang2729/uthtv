@@ -167,7 +167,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       dataIndex: 'name',
       key: 'name',
       render: (text: string, record: JobLevelSetting) => {
-        const cleanName = text.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '');
+        const cleanName = text.replace(/^[\s]+/, '');
         const isSystemDefault = ['LEVEL_1', 'LEVEL_2', 'OTHER'].includes(record.code);
         return (
           <div>
@@ -349,7 +349,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
               onChange={setSimLevelCode}
               options={levels.map((lvl) => ({
                 value: lvl.code,
-                label: lvl.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '').split('(')[0].trim(),
+                label: lvl.name.replace(/^[\s]+/, '').split('(')[0].trim(),
               }))}
             />
             <span className="text-slate-400">×</span>

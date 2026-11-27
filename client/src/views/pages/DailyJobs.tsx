@@ -16,6 +16,34 @@ import {
 } from 'antd';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field';
+import { Input as ShadcnInput } from '@/components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group';
+import {
+  Select as ShadcnSelect,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Link2, Trash2 } from 'lucide-react';
 import { DatePicker } from '@/components/ui/date-picker';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
@@ -63,6 +91,107 @@ interface DailyJobsProps {
   users: User[];
   onDataChanged: () => void;
 }
+
+
+const ShadcnTimeInput: React.FC<{
+  value?: dayjs.Dayjs | null;
+  onChange?: (val: dayjs.Dayjs | null) => void;
+  placeholder?: string;
+  id?: string;
+}> = ({ value, onChange, placeholder, id }) => {
+  const strVal = value && dayjs.isDayjs(value) && value.isValid() ? value.format('HH:mm') : '';
+  return (
+    <ShadcnInput
+      id={id}
+      type="time"
+      value={strVal}
+      placeholder={placeholder}
+      className="h-8 text-xs"
+      onChange={(e) => {
+        const raw = e.target.value;
+        if (!raw) {
+          onChange?.(null);
+          return;
+        }
+        const [hh, mm] = raw.split(':').map(Number);
+        if (!Number.isNaN(hh) && !Number.isNaN(mm)) {
+          onChange?.(dayjs().hour(hh).minute(mm).second(0));
+        }
+      }}
+    />
+  );
+};
+
+const ShadcnNumberInput: React.FC<{
+  value?: number | null;
+  onChange?: (val: number | null) => void;
+  min?: number;
+  placeholder?: string;
+  id?: string;
+}> = ({ value, onChange, min = 1, placeholder, id }) => (
+  <ShadcnInput
+    id={id}
+    type="number"
+    min={min}
+    value={value == null ? '' : String(value)}
+    placeholder={placeholder}
+    className="h-8 text-xs"
+    onChange={(e) => {
+      const raw = e.target.value;
+      if (raw === '') {
+        onChange?.(null);
+        return;
+      }
+      const num = Number(raw);
+      onChange?.(Number.isNaN(num) ? null : num);
+    }}
+  />
+);
+
+const ShadcnFormSelect: React.FC<{
+  value?: string;
+  onChange?: (val: string | undefined) => void;
+  options: Array<{ value: string; label: string; disabled?: boolean }>;
+  placeholder?: string;
+  allowClear?: boolean;
+  className?: string;
+}> = ({ value, onChange, options, placeholder = 'Chọn...', allowClear = false, className }) => {
+  const EMPTY_SENTINEL = '__NONE__';
+  const currentVal = value || (allowClear ? EMPTY_SENTINEL : '');
+  const selectedLabel = options.find((o) => o.value === value)?.label;
+  return (
+    <ShadcnSelect
+      value={currentVal}
+      onValueChange={(val) => {
+        if (!val || val === EMPTY_SENTINEL) {
+          onChange?.(undefined);
+        } else {
+          onChange?.(String(val));
+        }
+      }}
+    >
+      <SelectTrigger className={`w-full h-8 text-xs ${className || ''}`}>
+        <SelectValue>
+          {selectedLabel || <span className="text-muted-foreground">{placeholder}</span>}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {allowClear && (
+            <SelectItem value={EMPTY_SENTINEL}>
+              <span className="text-muted-foreground">{placeholder}</span>
+            </SelectItem>
+          )}
+          {options.map((opt) => (
+            <SelectItem key={opt.value} value={opt.value} disabled={opt.disabled}>
+              {opt.label}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SelectContent>
+    </ShadcnSelect>
+  );
+};
 
 export const DailyJobs: React.FC<DailyJobsProps> = ({
   currentUser,
@@ -154,7 +283,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     const unique = Array.from(new Set([...presets, ...fromExisting]));
     return unique.map((loc) => ({
       value: loc,
-      label: `📍 ${loc}`,
+      label: `${loc}`,
     }));
   }, [jobs]);
 
@@ -766,18 +895,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        toast.success('📍 Đã Check-in có mặt tại sự kiện kèm minh chứng Timemark!');
+        toast.success('Đã Check-in có mặt tại sự kiện kèm minh chứng Timemark!');
       } else if (mode === 'EVENT_CHECKOUT' && assignment) {
         await jobsApi.checkOutAssignment(assignment.id, {
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        toast.success('🏁 Đã Check-out kết thúc sự kiện kèm minh chứng Timemark!');
+        toast.success('Đã Check-out kết thúc sự kiện kèm minh chứng Timemark!');
       } else if (mode === 'DEVICE_CHECKIN' && deviceAssignment) {
         await devicesApi.checkInDevice(deviceAssignment.id, {
           proofUrl: values.proofUrl,
         });
-        toast.success(`📷 Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
+        toast.success(`Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
       } else if (mode === 'DEVICE_CHECKOUT' && deviceAssignment) {
         await devicesApi.returnDevice(deviceAssignment.id, {
           checkOutProofUrl: values.proofUrl,
@@ -785,7 +914,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           deviceCondition: values.deviceCondition || 'AVAILABLE',
           returnNote: values.returnNote,
         });
-        toast.success(`📷 Đã Check-out & hoàn trả thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
+        toast.success(`Đã Check-out & hoàn trả thiết bị "${deviceAssignment.device?.name}" (Timemark)!`);
       }
 
       setCheckInOutModalState((prev) => ({ ...prev, open: false }));
@@ -818,8 +947,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         : '';
       toast.success(
         isSuperAdminOverride
-          ? `⚡ Đã duyệt đặc cách hoàn thành Job cho ${assignment.user?.name || 'nhân sự'}!${payNotice}`
-          : `✅ Đã xác nhận hoàn thành Job cho ${assignment.user?.name || 'bạn'}!${payNotice}`
+          ? `Đã duyệt đặc cách hoàn thành Job cho ${assignment.user?.name || 'nhân sự'}!${payNotice}`
+          : `Đã xác nhận hoàn thành Job cho ${assignment.user?.name || 'bạn'}!${payNotice}`
       );
       loadData();
       onDataChanged();
@@ -906,8 +1035,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         toast.success(
           isPersonal
             ? isEmployee
-              ? '✨ Đã ghi nhận bàn giao thiết bị cá nhân thành công cho bạn!'
-              : `✨ Đã bàn giao thiết bị cá nhân! Lương của ${opName} trong Job này đã được tự động tăng thêm 15%.`
+              ? 'Đã ghi nhận bàn giao thiết bị cá nhân thành công cho bạn!'
+              : `Đã bàn giao thiết bị cá nhân! Lương của ${opName} trong Job này đã được tự động tăng thêm 15%.`
             : isEmployee
             ? 'Đã chọn mượn thiết bị thành công! Hãy nhớ Check-in Timemark khi nhận máy.'
             : 'Đã bàn giao thiết bị cho nhân sự trong Ekip phụ trách!'
@@ -1066,27 +1195,27 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 if (dept === 'LOGISTICS') {
                   return (
                     <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
-                      📦 Hậu Cần
+                      Hậu Cần
                     </Badge>
                   );
                 }
                 if (dept === 'CONTENT') {
                   return (
                     <Badge variant="purple" className="text-[10px] py-0 px-2 font-bold">
-                      ✍️ Biên Tập
+                      Biên Tập
                     </Badge>
                   );
                 }
                 if (dept === 'ALL') {
                   return (
                     <Badge variant="info" className="text-[10px] py-0 px-2 font-bold">
-                      🌐 Toàn Đội
+                      Toàn Đội
                     </Badge>
                   );
                 }
                 return (
                   <Badge variant="teal" className="text-[10px] py-0 px-2 font-bold">
-                    🛠️ Kỹ Thuật
+                    Kỹ Thuật
                   </Badge>
                 );
               })()}
@@ -1159,7 +1288,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               )}
               {record.campaign && (
                 <span className="dj-meta-chip campaign">
-                  🎯 {record.campaign.name}
+                  {record.campaign.name}
                 </span>
               )}
               {record.driveFolderUrl && (
@@ -1259,7 +1388,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             {checkUserUsesPersonalDevice(a.userId, record.deviceAssignments || []) && (
                               <Tooltip title="Nhân sự sử dụng thiết bị cá nhân: Được cộng thêm +15% thù lao theo chính sách!">
                                 <span className="px-1.5 py-0.2 rounded text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
-                                  📷 Cá nhân (+15%)
+                                  Cá nhân (+15%)
                                 </span>
                               </Tooltip>
                             )}
@@ -1270,7 +1399,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           {a.status === 'APPROVED' ? (
                             <>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                {a.isSuperAdminOverride ? '⚡ Đặc cách' : '✅ Đã xong'}
+                                {a.isSuperAdminOverride ? 'Đặc cách' : 'Đã xong'}
                               </span>
                               {!isEmployee &&
                                 (a.dailyPay > 0 ? (
@@ -1418,7 +1547,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     : 'bg-rose-50 text-rose-700 border-rose-200'
                                 }`}
                               >
-                                📷 TB: {readiness.allDevicesReady ? 'Đủ Timemark' : 'Thiếu Timemark'}
+                                TB: {readiness.allDevicesReady ? 'Đủ Timemark' : 'Thiếu Timemark'}
                               </span>
                             </Tooltip>
                           )}
@@ -1441,7 +1570,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 title={
                                   <div className="text-xs space-y-1">
                                     <div className="font-bold text-amber-300">
-                                      🔒 Cần hoàn tất trước khi ấn Hoàn thành Job:
+                                      Cần hoàn tất trước khi ấn Hoàn thành Job:
                                     </div>
                                     {readiness.missingReasons.map((reason, idx) => (
                                       <div key={idx}>• {reason}</div>
@@ -1801,10 +1930,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             popupMatchSelectWidth={false}
                             className="!text-[11px] -mr-2 -mt-0.5 font-semibold"
                             options={[
-                              { value: 'RAW', label: '📁 File thô (RAW)' },
-                              { value: 'EDITING', label: '🎬 Đang dựng' },
-                              { value: 'APPROVED', label: '✅ Đã duyệt' },
-                              { value: 'PUBLISHED', label: '🌐 Đã đăng bài' },
+                              { value: 'RAW', label: 'File thô (RAW)' },
+                              { value: 'EDITING', label: 'Đang dựng' },
+                              { value: 'APPROVED', label: 'Đã duyệt' },
+                              { value: 'PUBLISHED', label: 'Đã đăng bài' },
                             ]}
                           />
                         ) : (
@@ -2120,9 +2249,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               onChange={setSelectedParticipationFilter}
               className="w-full sm:w-52"
               options={[
-                { value: 'ALL', label: `📋 Tất cả dự án (${jobs.length})` },
-                { value: 'OPEN', label: `🟢 Dự án còn chỗ (${openJobsCount})` },
-                { value: 'MINE', label: `👤 Dự án của tôi (${myJobsCount})` },
+                { value: 'ALL', label: `Tất cả dự án (${jobs.length})` },
+                { value: 'OPEN', label: `Dự án còn chỗ (${openJobsCount})` },
+                { value: 'MINE', label: `Dự án của tôi (${myJobsCount})` },
               ]}
             />
 
@@ -2131,10 +2260,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               onChange={setSelectedCampaignFilter}
               className="w-full sm:w-52"
               options={[
-                { value: 'ALL', label: '🎯 Tất cả chiến dịch' },
+                { value: 'ALL', label: 'Tất cả chiến dịch' },
                 ...campaigns.map((c) => ({
                   value: c.id,
-                  label: `🎯 ${c.name}`,
+                  label: `${c.name}`,
                 })),
               ]}
             />
@@ -2147,9 +2276,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   className="w-full sm:w-44"
                   options={[
                     { value: 'ALL', label: 'Tất cả các khối' },
-                    { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật' },
-                    { value: 'CONTENT', label: '✍️ Khối Biên Tập' },
-                    { value: 'LOGISTICS', label: '📦 Khối Hậu Cần' },
+                    { value: 'TECHNICAL', label: 'Khối Kỹ Thuật' },
+                    { value: 'CONTENT', label: 'Khối Biên Tập' },
+                    { value: 'LOGISTICS', label: 'Khối Hậu Cần' },
                   ]}
                 />
                 <Select
@@ -2162,7 +2291,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       .filter((lvl) => lvl.isActive !== false)
                       .map((lvl) => ({
                         value: lvl.code,
-                        label: lvl.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '').split('(')[0].trim(),
+                        label: lvl.name.replace(/^[\s]+/, '').split('(')[0].trim(),
                       })),
                   ]}
                 />
@@ -2194,293 +2323,281 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         />
       </div>
 
-      <Modal
-        title={isEmployee ? 'Thêm / Đề Xuất Job Mới' : 'Tạo Job / Sự Kiện Mới Theo Ngày (Daily Job Entry)'}
+      <Dialog
         open={isModalVisible}
-        onOk={handleCreateJob}
-        onCancel={() => {
-          if (!isSubmittingJob) {
+        onOpenChange={(open) => {
+          if (!open && !isSubmittingJob) {
             setIsModalVisible(false);
             setDuplicateJobWarning(null);
           }
         }}
-        confirmLoading={isSubmittingJob}
-        okButtonProps={{
-          disabled: isSubmittingJob || Boolean(duplicateJobWarning),
-          loading: isSubmittingJob,
-        }}
-        cancelButtonProps={{ disabled: isSubmittingJob }}
-        okText={isSubmittingJob ? 'Đang tạo...' : isEmployee ? 'Tạo & Tham Gia Job' : 'Tạo Job'}
-        cancelText="Hủy"
-        width={820}
-        centered
-        maskClosable={!isSubmittingJob}
-        closable={!isSubmittingJob}
       >
-        <Form
-          form={form}
-          layout="vertical"
-          onValuesChange={(changed, all) => {
-            if ('title' in changed || 'date' in changed) {
-              checkDuplicateJob(all.title, all.date);
-            }
-            if ('date' in changed && changed.date) {
-              const currentEnd = all.endDate;
-              if (!currentEnd || dayjs(currentEnd).startOf('day').isBefore(dayjs(changed.date).startOf('day'))) {
-                form.setFieldValue('endDate', changed.date);
-              }
-              form.validateFields(['endDate', 'startTime', 'endTime']).catch(() => {});
-            }
-            if ('endDate' in changed || 'startTime' in changed) {
-              form.validateFields(['endTime']).catch(() => {});
-            }
-            if ('maxParticipants' in changed) {
-              const maxVal = Number(changed.maxParticipants) || 0;
-              const currentInitial = Array.isArray(all.initialAssignments)
-                ? all.initialAssignments
-                : [];
-              if (isEmployee && currentUser) {
-                const defaultCreatorRow = {
-                  userId: currentUser.id,
-                  role:
-                    currentUser.department ||
-                    specializations[0]?.code ||
-                    'TECHNICAL',
-                  roleTitle: 'Người lập Job (CTV)',
-                };
-                const ensuredList =
-                  currentInitial.length > 0 &&
-                  currentInitial[0]?.userId === currentUser.id
-                    ? currentInitial
-                    : [
-                        defaultCreatorRow,
-                        ...currentInitial.filter(
-                          (item: any) => item?.userId !== currentUser.id
-                        ),
-                      ];
-                if (maxVal <= 0) {
-                  form.setFieldValue('initialAssignments', [ensuredList[0]]);
-                } else if (ensuredList.length > maxVal) {
-                  form.setFieldValue(
-                    'initialAssignments',
-                    ensuredList.slice(0, maxVal)
-                  );
-                  toast.info(
-                    `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
-                  );
-                } else if (currentInitial.length === 0) {
-                  form.setFieldValue('initialAssignments', [defaultCreatorRow]);
-                }
-              } else {
-                if (maxVal <= 0 && currentInitial.length > 0) {
-                  form.setFieldValue('initialAssignments', []);
-                } else if (maxVal > 0 && currentInitial.length > maxVal) {
-                  form.setFieldValue(
-                    'initialAssignments',
-                    currentInitial.slice(0, maxVal)
-                  );
-                  toast.info(
-                    `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
-                  );
-                }
-              }
-            }
-          }}
-        >
-          {isEmployee && (
-            <div className="mb-3 p-2.5 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-xs text-[#005f5a]">
-              💡 <strong>Lưu ý:</strong> Khi bạn tạo Job mới, bạn sẽ được tự động thêm vào Ekip của Job này. Thù lao sẽ được Ban Quản Lý nghiệm thu và nhập tại Bảng Lương sau khi Job hoàn thành.
-            </div>
-          )}
+        <DialogContent className="sm:max-w-[820px] max-h-[90vh] overflow-y-auto p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-foreground">
+              {isEmployee ? 'Thêm / Đề Xuất Job Mới' : 'Tạo Job / Sự Kiện Mới Theo Ngày'}
+            </DialogTitle>
+          </DialogHeader>
 
-          {duplicateJobWarning && (
-            <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded-xl">
-              <div className="flex items-start gap-2.5">
-                <span className="text-amber-600 text-base">⚠️</span>
-                <div className="text-xs text-amber-900 flex-1">
-                  <div className="font-bold text-amber-950 text-xs">
-                    Job này đã tồn tại trong ngày {dayjs(duplicateJobWarning.date).format('DD/MM/YYYY')}!
-                  </div>
-                  <div className="mt-1">
-                    <strong>Tên Job:</strong> {duplicateJobWarning.title}
-                  </div>
-                  {duplicateJobWarning.location && (
-                    <div><strong>Địa điểm:</strong> {duplicateJobWarning.location}</div>
-                  )}
-                  {duplicateJobWarning.shiftTime && (
-                    <div><strong>Khung giờ:</strong> {duplicateJobWarning.shiftTime}</div>
-                  )}
-                  <div className="mt-1">
-                    <strong>Ekip hiện tại:</strong> {(duplicateJobWarning.assignments || []).length}
-                    {duplicateJobWarning.maxParticipants ? `/${duplicateJobWarning.maxParticipants}` : ''} người
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-rose-700 font-semibold">
-                      🚫 Hệ thống khóa nút tạo để tránh trùng lặp. Vui lòng tham gia dự án hiện có!
-                    </span>
-                    {(!duplicateJobWarning.maxParticipants ||
-                      (duplicateJobWarning.assignments || []).length < duplicateJobWarning.maxParticipants) && (
-                      <Button
-                        size="sm"
-                        variant="default"
-                        icon={<PlusOutlined />}
-                        onClick={() => {
-                          const targetJob = duplicateJobWarning;
-                          setIsModalVisible(false);
-                          setDuplicateJobWarning(null);
-                          if (isEmployee) {
-                            openEmployeeJoinModal(targetJob);
-                          } else {
-                            setSelectedJob(targetJob);
-                            formAssign.setFieldsValue({
-                              role: 'TECHNICAL',
-                              maxParticipants: targetJob.maxParticipants || Math.max(1, (targetJob.assignments || []).length + 1),
-                            });
-                            setIsAssignModalVisible(true);
-                          }
-                        }}
-                      >
-                        Tham gia ngay dự án này
-                      </Button>
+          <Form
+            form={form}
+            layout="vertical"
+            onValuesChange={(changed, all) => {
+              if ('title' in changed || 'date' in changed) {
+                checkDuplicateJob(all.title, all.date);
+              }
+              if ('date' in changed && changed.date) {
+                const currentEnd = all.endDate;
+                if (!currentEnd || dayjs(currentEnd).startOf('day').isBefore(dayjs(changed.date).startOf('day'))) {
+                  form.setFieldValue('endDate', changed.date);
+                }
+                form.validateFields(['endDate', 'startTime', 'endTime']).catch(() => {});
+              }
+              if ('endDate' in changed || 'startTime' in changed) {
+                form.validateFields(['endTime']).catch(() => {});
+              }
+              if ('maxParticipants' in changed) {
+                const maxVal = Number(changed.maxParticipants) || 0;
+                const currentInitial = Array.isArray(all.initialAssignments)
+                  ? all.initialAssignments
+                  : [];
+                if (isEmployee && currentUser) {
+                  const defaultCreatorRow = {
+                    userId: currentUser.id,
+                    role:
+                      currentUser.department ||
+                      specializations[0]?.code ||
+                      'TECHNICAL',
+                    roleTitle: 'Người lập Job (CTV)',
+                  };
+                  const ensuredList =
+                    currentInitial.length > 0 &&
+                    currentInitial[0]?.userId === currentUser.id
+                      ? currentInitial
+                      : [
+                          defaultCreatorRow,
+                          ...currentInitial.filter(
+                            (item: any) => item?.userId !== currentUser.id
+                          ),
+                        ];
+                  if (maxVal <= 0) {
+                    form.setFieldValue('initialAssignments', [ensuredList[0]]);
+                  } else if (ensuredList.length > maxVal) {
+                    form.setFieldValue(
+                      'initialAssignments',
+                      ensuredList.slice(0, maxVal)
+                    );
+                    toast.info(
+                      `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
+                    );
+                  } else if (currentInitial.length === 0) {
+                    form.setFieldValue('initialAssignments', [defaultCreatorRow]);
+                  }
+                } else {
+                  if (maxVal <= 0 && currentInitial.length > 0) {
+                    form.setFieldValue('initialAssignments', []);
+                  } else if (maxVal > 0 && currentInitial.length > maxVal) {
+                    form.setFieldValue(
+                      'initialAssignments',
+                      currentInitial.slice(0, maxVal)
+                    );
+                    toast.info(
+                      `Đã điều chỉnh danh sách phân công theo giới hạn ${maxVal} người tham gia.`
+                    );
+                  }
+                }
+              }
+            }}
+          >
+            <FieldGroup className="gap-4">
+              {isEmployee && (
+                <div className="p-3 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-xs text-[#005f5a]">
+                  <strong>Lưu ý:</strong> Khi bạn tạo Job mới, bạn sẽ được tự động thêm vào Ekip của Job này. Thù lao sẽ được Ban Quản Lý nghiệm thu và nhập tại Bảng Lương sau khi Job hoàn thành.
+                </div>
+              )}
+
+              {duplicateJobWarning && (
+                <div className="p-3 bg-amber-50 border border-amber-300 rounded-xl">
+                  <div className="text-xs text-amber-900 flex flex-col gap-1">
+                    <div className="font-bold text-amber-950">
+                      Job này đã tồn tại trong ngày {dayjs(duplicateJobWarning.date).format('DD/MM/YYYY')}!
+                    </div>
+                    <div>
+                      <strong>Tên Job:</strong> {duplicateJobWarning.title}
+                    </div>
+                    {duplicateJobWarning.location && (
+                      <div><strong>Địa điểm:</strong> {duplicateJobWarning.location}</div>
                     )}
+                    {duplicateJobWarning.shiftTime && (
+                      <div><strong>Khung giờ:</strong> {duplicateJobWarning.shiftTime}</div>
+                    )}
+                    <div>
+                      <strong>Ekip hiện tại:</strong> {(duplicateJobWarning.assignments || []).length}
+                      {duplicateJobWarning.maxParticipants ? `/${duplicateJobWarning.maxParticipants}` : ''} người
+                    </div>
+                    <div className="pt-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-rose-700 font-semibold">
+                        Hệ thống khóa nút tạo để tránh trùng lặp. Vui lòng tham gia dự án hiện có!
+                      </span>
+                      {(!duplicateJobWarning.maxParticipants ||
+                        (duplicateJobWarning.assignments || []).length < duplicateJobWarning.maxParticipants) && (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          onClick={() => {
+                            const targetJob = duplicateJobWarning;
+                            setIsModalVisible(false);
+                            setDuplicateJobWarning(null);
+                            if (isEmployee) {
+                              openEmployeeJoinModal(targetJob);
+                            } else {
+                              setSelectedJob(targetJob);
+                              formAssign.setFieldsValue({
+                                role: 'TECHNICAL',
+                                maxParticipants: targetJob.maxParticipants || Math.max(1, (targetJob.assignments || []).length + 1),
+                              });
+                              setIsAssignModalVisible(true);
+                            }
+                          }}
+                        >
+                          Tham gia ngay dự án này
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
-          )}
+              )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5">
-            <Form.Item
-              name="title"
-              label="Tên Job / Sự kiện trong ngày"
-              className="mb-3"
-              rules={[{ required: true, message: 'Vui lòng nhập tên Job!' }]}
-            >
-              <Input
-                placeholder="VD: Không khí đầu buổi Honda, Họp nghiệm thu cấp bộ..."
-                onChange={(e) => checkDuplicateJob(e.target.value, form.getFieldValue('date'))}
-              />
-            </Form.Item>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field>
+                  <FieldLabel htmlFor="job-title">
+                    Tên Job / Sự kiện trong ngày <span className="text-destructive">*</span>
+                  </FieldLabel>
+                  <Form.Item
+                    name="title"
+                    className="mb-0"
+                    rules={[{ required: true, message: 'Vui lòng nhập tên Job!' }]}
+                  >
+                    <ShadcnInput
+                      id="job-title"
+                      className="h-8 text-xs"
+                      placeholder="VD: Không khí đầu buổi Honda, Họp nghiệm thu cấp bộ..."
+                      onChange={(e) => checkDuplicateJob(e.target.value, form.getFieldValue('date'))}
+                    />
+                  </Form.Item>
+                </Field>
 
-            <Form.Item name="campaignId" label="Thuộc Chiến dịch / Sự kiện lớn" className="mb-3">
-              <Select
-                placeholder="Chọn chiến dịch (nếu có)"
-                allowClear
-                options={campaigns.map((c) => ({
-                  value: c.id,
-                  label: `🎯 ${c.name}`,
-                }))}
-              />
-            </Form.Item>
+                <Field>
+                  <FieldLabel>Thuộc Chiến dịch / Sự kiện lớn</FieldLabel>
+                  <Form.Item name="campaignId" className="mb-0">
+                    <ShadcnFormSelect
+                      placeholder="Chọn chiến dịch (nếu có)"
+                      allowClear
+                      options={campaigns.map((cp) => ({
+                        value: cp.id,
+                        label: cp.name,
+                      }))}
+                    />
+                  </Form.Item>
+                </Field>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Form.Item
-                name="date"
-                label="Ngày bắt đầu"
-                className="mb-3"
-                rules={[
-                  { required: true, message: 'Chọn ngày bắt đầu!' },
-                  {
-                    validator(_, value) {
-                      if (!value) return Promise.resolve();
-                      if (dayjs(value).startOf('day').isBefore(dayjs().startOf('day'))) {
-                        return Promise.reject(new Error('Không nhỏ hơn ngày hiện tại!'));
-                      }
-                      return Promise.resolve();
-                    },
-                  },
-                ]}
-              >
-                <DatePicker
-                  className="w-full"
-                  format="DD/MM/YYYY"
-                  placeholder="Ngày bắt đầu"
-                  disabledDate={(current) =>
-                    Boolean(current && current.startOf('day').isBefore(dayjs().startOf('day')))
-                  }
-                  onChange={(d) => checkDuplicateJob(form.getFieldValue('title'), d)}
-                />
-              </Form.Item>
-
-              <Form.Item
-                noStyle
-                shouldUpdate={(prev, curr) => prev.date !== curr.date}
-              >
-                {({ getFieldValue }) => {
-                  const startVal = getFieldValue('date');
-                  const startKey = startVal ? dayjs(startVal).format('YYYY-MM-DD') : 'none';
-                  return (
+                <div className="grid grid-cols-2 gap-3">
+                  <Field>
+                    <FieldLabel>
+                      Ngày bắt đầu <span className="text-destructive">*</span>
+                    </FieldLabel>
                     <Form.Item
-                      name="endDate"
-                      label="Ngày kết thúc"
-                      className="mb-3"
-                      dependencies={['date']}
+                      name="date"
+                      className="mb-0"
                       rules={[
-                        { required: true, message: 'Chọn ngày kết thúc!' },
-                        ({ getFieldValue: gfv }) => ({
+                        { required: true, message: 'Chọn ngày bắt đầu!' },
+                        {
                           validator(_, value) {
                             if (!value) return Promise.resolve();
-                            const todayStart = dayjs().startOf('day');
-                            if (dayjs(value).startOf('day').isBefore(todayStart)) {
+                            if (dayjs(value).startOf('day').isBefore(dayjs().startOf('day'))) {
                               return Promise.reject(new Error('Không nhỏ hơn ngày hiện tại!'));
-                            }
-                            const sVal = gfv('date');
-                            if (sVal && dayjs(value).startOf('day').isBefore(dayjs(sVal).startOf('day'))) {
-                              return Promise.reject(new Error('Không nhỏ hơn ngày bắt đầu!'));
                             }
                             return Promise.resolve();
                           },
-                        }),
+                        },
                       ]}
                     >
                       <DatePicker
-                        key={`end-date-${startKey}`}
                         className="w-full"
                         format="DD/MM/YYYY"
-                        placeholder="Ngày kết thúc"
-                        disabledDate={(current) => {
-                          if (!current) return false;
-                          const todayStart = dayjs().startOf('day');
-                          const minDay =
-                            startVal && dayjs(startVal).startOf('day').isAfter(todayStart)
-                              ? dayjs(startVal).startOf('day')
-                              : todayStart;
-                          return current.startOf('day').isBefore(minDay);
-                        }}
+                        placeholder="Ngày bắt đầu"
+                        disabledDate={(current) =>
+                          Boolean(current && current.startOf('day').isBefore(dayjs().startOf('day')))
+                        }
+                        onChange={(d) => checkDuplicateJob(form.getFieldValue('title'), d)}
                       />
                     </Form.Item>
-                  );
-                }}
-              </Form.Item>
-            </div>
+                  </Field>
 
-            <Form.Item
-              noStyle
-              shouldUpdate={(prev, curr) =>
-                prev.date !== curr.date ||
-                prev.endDate !== curr.endDate ||
-                prev.startTime !== curr.startTime
-              }
-            >
-              {({ getFieldValue }) => {
-                const startVal = getFieldValue('date');
-                const endVal = getFieldValue('endDate') || startVal;
-                const startTimeVal = getFieldValue('startTime');
-                const nowDateKey = dayjs().format('YYYY-MM-DD');
-                const startDateKey = startVal ? dayjs(startVal).format('YYYY-MM-DD') : nowDateKey;
-                const endDateKey = endVal ? dayjs(endVal).format('YYYY-MM-DD') : startDateKey;
-                const startTimeKey = startTimeVal ? dayjs(startTimeVal).format('HH:mm') : 'none';
+                  <Form.Item
+                    noStyle
+                    shouldUpdate={(prev, curr) => prev.date !== curr.date}
+                  >
+                    {({ getFieldValue }) => {
+                      const startVal = getFieldValue('date');
+                      const startKey = startVal ? dayjs(startVal).format('YYYY-MM-DD') : 'none';
+                      return (
+                        <Field>
+                          <FieldLabel>
+                            Ngày kết thúc <span className="text-destructive">*</span>
+                          </FieldLabel>
+                          <Form.Item
+                            name="endDate"
+                            className="mb-0"
+                            dependencies={['date']}
+                            rules={[
+                              { required: true, message: 'Chọn ngày kết thúc!' },
+                              ({ getFieldValue: gfv }) => ({
+                                validator(_, value) {
+                                  if (!value) return Promise.resolve();
+                                  const todayStart = dayjs().startOf('day');
+                                  if (dayjs(value).startOf('day').isBefore(todayStart)) {
+                                    return Promise.reject(new Error('Không nhỏ hơn ngày hiện tại!'));
+                                  }
+                                  const sVal = gfv('date');
+                                  if (sVal && dayjs(value).startOf('day').isBefore(dayjs(sVal).startOf('day'))) {
+                                    return Promise.reject(new Error('Không nhỏ hơn ngày bắt đầu!'));
+                                  }
+                                  return Promise.resolve();
+                                },
+                              }),
+                            ]}
+                          >
+                            <DatePicker
+                              key={`end-date-${startKey}`}
+                              className="w-full"
+                              format="DD/MM/YYYY"
+                              placeholder="Ngày kết thúc"
+                              disabledDate={(current) => {
+                                if (!current) return false;
+                                const todayStart = dayjs().startOf('day');
+                                const minDay =
+                                  startVal && dayjs(startVal).startOf('day').isAfter(todayStart)
+                                    ? dayjs(startVal).startOf('day')
+                                    : todayStart;
+                                return current.startOf('day').isBefore(minDay);
+                              }}
+                            />
+                          </Form.Item>
+                        </Field>
+                      );
+                    }}
+                  </Form.Item>
+                </div>
 
-                const isStartToday = startDateKey <= nowDateKey;
-                const isEndToday = endDateKey <= nowDateKey;
-                const isSameDay = startDateKey === endDateKey;
-
-                return (
-                  <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field>
+                    <FieldLabel htmlFor="job-start-time">
+                      Giờ tác nghiệp (Bắt đầu) <span className="text-destructive">*</span>
+                    </FieldLabel>
                     <Form.Item
                       name="startTime"
-                      label="Giờ tác nghiệp (Bắt đầu)"
-                      className="mb-3"
+                      className="mb-0"
                       dependencies={['date']}
                       rules={[
                         { required: true, message: 'Nhập giờ bắt đầu!' },
@@ -2504,39 +2621,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         }),
                       ]}
                     >
-                      <TimePicker
-                        key={`start-time-${startDateKey}`}
-                        className="w-full"
-                        format="HH:mm"
-                        needConfirm={false}
-                        placeholder="VD: 08:00"
-                        disabledTime={() => {
-                          if (!isStartToday) {
-                            return {
-                              disabledHours: () => [],
-                              disabledMinutes: () => [],
-                            };
-                          }
-                          const now = dayjs();
-                          const curHour = now.hour();
-                          const curMin = now.minute();
-                          return {
-                            disabledHours: () => Array.from({ length: curHour }, (_, i) => i),
-                            disabledMinutes: (selectedHour: number) =>
-                              selectedHour < curHour
-                                ? Array.from({ length: 60 }, (_, i) => i)
-                                : selectedHour === curHour
-                                ? Array.from({ length: curMin }, (_, i) => i)
-                                : [],
-                          };
-                        }}
-                      />
+                      <ShadcnTimeInput id="job-start-time" placeholder="VD: 08:00" />
                     </Form.Item>
+                  </Field>
 
+                  <Field>
+                    <FieldLabel htmlFor="job-end-time">Giờ kết thúc (Tùy chọn)</FieldLabel>
                     <Form.Item
                       name="endTime"
-                      label="Giờ kết thúc (Tùy chọn)"
-                      className="mb-3"
+                      className="mb-0"
                       dependencies={['date', 'endDate', 'startTime']}
                       rules={[
                         ({ getFieldValue: gfv }) => ({
@@ -2569,371 +2662,388 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         }),
                       ]}
                     >
-                      <TimePicker
-                        key={`end-time-${startDateKey}-${endDateKey}-${startTimeKey}`}
-                        className="w-full"
-                        format="HH:mm"
-                        needConfirm={false}
-                        placeholder="VD: 11:30"
-                        disabledTime={() => {
-                          let minHour = 0;
-                          let minMin = 0;
-                          if (isEndToday) {
-                            const now = dayjs();
-                            minHour = now.hour();
-                            minMin = now.minute();
-                          }
-                          if (isSameDay && startTimeVal) {
-                            const sh = dayjs(startTimeVal).hour();
-                            const sm = dayjs(startTimeVal).minute();
-                            if (sh > minHour || (sh === minHour && sm > minMin)) {
-                              minHour = sh;
-                              minMin = sm;
-                            }
-                          }
-                          if (minHour === 0 && minMin === 0) {
-                            return {
-                              disabledHours: () => [],
-                              disabledMinutes: () => [],
-                            };
-                          }
-                          return {
-                            disabledHours: () => Array.from({ length: minHour }, (_, i) => i),
-                            disabledMinutes: (selectedHour: number) =>
-                              selectedHour < minHour
-                                ? Array.from({ length: 60 }, (_, i) => i)
-                                : selectedHour === minHour
-                                ? Array.from({ length: minMin }, (_, i) => i)
-                                : [],
-                          };
-                        }}
-                      />
+                      <ShadcnTimeInput id="job-end-time" placeholder="VD: 11:30" />
                     </Form.Item>
-                  </div>
-                );
-              }}
-            </Form.Item>
+                  </Field>
+                </div>
 
-            {isEmployee ? (
-              (() => {
-                const empDepts = parseUserDepartments(currentUser?.department);
-                if (empDepts.length > 1) {
-                  return (
+                {isEmployee ? (
+                  (() => {
+                    const empDepts = parseUserDepartments(currentUser?.department);
+                    if (empDepts.length > 1) {
+                      return (
+                        <Field>
+                          <FieldLabel>
+                            Khối phụ trách Job <span className="text-destructive">*</span>
+                          </FieldLabel>
+                          <Form.Item
+                            name="department"
+                            className="mb-0"
+                            initialValue={empDepts[0]}
+                            rules={[{ required: true, message: 'Vui lòng chọn khối phụ trách!' }]}
+                          >
+                            <ShadcnFormSelect
+                              options={empDepts.map((d) => ({
+                                value: d,
+                                label: d === 'LOGISTICS' ? 'Khối Hậu Cần' : d === 'CONTENT' ? 'Khối Biên Tập' : 'Khối Kỹ Thuật',
+                              }))}
+                            />
+                          </Form.Item>
+                        </Field>
+                      );
+                    }
+                    const singleDept = empDepts[0] || 'TECHNICAL';
+                    return (
+                      <Field>
+                        <FieldLabel>Khối phụ trách Job</FieldLabel>
+                        <Form.Item name="department" hidden initialValue={singleDept}>
+                          <ShadcnInput />
+                        </Form.Item>
+                        <div className="h-8 px-3 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-between gap-2">
+                          <strong className="text-xs text-slate-900 font-semibold">
+                            {singleDept === 'LOGISTICS'
+                              ? 'Khối Hậu Cần'
+                              : singleDept === 'CONTENT'
+                              ? 'Khối Biên Tập'
+                              : 'Khối Kỹ Thuật'}
+                          </strong>
+                          <Badge variant="teal" className="text-[10px] py-0 px-2">
+                            Tự động theo khối của bạn
+                          </Badge>
+                        </div>
+                      </Field>
+                    );
+                  })()
+                ) : (
+                  <Field>
+                    <FieldLabel>
+                      Khối / Bên phụ trách Job <span className="text-destructive">*</span>
+                    </FieldLabel>
                     <Form.Item
                       name="department"
-                      label="Khối phụ trách Job (Chọn từ các chuyên môn của bạn)"
-                      className="mb-3"
-                      initialValue={empDepts[0]}
-                      rules={[{ required: true, message: 'Vui lòng chọn khối phụ trách!' }]}
+                      className="mb-0"
+                      initialValue={currentUser?.department || 'TECHNICAL'}
+                      rules={[{ required: true, message: 'Vui lòng chọn khối / bên phụ trách!' }]}
                     >
-                      <Select
-                        options={empDepts.map((d) => ({
-                          value: d,
-                          label: d === 'LOGISTICS' ? '📦 Khối Hậu Cần' : d === 'CONTENT' ? '✍️ Khối Biên Tập' : '🛠️ Khối Kỹ Thuật',
-                        }))}
+                      <ShadcnFormSelect
+                        options={[
+                          { value: 'TECHNICAL', label: 'Khối Kỹ Thuật (Quay, Dựng, Kỹ thuật số)' },
+                          { value: 'CONTENT', label: 'Khối Biên Tập (Content, Kịch bản, MC)' },
+                          { value: 'LOGISTICS', label: 'Khối Hậu Cần (Sản xuất, Hậu cần sự kiện)' },
+                          { value: 'ALL', label: 'Toàn Đội (Tất cả các khối)' },
+                        ]}
                       />
                     </Form.Item>
-                  );
-                }
-                const singleDept = empDepts[0] || 'TECHNICAL';
-                return (
-                  <>
-                    <Form.Item name="department" hidden initialValue={singleDept}>
-                      <Input />
+                  </Field>
+                )}
+
+                {!isEmployee && (
+                  <Field>
+                    <FieldLabel>
+                      Phân cấp độ Job <span className="text-destructive">*</span>
+                    </FieldLabel>
+                    <Form.Item
+                      name="level"
+                      className="mb-0"
+                      initialValue="LEVEL_1"
+                      rules={[{ required: true, message: 'Vui lòng chọn cấp độ!' }]}
+                    >
+                      <ShadcnFormSelect
+                        options={jobLevels
+                          .filter((lvl) => lvl.isActive !== false)
+                          .map((lvl) => ({
+                            value: lvl.code,
+                            label: `${lvl.name.replace(/^[\s]+/, '')} — ${lvl.defaultPay.toLocaleString('vi-VN')} ₫/người`,
+                          }))}
+                      />
                     </Form.Item>
-                    <div className="mb-3 p-3 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-between">
-                      <div className="text-xs text-slate-700">
-                        <span>Khối phụ trách Job: </span>
-                        <strong className="text-slate-900 font-bold ml-1">
-                          {singleDept === 'LOGISTICS'
-                            ? '📦 Khối Hậu Cần'
-                            : singleDept === 'CONTENT'
-                            ? '✍️ Khối Biên Tập'
-                            : '🛠️ Khối Kỹ Thuật'}
-                        </strong>
+                  </Field>
+                )}
+
+                <Field>
+                  <FieldLabel htmlFor="job-max-participants">
+                    Số lượng người tham gia (Tối đa) <span className="text-destructive">*</span>
+                  </FieldLabel>
+                  <Form.Item
+                    name="maxParticipants"
+                    className="mb-0"
+                    rules={[
+                      { required: true, message: 'Vui lòng nhập số lượng người tham gia Job!' },
+                      {
+                        type: 'number',
+                        min: 1,
+                        message: 'Số lượng người tham gia phải từ 1 người trở lên!',
+                      },
+                    ]}
+                  >
+                    <ShadcnNumberInput
+                      id="job-max-participants"
+                      min={1}
+                      placeholder="Nhập số lượng người tối đa (VD: 2, 3, 5...)"
+                    />
+                  </Form.Item>
+                </Field>
+
+                <Field className="sm:col-span-2">
+                  <FieldLabel>
+                    Địa điểm diễn ra <span className="text-destructive">*</span>
+                  </FieldLabel>
+                  <Form.Item
+                    name="location"
+                    className="mb-0"
+                    rules={[
+                      { required: true, message: 'Vui lòng chọn hoặc nhập địa điểm diễn ra!' },
+                      { whitespace: true, message: 'Địa điểm không được chỉ chứa khoảng trắng!' },
+                    ]}
+                  >
+                    <GoogleMapLocationField
+                      options={jobLocationOptions}
+                      isFetchingGps={isFetchingJobLocationGps}
+                      onFetchGps={fetchJobLocationGps}
+                    />
+                  </Form.Item>
+                </Field>
+
+                <Field className="sm:col-span-2">
+                  <FieldLabel htmlFor="job-drive-url">Link nộp dự án (Google Drive)</FieldLabel>
+                  <Form.Item
+                    name="driveUrl"
+                    className="mb-0"
+                    rules={[
+                      {
+                        validator: (_, value) => {
+                          if (!value || /^https?:\/\//i.test(value.trim())) {
+                            return Promise.resolve();
+                          }
+                          return Promise.reject(new Error('Link Google Drive phải bắt đầu bằng https://'));
+                        },
+                      },
+                    ]}
+                  >
+                    <InputGroup className="h-8">
+                      <InputGroupAddon align="inline-start">
+                        <Link2 className="size-3.5 text-[#007a73]" />
+                      </InputGroupAddon>
+                      <InputGroupInput
+                        id="job-drive-url"
+                        className="text-xs"
+                        placeholder="VD: https://drive.google.com/drive/folders/..."
+                      />
+                    </InputGroup>
+                  </Form.Item>
+                  <FieldDescription>
+                    Dán link thư mục Google Drive để khi nộp sản phẩm sẽ tự động lưu vào đây.
+                  </FieldDescription>
+                </Field>
+              </div>
+
+              <Field>
+                <FieldLabel htmlFor="job-description">Mô tả yêu cầu sản xuất</FieldLabel>
+                <Form.Item name="description" className="mb-0">
+                  <Textarea
+                    id="job-description"
+                    rows={2}
+                    placeholder="Nội dung kịch bản, quy cách bàn giao sản phẩm..."
+                  />
+                </Form.Item>
+              </Field>
+
+              <Form.Item
+                noStyle
+                shouldUpdate={(prev, curr) =>
+                  prev.department !== curr.department ||
+                  prev.maxParticipants !== curr.maxParticipants ||
+                  prev.initialAssignments !== curr.initialAssignments
+                }
+              >
+                {({ getFieldValue }) => {
+                  const currentJobDept = getFieldValue('department') || 'TECHNICAL';
+                  const maxParticipantsVal = Number(getFieldValue('maxParticipants')) || 0;
+                  const hasValidMax = maxParticipantsVal >= 1;
+                  const currentInitialCount = (getFieldValue('initialAssignments') || []).length;
+
+                  return (
+                    <div className="p-3.5 rounded-xl bg-muted/30 border border-border flex flex-col gap-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-foreground">
+                          {isEmployee
+                            ? 'Vai trò của bạn trong dự án (Các chỗ trống còn lại nhân viên khác sẽ tự tham gia)'
+                            : 'Phân công trước (Tùy chọn — Nhân viên có thể tự đăng ký tham gia sau khi tạo)'}
+                        </span>
+                        {hasValidMax ? (
+                          <Badge variant="teal" className="text-[11px]">
+                            Đã chọn: {currentInitialCount} / {maxParticipantsVal} người
+                          </Badge>
+                        ) : (
+                          <Badge variant="warning" className="text-[11px]">
+                            Chưa nhập số lượng người
+                          </Badge>
+                        )}
                       </div>
-                      <span className="text-[10px] font-bold text-[#007a73] bg-white border border-teal-300 px-2 py-0.5 rounded shadow-xs">
-                        Tự động theo khối của bạn
-                      </span>
-                    </div>
-                  </>
-                );
-              })()
-            ) : (
-              <Form.Item
-                name="department"
-                label="Khối / Bên phụ trách Job"
-                className="mb-3"
-                initialValue={currentUser?.department || 'TECHNICAL'}
-                rules={[{ required: true, message: 'Vui lòng chọn khối / bên phụ trách!' }]}
-                tooltip="Job thuộc khối nào thì chỉ nhân sự thuộc khối đó mới được hiển thị và đăng ký tham gia (Chọn Toàn Đội nếu mọi khối đều tham gia)."
-              >
-                <Select
-                  options={[
-                    { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Kỹ thuật số)' },
-                    { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
-                    { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Hậu cần sự kiện)' },
-                    { value: 'ALL', label: '🌐 Toàn Đội (Tất cả các khối)' },
-                  ]}
-                />
-              </Form.Item>
-            )}
 
-            {!isEmployee && (
-              <Form.Item
-                name="level"
-                label="Phân cấp độ Job"
-                className="mb-3"
-                initialValue="LEVEL_1"
-                rules={[{ required: true, message: 'Vui lòng chọn cấp độ!' }]}
-              >
-                <Select
-                  options={jobLevels
-                    .filter((lvl) => lvl.isActive !== false)
-                    .map((lvl) => ({
-                      value: lvl.code,
-                      label: `${lvl.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, '')} — ${lvl.defaultPay.toLocaleString('vi-VN')} ₫/người`,
-                    }))}
-                />
-              </Form.Item>
-            )}
-
-            <Form.Item
-              name="maxParticipants"
-              label="Số lượng người tham gia (Tối đa)"
-              className="mb-3"
-              rules={[
-                { required: true, message: 'Vui lòng nhập số lượng người tham gia Job!' },
-                {
-                  type: 'number',
-                  min: 1,
-                  message: 'Số lượng người tham gia phải từ 1 người trở lên!',
-                },
-              ]}
-              tooltip="Nhập tổng số lượng thành viên tối đa của dự án để nhân viên tự đăng ký tham gia."
-            >
-              <InputNumber
-                className="w-full"
-                min={1}
-                placeholder="Nhập số lượng người tối đa (VD: 2, 3, 5...)"
-              />
-            </Form.Item>
-
-            <Form.Item
-              name="location"
-              label="Địa điểm diễn ra"
-              className="mb-3"
-              rules={[
-                { required: true, message: 'Vui lòng chọn hoặc nhập địa điểm diễn ra!' },
-                { whitespace: true, message: 'Địa điểm không được chỉ chứa khoảng trắng!' },
-              ]}
-              tooltip="Nhập tên địa điểm hoặc chọn vị trí để Google Maps tự động đánh dấu và ghim vị trí."
-            >
-              <GoogleMapLocationField
-                options={jobLocationOptions}
-                isFetchingGps={isFetchingJobLocationGps}
-                onFetchGps={fetchJobLocationGps}
-              />
-            </Form.Item>
-
-            <Form.Item
-              name="driveUrl"
-              label="Link nộp dự án (Google Drive)"
-              className={`mb-3 ${isEmployee ? 'sm:col-span-2' : ''}`}
-              tooltip="Dán link thư mục Google Drive để khi nộp sản phẩm sẽ tự động lưu vào đây."
-              rules={[
-                {
-                  validator: (_, value) => {
-                    if (!value || /^https?:\/\//i.test(value.trim())) {
-                      return Promise.resolve();
-                    }
-                    return Promise.reject(new Error('Link Google Drive phải bắt đầu bằng https://'));
-                  },
-                },
-              ]}
-            >
-              <Input
-                prefix={<LinkOutlined className="text-[#007a73]" />}
-                placeholder="VD: https://drive.google.com/drive/folders/..."
-                allowClear
-              />
-            </Form.Item>
-          </div>
-
-          <Form.Item name="description" label="Mô tả yêu cầu sản xuất" className="mb-3">
-            <Textarea rows={2} placeholder="Nội dung kịch bản, quy cách bàn giao sản phẩm..." />
-          </Form.Item>
-
-          <Form.Item
-            noStyle
-            shouldUpdate={(prev, curr) =>
-              prev.department !== curr.department ||
-              prev.maxParticipants !== curr.maxParticipants ||
-              prev.initialAssignments !== curr.initialAssignments
-            }
-          >
-            {({ getFieldValue }) => {
-              const currentJobDept = getFieldValue('department') || 'TECHNICAL';
-              const maxParticipantsVal = Number(getFieldValue('maxParticipants')) || 0;
-              const hasValidMax = maxParticipantsVal >= 1;
-              const currentInitialCount = (getFieldValue('initialAssignments') || []).length;
-
-              return (
-                <div className="mt-1 mb-1 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                      <TeamOutlined className="text-[#007a73]" />
-                      {isEmployee
-                        ? 'Vai trò của bạn trong dự án (Các chỗ trống còn lại nhân viên khác sẽ tự tham gia)'
-                        : 'Phân công trước (Tùy chọn — Nhân viên có thể tự đăng ký tham gia sau khi tạo)'}
-                    </span>
-                    {hasValidMax ? (
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
-                        Đã chọn: {currentInitialCount} / {maxParticipantsVal} người
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                        Chưa nhập số lượng người
-                      </span>
-                    )}
-                  </div>
-
-                  <Form.List name="initialAssignments">
-                    {(fields, { add, remove }) => {
-                      const isMaxReached = hasValidMax && fields.length >= maxParticipantsVal;
-                      return (
-                        <div className="space-y-2">
-                          {fields.map(({ key, name, ...restField }, index) => {
-                            const isLockedCreator = isEmployee && index === 0;
-                            if (!hasValidMax && !isLockedCreator) {
-                              return null;
-                            }
-                            return (
-                              <div
-                                key={key}
-                                className={`p-2.5 rounded-lg border flex flex-col sm:flex-row items-center gap-2 ${
-                                  isLockedCreator
-                                    ? 'bg-[#f0fdfa] border-[#99f6e4]'
-                                    : 'bg-white border-slate-200'
-                                }`}
-                              >
-                                {isLockedCreator ? (
-                                  <>
-                                    <Form.Item {...restField} name={[name, 'userId']} hidden>
-                                      <Input />
-                                    </Form.Item>
-                                    <div className="flex-1 w-full sm:w-auto px-3 py-1.5 rounded-md bg-white border border-teal-200 text-xs font-bold text-slate-800 flex items-center justify-between gap-2">
-                                      <span>👤 {currentUser?.name} (Thông tin của bạn)</span>
-                                      <span className="text-[10px] font-semibold text-[#007a73]">
-                                        Không nhập hộ
-                                      </span>
-                                    </div>
-                                  </>
-                                ) : (
-                                  <Form.Item
-                                    {...restField}
-                                    name={[name, 'userId']}
-                                    className="mb-0 flex-1 w-full sm:w-auto"
-                                    rules={[{ required: true, message: 'Chọn nhân sự' }]}
+                      <Form.List name="initialAssignments">
+                        {(fields, { add, remove }) => {
+                          const isMaxReached = hasValidMax && fields.length >= maxParticipantsVal;
+                          return (
+                            <div className="flex flex-col gap-2">
+                              {fields.map(({ key, name, ...restField }, index) => {
+                                const isLockedCreator = isEmployee && index === 0;
+                                if (!hasValidMax && !isLockedCreator) {
+                                  return null;
+                                }
+                                return (
+                                  <div
+                                    key={key}
+                                    className={`p-2.5 rounded-lg border flex flex-col sm:flex-row items-center gap-2 ${
+                                      isLockedCreator
+                                        ? 'bg-[#f0fdfa] border-[#99f6e4]'
+                                        : 'bg-background border-border'
+                                    }`}
                                   >
-                                    <Select
-                                      showSearch
-                                      placeholder="Chọn nhân sự tham gia"
-                                      optionFilterProp="label"
-                                      options={users
-                                        .filter((u) => {
-                                          if (u.isActive === false || u.role === 'SUPER_ADMIN') return false;
-                                          if (currentJobDept && currentJobDept !== 'ALL') {
-                                            return userHasDepartment(u.department, currentJobDept);
-                                          }
-                                          return true;
-                                        })
-                                        .map((u) => {
-                                          const allInitials = form.getFieldValue('initialAssignments') || [];
-                                          const otherSelectedUserIds = allInitials
-                                            .filter((_: any, idx: number) => idx !== name)
-                                            .map((row: any) => row?.userId)
-                                            .filter(Boolean);
-                                          const isAlreadyChosen = otherSelectedUserIds.includes(u.id);
-                                          return {
-                                            value: u.id,
-                                            disabled: isAlreadyChosen,
-                                            label: `${u.name} (${!isEmployee && u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
-                                              u.department
-                                                ? ` - ${formatUserDepartmentsLabel(u.department)}`
-                                                : ''
-                                            })${isAlreadyChosen ? ' — [Đã chọn ở vị trí khác]' : ''}`,
-                                          };
-                                        })}
-                                    />
-                                  </Form.Item>
-                                )}
+                                    {isLockedCreator ? (
+                                      <>
+                                        <Form.Item {...restField} name={[name, 'userId']} hidden>
+                                          <ShadcnInput />
+                                        </Form.Item>
+                                        <div className="flex-1 w-full sm:w-auto px-3 py-1.5 rounded-md bg-background border border-teal-200 text-xs font-semibold text-foreground flex items-center justify-between gap-2">
+                                          <span>{currentUser?.name} (Thông tin của bạn)</span>
+                                          <Badge variant="teal" className="text-[10px] py-0 px-2">
+                                            Không nhập hộ
+                                          </Badge>
+                                        </div>
+                                      </>
+                                    ) : (
+                                      <Form.Item
+                                        {...restField}
+                                        name={[name, 'userId']}
+                                        className="mb-0 flex-1 w-full sm:w-auto"
+                                        rules={[{ required: true, message: 'Chọn nhân sự' }]}
+                                      >
+                                        <ShadcnFormSelect
+                                          placeholder="Chọn nhân sự tham gia"
+                                          options={users
+                                            .filter((u) => {
+                                              if (u.isActive === false || u.role === 'SUPER_ADMIN') return false;
+                                              if (currentJobDept && currentJobDept !== 'ALL') {
+                                                return userHasDepartment(u.department, currentJobDept);
+                                              }
+                                              return true;
+                                            })
+                                            .map((u) => {
+                                              const allInitials = form.getFieldValue('initialAssignments') || [];
+                                              const otherSelectedUserIds = allInitials
+                                                .filter((_: any, idx: number) => idx !== name)
+                                                .map((row: any) => row?.userId)
+                                                .filter(Boolean);
+                                              const isAlreadyChosen = otherSelectedUserIds.includes(u.id);
+                                              return {
+                                                value: u.id,
+                                                disabled: isAlreadyChosen,
+                                                label: `${u.name} (${!isEmployee && u.role === 'ADMIN' ? 'Admin' : 'Thành viên'}${
+                                                  u.department
+                                                    ? ` - ${formatUserDepartmentsLabel(u.department)}`
+                                                    : ''
+                                                })${isAlreadyChosen ? ' — [Đã chọn]' : ''}`,
+                                              };
+                                            })}
+                                        />
+                                      </Form.Item>
+                                    )}
 
-                                <Form.Item {...restField} name={[name, 'role']} hidden>
-                                  <Input />
-                                </Form.Item>
+                                    <Form.Item {...restField} name={[name, 'role']} hidden>
+                                      <ShadcnInput />
+                                    </Form.Item>
 
-                                <Form.Item
-                                  {...restField}
-                                  name={[name, 'roleTitle']}
-                                  className="mb-0 flex-1 w-full sm:w-auto"
+                                    <Form.Item
+                                      {...restField}
+                                      name={[name, 'roleTitle']}
+                                      className="mb-0 flex-1 w-full sm:w-auto"
+                                    >
+                                      <ShadcnInput
+                                        className="h-8 text-xs"
+                                        placeholder="Vị trí / Nhiệm vụ cụ thể (VD: Quay phim, Thiết kế, MC...)"
+                                      />
+                                    </Form.Item>
+
+                                    {isLockedCreator ? (
+                                      <Badge variant="teal" className="text-[10px] flex-shrink-0">
+                                        Mặc định
+                                      </Badge>
+                                    ) : (
+                                      <Button
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        danger
+                                        onClick={() => remove(name)}
+                                        className="flex-shrink-0"
+                                        aria-label="Xóa dòng"
+                                      >
+                                        <Trash2 className="size-3.5" />
+                                      </Button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+
+                              {!isEmployee && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={!hasValidMax || isMaxReached}
+                                  onClick={() => {
+                                    if (!hasValidMax) {
+                                      toast.warning('Vui lòng nhập số lượng người tham gia Job trước!');
+                                      return;
+                                    }
+                                    if (fields.length >= maxParticipantsVal) {
+                                      toast.warning(`Đã đạt tối đa ${maxParticipantsVal} người tham gia!`);
+                                      return;
+                                    }
+                                    add();
+                                  }}
+                                  block
+                                  className="text-xs text-[#007a73] border-[#99f6e4] hover:border-[#007a73]"
                                 >
-                                  <Input placeholder="Vị trí / Nhiệm vụ cụ thể (VD: Quay phim, Thiết kế, MC...)" />
-                                </Form.Item>
+                                  {!hasValidMax
+                                    ? 'Nhập số lượng người tham gia ở trên nếu muốn phân công trước'
+                                    : isMaxReached
+                                    ? `Đã đủ số lượng người tham gia (${fields.length}/${maxParticipantsVal} người)`
+                                    : `+ Phân công trước thành viên (${fields.length}/${maxParticipantsVal}) · Hoặc để trống cho nhân viên tự tham gia`}
+                                </Button>
+                              )}
+                            </div>
+                          );
+                        }}
+                      </Form.List>
+                    </div>
+                  );
+                }}
+              </Form.Item>
+            </FieldGroup>
+          </Form>
 
-                                {isLockedCreator ? (
-                                  <span className="text-[10px] font-bold px-2 py-1 rounded bg-teal-100 text-teal-800 border border-teal-300 flex-shrink-0">
-                                    Mặc định
-                                  </span>
-                                ) : (
-                                  <Button
-                                    variant="ghost"
-                                    danger
-                                    icon={<DeleteOutlined />}
-                                    onClick={() => remove(name)}
-                                    className="flex-shrink-0"
-                                  />
-                                )}
-                              </div>
-                            );
-                          })}
-
-                          {!isEmployee && (
-                            <Button
-                              variant="outline"
-                              disabled={!hasValidMax || isMaxReached}
-                              onClick={() => {
-                                if (!hasValidMax) {
-                                  toast.warning('Vui lòng nhập số lượng người tham gia Job trước!');
-                                  return;
-                                }
-                                if (fields.length >= maxParticipantsVal) {
-                                  toast.warning(`Đã đạt tối đa ${maxParticipantsVal} người tham gia!`);
-                                  return;
-                                }
-                                add();
-                              }}
-                              block
-                              icon={<PlusOutlined />}
-                              className="text-xs text-[#007a73] border-[#99f6e4] hover:border-[#007a73]"
-                            >
-                              {!hasValidMax
-                                ? 'Nhập số lượng người tham gia ở trên nếu muốn phân công trước'
-                                : isMaxReached
-                                ? `Đã đủ số lượng người tham gia (${fields.length}/${maxParticipantsVal} người)`
-                                : `+ Phân công trước thành viên (${fields.length}/${maxParticipantsVal}) · Hoặc để trống cho nhân viên tự tham gia`}
-                            </Button>
-                          )}
-                        </div>
-                      );
-                    }}
-                  </Form.List>
-                </div>
-              );
-            }}
-          </Form.Item>
-        </Form>
-      </Modal>
+          <DialogFooter className="gap-2 pt-4 border-t border-border">
+            <Button
+              variant="outline"
+              disabled={isSubmittingJob}
+              onClick={() => {
+                setIsModalVisible(false);
+                setDuplicateJobWarning(null);
+              }}
+            >
+              Hủy
+            </Button>
+            <Button
+              variant="default"
+              loading={isSubmittingJob}
+              disabled={isSubmittingJob || Boolean(duplicateJobWarning)}
+              onClick={handleCreateJob}
+            >
+              {isSubmittingJob ? 'Đang tạo...' : isEmployee ? 'Tạo & Tham Gia Job' : 'Tạo Job'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Modal
         title={
@@ -3017,12 +3127,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   {selectedJob?.department && selectedJob.department !== 'ALL' && (
                     <div className="mb-3 p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 flex items-center justify-between">
                       <span>
-                        🎯 <strong>Khối phụ trách:</strong>{' '}
+                        <strong>Khối phụ trách:</strong>{' '}
                         {selectedJob.department === 'LOGISTICS'
-                          ? '📦 Hậu Cần'
+                          ? 'Hậu Cần'
                           : selectedJob.department === 'CONTENT'
-                          ? '✍️ Biên Tập'
-                          : '🛠️ Kỹ Thuật'}
+                          ? 'Biên Tập'
+                          : 'Kỹ Thuật'}
                       </span>
                       <span className="text-[11px] text-slate-500 font-medium">
                         (Chỉ hiển thị nhân sự thuộc khối này)
@@ -3066,7 +3176,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         <div className="text-xs text-slate-700">
                           <span>Nhân sự đăng ký: </span>
                           <strong className="text-slate-900 font-bold">
-                            👤 {currentUser?.name}
+                            {currentUser?.name}
                           </strong>
                           {currentUser?.email ? (
                             <span className="text-slate-500"> ({currentUser.email})</span>
@@ -3149,7 +3259,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       if (isLogisticsRole(curRole)) {
                         return (
                           <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2 shadow-xs">
-                            <span className="text-base">📦</span>
                             <span>
                               <strong>Khối Hậu cần / Sản xuất:</strong> Không cần chọn thiết bị máy móc.
                             </span>
@@ -3219,7 +3328,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   value: d.id,
                                   disabled: isUnderMaintenance || borrowedOnSameDay,
                                   label: `[${d.code}] ${d.name} (${
-                                    d.ownership === 'PERSONAL' ? '👤 Cá nhân' : '🏢 Media UTH'
+                                    d.ownership === 'PERSONAL' ? 'Cá nhân' : 'Media UTH'
                                   }) — [${statusLabel}]`,
                                 };
                               })}
@@ -3229,7 +3338,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           {hasPers && selectedJob && (
                             <div className="mb-3 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between shadow-xs">
                               <span className="flex items-center gap-1.5 font-medium">
-                                ✨ <strong>Có thiết bị cá nhân:</strong> {!isEmployee ? 'Tăng 15% thù lao Job!' : 'Đã ghi nhận sử dụng thiết bị cá nhân'}
+                                <strong>Có thiết bị cá nhân:</strong> {!isEmployee ? 'Tăng 15% thù lao Job!' : 'Đã ghi nhận sử dụng thiết bị cá nhân'}
                               </span>
                               {!isEmployee && finalRate > 0 && (
                                 <span className="font-black text-emerald-700 font-mono text-sm">
@@ -3303,13 +3412,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               options={[
                 {
                   value: 'UTH_MEDIA',
-                  label: '🏢 Thiết bị UTH Media (Kho thiết bị chung)',
+                  label: 'Thiết bị UTH Media (Kho thiết bị chung)',
                 },
                 {
                   value: 'PERSONAL',
                   label: !isEmployee
-                    ? '👤 Thiết bị Cá nhân (Nhân sự tự mang máy — Tăng +15% thù lao Job)'
-                    : '👤 Thiết bị Cá nhân (Nhân sự tự mang máy)',
+                    ? 'Thiết bị Cá nhân (Nhân sự tự mang máy — Tăng +15% thù lao Job)'
+                    : 'Thiết bị Cá nhân (Nhân sự tự mang máy)',
                 },
               ]}
             />
@@ -3319,7 +3428,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             {({ getFieldValue }) =>
               getFieldValue('ownershipType') === 'PERSONAL' && (
                 <div className="mb-3 p-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5 shadow-xs">
-                  <span className="text-base">✨</span>
                   <div className="leading-relaxed">
                     <strong className="font-bold text-amber-800">Chính sách ưu đãi thiết bị cá nhân:</strong>{' '}
                     {!isEmployee
@@ -3402,7 +3510,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 <div className="text-xs text-slate-700">
                   <span>Người nhận & bảo quản máy: </span>
                   <strong className="text-slate-900 font-bold">
-                    👤 {currentUser?.name}
+                    {currentUser?.name}
                   </strong>
                 </div>
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 flex-shrink-0">
@@ -3545,10 +3653,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             <Form.Item name="status" label="Trạng thái sản phẩm" initialValue="RAW">
               <Select
                 options={[
-                  { value: 'RAW', label: '📁 File thô (RAW)' },
-                  { value: 'EDITING', label: '🎬 Đang hậu kỳ / dựng' },
-                  { value: 'APPROVED', label: '✅ Đã duyệt nghiệm thu' },
-                  { value: 'PUBLISHED', label: '🌐 Đã đăng tải (Published)' },
+                  { value: 'RAW', label: 'File thô (RAW)' },
+                  { value: 'EDITING', label: 'Đang hậu kỳ / dựng' },
+                  { value: 'APPROVED', label: 'Đã duyệt nghiệm thu' },
+                  { value: 'PUBLISHED', label: 'Đã đăng tải (Published)' },
                 ]}
               />
             </Form.Item>
@@ -3613,7 +3721,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 className="flex items-center justify-between p-3 rounded-xl bg-white border border-slate-200"
               >
                 <div>
-                  <div className="font-bold text-slate-800 text-sm">🎯 {c.name}</div>
+                  <div className="font-bold text-slate-800 text-sm">{c.name}</div>
                   {c.description && <div className="text-xs text-slate-500 mt-0.5">{c.description}</div>}
                   {(c.startDate || c.endDate) && (
                     <div className="text-[11px] text-slate-400 mt-0.5">
@@ -3640,12 +3748,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       <Modal
         title={
           checkInOutModalState.mode === 'EVENT_CHECKIN'
-            ? `📍 Check-in Có Mặt Tại Sự Kiện: ${checkInOutModalState.job?.title || ''}`
+            ? `Check-in Có Mặt Tại Sự Kiện: ${checkInOutModalState.job?.title || ''}`
             : checkInOutModalState.mode === 'EVENT_CHECKOUT'
-            ? `🏁 Check-out Kết Thúc Sự Kiện: ${checkInOutModalState.job?.title || ''}`
+            ? `Check-out Kết Thúc Sự Kiện: ${checkInOutModalState.job?.title || ''}`
             : checkInOutModalState.mode === 'DEVICE_CHECKIN'
-            ? `📷 Check-in Nhận Thiết Bị: ${checkInOutModalState.deviceAssignment?.device?.name || ''}`
-            : `📷 Check-out & Trả Thiết Bị: ${checkInOutModalState.deviceAssignment?.device?.name || ''}`
+            ? `Check-in Nhận Thiết Bị: ${checkInOutModalState.deviceAssignment?.device?.name || ''}`
+            : `Check-out & Trả Thiết Bị: ${checkInOutModalState.deviceAssignment?.device?.name || ''}`
         }
         open={checkInOutModalState.open}
         onOk={handleSubmitCheckInOut}
@@ -3778,8 +3886,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               >
                 <Select
                   options={[
-                    { value: 'AVAILABLE', label: '✅ Hoạt động tốt (Sẵn sàng cho ca tiếp theo)' },
-                    { value: 'MAINTENANCE', label: '⚠️ Phát sinh lỗi / Cần bảo trì (Báo hỏng)' },
+                    { value: 'AVAILABLE', label: 'Hoạt động tốt (Sẵn sàng cho ca tiếp theo)' },
+                    { value: 'MAINTENANCE', label: 'Phát sinh lỗi / Cần bảo trì (Báo hỏng)' },
                   ]}
                 />
               </Form.Item>

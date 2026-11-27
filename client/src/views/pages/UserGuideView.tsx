@@ -104,7 +104,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
         {activeRole === 'EMPLOYEE' && (
           <>
             <div className="ug-role-intro emp">
-              <span className="font-extrabold text-[#0284c7]">👤 VAI TRÒ NHÂN VIÊN / CỘNG TÁC VIÊN</span>
+              <span className="font-extrabold text-[#0284c7]">VAI TRÒ NHÂN VIÊN / CỘNG TÁC VIÊN</span>
               <span className="text-slate-500 text-xs"> — 3 Bước tác nghiệp & ghi nhận hoàn thành</span>
             </div>
 
@@ -178,7 +178,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
         {activeRole === 'ADMIN' && (
           <>
             <div className="ug-role-intro adm">
-              <span className="font-extrabold text-[#be123c]">🛡️ VAI TRÒ QUẢN TRỊ VIÊN (ADMIN)</span>
+              <span className="font-extrabold text-[#be123c]">VAI TRÒ QUẢN TRỊ VIÊN (ADMIN)</span>
               <span className="text-slate-500 text-xs"> — 3 Bước điều phối, giao máy & chấm công</span>
             </div>
 
@@ -262,7 +262,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
         {activeRole === 'SUPER_ADMIN' && (
           <>
             <div className="ug-role-intro sup">
-              <span className="font-extrabold text-[#005f5a]">👑 VAI TRÒ THỐNG TRỊ (SUPER ADMIN)</span>
+              <span className="font-extrabold text-[#005f5a]">VAI TRÒ THỐNG TRỊ (SUPER ADMIN)</span>
               <span className="text-slate-500 text-xs"> — Giám sát tối cao, điều chỉnh lương & Audit</span>
             </div>
 

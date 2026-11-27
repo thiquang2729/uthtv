@@ -122,7 +122,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
       width: 160,
       render: (src: string) => (
         <Badge variant="info" className="font-semibold">
-          💳 {src}
+          {src}
         </Badge>
       ),
     },
@@ -277,7 +277,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
         {Object.keys(sourceBreakdown).length > 0 && (
           <div className="mt-4 pt-3 border-t border-slate-200">
             <div className="text-xs font-bold text-slate-700 mb-2">
-              📊 Đối soát tự động từ Bảng Lương Ma Trận theo từng Nguồn Chi:
+              Đối soát tự động từ Bảng Lương Ma Trận theo từng Nguồn Chi:
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               {Object.entries(sourceBreakdown).map(([srcName, info]) => (
@@ -285,7 +285,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
                   key={srcName}
                   className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-300 text-xs"
                 >
-                  <span className="font-bold text-slate-800">💳 {srcName}:</span>
+                  <span className="font-bold text-slate-800">{srcName}:</span>
                   <span className="font-black text-[#007a73]">{formatVND(info.total)}</span>
                   <span className="text-slate-500">({info.count} nhân sự)</span>
                   {canEditRouting && (

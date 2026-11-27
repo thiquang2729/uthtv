@@ -494,7 +494,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             return (
               <div className="flex items-center justify-center">
                 <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-white font-black text-sm shadow-md border-2 border-amber-200">
-                  🥇
+                  1
                 </span>
               </div>
             );
@@ -503,7 +503,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             return (
               <div className="flex items-center justify-center">
                 <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-slate-200 via-slate-300 to-gray-400 text-slate-800 font-black text-sm shadow border border-slate-300">
-                  🥈
+                  2
                 </span>
               </div>
             );
@@ -512,7 +512,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             return (
               <div className="flex items-center justify-center">
                 <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-amber-700 via-amber-600 to-amber-800 text-white font-black text-sm shadow border border-amber-500">
-                  🥉
+                  3
                 </span>
               </div>
             );
@@ -771,7 +771,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="ALL">🌟 Tất cả chuyên môn</SelectItem>
+                  <SelectItem value="ALL">Tất cả chuyên môn</SelectItem>
                   {Object.keys(SPEC_CONFIG)
                     .filter((k) => k !== 'OTHER')
                     .map((specKey) => (
@@ -865,11 +865,11 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value="COMPLETED_JOBS">🔥 Số Job hoàn thành</SelectItem>
-                  <SelectItem value="TOTAL_JOBS">📋 Tổng Job tham gia</SelectItem>
-                  <SelectItem value="COMPLETION_RATE">⚡ Tỷ lệ hoàn thành</SelectItem>
+                  <SelectItem value="COMPLETED_JOBS">Số Job hoàn thành</SelectItem>
+                  <SelectItem value="TOTAL_JOBS">Tổng Job tham gia</SelectItem>
+                  <SelectItem value="COMPLETION_RATE">Tỷ lệ hoàn thành</SelectItem>
                   {!isEmployee && (
-                    <SelectItem value="EARNINGS">💰 Thù lao chuyên môn</SelectItem>
+                    <SelectItem value="EARNINGS">Thù lao chuyên môn</SelectItem>
                   )}
                 </SelectGroup>
               </SelectContent>
@@ -890,8 +890,8 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               onValueChange={(val) => setViewMode(val as any)}
             >
               <TabsList>
-                <TabsTrigger value="TABLE" className="text-xs font-semibold">📋 Bảng</TabsTrigger>
-                <TabsTrigger value="PODIUM" className="text-xs font-semibold">🏆 Bục Vinh Danh</TabsTrigger>
+                <TabsTrigger value="TABLE" className="text-xs font-semibold">Bảng</TabsTrigger>
+                <TabsTrigger value="PODIUM" className="text-xs font-semibold">Bục Vinh Danh</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -912,7 +912,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                   <CrownOutlined className="text-amber-500" /> Dẫn Đầu:
                 </span>
                 {podiumTop3.map((champ, idx) => {
-                  const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉';
+                  const medal = idx === 0 ? '1' : idx === 1 ? '2' : '3';
                   return (
                     <span
                       key={`${champ.userId}_${champ.specCode}`}
@@ -985,7 +985,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                 {podiumTop3[1] && (
                   <div className="order-2 md:order-1 bg-gradient-to-t from-slate-100 via-white to-slate-50 p-4 rounded-2xl border-2 border-slate-300 text-center shadow-sm">
                     <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-black text-base border-2 border-slate-300 mb-1.5">
-                      🥈
+                      2
                     </div>
                     <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                       Hạng 2 • Á Quân
@@ -1025,7 +1025,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                     </div>
 
                     <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-yellow-500 text-white font-black text-xl shadow border-2 border-amber-200 mb-1.5 mt-1">
-                      🥇
+                      1
                     </div>
                     <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider mb-1.5">
                       Hạng 1 • Dẫn Đầu
@@ -1055,7 +1055,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                     </div>
 
                     <Badge variant="gold" className="font-bold">
-                      👑 {podiumTop3[0].honorTitle}
+                      {podiumTop3[0].honorTitle}
                     </Badge>
                   </div>
                 )}
@@ -1064,7 +1064,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                 {podiumTop3[2] && (
                   <div className="order-3 md:order-3 bg-gradient-to-t from-orange-100/50 via-white to-amber-50/30 p-4 rounded-2xl border-2 border-amber-600/40 text-center shadow-sm">
                     <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-700 text-white font-black text-base border-2 border-amber-600 mb-1.5">
-                      🥉
+                      3
                     </div>
                     <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider mb-1.5">
                       Hạng 3 • Top 3
@@ -1126,7 +1126,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                             {conf.icon}
                             <span>{conf.name.split('(')[0].trim()}</span>
                           </span>
-                          <span className="text-amber-500 text-xs font-black">👑 #1</span>
+                          <span className="text-amber-500 text-xs font-black">#1</span>
                         </div>
 
                         {mvp ? (
@@ -1307,9 +1307,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                         )}
                       </div>
                       <div className="text-slate-500 flex items-center gap-3">
-                        <span>📅 {j.jobDate}</span>
-                        {j.shiftTime && <span>⏰ {j.shiftTime}</span>}
-                        {j.location && <span>📍 {j.location}</span>}
+                        <span>{j.jobDate}</span>
+                        {j.shiftTime && <span>{j.shiftTime}</span>}
+                        {j.location && <span>{j.location}</span>}
                       </div>
                     </div>
 

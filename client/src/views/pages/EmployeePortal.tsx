@@ -10,7 +10,18 @@ import {
   Popconfirm,
 } from 'antd';
 import { Button } from '@/components/ui/button';
-import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
+import { ButtonGroup } from '@/components/ui/button-group';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input as ShadcnInput } from '@/components/ui/input';
+import {
+  Select as ShadcnSelect,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -556,18 +567,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        toast.success('📍 Đã Check-in có mặt tại sự kiện!');
+        toast.success('Đã Check-in có mặt tại sự kiện!');
       } else if (mode === 'EVENT_CHECKOUT' && assignment) {
         await jobsApi.checkOutAssignment(assignment.id, {
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        toast.success('🏁 Đã Check-out kết thúc sự kiện!');
+        toast.success('Đã Check-out kết thúc sự kiện!');
       } else if (mode === 'DEVICE_CHECKIN' && deviceAssignment) {
         await devicesApi.checkInDevice(deviceAssignment.id, {
           proofUrl: values.proofUrl,
         });
-        toast.success(`📷 Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}"!`);
+        toast.success(`Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}"!`);
       }
 
       setCheckInOutModal((prev) => ({ ...prev, open: false }));
@@ -599,7 +610,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         ? ` Đã ghi nhận mức thù lao ${finalRate.toLocaleString('vi-VN')} ₫${usesPersonal ? ' (đã bao gồm +15% máy cá nhân)' : ''}.`
         : '';
       toast.success(
-        `✅ Đã hoàn thành Job "${jobItem.title}"!${payNotice}`
+        `Đã hoàn thành Job "${jobItem.title}"!${payNotice}`
       );
       onRefresh();
       loadPersonalData(selectedMonth, selectedYear);
@@ -618,7 +629,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         checkOutProofUrl: values.checkOutProofUrl,
         checkInProofUrl: !selectedDeviceAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
       });
-      toast.success('📷 Đã Check-out & trả thiết bị thành công!');
+      toast.success('Đã Check-out & trả thiết bị thành công!');
       setIsReturnModalVisible(false);
       formReturn.resetFields();
       onRefresh();
@@ -863,36 +874,35 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         {/* CỘT TRÁI: HỒ SƠ, NGÂN HÀNG & THIẾT BỊ ĐANG GIỮ */}
         <div className="xl:col-span-4 space-y-4 ep-left-scroll">
           {/* 1. Thẻ Hồ Sơ Cá Nhân */}
-          <div className="ep-id-card">
-            <div className="ep-id-header">
-              <div className="flex items-center gap-2">
-                <IdcardOutlined className="text-base" />
-                <span className="text-xs font-extrabold uppercase tracking-wider">
-                  Hồ Sơ Cá Nhân
-                </span>
-              </div>
+          <Card className="gap-0">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 bg-[#007a73] px-4 py-3 text-white">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-white">
+                Hồ Sơ Cá Nhân
+              </span>
               <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
+                <Button
+                  size="xs"
+                  variant="ghost"
                   onClick={() => {
                     formPassword.resetFields();
                     setIsPasswordModalVisible(true);
                   }}
-                  className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#004d40] hover:bg-[#00382e] text-[#ccfbf1] border border-[#00382e] cursor-pointer flex items-center gap-1 transition-colors"
+                  className="bg-white/15 text-white hover:bg-white/25 hover:text-white border border-white/20"
                 >
-                  <KeyOutlined /> Đổi mật khẩu
-                </button>
-                <button
-                  type="button"
+                  Đổi mật khẩu
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
                   onClick={openEditProfileModal}
-                  className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#005f5a] hover:bg-[#004d40] text-[#ccfbf1] border border-[#004d40] cursor-pointer flex items-center gap-1 transition-colors"
+                  className="bg-white/15 text-white hover:bg-white/25 hover:text-white border border-white/20"
                 >
-                  <EditOutlined /> Sửa hồ sơ
-                </button>
+                  Sửa hồ sơ
+                </Button>
               </div>
-            </div>
+            </CardHeader>
 
-            <div className="ep-id-body">
+            <CardContent className="p-4 flex flex-col gap-4">
               <div className="flex items-center gap-3.5">
                 <div className="ep-avatar-box flex-shrink-0">
                   {avatarUrl ? (
@@ -906,7 +916,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   )}
                 </div>
 
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 flex flex-col gap-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3
                       className="text-base font-bold text-slate-900 m-0 leading-snug truncate"
@@ -914,46 +924,44 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     >
                       {currentUser?.name}
                     </h3>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-[#ecfdf5] text-[#047857] border border-[#6ee7b7]">
-                      <SafetyCertificateOutlined /> Đang hoạt động
-                    </span>
+                    <Badge variant="success" className="text-[10px] py-0 px-2">
+                      Đang hoạt động
+                    </Badge>
                   </div>
-                  <div className="text-xs font-semibold text-[#007a73] mt-0.5">
+                  <div className="text-xs font-semibold text-[#007a73]">
                     {roleMeta.label}
                   </div>
                 </div>
               </div>
 
-              <div className="ep-info-list">
+              <Separator />
+
+              <div className="flex flex-col gap-2">
                 <div className="ep-info-item">
-                  <span className="text-slate-500 flex items-center gap-2 font-medium">
-                    <MailOutlined className="text-slate-400" /> Email
-                  </span>
+                  <span className="text-slate-500 font-medium">Email</span>
                   <span className="font-bold text-slate-800 truncate max-w-[200px]">
                     {currentUser?.email}
                   </span>
                 </div>
 
                 <div className="ep-info-item">
-                  <span className="text-slate-500 flex items-center gap-2 font-medium">
-                    <PhoneOutlined className="text-slate-400" /> Số điện thoại
-                  </span>
+                  <span className="text-slate-500 font-medium">Số điện thoại</span>
                   <span className="font-bold text-slate-800 font-mono">
                     {currentUser?.phone || 'Chưa cập nhật'}
                   </span>
                 </div>
 
                 <div className="ep-info-item">
-                  <span className="text-slate-500 flex items-center gap-2 font-medium">
-                    <CalendarOutlined className="text-slate-400" /> Công việc T{selectedMonth}/{selectedYear}
+                  <span className="text-slate-500 font-medium">
+                    Công việc T{selectedMonth}/{selectedYear}
                   </span>
                   <span className="font-bold text-[#007a73]">
                     {approvedJobCount} đã xong · {pendingJobCount} đang làm
                   </span>
                 </div>
               </div>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
 
           {/* 2. Thẻ Ngân Hàng Nhận Lương */}
           <div className="ep-bank-card">
@@ -1224,7 +1232,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 </div>
                 <div className="text-lg font-black text-[#005f5a] mt-1">{formatVND(totalIncome)}</div>
                 <div className="text-[11px] font-semibold text-[#007a73] mt-0.5">
-                  {periodLocked ? '✓ Đã chốt lương tháng' : '⏳ Tạm tính kỳ hiện tại'}
+                  {periodLocked ? '✓ Đã chốt lương tháng' : 'Tạm tính kỳ hiện tại'}
                 </div>
               </div>
             </div>
@@ -1233,7 +1241,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           {/* 2. Hướng dẫn 3 bước cực ngắn gọn */}
           <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex flex-wrap items-center justify-between gap-2 text-xs text-teal-950">
             <span className="font-extrabold text-[#005f5a]">
-              💡 3 bước hoàn thành Job:
+              3 bước hoàn thành Job:
             </span>
             <div className="flex flex-wrap items-center gap-2 font-semibold">
               <span className="px-2 py-0.5 rounded bg-white border border-teal-200">
@@ -1251,110 +1259,118 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </div>
 
           {/* 3. Bảng Công Việc Duy Nhất (Gọn gàng, không lặp lại) */}
-          <div className="ep-section-card">
-            <div className="ep-section-header">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#007a73] text-white flex items-center justify-center text-sm">
-                  <CalendarOutlined />
-                </div>
-                <div>
-                  <h3
-                    className="text-sm sm:text-base font-bold text-slate-900 m-0"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    Công Việc & Lịch Chấm Công Của Tôi
-                  </h3>
-                  <div className="text-[11px] text-slate-500">
-                    Tháng {String(selectedMonth).padStart(2, '0')}/{selectedYear}
-                  </div>
-                </div>
+          <Card className="gap-0">
+            <CardHeader className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-0.5">
+                <CardTitle
+                  className="text-base font-bold text-slate-900"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Công Việc & Lịch Chấm Công Của Tôi
+                </CardTitle>
+                <CardDescription>
+                  Tháng {String(selectedMonth).padStart(2, '0')}/{selectedYear}
+                </CardDescription>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex flex-wrap items-center gap-2">
                 <ButtonGroup>
                   <Button
                     variant="outline"
-                    size="icon"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs"
                     onClick={() => handleStepPeriod(-1)}
                     title="Tháng trước"
                   >
-                    <LeftOutlined style={{ fontSize: 11 }} />
+                    Trước
                   </Button>
-                  <ButtonGroupText className="bg-background px-1">
-                    <Select
-                      value={`${selectedMonth}/${selectedYear}`}
-                      onChange={(val) => {
-                        const [m, y] = val.split('/').map(Number);
-                        setSelectedMonth(m);
-                        setSelectedYear(y);
-                      }}
-                      variant="borderless"
-                      size="small"
-                      className="w-32 font-bold text-slate-900"
-                      popupMatchSelectWidth={false}
-                      options={[
-                        ...[2027, 2026, 2025].flatMap((yr) =>
-                          [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
-                            value: `${mo}/${yr}`,
-                            label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
-                          }))
-                        ),
-                      ]}
-                    />
-                  </ButtonGroupText>
+                  <ShadcnSelect
+                    value={`${selectedMonth}/${selectedYear}`}
+                    onValueChange={(val) => {
+                      if (!val) return;
+                      const [m, y] = String(val).split('/').map(Number);
+                      setSelectedMonth(m);
+                      setSelectedYear(y);
+                    }}
+                  >
+                    <SelectTrigger className="h-8 w-[138px] text-xs font-semibold">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {[2027, 2026, 2025].flatMap((yr) =>
+                          [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => (
+                            <SelectItem key={`${mo}/${yr}`} value={`${mo}/${yr}`}>
+                              Tháng {String(mo).padStart(2, '0')}/{yr}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectGroup>
+                    </SelectContent>
+                  </ShadcnSelect>
                   <Button
                     variant="outline"
-                    size="icon"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs"
                     onClick={() => handleStepPeriod(1)}
                     title="Tháng sau"
                   >
-                    <RightOutlined style={{ fontSize: 11 }} />
+                    Sau
                   </Button>
                 </ButtonGroup>
 
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 px-3 text-xs"
                   onClick={() => loadPersonalData(selectedMonth, selectedYear)}
-                  disabled={loadingPortal}
-                  className="w-8 h-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 transition-colors cursor-pointer flex items-center justify-center"
-                  title="Tải lại"
+                  loading={loadingPortal}
                 >
-                  <ReloadOutlined spin={loadingPortal} className="text-xs" />
-                </button>
+                  Tải lại
+                </Button>
 
-                <Input
+                <ShadcnInput
                   placeholder="Tìm tên Job, địa điểm..."
-                  prefix={<SearchOutlined className="text-slate-400 text-xs" />}
-                  size="small"
-                  allowClear
                   value={jobSearch}
                   onChange={(e) => setJobSearch(e.target.value)}
-                  className="w-full sm:w-48"
+                  className="h-8 w-full sm:w-52 text-xs"
                 />
               </div>
-            </div>
+            </CardHeader>
 
-            {/* 3 Tab lọc đơn giản, dễ hiểu */}
-            <div className="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <Separator />
+
+            <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-muted/20">
               <Tabs
                 value={jobFilter}
                 onValueChange={(val) => setJobFilter(val as 'ALL' | 'OPEN_PROJECTS' | 'APPROVED')}
               >
                 <TabsList className="flex-wrap h-auto">
-                  <TabsTrigger value="ALL" className="text-xs font-semibold">
-                    📋 Việc của tôi ({personalJobs.length})
+                  <TabsTrigger value="ALL" className="text-xs font-semibold gap-1.5">
+                    <span>Việc của tôi</span>
+                    <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold">
+                      {personalJobs.length}
+                    </Badge>
                   </TabsTrigger>
-                  <TabsTrigger value="OPEN_PROJECTS" className="text-xs font-semibold">
-                    🟢 Nhận thêm việc mới ({openProjects.length})
+                  <TabsTrigger value="OPEN_PROJECTS" className="text-xs font-semibold gap-1.5">
+                    <span>Nhận thêm việc mới</span>
+                    <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold">
+                      {openProjects.length}
+                    </Badge>
                   </TabsTrigger>
-                  <TabsTrigger value="APPROVED" className="text-xs font-semibold">
-                    ✅ Đã hoàn thành ({approvedJobCount})
+                  <TabsTrigger value="APPROVED" className="text-xs font-semibold gap-1.5">
+                    <span>Đã hoàn thành</span>
+                    <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold">
+                      {approvedJobCount}
+                    </Badge>
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
             </div>
 
-            <div className="p-4">
+            <Separator />
+
+            <CardContent className="pt-5">
               {loadingPortal ? (
                 <div className="py-12 text-center">
                   <div className="inline-flex flex-col items-center gap-2 text-slate-500">
@@ -1401,27 +1417,27 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     if (dept === 'LOGISTICS') {
                                       return (
                                         <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
-                                          📦 Hậu Cần
+                                          Hậu Cần
                                         </Badge>
                                       );
                                     }
                                     if (dept === 'CONTENT') {
                                       return (
                                         <Badge variant="purple" className="text-[10px] py-0 px-2 font-bold">
-                                          ✍️ Biên Tập
+                                          Biên Tập
                                         </Badge>
                                       );
                                     }
                                     if (dept === 'ALL') {
                                       return (
                                         <Badge variant="info" className="text-[10px] py-0 px-2 font-bold">
-                                          🌐 Toàn Đội
+                                          Toàn Đội
                                         </Badge>
                                       );
                                     }
                                     return (
                                       <Badge variant="teal" className="text-[10px] py-0 px-2 font-bold">
-                                        🛠️ Kỹ Thuật
+                                        Kỹ Thuật
                                       </Badge>
                                     );
                                   })()}
@@ -1445,13 +1461,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     className="hover:text-[#007a73] hover:underline inline-flex items-center gap-1 text-slate-700"
                                     title="Xem vị trí đánh dấu trên Google Maps"
                                   >
-                                    <span>📍</span>
                                     <span>{proj.location || 'Khuôn viên UTH'}</span>
                                   </a>
-                                  {proj.shiftTime && <span>🕒 {proj.shiftTime}</span>}
+                                  {proj.shiftTime && <span>{proj.shiftTime}</span>}
                                   {proj.campaign?.name && (
                                     <span className="text-[#007a73] font-semibold">
-                                      🎯 {proj.campaign.name}
+                                      {proj.campaign.name}
                                     </span>
                                   )}
                                 </div>
@@ -1477,9 +1492,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     })}
                   </div>
                 ) : (
-                  <div className="ep-empty-box">
-                    <div className="text-sm font-bold text-slate-800">
+                  <div className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-muted/20 px-6 py-10 text-center">
+                    <div className="text-sm font-semibold text-foreground">
                       Hiện không có dự án mới nào đang mở đăng ký
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Khi có lịch quay hoặc dự án cần thêm nhân sự, danh sách sẽ hiển thị tại đây.
                     </div>
                   </div>
                 )
@@ -1531,19 +1549,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               <div className="flex items-center gap-2 flex-wrap">
                                 {isApproved ? (
                                   <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                    ✅ ĐÃ HOÀN THÀNH
+                                    ĐÃ HOÀN THÀNH
                                   </span>
                                 ) : isPastJob ? (
                                   <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600">
-                                    ⚪ ĐÃ QUA NGÀY
+                                    ĐÃ QUA NGÀY
                                   </span>
                                 ) : isToday ? (
                                   <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-amber-500 text-white">
-                                    🟠 LÀM HÔM NAY
+                                    LÀM HÔM NAY
                                   </span>
                                 ) : (
                                   <span className="text-[11px] font-extrabold px-2 py-0.5 rounded bg-[#007a73] text-white">
-                                    🟢 SẮP TỚI
+                                    SẮP TỚI
                                   </span>
                                 )}
 
@@ -1556,33 +1574,33 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   if (dept === 'LOGISTICS') {
                                     return (
                                       <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
-                                        📦 Hậu Cần
+                                        Hậu Cần
                                       </Badge>
                                     );
                                   }
                                   if (dept === 'CONTENT') {
                                     return (
                                       <Badge variant="purple" className="text-[10px] py-0 px-2 font-bold">
-                                        ✍️ Biên Tập
+                                        Biên Tập
                                       </Badge>
                                     );
                                   }
                                   if (dept === 'ALL') {
                                     return (
                                       <Badge variant="info" className="text-[10px] py-0 px-2 font-bold">
-                                        🌐 Toàn Đội
+                                        Toàn Đội
                                       </Badge>
                                     );
                                   }
                                   return (
                                     <Badge variant="teal" className="text-[10px] py-0 px-2 font-bold">
-                                      🛠️ Kỹ Thuật
+                                      Kỹ Thuật
                                     </Badge>
                                   );
                                 })()}
 
                                 <Badge variant="info" className="text-[11px] font-bold">
-                                  🎯 Vai trò: {getRoleDisplayLabel(job.roleCode, job.roleTitle)}
+                                  Vai trò: {getRoleDisplayLabel(job.roleCode, job.roleTitle)}
                                 </Badge>
 
                                 {!isEmployee && isApproved && job.dailyPay > 0 && (
@@ -1593,7 +1611,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                                 {checkUserUsesPersonalDevice(currentUser?.id || '', job.deviceAssignments || []) && (
                                   <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
-                                    📷 Máy cá nhân (+15%)
+                                    Máy cá nhân (+15%)
                                   </span>
                                 )}
                               </div>
@@ -1607,13 +1625,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                    className="hover:text-[#007a73] hover:underline inline-flex items-center gap-1 text-slate-700"
                                    title="Xem vị trí đánh dấu trên Google Maps"
                                  >
-                                   <span>📍</span>
                                    <span>{job.location || 'Khuôn viên UTH'}</span>
                                  </a>
-                                {job.shiftTime && <span>🕒 {job.shiftTime}</span>}
+                                {job.shiftTime && <span>{job.shiftTime}</span>}
                                 {endD && (
                                   <span>
-                                    📅 {dObj.format('DD/MM/YYYY')} → {endD.format('DD/MM/YYYY')}
+                                    {dObj.format('DD/MM/YYYY')} → {endD.format('DD/MM/YYYY')}
                                   </span>
                                 )}
                                 {job.driveFolderUrl && (
@@ -1874,7 +1891,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 </Button>
                               ) : (
                                 <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded">
-                                  👉 Cần làm tiếp: {readiness.missingReasons[0]}
+                                  Cần làm tiếp: {readiness.missingReasons[0]}
                                 </span>
                               )}
                             </div>
@@ -1905,21 +1922,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   })}
                 </div>
               ) : (
-                <div className="ep-empty-box">
-                  <div className="w-11 h-11 rounded-xl bg-[#e6f7f5] border border-[#80cbc4] text-[#007a73] flex items-center justify-center mx-auto mb-2.5 text-lg">
-                    <CalendarOutlined />
-                  </div>
-                  <div className="text-sm font-bold text-slate-800">
+                <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted/20 px-6 py-10 text-center">
+                  <div className="text-sm font-semibold text-foreground">
                     Bạn chưa có công việc nào trong Tháng {String(selectedMonth).padStart(2, '0')}/{selectedYear}
                   </div>
+                  <div className="text-xs text-muted-foreground">
+                    Các lịch quay và chấm công được phân công trong tháng sẽ hiển thị tại đây.
+                  </div>
                   {openProjects.length > 0 && (
-                    <div className="mt-3">
+                    <div className="pt-2">
                       <Button
                         size="sm"
                         variant="default"
-                        icon={<PlusOutlined />}
                         onClick={() => setJobFilter('OPEN_PROJECTS')}
-                        style={{ backgroundColor: '#007a73', borderColor: '#005f5a' }}
                       >
                         Xem & Nhận {openProjects.length} việc đang mở
                       </Button>
@@ -1927,8 +1942,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   )}
                 </div>
               )}
-            </div>
-          </div>
+            </CardContent>
+          </Card>
         </div>
       </div>
 
@@ -2024,7 +2039,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
       {/* Modal Check-out & Trả Thiết Bị */}
       <Modal
-        title={`📷 Check-out & Trả Thiết Bị: ${selectedDeviceAssignment?.device?.name}`}
+        title={`Check-out & Trả Thiết Bị: ${selectedDeviceAssignment?.device?.name}`}
         open={isReturnModalVisible}
         onOk={handleReturnDevice}
         onCancel={() => setIsReturnModalVisible(false)}
@@ -2076,8 +2091,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           >
             <Select
               options={[
-                { value: 'AVAILABLE', label: '✅ Hoạt động tốt, đầy đủ phụ kiện' },
-                { value: 'MAINTENANCE', label: '⚠️ Có sự cố / cần bảo trì' },
+                { value: 'AVAILABLE', label: 'Hoạt động tốt, đầy đủ phụ kiện' },
+                { value: 'MAINTENANCE', label: 'Có sự cố / cần bảo trì' },
               ]}
             />
           </Form.Item>
@@ -2306,10 +2321,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           <Form.Item name="status" label="Trạng thái sản phẩm" initialValue="RAW">
             <Select
               options={[
-                { value: 'RAW', label: '📁 File gốc (RAW)' },
-                { value: 'EDITING', label: '🎬 Đang dựng' },
-                { value: 'APPROVED', label: '✅ Đã hoàn thiện' },
-                { value: 'PUBLISHED', label: '🌐 Đã đăng bài' },
+                { value: 'RAW', label: 'File gốc (RAW)' },
+                { value: 'EDITING', label: 'Đang dựng' },
+                { value: 'APPROVED', label: 'Đã hoàn thiện' },
+                { value: 'PUBLISHED', label: 'Đã đăng bài' },
               ]}
             />
           </Form.Item>
@@ -2343,7 +2358,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
           <div className="text-xs text-slate-700">
             <span>Nhân sự đăng ký: </span>
-            <strong className="text-slate-900 font-bold">👤 {currentUser?.name}</strong>
+            <strong className="text-slate-900 font-bold">{currentUser?.name}</strong>
             {currentUser?.email ? (
               <span className="text-slate-500"> ({currentUser.email})</span>
             ) : null}
@@ -2368,7 +2383,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               if (isLogisticsRole(currentRole)) {
                 return (
                   <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2 shadow-xs">
-                    <span className="text-base">📦</span>
                     <span>
                       <strong>Khối Hậu cần / Sản xuất:</strong> Không cần chọn thiết bị máy móc.
                     </span>
@@ -2403,10 +2417,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       <Modal
         title={
           checkInOutModal.mode === 'EVENT_CHECKIN'
-            ? `📍 Check-in Đến Sự Kiện: ${checkInOutModal.jobTitle || ''}`
+            ? `Check-in Đến Sự Kiện: ${checkInOutModal.jobTitle || ''}`
             : checkInOutModal.mode === 'EVENT_CHECKOUT'
-            ? `🏁 Check-out Xong Sự Kiện: ${checkInOutModal.jobTitle || ''}`
-            : `📷 Check-in Nhận Thiết Bị: ${checkInOutModal.deviceAssignment?.device?.name || ''}`
+            ? `Check-out Xong Sự Kiện: ${checkInOutModal.jobTitle || ''}`
+            : `Check-in Nhận Thiết Bị: ${checkInOutModal.deviceAssignment?.device?.name || ''}`
         }
         open={checkInOutModal.open}
         onOk={handlePortalCheckInOut}

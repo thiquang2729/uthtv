@@ -29,7 +29,7 @@ function Calendar({
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn(
-        "group/calendar bg-background p-3 [--cell-radius:0.375rem] [--cell-size:2rem]",
+        "group/calendar bg-background p-2.5 [--cell-radius:0.5rem] [--cell-size:1.85rem]",
         className
       )}
       captionLayout={captionLayout}
@@ -42,10 +42,10 @@ function Calendar({
       classNames={{
         root: cn("w-fit", defaultClassNames.root),
         months: cn(
-          "relative flex flex-col gap-4 md:flex-row",
+          "relative flex flex-col gap-3 md:flex-row",
           defaultClassNames.months
         ),
-        month: cn("flex w-full flex-col gap-3", defaultClassNames.month),
+        month: cn("flex w-full flex-col gap-2.5", defaultClassNames.month),
         nav: cn(
           "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1",
           defaultClassNames.nav
@@ -77,19 +77,19 @@ function Calendar({
           defaultClassNames.dropdown
         ),
         caption_label: cn(
-          "font-medium select-none",
+          "font-semibold select-none",
           captionLayout === "label"
-            ? "text-sm"
-            : "flex items-center gap-1 rounded-[var(--cell-radius)] text-sm [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
+            ? "text-[13px]"
+            : "flex items-center gap-1 rounded-[var(--cell-radius)] text-[13px] [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
           defaultClassNames.caption_label
         ),
         month_grid: cn("w-full border-collapse", defaultClassNames.month_grid),
         weekdays: cn("flex", defaultClassNames.weekdays),
         weekday: cn(
-          "flex-1 rounded-[var(--cell-radius)] text-[0.75rem] font-normal text-muted-foreground select-none text-center",
+          "flex-1 rounded-[var(--cell-radius)] text-[11px] font-normal text-muted-foreground select-none text-center",
           defaultClassNames.weekday
         ),
-        week: cn("mt-1.5 flex w-full", defaultClassNames.week),
+        week: cn("mt-1 flex w-full", defaultClassNames.week),
         week_number_header: cn(
           "w-[var(--cell-size)] select-none",
           defaultClassNames.week_number_header

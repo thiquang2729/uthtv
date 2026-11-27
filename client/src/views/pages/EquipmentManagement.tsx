@@ -254,19 +254,19 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       render: (cat: string) => {
         const fromDb = deviceCategories.find((c) => c.code === cat);
         const catMap: Record<string, string> = {
-          CAMERA: '📷 Máy ảnh / Camera',
-          LENS: '🔭 Ống kính (Lens)',
-          AUDIO: '🎙️ Thiết bị Âm thanh',
-          MIC: '🎙️ Micro không dây',
-          LIGHTING: '💡 Thiết bị Ánh sáng',
-          LIGHT: '💡 Đèn quay / Studio',
-          GIMBAL: '⚖️ Gimbal / Stabilizer',
-          DRONE: '🛸 Flycam / Drone',
-          FLYCAM: '🛸 Flycam Drone',
-          TRIPOD: '🔭 Chân máy Tripod',
-          STORAGE: '💾 Thẻ nhớ / Ổ cứng',
-          MEMORY_CARD: '💾 Thẻ nhớ',
-          ACCESSORY: '🧰 Phụ kiện khác',
+          CAMERA: 'Máy ảnh / Camera',
+          LENS: 'Ống kính (Lens)',
+          AUDIO: 'Thiết bị Âm thanh',
+          MIC: 'Micro không dây',
+          LIGHTING: 'Thiết bị Ánh sáng',
+          LIGHT: 'Đèn quay / Studio',
+          GIMBAL: 'Gimbal / Stabilizer',
+          DRONE: 'Flycam / Drone',
+          FLYCAM: 'Flycam Drone',
+          TRIPOD: 'Chân máy Tripod',
+          STORAGE: 'Thẻ nhớ / Ổ cứng',
+          MEMORY_CARD: 'Thẻ nhớ',
+          ACCESSORY: 'Phụ kiện khác',
         };
         return (
           <Badge variant="secondary">
@@ -342,7 +342,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       width: 210,
       render: (notes: string) => (
         <span className="eq-storage-chip">
-          📦 {notes || 'Tủ thiết bị Studio Media'}
+          {notes || 'Tủ thiết bị Studio Media'}
         </span>
       ),
     },

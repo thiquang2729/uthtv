@@ -786,7 +786,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       </div>
                       {item.hasPersonalDevice && (
                         <div className="text-[10px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
-                          📷 Sử dụng thiết bị cá nhân (+15%)
+                          Sử dụng thiết bị cá nhân (+15%)
                         </div>
                       )}
                       <div className="text-slate-500">
@@ -796,7 +796,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         Trạng thái Job:{' '}
                         {isJobDone ? (
                           <strong className="text-emerald-700">
-                            {item.isSuperAdminOverride ? '⚡ Đã duyệt đặc cách' : '✅ Đã hoàn thành'}
+                            {item.isSuperAdminOverride ? 'Đã duyệt đặc cách' : 'Đã hoàn thành'}
                           </strong>
                         ) : (
                           <strong className="text-amber-600">
@@ -814,7 +814,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:underline"
                             >
-                              📍 Timemark Check-in ↗
+                              Timemark Check-in ↗
                             </a>
                           )}
                           {item.checkOutProofUrl && (
@@ -824,7 +824,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:underline"
                             >
-                              🏁 Timemark Check-out ↗
+                              Timemark Check-out ↗
                             </a>
                           )}
                         </div>
@@ -846,7 +846,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       {editable && !isJobDone && (
                         <div className="pt-1.5 border-t border-slate-100 space-y-1.5">
                           <div className="text-[11px] text-amber-700">
-                            🔒 Cần hoàn tất Check-in/Check-out Timemark & ấn <strong>Hoàn thành Job</strong> mới mở khóa nhập lương.
+                            Cần hoàn tất Check-in/Check-out Timemark & ấn <strong>Hoàn thành Job</strong> mới mở khóa nhập lương.
                             {item.missingReasons && item.missingReasons.length > 0 && (
                               <ul className="list-disc pl-4 mt-1 text-[10px] text-rose-600 space-y-0.5">
                                 {item.missingReasons.map((r, i) => (
@@ -866,7 +866,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                                     completedAt: new Date().toISOString(),
                                     isSuperAdminOverride: true,
                                   });
-                                  toast.success('⚡ Đã duyệt đặc cách hoàn thành Job! Mời nhập mức lương.');
+                                  toast.success('Đã duyệt đặc cách hoàn thành Job! Mời nhập mức lương.');
                                   onRefresh();
                                   handleOpenJobPayModal(record, {
                                     ...item,
@@ -885,7 +885,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                                 icon={<ThunderboltOutlined />}
                                 className="!text-[11px] !bg-amber-50 !text-amber-800 !border-amber-300 hover:!bg-amber-100 font-bold"
                               >
-                                ⚡ Duyệt đặc cách & Nhập lương
+                                Duyệt đặc cách & Nhập lương
                               </Button>
                             </Popconfirm>
                           )}
@@ -1444,7 +1444,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   if (isEmployee) {
     return (
       <div className="p-8 text-center bg-white rounded-3xl border border-slate-200 max-w-lg mx-auto my-12 shadow-sm">
-        <div className="text-4xl mb-3">🔒</div>
         <h3 className="text-lg font-bold text-slate-800 mb-1">Khu Vực Bảo Mật Tiền Lương</h3>
         <p className="text-sm text-slate-500 mb-0">
           Theo quy định bảo mật hệ thống, thành viên không có quyền truy cập Bảng Lương Ma Trận. Vui lòng theo dõi lịch tác nghiệp và chấm công tại Cổng Cá Nhân hoặc Quản Lý Job.
@@ -2158,7 +2157,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                             </span>
                             {j.hasPersonalDevice && (
                               <span className="text-[10px] font-black px-1.5 py-0.2 rounded bg-amber-50 text-amber-800 border border-amber-300">
-                                📷 Máy cá nhân (+15%)
+                                Máy cá nhân (+15%)
                               </span>
                             )}
                           </div>
@@ -2229,8 +2228,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               <div className="text-emerald-700 font-semibold">
                 Trạng thái:{' '}
                 {selectedJobForPay.isSuperAdminOverride
-                  ? '⚡ Đã duyệt đặc cách bởi Thống Trị (Mở khóa nhập thù lao)'
-                  : '✅ Đã hoàn thành Job đủ Check-in / Check-out Timemark'}
+                  ? 'Đã duyệt đặc cách bởi Thống Trị (Mở khóa nhập thù lao)'
+                  : 'Đã hoàn thành Job đủ Check-in / Check-out Timemark'}
               </div>
               {(selectedJobForPay.checkInProofUrl || selectedJobForPay.checkOutProofUrl) && (
                 <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200 mt-1.5">
@@ -2241,7 +2240,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:underline"
                     >
-                      📍 Xem Timemark Check-in ↗
+                      Xem Timemark Check-in ↗
                     </a>
                   )}
                   {selectedJobForPay.checkOutProofUrl && (
@@ -2251,7 +2250,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:underline"
                     >
-                      🏁 Xem Timemark Check-out ↗
+                      Xem Timemark Check-out ↗
                     </a>
                   )}
                 </div>
@@ -2263,7 +2262,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 name="dailyPay"
                 label="Mức thù lao ca làm việc này (VNĐ)"
                 rules={[{ required: true, message: 'Vui lòng nhập mức thù lao!' }]}
-                extra="💡 Nếu nhân sự sử dụng thiết bị cá nhân, hệ thống đã tự động tính tăng 15% thù lao theo chính sách."
+                extra="Nếu nhân sự sử dụng thiết bị cá nhân, hệ thống đã tự động tính tăng 15% thù lao theo chính sách."
               >
                 <InputNumber
                   className="w-full"

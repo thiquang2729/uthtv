@@ -48,27 +48,27 @@ export const AuditLogView: React.FC = () => {
     if (cat === 'PAYROLL') {
       return (
         <Badge variant="gold" className="font-semibold">
-          💰 {label}
+          {label}
         </Badge>
       );
     }
     if (cat === 'DEVICE') {
       return (
         <Badge variant="cyan" className="font-semibold">
-          📷 {label}
+          {label}
         </Badge>
       );
     }
     if (cat === 'JOB') {
       return (
         <Badge variant="info" className="font-semibold">
-          🎬 {label}
+          {label}
         </Badge>
       );
     }
     return (
       <Badge variant="purple" className="font-semibold">
-        👥 {label}
+        {label}
       </Badge>
     );
   };

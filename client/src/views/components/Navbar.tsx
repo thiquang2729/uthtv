@@ -151,7 +151,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <DialogContent className="sm:max-w-[460px] rounded-xl border border-[#cbd5e1] bg-white p-6 text-[#0f172a]">
           <DialogHeader>
             <DialogTitle className="font-editorial-title text-base sm:text-lg text-[#0f172a]">
-              🔐 Đổi Mật Khẩu Tài Khoản
+              Đổi Mật Khẩu Tài Khoản
             </DialogTitle>
             <DialogDescription className="text-xs text-[#64748b] pt-1">
               Cập nhật mật khẩu bảo mật cho tài khoản UTH-TV Media của bạn.
@@ -159,7 +159,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </DialogHeader>
 
           <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs text-[#475569] leading-relaxed">
-            💡 <strong>Lưu ý:</strong> Mật khẩu mới phải có tối thiểu 6 ký tự. Sau khi đổi mật khẩu, bạn sẽ sử dụng mật khẩu mới cho lần đăng nhập tiếp theo.
+            <strong>Lưu ý:</strong> Mật khẩu mới phải có tối thiểu 6 ký tự. Sau khi đổi mật khẩu, bạn sẽ sử dụng mật khẩu mới cho lần đăng nhập tiếp theo.
           </div>
 
           <form onSubmit={handleChangePassword} className="flex flex-col gap-4">

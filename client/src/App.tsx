@@ -394,7 +394,7 @@ export const App: React.FC = () => {
       {error ? (
         <div className="min-h-screen flex items-center justify-center bg-[#f1f5f9] p-4">
           <div className="atrium-card p-8 max-w-md w-full">
-            <h1 className="font-editorial-title text-2xl text-[#eb4d38] mb-3">⚠️ Lỗi Kết Nối</h1>
+            <h1 className="font-editorial-title text-2xl text-[#eb4d38] mb-3">Lỗi Kết Nối</h1>
             <p className="text-zinc-700 mb-4 text-sm">{error}</p>
             <p className="text-xs text-zinc-500 mb-3">
               Cấu hình 2 biến môi trường trên Vercel (hoặc file <code className="bg-zinc-100 px-2 py-1 rounded">client/.env.local</code>):
@@ -515,7 +515,7 @@ export const App: React.FC = () => {
         >
           <div className="text-center">
             <div className="w-16 h-16 bg-amber-50 text-amber-600 border border-amber-200 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm">
-              ⚠️
+              
             </div>
 
             <DialogTitle className="text-lg font-bold text-slate-900 mb-2 text-center">
@@ -523,7 +523,7 @@ export const App: React.FC = () => {
             </DialogTitle>
 
             <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 text-xs font-semibold rounded-full mb-3">
-              <span>🛡️ Single Session / Concurrent Restriction (SRS 2.4)</span>
+              <span>Single Session / Concurrent Restriction (SRS 2.4)</span>
             </div>
 
             <div className="text-slate-600 text-xs leading-relaxed mb-4 text-left bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
@@ -531,8 +531,8 @@ export const App: React.FC = () => {
                 Tài khoản của bạn vừa được đăng nhập thành công từ một thiết bị khác:
               </p>
               <div className="bg-white p-2.5 rounded-lg border border-slate-200 font-mono text-[11px] text-slate-800">
-                <div>📱 <strong>Thiết bị mới:</strong> {supersededSessionInfo?.deviceInfo || 'Thiết bị khác'}</div>
-                <div>⏰ <strong>Thời gian:</strong> {supersededSessionInfo?.loginTime || 'Vừa xong'}</div>
+                <div><strong>Thiết bị mới:</strong> {supersededSessionInfo?.deviceInfo || 'Thiết bị khác'}</div>
+                <div><strong>Thời gian:</strong> {supersededSessionInfo?.loginTime || 'Vừa xong'}</div>
               </div>
               <p className="text-[11px] text-slate-500 pt-1">
                 * Theo tiêu chuẩn bảo mật hệ thống UTH-TV Media, mỗi tài khoản chỉ được duy trì <strong>1 phiên làm việc duy nhất</strong> tại một thời điểm để chống gian lận chấm công và bảo vệ tài sản media. Phiên trên thiết bị này đã được thu hồi an toàn.

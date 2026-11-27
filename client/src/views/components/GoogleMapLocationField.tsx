@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { AutoComplete, Input, Tooltip } from 'antd';
+import { ExternalLink, LocateFixed, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AimOutlined, GlobalOutlined, EnvironmentOutlined } from '@ant-design/icons';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group';
 
 interface GoogleMapLocationFieldProps {
   value?: string;
@@ -21,16 +26,29 @@ export const GoogleMapLocationField: React.FC<GoogleMapLocationFieldProps> = ({
   const [inputValue, setInputValue] = useState<string>(value);
   const [debouncedValue, setDebouncedValue] = useState<string>(value);
   const [isMapExpanded, setIsMapExpanded] = useState<boolean>(true);
-  const debounceTimerRef = useRef<any>(null);
+  const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setInputValue(value || '');
     setDebouncedValue(value || '');
   }, [value]);
 
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const handleInputChange = (val: string) => {
     setInputValue(val);
     onChange?.(val);
+    setShowSuggestions(true);
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
@@ -44,20 +62,28 @@ export const GoogleMapLocationField: React.FC<GoogleMapLocationFieldProps> = ({
     setInputValue(val);
     setDebouncedValue(val);
     onChange?.(val);
+    setShowSuggestions(false);
   };
 
-  // Chuẩn hóa chuỗi truy vấn để Google Maps định vị chính xác nhất
+  const filteredOptions = useMemo(() => {
+    const term = inputValue.trim().toLowerCase();
+    if (!term) return options;
+    return options.filter(
+      (opt) =>
+        opt.value.toLowerCase().includes(term) ||
+        opt.label.toLowerCase().includes(term)
+    );
+  }, [options, inputValue]);
+
   const mapQuery = useMemo(() => {
     const raw = (debouncedValue || '').trim();
     if (!raw) return 'Trường Đại học Giao thông Vận tải TP.HCM';
 
-    // Nếu có tọa độ GPS dạng: ... (GPS: 10.801823, 106.711923)
     const gpsMatch = raw.match(/GPS:\s*(-?\d+\.\d+),\s*(-?\d+\.\d+)/i);
     if (gpsMatch) {
       return `${gpsMatch[1]},${gpsMatch[2]}`;
     }
 
-    // Các điểm cố định của Trường Đại học Giao thông Vận tải TP.HCM (UTH)
     const lower = raw.toLowerCase();
     if (
       lower.includes('hội trường a') ||
@@ -74,7 +100,6 @@ export const GoogleMapLocationField: React.FC<GoogleMapLocationFieldProps> = ({
       return 'Trường Đại học Giao thông Vận tải TP.HCM Cơ sở 3, Phước Long B, Thành phố Thủ Đức, TP.HCM';
     }
 
-    // Nếu người dùng nhập tên địa điểm thông thường (VD: Landmark 81, Dinh Độc Lập, v.v.)
     return raw;
   }, [debouncedValue]);
 
@@ -82,79 +107,100 @@ export const GoogleMapLocationField: React.FC<GoogleMapLocationFieldProps> = ({
   const directMapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
 
   return (
-    <div className="google-map-location-picker space-y-2">
-      <AutoComplete
-        value={inputValue}
-        options={options}
-        onChange={handleInputChange}
-        onSelect={handleSelect}
-        filterOption={(input, option) =>
-          String(option?.value || '')
-            .toLowerCase()
-            .includes(input.toLowerCase())
-        }
-        className="w-full"
-      >
-        <Input
-          placeholder="Chọn vị trí có sẵn hoặc gõ địa điểm để ghim trên bản đồ..."
-          allowClear
-          suffix={
-            onFetchGps ? (
-              <Tooltip title="Lấy tọa độ vị trí GPS hiện tại và ghim vào bản đồ">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  loading={isFetchingGps}
-                  icon={<AimOutlined className="text-[#007a73]" />}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onFetchGps();
-                  }}
-                  className="!px-1.5 !h-6 text-[11px] font-semibold text-[#007a73] hover:!bg-teal-50"
-                >
-                  Vị trí GPS
-                </Button>
-              </Tooltip>
-            ) : undefined
-          }
-        />
-      </AutoComplete>
+    <div ref={wrapperRef} className="google-map-location-picker flex flex-col gap-2">
+      <div className="relative">
+        <InputGroup className="h-9">
+          <InputGroupInput
+            value={inputValue}
+            onFocus={() => setShowSuggestions(true)}
+            onChange={(e) => handleInputChange(e.target.value)}
+            placeholder="Chọn vị trí có sẵn hoặc gõ địa điểm để ghim trên bản đồ..."
+            className="text-xs"
+          />
+          <InputGroupAddon align="inline-end" className="gap-1">
+            {inputValue && (
+              <InputGroupButton
+                size="icon-xs"
+                onClick={() => handleSelect('')}
+                aria-label="Xóa địa điểm"
+              >
+                <X className="size-3.5" />
+              </InputGroupButton>
+            )}
+            {onFetchGps && (
+              <InputGroupButton
+                size="xs"
+                loading={isFetchingGps}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onFetchGps();
+                }}
+                title="Lấy tọa độ vị trí GPS hiện tại và ghim vào bản đồ"
+                className="text-[#007a73] hover:bg-teal-50 hover:text-[#005f5a] font-semibold text-[11px]"
+              >
+                <LocateFixed className="size-3.5" />
+                <span>Vị trí GPS</span>
+              </InputGroupButton>
+            )}
+          </InputGroupAddon>
+        </InputGroup>
+
+        {showSuggestions && filteredOptions.length > 0 && (
+          <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-48 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-md">
+            {filteredOptions.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleSelect(opt.value);
+                }}
+                className="flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-xs text-popover-foreground hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer"
+              >
+                <span className="truncate">{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Khung bản đồ Google Maps tương tác trực tiếp */}
-      <div className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50 shadow-xs transition-all">
-        <div className="px-3 py-2 bg-slate-100/90 border-b border-slate-200 flex items-center justify-between text-xs gap-2">
-          <div className="font-semibold text-slate-700 flex items-center gap-1.5 min-w-0">
-            <span className="text-red-500 font-bold text-sm flex-shrink-0 animate-bounce">📍</span>
+      <div className="rounded-xl border border-border overflow-hidden bg-muted/20 shadow-xs">
+        <div className="px-3 py-2 bg-muted/50 border-b border-border flex items-center justify-between text-xs gap-2">
+          <div className="font-medium text-muted-foreground flex items-center gap-1.5 min-w-0">
             <span className="truncate">
               Đang đánh dấu:{' '}
-              <strong className="text-slate-900 font-bold">
+              <strong className="text-foreground font-semibold">
                 {inputValue.trim() || 'Khuôn viên chính UTH (Mặc định)'}
               </strong>
             </span>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <a
+          <div className="flex items-center gap-1.5 flex-shrink-0">
+            <Button
+              size="xs"
+              variant="outline"
               href={directMapsLink}
               target="_blank"
-              rel="noopener noreferrer"
-              className="text-[11px] font-bold text-[#007a73] hover:underline inline-flex items-center gap-1 bg-white px-2 py-0.5 rounded border border-teal-200 shadow-2xs"
+              className="text-[11px] font-semibold text-[#007a73]"
             >
-              <GlobalOutlined /> Mở Google Maps
-            </a>
-            <button
-              type="button"
+              <ExternalLink className="size-3" />
+              <span>Mở Google Maps</span>
+            </Button>
+            <Button
+              size="xs"
+              variant="outline"
               onClick={() => setIsMapExpanded(!isMapExpanded)}
-              className="text-[11px] font-medium text-slate-500 hover:text-slate-800 px-1.5 py-0.5 rounded hover:bg-slate-200"
+              className="text-[11px]"
             >
               {isMapExpanded ? 'Thu gọn' : 'Hiện bản đồ'}
-            </button>
+            </Button>
           </div>
         </div>
 
         {isMapExpanded && (
-          <div className="relative w-full h-[190px] bg-slate-100">
+          <div className="relative w-full h-[190px] bg-muted/30">
             <iframe
               key={mapQuery}
               title="Google Maps Location Pin"

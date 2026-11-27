@@ -492,7 +492,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 </span>
                 {isLocked && (
                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
-                    🔴 Đã khóa
+                    Đã khóa
                   </span>
                 )}
               </div>
@@ -755,9 +755,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               size="middle"
               className="w-full sm:w-52"
               options={[
-                { value: 'ACTIVE', label: `🟢 Đang hoạt động (${activeUsersCount})` },
-                { value: 'INACTIVE', label: `🔴 Đã khóa / Ngừng HĐ (${lockedUsersCount})` },
-                { value: 'ALL', label: `📋 Tất cả trạng thái (${users.length})` },
+                { value: 'ACTIVE', label: `Đang hoạt động (${activeUsersCount})` },
+                { value: 'INACTIVE', label: `Đã khóa / Ngừng HĐ (${lockedUsersCount})` },
+                { value: 'ALL', label: `Tất cả trạng thái (${users.length})` },
               ]}
             />
           )}
@@ -853,7 +853,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           </div>
                           {isLocked && (
                             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-300">
-                              🔴 Đã khóa
+                              Đã khóa
                             </span>
                           )}
                         </div>
@@ -1329,13 +1329,13 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                   className="font-semibold px-2 py-0.5 rounded-lg"
                                   style={{ background: pal.dateBg, color: pal.dateText }}
                                 >
-                                  📅 {dayjs(job.date).format('DD/MM/YYYY')}
+                                  {dayjs(job.date).format('DD/MM/YYYY')}
                                 </span>
                                 {job.shiftTime && (
-                                  <span className="text-slate-500">⏰ {job.shiftTime}</span>
+                                  <span className="text-slate-500">{job.shiftTime}</span>
                                 )}
                                 {job.location && (
-                                  <span className="text-slate-500 truncate max-w-[180px]">📍 {job.location}</span>
+                                  <span className="text-slate-500 truncate max-w-[180px]">{job.location}</span>
                                 )}
                               </div>
                             </div>
@@ -1404,8 +1404,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <div>
                 <div className="font-black text-slate-800 text-base leading-tight">{selectedJob.title}</div>
                 <div className="text-xs text-slate-400 font-normal mt-0.5">
-                  📅 {dayjs(selectedJob.date).format('DD/MM/YYYY')}
-                  {selectedJob.shiftTime && ` · ⏰ ${selectedJob.shiftTime}`}
+                  {dayjs(selectedJob.date).format('DD/MM/YYYY')}
+                  {selectedJob.shiftTime && ` · ${selectedJob.shiftTime}`}
                 </div>
               </div>
             </div>
@@ -1455,7 +1455,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   className="mt-3 pt-3 text-xs text-slate-500 italic"
                   style={{ borderTop: '1px solid #e2e8f0' }}
                 >
-                  💬 {selectedJob.description}
+                  {selectedJob.description}
                 </div>
               )}
             </div>
@@ -1561,7 +1561,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       style={{ background: '#fffbeb', border: '1px solid #fde68a' }}
                     >
                       <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-slate-800">📷 {da.device?.code}</span>
+                        <span className="font-bold text-slate-800">{da.device?.code}</span>
                         <span
                           className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
                           style={
@@ -1708,9 +1708,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 mode="multiple"
                 placeholder="Chọn các khối / bộ phận làm việc"
                 options={[
-                  { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
-                  { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
-                  { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Đạo cụ)' },
+                  { value: 'TECHNICAL', label: 'Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
+                  { value: 'CONTENT', label: 'Khối Biên Tập (Content, Kịch bản, MC)' },
+                  { value: 'LOGISTICS', label: 'Khối Hậu Cần (Sản xuất, Đạo cụ)' },
                 ]}
               />
             </Form.Item>
@@ -1857,8 +1857,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               <Select
                 disabled={selectedUser?.id === currentUser?.id}
                 options={[
-                  { value: true, label: '🟢 Đang hoạt động' },
-                  { value: false, label: '🔴 Đã khóa (Ngừng hoạt động)' },
+                  { value: true, label: 'Đang hoạt động' },
+                  { value: false, label: 'Đã khóa (Ngừng hoạt động)' },
                 ]}
               />
             </Form.Item>
@@ -1872,9 +1872,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 mode="multiple"
                 placeholder="Chọn các khối / bộ phận làm việc"
                 options={[
-                  { value: 'TECHNICAL', label: '🛠️ Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
-                  { value: 'CONTENT', label: '✍️ Khối Biên Tập (Content, Kịch bản, MC)' },
-                  { value: 'LOGISTICS', label: '📦 Khối Hậu Cần (Sản xuất, Đạo cụ)' },
+                  { value: 'TECHNICAL', label: 'Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
+                  { value: 'CONTENT', label: 'Khối Biên Tập (Content, Kịch bản, MC)' },
+                  { value: 'LOGISTICS', label: 'Khối Hậu Cần (Sản xuất, Đạo cụ)' },
                 ]}
               />
             </Form.Item>

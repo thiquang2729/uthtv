@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  --font-display: 'Goldman', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --uth-ink: #0f172a;
   --uth-ink-secondary: #475569;
   --uth-ink-muted: #64748b;
@@ -410,6 +410,8 @@ body,
     [data-slot="button-group"] *,
     [data-slot="calendar"],
     [data-slot="calendar"] *,
+    [data-slot="card"],
+    [data-slot="card"] *:not([class*="ant-"]),
     [data-slot="input-group"],
     [data-slot="input-group"] *,
     [data-slot="popover-content"],
@@ -468,6 +470,10 @@ body,
   ) {
     color: inherit;
     text-decoration: none;
+  }
+
+  :where(input, textarea, select) {
+    font-family: inherit;
   }
 
   :where(
