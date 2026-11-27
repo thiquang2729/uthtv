@@ -1,6 +1,5 @@
 import React, { useState, useMemo } from 'react';
 import {
-  Table,
   Button,
   Modal,
   Form,
@@ -10,12 +9,13 @@ import {
   Popover,
   Tooltip,
   Popconfirm,
-  Spin,
   Drawer,
 } from 'antd';
+import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Spinner } from '@/components/ui/spinner';
 import {
   FileExcelOutlined,
   CheckCircleOutlined,
@@ -373,7 +373,10 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-3">
         {loading ? (
-          <Spin tip="Đang tải dữ liệu bảng lương..." />
+          <div className="inline-flex flex-col items-center gap-2 text-slate-500">
+            <Spinner className="size-6 text-[#007a73]" />
+            <span className="text-xs font-medium">Đang tải dữ liệu bảng lương...</span>
+          </div>
         ) : (
           <>
             <p className="text-zinc-500 text-sm">Chưa có dữ liệu bảng lương hoặc kết nối bị gián đoạn.</p>
@@ -1720,7 +1723,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </div>
 
             {/* Bảng Ma Trận Sự Kiện Theo Ngày (Chuẩn PDF) */}
-            <Table
+            <DataTable
               bordered
               dataSource={filteredRows}
               columns={eventMatrixColumns}
@@ -1738,18 +1741,18 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   : pageData.reduce((s, r) => s + (r.totalSalary || 0), 0);
 
                 return (
-                  <Table.Summary fixed>
-                    <Table.Summary.Row className="bg-[#f0fdfa] font-bold text-xs">
-                      <Table.Summary.Cell index={0} align="center">
+                  <DataTable.Summary fixed>
+                    <DataTable.Summary.Row className="bg-[#f0fdfa] font-bold text-xs">
+                      <DataTable.Summary.Cell index={0} align="center">
                         ∑
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell index={1}>
+                      </DataTable.Summary.Cell>
+                      <DataTable.Summary.Cell index={1}>
                         <span className="font-black text-[#005f5a] uppercase">TỔNG CỘNG</span>
-                      </Table.Summary.Cell>
+                      </DataTable.Summary.Cell>
                       {!isEmployee && (
-                        <Table.Summary.Cell index={2} align="right">
+                        <DataTable.Summary.Cell index={2} align="right">
                           <span className="font-bold text-sky-700">{formatVND(totalFixed)}</span>
-                        </Table.Summary.Cell>
+                        </DataTable.Summary.Cell>
                       )}
                       {allJobsFlat.map((j, idx) => {
                         const jobSum = pageData.reduce((s, r) => {
@@ -1757,7 +1760,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                           return s + (a && a.status === 'APPROVED' ? (Number(a.dailyPay) || 0) : 0);
                         }, 0);
                         return (
-                          <Table.Summary.Cell
+                          <DataTable.Summary.Cell
                             key={`sum_${j.id}`}
                             index={(isEmployee ? 2 : 3) + idx}
                             align="right"
@@ -1765,29 +1768,29 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                             <span className="font-semibold text-emerald-800">
                               {jobSum > 0 ? formatVND(jobSum) : '—'}
                             </span>
-                          </Table.Summary.Cell>
+                          </DataTable.Summary.Cell>
                         );
                       })}
-                      <Table.Summary.Cell
+                      <DataTable.Summary.Cell
                         index={(isEmployee ? 2 : 3) + allJobsFlat.length}
                         align="right"
                       >
                         <span className="font-black text-emerald-700">{formatVND(totalVar)}</span>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell
+                      </DataTable.Summary.Cell>
+                      <DataTable.Summary.Cell
                         index={(isEmployee ? 3 : 4) + allJobsFlat.length}
                         align="right"
                       >
                         <span className="font-black text-[#005f5a] text-sm">{formatVND(totalGrand)}</span>
-                      </Table.Summary.Cell>
-                      <Table.Summary.Cell
+                      </DataTable.Summary.Cell>
+                      <DataTable.Summary.Cell
                         index={(isEmployee ? 4 : 5) + allJobsFlat.length}
                         align="center"
                       >
                         —
-                      </Table.Summary.Cell>
-                    </Table.Summary.Row>
-                  </Table.Summary>
+                      </DataTable.Summary.Cell>
+                    </DataTable.Summary.Row>
+                  </DataTable.Summary>
                 );
               }}
             />
@@ -1878,7 +1881,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           </div>
         ) : viewMode === 'daily' ? (
           <div>
-            <Table
+            <DataTable
               dataSource={myWorkedJobs}
               columns={dailyColumns}
               rowKey={(item, idx) => `${item.jobId}_${idx}`}
@@ -1936,7 +1939,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             )}
           </div>
         ) : viewMode === 'board' ? (
-          <Table
+          <DataTable
             dataSource={filteredRows}
             columns={visibleBoardColumns}
             rowKey="userId"
@@ -1961,7 +1964,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                           <div className="text-xs font-bold text-slate-700 mb-2">
                             Chi tiết chấm công từng ngày của {record.name}:
                           </div>
-                          <Table
+                          <DataTable
                             dataSource={jobs}
                             columns={dailyColumns}
                             rowKey={(j, i) => `${j.jobId}_${i}`}
@@ -1976,7 +1979,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             }
           />
         ) : (
-          <Table
+          <DataTable
             bordered
             dataSource={filteredRows}
             columns={visibleGridColumns}

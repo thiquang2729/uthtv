@@ -1,7 +1,6 @@
 import { GoogleMapLocationField } from '../components/GoogleMapLocationField';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Table,
   Button,
   Modal,
   Form,
@@ -17,6 +16,7 @@ import {
   Alert,
   Tooltip,
 } from 'antd';
+import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge, mapColorToBadgeVariant } from '@/components/ui/badge';
 import {
@@ -2182,7 +2182,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </div>
         </div>
 
-        <Table
+        <DataTable
           dataSource={filteredJobs}
           columns={columns}
           rowKey="id"

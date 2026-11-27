@@ -405,6 +405,8 @@ body,
   /* Zero-specificity (@layer base + :where) normalization for shadcn/ui so Tailwind utilities ALWAYS win */
   :where(
     [data-slot="badge"],
+    [data-slot="data-table"],
+    [data-slot="data-table"] *:not([class*="ant-"]),
     [data-slot="tabs-list"],
     [data-slot="tabs-list"] *,
     [data-slot="toast-viewport"],
@@ -453,6 +455,7 @@ body,
   }
 
   :where(
+    [data-slot="data-table"] button:not([class*="ant-"]),
     [data-slot="tabs-trigger"],
     [data-slot="toast-viewport"] button,
     [data-sidebar="sidebar"] button:not([class*="ant-"]),

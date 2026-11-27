@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Table,
   Button,
   Modal,
   Form,
@@ -10,6 +9,7 @@ import {
   Card,
   Popconfirm,
 } from 'antd';
+import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -313,7 +313,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
       </div>
 
       <div className="payout-table-card">
-        <Table
+        <DataTable
           dataSource={routings}
           columns={columns}
           rowKey="id"

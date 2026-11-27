@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Table,
   Button,
   Modal,
   Form,
@@ -11,6 +10,7 @@ import {
   Space,
   InputNumber,
 } from 'antd';
+import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -742,7 +742,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 />
               </div>
 
-              <Table
+              <DataTable
                 dataSource={filteredDevices}
                 columns={deviceColumns}
                 rowKey="id"
@@ -755,7 +755,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           </TabsContent>
 
           <TabsContent value="assignments">
-            <Table
+            <DataTable
               dataSource={assignments}
               columns={assignmentColumns}
               rowKey="id"
@@ -788,7 +788,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 </Button>
               </div>
 
-              <Table
+              <DataTable
                 dataSource={maintenanceLogs}
                 columns={maintenanceColumns}
                 rowKey="id"

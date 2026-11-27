@@ -7,13 +7,13 @@ import {
   Select,
   Upload,
   Image,
-  Spin,
   Tooltip,
   Popconfirm,
 } from 'antd';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Spinner } from '@/components/ui/spinner';
 import {
   CheckCircleOutlined,
   ClockCircleOutlined,
@@ -1354,7 +1354,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <div className="p-4">
               {loadingPortal ? (
                 <div className="py-12 text-center">
-                  <Spin tip="Đang tải công việc..." />
+                  <div className="inline-flex flex-col items-center gap-2 text-slate-500">
+                    <Spinner className="size-6 text-[#007a73]" />
+                    <span className="text-xs font-medium">Đang tải công việc...</span>
+                  </div>
                 </div>
               ) : jobFilter === 'OPEN_PROJECTS' ? (
                 filteredOpenProjects.length > 0 ? (

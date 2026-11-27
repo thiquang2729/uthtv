@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Button, Input } from 'antd';
+import { Button, Input } from 'antd';
+import { DataTable } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -208,7 +209,7 @@ export const AuditLogView: React.FC = () => {
       </div>
 
       <div className="audit-table-card">
-        <Table
+        <DataTable
           dataSource={filteredLogs}
           columns={columns}
           rowKey="id"

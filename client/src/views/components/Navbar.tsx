@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import { Eye, EyeOff, KeyRound, Loader2, Lock } from "lucide-react"
-import { toast } from '@/components/ui/toast'
+import { toast } from "@/components/ui/toast"
+import { Spinner } from "@/components/ui/spinner"
 
 import {
   AppSidebar,
@@ -253,7 +254,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 disabled={loadingPassword}
                 className="rounded-lg bg-[#007a73] px-4 py-2 text-xs font-bold text-white hover:bg-[#005f5a]"
               >
-                {loadingPassword && <Loader2 className="size-3.5 animate-spin" />}
+                {loadingPassword && <Spinner className="size-3.5" />}
                 <span>Cập Nhật Mật Khẩu</span>
               </Button>
             </DialogFooter>

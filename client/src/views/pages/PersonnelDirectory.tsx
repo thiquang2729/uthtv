@@ -1,22 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import {
   Image,
-  Table,
   Button,
   Modal,
   Drawer,
   Select,
   Input,
   InputNumber,
-  Spin,
   Tooltip,
   Statistic,
   Form,
   Popconfirm,
   } from 'antd';
+import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Spinner } from '@/components/ui/spinner';
 import {
   TeamOutlined,
   UserOutlined,
@@ -795,7 +795,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
       {viewMode === 'table' ? (
         <div className="bg-white rounded-xl border border-slate-300 overflow-hidden">
-          <Table
+          <DataTable
             dataSource={filteredUsers}
             columns={isEmployee ? employeeTableColumns : tableColumns}
             rowKey="id"
@@ -1270,7 +1270,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
               {loadingUserJobs ? (
                 <div className="py-16 text-center bg-white rounded-2xl border border-slate-100">
-                  <Spin tip="Đang tải lịch sử công việc..." />
+                  <div className="inline-flex flex-col items-center gap-2 text-slate-500">
+                    <Spinner className="size-6 text-[#007a73]" />
+                    <span className="text-xs font-medium">Đang tải lịch sử công việc...</span>
+                  </div>
                 </div>
               ) : userJobs.length === 0 ? (
                 <div className="py-14 text-center bg-white rounded-2xl border border-dashed border-slate-200">

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Toaster, toast } from '@/components/ui/toast';
+import { Spinner } from '@/components/ui/spinner';
 import { Navbar } from './views/components/Navbar';
 import { MatrixPayroll } from './views/pages/MatrixPayroll';
 import { PersonnelDirectory } from './views/pages/PersonnelDirectory';
@@ -414,7 +414,7 @@ export const App: React.FC = () => {
       ) : !isAuthenticated ? (
         isLoadingAuth ? (
           <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#f1f5f9]">
-            <Loader2 className="h-9 w-9 animate-spin text-[#007a73]" />
+            <Spinner className="size-9 text-[#007a73]" />
             <span className="text-xs font-semibold text-[#475569]">Đang tải hệ thống...</span>
           </div>
         ) : (

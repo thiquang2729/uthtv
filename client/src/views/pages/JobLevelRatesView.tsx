@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   Card,
-  Table,
   Button,
   Modal,
   Form,
@@ -13,6 +12,7 @@ import {
   Tooltip,
   Select,
 } from 'antd';
+import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import {
   GoldOutlined,
@@ -314,7 +314,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
         className="rounded-xl border-slate-200 shadow-xs overflow-hidden"
         bodyStyle={{ padding: '0px' }}
       >
-        <Table
+        <DataTable
           dataSource={levels}
           columns={columns}
           rowKey="code"

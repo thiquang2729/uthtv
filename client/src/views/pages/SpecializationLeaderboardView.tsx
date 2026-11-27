@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Card,
-  Table,
   Button,
   Select,
   Input,
@@ -13,9 +12,9 @@ import {
   Col,
   Statistic,
   Empty,
-  Spin,
   Alert,
 } from 'antd';
+import { DataTable } from '@/components/ui/data-table';
 import { Badge, mapColorToBadgeVariant } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -905,7 +904,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             </div>
           )}
 
-          <Table
+          <DataTable
             dataSource={displayedRows}
             columns={columns as any}
             rowKey={(r) => `${r.userId}__${r.specCode}`}
