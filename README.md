@@ -23,6 +23,16 @@ Tất cả được tích hợp trên **một hệ thống duy nhất**.
 
 ---
 
+## Kiểm thử
+
+```sh
+npm test
+npm run build
+```
+
+Test dùng Node.js 22.12+ hoặc 24+. Chi tiết lỗi logic đã tìm thấy và cách đọc
+các test lỗi đã biết (`it.fails`): [docs/logic-review.md](docs/logic-review.md).
+
 ## Công nghệ sử dụng
 
 | Thành phần          | Công nghệ                              |
