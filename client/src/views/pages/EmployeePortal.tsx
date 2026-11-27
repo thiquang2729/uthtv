@@ -1,69 +1,59 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Modal,
-  Form,
-  Input,
-  Select,
-  Upload,
-  Image,
-  Tooltip,
-  Popconfirm,
-} from 'antd';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input as ShadcnInput } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import {
-  Select as ShadcnSelect,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group';
+import { SelectField } from '@/components/ui/select-field';
+import { Form } from '@/components/ui/form';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ImagePreview } from '@/components/ui/image-preview';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Spinner } from '@/components/ui/spinner';
 import {
-  CheckCircleOutlined,
-  ClockCircleOutlined,
-  VideoCameraOutlined,
-  CalendarOutlined,
-  RollbackOutlined,
-  BankOutlined,
-  UserOutlined,
-  EditOutlined,
-  QrcodeOutlined,
-  UploadOutlined,
-  PhoneOutlined,
-  MailOutlined,
-  LockOutlined,
-  KeyOutlined,
-  CloudUploadOutlined,
-  LinkOutlined,
-  GlobalOutlined,
-  CopyOutlined,
-  ReloadOutlined,
-  SafetyCertificateOutlined,
-  ThunderboltOutlined,
-  GiftOutlined,
-  WalletOutlined,
-  EnvironmentOutlined,
-  LeftOutlined,
-  RightOutlined,
-  SearchOutlined,
-  IdcardOutlined,
-  FolderOpenOutlined,
-  PlusOutlined,
-  DeleteOutlined,
-  TeamOutlined,
-  AimOutlined,
-  CameraOutlined,
-  FlagOutlined,
-} from '@ant-design/icons';
-import type { UploadFile } from 'antd';
+  CheckCircle2,
+  Video,
+  Calendar,
+  Undo2,
+  Landmark,
+  Pencil,
+  QrCode,
+  Upload as UploadIcon,
+  CloudUpload,
+  Link2,
+  Globe,
+  Copy,
+  Zap,
+  Gift,
+  Wallet,
+  MapPin,
+  FolderOpen,
+  Plus,
+  Trash2,
+  Users,
+  Crosshair,
+  Camera,
+  Flag,
+  Eye,
+  EyeOff,
+  X,
+} from 'lucide-react';
 import dayjs from 'dayjs';
 import { User, MatrixResponse, Job, JobAssignment, DeviceAssignment, Device } from '../../models/entities';
 import {
@@ -81,6 +71,81 @@ import { useCatalogs } from '../../hooks';
 import { parseUserDepartments, userHasDepartment, formatUserDepartmentsLabel } from '../../controllers';
 import { VIETNAM_BANKS } from '../../constants/banks';
 import './EmployeePortal.css';
+
+interface PortalPasswordInputProps {
+  id?: string;
+  value?: string;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+  placeholder?: string;
+  'aria-invalid'?: boolean;
+}
+
+const PortalPasswordInput: React.FC<PortalPasswordInputProps> = ({
+  id,
+  value = '',
+  onChange,
+  placeholder,
+  'aria-invalid': ariaInvalid,
+}) => {
+  const [visible, setVisible] = useState(false);
+  return (
+    <InputGroup>
+      <InputGroupInput
+        id={id}
+        type={visible ? 'text' : 'password'}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        aria-invalid={ariaInvalid}
+      />
+      <InputGroupAddon align="inline-end">
+        <InputGroupButton
+          size="icon-xs"
+          onClick={() => setVisible((v) => !v)}
+          aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+        >
+          {visible ? <EyeOff /> : <Eye />}
+        </InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+};
+
+interface PortalPrefixInputProps {
+  id?: string;
+  value?: string;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+  placeholder?: string;
+  prefixIcon: React.ReactNode;
+  'aria-invalid'?: boolean;
+}
+
+const PortalPrefixInput: React.FC<PortalPrefixInputProps> = ({
+  id,
+  value = '',
+  onChange,
+  placeholder,
+  prefixIcon,
+  'aria-invalid': ariaInvalid,
+}) => (
+  <InputGroup>
+    <InputGroupAddon align="inline-start">{prefixIcon}</InputGroupAddon>
+    <InputGroupInput
+      id={id}
+      value={value}
+      onChange={onChange}
+      placeholder={placeholder}
+      aria-invalid={ariaInvalid}
+    />
+  </InputGroup>
+);
+
+const PERIOD_SELECT_OPTIONS = [2027, 2026, 2025].flatMap((yr) =>
+  [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
+    value: `${mo}/${yr}`,
+    label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
+  }))
+);
 
 interface EmployeePortalProps {
   currentUser: User | null;
@@ -132,8 +197,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
   const [avatarUrl, setAvatarUrl] = useState<string>('');
-  const [fileList, setFileList] = useState<UploadFile[]>([]);
-  const [avatarFileList, setAvatarFileList] = useState<UploadFile[]>([]);
+  const [qrFile, setQrFile] = useState<File | null>(null);
+  const [qrPreviewUrl, setQrPreviewUrl] = useState<string>('');
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string>('');
+  const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
+  const qrFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [formReturn] = Form.useForm();
   const [formBank] = Form.useForm();
@@ -282,6 +351,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     toast.success(`Đã sao chép số tài khoản ${currentUser.bankNumber}!`);
   };
 
+  const readFileAsDataUrl = (file: File, onLoaded: (dataUrl: string) => void) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      if (typeof ev.target?.result === 'string') {
+        onLoaded(ev.target.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const openEditProfileModal = () => {
     if (!currentUser) return;
     formBank.setFieldsValue({
@@ -291,8 +370,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       bankNumber: currentUser.bankNumber,
       bankHolder: currentUser.bankHolder || currentUser.name?.toUpperCase(),
     });
-    setFileList([]);
-    setAvatarFileList([]);
+    setQrFile(null);
+    setQrPreviewUrl('');
+    setAvatarFile(null);
+    setAvatarPreviewUrl('');
+    if (avatarFileInputRef.current) avatarFileInputRef.current.value = '';
+    if (qrFileInputRef.current) qrFileInputRef.current.value = '';
     setIsBankEditModalVisible(true);
   };
 
@@ -649,6 +732,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       setIsPasswordModalVisible(false);
       formPassword.resetFields();
     } catch (error: any) {
+      if (error?.errorFields) return;
       toast.error(error.message || 'Đổi mật khẩu thất bại!');
     }
   };
@@ -694,13 +778,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       };
 
       let qrBase64 = qrCodeUrl;
-      if (fileList.length > 0 && fileList[0].originFileObj) {
-        qrBase64 = await compressImage(fileList[0].originFileObj, 400, 0.7);
+      if (qrFile) {
+        qrBase64 = await compressImage(qrFile, 400, 0.7);
       }
 
       let avatarBase64 = avatarUrl;
-      if (avatarFileList.length > 0 && avatarFileList[0].originFileObj) {
-        avatarBase64 = await compressImage(avatarFileList[0].originFileObj, 300, 0.7);
+      if (avatarFile) {
+        avatarBase64 = await compressImage(avatarFile, 300, 0.7);
       }
 
       const matchedBank = banks.find(
@@ -738,18 +822,25 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       if (avatarBase64) setAvatarUrl(avatarBase64);
       onRefresh();
     } catch (error: any) {
+      if (error?.errorFields) return;
       toast.error(
         'Cập nhật thất bại! ' + (error?.response?.data?.message || error?.message || 'Lỗi không xác định')
       );
     }
   };
 
-  const handleUploadChange = ({ fileList: newFileList }: any) => {
-    setFileList(newFileList.slice(-1));
+  const handleQrInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setQrFile(file);
+    readFileAsDataUrl(file, setQrPreviewUrl);
   };
 
-  const handleAvatarChange = ({ fileList: newFileList }: any) => {
-    setAvatarFileList(newFileList.slice(-1));
+  const handleAvatarInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarFile(file);
+    readFileAsDataUrl(file, setAvatarPreviewUrl);
   };
 
   const activeMatrix = localMatrix || matrixData;
@@ -774,7 +865,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const todayStr = dayjs().format('YYYY-MM-DD');
   const activeBorrowedDevices = personalDevices.filter((d) => d.status === 'BORROWED');
 
-  const userDept = currentUser?.department || 'TECHNICAL';
   const openProjects = allMonthJobs.filter(
     (j) =>
       (j.endDate || j.date) >= todayStr &&
@@ -968,7 +1058,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-lg bg-[#e0f2fe] text-[#0284c7] border border-[#bae6fd] flex items-center justify-center flex-shrink-0">
-                  <BankOutlined className="text-base" />
+                  <Landmark className="size-4" />
                 </div>
                 <div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -983,9 +1073,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <button
                 type="button"
                 onClick={openEditProfileModal}
-                className="text-xs font-bold px-2.5 py-1 rounded bg-[#f0f9ff] hover:bg-[#e0f2fe] text-[#0284c7] border border-[#bae6fd] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-[#f0f9ff] hover:bg-[#e0f2fe] text-[#0284c7] border border-[#bae6fd] cursor-pointer transition-colors"
               >
-                <EditOutlined /> Cập nhật
+                <Pencil className="size-3" /> Cập nhật
               </button>
             </div>
 
@@ -1000,14 +1090,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               </div>
 
               {currentUser?.bankNumber && (
-                <Tooltip title="Sao chép số tài khoản">
-                  <button
-                    type="button"
-                    onClick={handleCopyAccount}
-                    className="px-2.5 py-1.5 rounded bg-white hover:bg-[#e0f2fe] text-[#0284c7] border border-[#7dd3fc] text-xs font-bold cursor-pointer flex items-center gap-1 flex-shrink-0"
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        onClick={handleCopyAccount}
+                        className="px-2.5 py-1.5 rounded bg-white hover:bg-[#e0f2fe] text-[#0284c7] border border-[#7dd3fc] text-xs font-bold cursor-pointer flex items-center gap-1 flex-shrink-0"
+                      />
+                    }
                   >
-                    <CopyOutlined /> Copy
-                  </button>
+                    <Copy className="size-3.5" /> Copy
+                  </TooltipTrigger>
+                  <TooltipContent>Sao chép số tài khoản</TooltipContent>
                 </Tooltip>
               )}
             </div>
@@ -1024,13 +1119,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
               {qrCodeUrl ? (
                 <div className="ep-bank-qr-frame">
-                  <Image
+                  <ImagePreview
                     src={qrCodeUrl}
                     alt="Mã QR"
+                    previewTitle="Mã VietQR Nhận Lương"
                     width={60}
                     height={60}
-                    className="rounded object-contain"
-                    preview={{ mask: <div className="text-[10px] font-bold">Xem QR</div> }}
+                    className="h-[60px] w-[60px] rounded object-contain"
                   />
                 </div>
               ) : (
@@ -1039,7 +1134,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   onClick={openEditProfileModal}
                   className="px-3 py-2 rounded-lg border border-dashed border-[#7dd3fc] bg-[#f0f9ff] hover:bg-[#e0f2fe] text-[#0284c7] flex items-center gap-1.5 text-xs font-bold cursor-pointer flex-shrink-0"
                 >
-                  <QrcodeOutlined />
+                  <QrCode className="size-3.5" />
                   <span>Tải ảnh QR</span>
                 </button>
               )}
@@ -1051,7 +1146,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <div className="ep-section-header">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-md bg-[#007a73] text-white flex items-center justify-center text-xs">
-                  <VideoCameraOutlined />
+                  <Video className="size-3.5" />
                 </div>
                 <h3
                   className="text-sm font-bold text-slate-900 m-0"
@@ -1106,9 +1201,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           ✓ 1. Đã Check-in nhận máy
                         </a>
                       ) : (
-                        <Button variant="outline"
+                        <Button
+                          variant="outline"
                           size="sm"
-                          icon={<CameraOutlined />}
+                          icon={<Camera />}
                           onClick={() =>
                             openPortalCheckInOutModal('DEVICE_CHECKIN', {
                               jobTitle: da.job?.title,
@@ -1125,7 +1221,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                       <Button
                         variant="default"
                         size="sm"
-                        icon={<RollbackOutlined />}
+                        icon={<Undo2 />}
                         onClick={() => {
                           setSelectedDeviceAssignment(da);
                           formReturn.resetFields();
@@ -1161,7 +1257,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <div className="rounded-xl p-3.5 bg-white border border-emerald-200 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500">
                   <span>CA ĐÃ HOÀN THÀNH</span>
-                  <CheckCircleOutlined className="text-emerald-600" />
+                  <CheckCircle2 className="size-4 text-emerald-600" />
                 </div>
                 <div className="text-xl font-black text-emerald-700 mt-1">{approvedJobCount} ca</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">Đã được nghiệm thu</div>
@@ -1170,7 +1266,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <div className="rounded-xl p-3.5 bg-white border border-blue-200 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500">
                   <span>CA ĐANG THỰC HIỆN</span>
-                  <ThunderboltOutlined className="text-blue-600" />
+                  <Zap className="size-4 text-blue-600" />
                 </div>
                 <div className="text-xl font-black text-blue-700 mt-1">{pendingJobCount} ca</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">Đang chờ tác nghiệp/Check-out</div>
@@ -1179,7 +1275,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <div className="rounded-xl p-3.5 bg-white border border-amber-200 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500">
                   <span>TỔNG JOB THAM GIA</span>
-                  <CalendarOutlined className="text-amber-600" />
+                  <Calendar className="size-4 text-amber-600" />
                 </div>
                 <div className="text-xl font-black text-amber-700 mt-1">{personalJobs.length} ca</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">Trong tháng {selectedMonth}/{selectedYear}</div>
@@ -1188,7 +1284,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <div className="rounded-xl p-3.5 bg-[#f0fdfa] border border-[#5eead4] shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold text-[#005f5a]">
                   <span>THIẾT BỊ ĐANG GIỮ</span>
-                  <VideoCameraOutlined className="text-[#007a73]" />
+                  <Video className="size-4 text-[#007a73]" />
                 </div>
                 <div className="text-xl font-black text-[#005f5a] mt-1">{activeBorrowedDevices.length} máy</div>
                 <div className="text-[11px] text-[#007a73] mt-0.5">Kho thiết bị Media</div>
@@ -1199,7 +1295,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500">
                   <span>LƯƠNG CỨNG</span>
-                  <WalletOutlined className="text-sky-600" />
+                  <Wallet className="size-4 text-sky-600" />
                 </div>
                 <div className="text-lg font-black text-sky-700 mt-1">{formatVND(fixedSalary)}</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">Mức cố định hàng tháng</div>
@@ -1208,7 +1304,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500">
                   <span>LƯƠNG CHẠY JOB</span>
-                  <ThunderboltOutlined className="text-emerald-600" />
+                  <Zap className="size-4 text-emerald-600" />
                 </div>
                 <div className="text-lg font-black text-emerald-700 mt-1">+{formatVND(variablePay)}</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
@@ -1219,7 +1315,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500">
                   <span>THƯỞNG / PHỤ CẤP</span>
-                  <GiftOutlined className="text-amber-600" />
+                  <Gift className="size-4 text-amber-600" />
                 </div>
                 <div className="text-lg font-black text-amber-700 mt-1">+{formatVND(directPayout)}</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">Khoản cộng thêm trong kỳ</div>
@@ -1228,7 +1324,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <div className="rounded-xl p-3.5 bg-[#f0fdfa] border border-[#5eead4] shadow-xs">
                 <div className="flex items-center justify-between text-xs font-extrabold text-[#005f5a]">
                   <span>TỔNG THỰC LĨNH T{selectedMonth}/{selectedYear}</span>
-                  <CheckCircleOutlined className="text-[#007a73]" />
+                  <CheckCircle2 className="size-4 text-[#007a73]" />
                 </div>
                 <div className="text-lg font-black text-[#005f5a] mt-1">{formatVND(totalIncome)}</div>
                 <div className="text-[11px] font-semibold text-[#007a73] mt-0.5">
@@ -1284,30 +1380,17 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   >
                     Trước
                   </Button>
-                  <ShadcnSelect
+                  <SelectField
                     value={`${selectedMonth}/${selectedYear}`}
-                    onValueChange={(val) => {
+                    options={PERIOD_SELECT_OPTIONS}
+                    onChange={(val) => {
                       if (!val) return;
                       const [m, y] = String(val).split('/').map(Number);
                       setSelectedMonth(m);
                       setSelectedYear(y);
                     }}
-                  >
-                    <SelectTrigger className="h-8 w-[138px] text-xs font-semibold">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {[2027, 2026, 2025].flatMap((yr) =>
-                          [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => (
-                            <SelectItem key={`${mo}/${yr}`} value={`${mo}/${yr}`}>
-                              Tháng {String(mo).padStart(2, '0')}/{yr}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectGroup>
-                    </SelectContent>
-                  </ShadcnSelect>
+                    className="h-8 w-[142px] text-xs font-semibold"
+                  />
                   <Button
                     variant="outline"
                     size="sm"
@@ -1329,7 +1412,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   Tải lại
                 </Button>
 
-                <ShadcnInput
+                <Input
                   placeholder="Tìm tên Job, địa điểm..."
                   value={jobSearch}
                   onChange={(e) => setJobSearch(e.target.value)}
@@ -1476,9 +1559,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                             {!periodLocked && (
                               <Button
                                 size="sm"
-                                variant={hasJoined ? "outline" : "outline"}
+                                variant={hasJoined ? 'outline' : 'default'}
                                 disabled={hasJoined}
-                                icon={hasJoined ? <CheckCircleOutlined /> : <PlusOutlined />}
+                                icon={hasJoined ? <CheckCircle2 /> : <Plus />}
                                 onClick={() => !hasJoined && openJoinModal(proj)}
                                 style={hasJoined ? undefined : { backgroundColor: '#007a73', borderColor: '#005f5a' }}
                                 className="text-xs font-semibold flex-shrink-0"
@@ -1619,14 +1702,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               {/* Dòng thông tin ngắn gọn: Địa điểm, Giờ, Drive, Người làm cùng */}
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 mt-1.5">
                                 <a
-                                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.location || 'Trường Đại học Giao thông Vận tải TP.HCM')}`}
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   className="hover:text-[#007a73] hover:underline inline-flex items-center gap-1 text-slate-700"
-                                   title="Xem vị trí đánh dấu trên Google Maps"
-                                 >
-                                   <span>{job.location || 'Khuôn viên UTH'}</span>
-                                 </a>
+                                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.location || 'Trường Đại học Giao thông Vận tải TP.HCM')}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="hover:text-[#007a73] hover:underline inline-flex items-center gap-1 text-slate-700"
+                                  title="Xem vị trí đánh dấu trên Google Maps"
+                                >
+                                  <span>{job.location || 'Khuôn viên UTH'}</span>
+                                </a>
                                 {job.shiftTime && <span>{job.shiftTime}</span>}
                                 {endD && (
                                   <span>
@@ -1640,7 +1723,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     rel="noreferrer"
                                     className="inline-flex items-center gap-1 font-bold text-[#007a73] hover:underline"
                                   >
-                                    <FolderOpenOutlined /> Mở Drive dự án
+                                    <FolderOpen className="size-3.5" /> Mở Drive dự án
                                   </a>
                                 )}
                               </div>
@@ -1649,7 +1732,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               {job.allAssignments && job.allAssignments.length > 0 && (
                                 <div className="flex flex-wrap items-center gap-1.5 mt-2">
                                   <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-                                    <TeamOutlined /> Ekip ({job.allAssignments.length} người):
+                                    <Users className="size-3.5" /> Ekip ({job.allAssignments.length} người):
                                   </span>
                                   {job.allAssignments.map((m: JobAssignment) => {
                                     const isMe = m.userId === currentUser?.id;
@@ -1677,9 +1760,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           {/* CÁC NÚT THAO TÁC PHỤ BÊN PHẢI: CHỌN THIẾT BỊ, NỘP BÀI, RỜI JOB */}
                           <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
                             {!isApproved && !isPastJob && !periodLocked && !isLogisticsRole(job.roleCode || job.role) && (
-                              <Button variant="outline"
+                              <Button
+                                variant="outline"
                                 size="sm"
-                                icon={<VideoCameraOutlined />}
+                                icon={<Video />}
                                 onClick={() => {
                                   setSelectedJobForBorrow(job);
                                   formBorrowDevice.resetFields();
@@ -1691,9 +1775,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               </Button>
                             )}
 
-                            <Button variant="outline"
+                            <Button
+                              variant="outline"
                               size="sm"
-                              icon={<CloudUploadOutlined />}
+                              icon={<CloudUpload />}
                               onClick={() => {
                                 setSelectedJobForDeliverable(job);
                                 formDeliverable.resetFields();
@@ -1713,20 +1798,23 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                             </Button>
 
                             {!isApproved && !isPastJob && !periodLocked && job.assignmentId && (
-                              <Popconfirm
+                              <ConfirmDialog
                                 title="Hủy tham gia công việc này?"
+                                description="Bạn sẽ rời khỏi Ekip của dự án này."
+                                danger
                                 onConfirm={() => handleSelfLeaveJob(job.assignmentId)}
                                 okText="Rời Job"
                                 cancelText="Giữ lại"
                               >
-                                <Button variant="outline"
+                                <Button
+                                  variant="outline"
                                   size="sm"
                                   danger
-                                  icon={<DeleteOutlined />}
+                                  icon={<Trash2 />}
                                   title="Rời khỏi Job"
                                   className="text-xs"
                                 />
-                              </Popconfirm>
+                              </ConfirmDialog>
                             )}
                           </div>
                         </div>
@@ -1735,7 +1823,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                         {myBorrowedForThisJob.length > 0 && (
                           <div className="mt-2.5 p-2.5 rounded-lg bg-amber-50/60 border border-amber-200 space-y-1.5">
                             <div className="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
-                              <VideoCameraOutlined />
+                              <Video className="size-3.5" />
                               <span>
                                 Thiết bị bạn mượn trong Job này ({myBorrowedForThisJob.length} máy):
                               </span>
@@ -1759,9 +1847,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                       ✓ Đã Check-in máy
                                     </a>
                                   ) : !periodLocked ? (
-                                    <Button variant="outline"
+                                    <Button
+                                      variant="outline"
                                       size="sm"
-                                      icon={<CameraOutlined />}
+                                      icon={<Camera />}
                                       onClick={() =>
                                         openPortalCheckInOutModal('DEVICE_CHECKIN', {
                                           jobTitle: job.title,
@@ -1789,7 +1878,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     <Button
                                       size="sm"
                                       variant="default"
-                                      icon={<RollbackOutlined />}
+                                      icon={<Undo2 />}
                                       onClick={() => {
                                         setSelectedDeviceAssignment(da);
                                         formReturn.resetFields();
@@ -1830,7 +1919,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 <Button
                                   size="sm"
                                   variant="default"
-                                  icon={<AimOutlined />}
+                                  icon={<Crosshair />}
                                   onClick={() =>
                                     openPortalCheckInOutModal('EVENT_CHECKIN', {
                                       jobTitle: job.title,
@@ -1858,10 +1947,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   ✓ ② Đã Check-out xong việc
                                 </a>
                               ) : (
-                                <Button variant="outline"
+                                <Button
+                                  variant="outline"
                                   size="sm"
                                   disabled={!readiness.hasEventCheckIn}
-                                  icon={<FlagOutlined />}
+                                  icon={<Flag />}
                                   onClick={() =>
                                     openPortalCheckInOutModal('EVENT_CHECKOUT', {
                                       jobTitle: job.title,
@@ -1883,7 +1973,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 <Button
                                   size="sm"
                                   variant="default"
-                                  icon={<CheckCircleOutlined />}
+                                  icon={<CheckCircle2 />}
                                   onClick={() => handlePortalCompleteJob(job)}
                                   className="text-xs font-bold !bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600"
                                 >
@@ -1912,7 +2002,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 rel="noreferrer"
                                 className="inline-flex items-center gap-1 text-xs font-semibold bg-[#e6f7f5] text-[#007a73] border border-[#80cbc4] rounded px-2 py-0.5 hover:underline"
                               >
-                                <LinkOutlined /> {d.title}
+                                <Link2 className="size-3" /> {d.title}
                               </a>
                             ))}
                           </div>
@@ -1948,559 +2038,714 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       </div>
 
       {/* Modal Đổi Mật Khẩu */}
-      <Modal
-        title="Đổi Mật Khẩu Tài Khoản"
+      <Dialog
         open={isPasswordModalVisible}
-        onOk={handleChangePassword}
-        onCancel={() => {
-          setIsPasswordModalVisible(false);
-          formPassword.resetFields();
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsPasswordModalVisible(false);
+            formPassword.resetFields();
+          }
         }}
-        okText="Lưu Mật Khẩu Mới"
-        cancelText="Hủy"
-        width={440}
       >
-        <Form form={formPassword} layout="vertical" className="mt-3">
-          <Form.Item
-            name="currentPassword"
-            label="Mật khẩu hiện tại"
-            rules={[{ required: true, message: 'Vui lòng nhập mật khẩu hiện tại!' }]}
-          >
-            <Input.Password placeholder="Nhập mật khẩu hiện tại" />
-          </Form.Item>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle>Đổi Mật Khẩu Tài Khoản</DialogTitle>
+          </DialogHeader>
 
-          <Form.Item
-            name="newPassword"
-            label="Mật khẩu mới"
-            rules={[
-              { required: true, message: 'Vui lòng nhập mật khẩu mới!' },
-              { min: 6, message: 'Mật khẩu tối thiểu 6 ký tự!' },
-            ]}
-          >
-            <Input.Password placeholder="Nhập mật khẩu mới" />
-          </Form.Item>
+          <Form form={formPassword} layout="vertical" className="mt-1">
+            <Form.Item
+              name="currentPassword"
+              label="Mật khẩu hiện tại"
+              rules={[{ required: true, message: 'Vui lòng nhập mật khẩu hiện tại!' }]}
+            >
+              <PortalPasswordInput placeholder="Nhập mật khẩu hiện tại" />
+            </Form.Item>
 
-          <Form.Item
-            name="confirmPassword"
-            label="Nhập lại mật khẩu mới"
-            dependencies={['newPassword']}
-            rules={[
-              { required: true, message: 'Vui lòng xác nhận mật khẩu mới!' },
-              ({ getFieldValue }) => ({
-                validator(_, value) {
-                  if (!value || getFieldValue('newPassword') === value) {
-                    return Promise.resolve();
-                  }
-                  return Promise.reject(new Error('Mật khẩu xác nhận không khớp!'));
-                },
-              }),
-            ]}
-          >
-            <Input.Password placeholder="Nhập lại mật khẩu mới" />
-          </Form.Item>
-        </Form>
-      </Modal>
+            <Form.Item
+              name="newPassword"
+              label="Mật khẩu mới"
+              rules={[
+                { required: true, message: 'Vui lòng nhập mật khẩu mới!' },
+                { min: 6, message: 'Mật khẩu tối thiểu 6 ký tự!' },
+              ]}
+            >
+              <PortalPasswordInput placeholder="Nhập mật khẩu mới" />
+            </Form.Item>
+
+            <Form.Item
+              name="confirmPassword"
+              label="Nhập lại mật khẩu mới"
+              dependencies={['newPassword']}
+              rules={[
+                { required: true, message: 'Vui lòng xác nhận mật khẩu mới!' },
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    if (!value || getFieldValue('newPassword') === value) {
+                      return Promise.resolve();
+                    }
+                    return Promise.reject(new Error('Mật khẩu xác nhận không khớp!'));
+                  },
+                }),
+              ]}
+            >
+              <PortalPasswordInput placeholder="Nhập lại mật khẩu mới" />
+            </Form.Item>
+          </Form>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsPasswordModalVisible(false);
+                formPassword.resetFields();
+              }}
+            >
+              Hủy
+            </Button>
+            <Button variant="default" onClick={handleChangePassword}>
+              Lưu Mật Khẩu Mới
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Tự Chọn / Mượn Thiết Bị Cho Job */}
-      <Modal
-        title={`Chọn / Mượn Thiết Bị Tác Nghiệp: ${selectedJobForBorrow?.title || ''}`}
+      <Dialog
         open={isBorrowDeviceModalVisible}
-        onOk={handleBorrowDevicesForJob}
-        onCancel={() => {
-          if (!isSubmittingBorrow) {
+        onOpenChange={(open) => {
+          if (!open && !isSubmittingBorrow) {
             setIsBorrowDeviceModalVisible(false);
           }
         }}
-        confirmLoading={isSubmittingBorrow}
-        okText="Xác Nhận Mượn Thiết Bị"
-        cancelText="Hủy"
       >
-        <Form form={formBorrowDevice} layout="vertical" className="mt-2">
-          <Form.Item
-            name="deviceIds"
-            label="Chọn thiết bị sẵn sàng trong kho (Có thể chọn nhiều máy)"
-            rules={[{ required: true, message: 'Vui lòng chọn ít nhất 1 thiết bị!' }]}
-          >
-            <Select
-              mode="multiple"
-              allowClear
-              placeholder="Chọn máy ảnh, ống kính, mic, gimbal..."
-              options={allDevices.map((d) =>
-                getDeviceOptionForDate(d, selectedJobForBorrow?.date)
-              )}
-            />
-          </Form.Item>
+        <DialogContent className="sm:max-w-[540px]">
+          <DialogHeader>
+            <DialogTitle>
+              Chọn / Mượn Thiết Bị Tác Nghiệp: {selectedJobForBorrow?.title || ''}
+            </DialogTitle>
+          </DialogHeader>
 
-          <Form.Item name="handoverNote" label="Ghi chú khi nhận máy (Tùy chọn)">
-            <Input placeholder="VD: Đủ 2 pin, 1 thẻ nhớ 64GB..." />
-          </Form.Item>
-        </Form>
-      </Modal>
+          <Form form={formBorrowDevice} layout="vertical" className="mt-1">
+            <Form.Item
+              name="deviceIds"
+              label="Chọn thiết bị sẵn sàng trong kho (Có thể chọn nhiều máy)"
+              rules={[{ required: true, message: 'Vui lòng chọn ít nhất 1 thiết bị!' }]}
+            >
+              <SelectField
+                mode="multiple"
+                allowClear
+                showSearch
+                placeholder="Chọn máy ảnh, ống kính, mic, gimbal..."
+                options={allDevices.map((d) =>
+                  getDeviceOptionForDate(d, selectedJobForBorrow?.date)
+                )}
+              />
+            </Form.Item>
+
+            <Form.Item name="handoverNote" label="Ghi chú khi nhận máy (Tùy chọn)">
+              <Input placeholder="VD: Đủ 2 pin, 1 thẻ nhớ 64GB..." />
+            </Form.Item>
+          </Form>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isSubmittingBorrow}
+              onClick={() => setIsBorrowDeviceModalVisible(false)}
+            >
+              Hủy
+            </Button>
+            <Button
+              variant="default"
+              loading={isSubmittingBorrow}
+              onClick={handleBorrowDevicesForJob}
+            >
+              Xác Nhận Mượn Thiết Bị
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Check-out & Trả Thiết Bị */}
-      <Modal
-        title={`Check-out & Trả Thiết Bị: ${selectedDeviceAssignment?.device?.name}`}
+      <Dialog
         open={isReturnModalVisible}
-        onOk={handleReturnDevice}
-        onCancel={() => setIsReturnModalVisible(false)}
-        okText="Xác Nhận Trả Máy"
-        cancelText="Đóng"
+        onOpenChange={(open) => {
+          if (!open) setIsReturnModalVisible(false);
+        }}
       >
-        <div className="mb-3 p-3 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-900">
-          Chụp ảnh thiết bị khi trả bằng ứng dụng <strong>Timemark</strong>, tải lên Google Drive và dán link vào bên dưới.
-        </div>
-        <Form form={formReturn} layout="vertical">
-          {!selectedDeviceAssignment?.checkInProofUrl && (
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>
+              Check-out & Trả Thiết Bị: {selectedDeviceAssignment?.device?.name}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="p-3 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-900">
+            Chụp ảnh thiết bị khi trả bằng ứng dụng <strong>Timemark</strong>, tải lên Google Drive và dán link vào bên dưới.
+          </div>
+
+          <Form form={formReturn} layout="vertical">
+            {!selectedDeviceAssignment?.checkInProofUrl && (
+              <Form.Item
+                name="checkInProofUrl"
+                label="Link ảnh Timemark lúc NHẬN thiết bị (Google Drive)"
+                rules={[
+                  {
+                    required: true,
+                    message: 'Vui lòng dán link ảnh Timemark lúc nhận thiết bị!',
+                  },
+                ]}
+              >
+                <PortalPrefixInput
+                  prefixIcon={<Link2 className="size-4 text-slate-400" />}
+                  placeholder="https://drive.google.com/..."
+                />
+              </Form.Item>
+            )}
+
             <Form.Item
-              name="checkInProofUrl"
-              label="Link ảnh Timemark lúc NHẬN thiết bị (Google Drive)"
+              name="checkOutProofUrl"
+              label="Link ảnh Timemark lúc TRẢ thiết bị (Google Drive)"
               rules={[
                 {
                   required: true,
-                  message: 'Vui lòng dán link ảnh Timemark lúc nhận thiết bị!',
+                  message: 'Vui lòng dán link ảnh Timemark lúc trả thiết bị!',
                 },
               ]}
             >
-              <Input
-                prefix={<LinkOutlined className="text-slate-400" />}
+              <PortalPrefixInput
+                prefixIcon={<Link2 className="size-4 text-slate-400" />}
                 placeholder="https://drive.google.com/..."
               />
             </Form.Item>
-          )}
 
-          <Form.Item
-            name="checkOutProofUrl"
-            label="Link ảnh Timemark lúc TRẢ thiết bị (Google Drive)"
-            rules={[
-              {
-                required: true,
-                message: 'Vui lòng dán link ảnh Timemark lúc trả thiết bị!',
-              },
-            ]}
-          >
-            <Input
-              prefix={<LinkOutlined className="text-slate-400" />}
-              placeholder="https://drive.google.com/..."
-            />
-          </Form.Item>
+            <Form.Item
+              name="deviceCondition"
+              label="Tình trạng thiết bị khi trả"
+              initialValue="AVAILABLE"
+            >
+              <SelectField
+                options={[
+                  { value: 'AVAILABLE', label: 'Hoạt động tốt, đầy đủ phụ kiện' },
+                  { value: 'MAINTENANCE', label: 'Có sự cố / cần bảo trì' },
+                ]}
+              />
+            </Form.Item>
 
-          <Form.Item
-            name="deviceCondition"
-            label="Tình trạng thiết bị khi trả"
-            initialValue="AVAILABLE"
-          >
-            <Select
-              options={[
-                { value: 'AVAILABLE', label: 'Hoạt động tốt, đầy đủ phụ kiện' },
-                { value: 'MAINTENANCE', label: 'Có sự cố / cần bảo trì' },
-              ]}
-            />
-          </Form.Item>
+            <Form.Item name="returnNote" label="Ghi chú thêm (Tùy chọn)">
+              <Input placeholder="Ghi chú pin, sạc, thẻ nhớ..." />
+            </Form.Item>
+          </Form>
 
-          <Form.Item name="returnNote" label="Ghi chú thêm (Tùy chọn)">
-            <Input placeholder="Ghi chú pin, sạc, thẻ nhớ..." />
-          </Form.Item>
-        </Form>
-      </Modal>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsReturnModalVisible(false)}>
+              Đóng
+            </Button>
+            <Button variant="default" onClick={handleReturnDevice}>
+              Xác Nhận Trả Máy
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Cập Nhật Hồ Sơ & Ngân Hàng */}
-      <Modal
-        title="Cập Nhật Hồ Sơ & Tài Khoản Ngân Hàng"
+      <Dialog
         open={isBankEditModalVisible}
-        onOk={handleUpdateBankInfo}
-        onCancel={() => setIsBankEditModalVisible(false)}
-        okText="Lưu Thay Đổi"
-        cancelText="Hủy"
-        width={640}
+        onOpenChange={(open) => {
+          if (!open) setIsBankEditModalVisible(false);
+        }}
       >
-        <div className="space-y-4">
-          <div className="border-b border-slate-200 pb-3 flex items-center gap-4">
-            <Upload
-              listType="picture-circle"
-              fileList={avatarFileList}
-              onChange={handleAvatarChange}
-              beforeUpload={() => false}
-              maxCount={1}
-              accept="image/*"
-            >
-              {avatarFileList.length === 0 && !avatarUrl && (
-                <div>
-                  <UploadOutlined />
-                  <div className="mt-1 text-xs">Tải ảnh</div>
-                </div>
-              )}
-            </Upload>
+        <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Cập Nhật Hồ Sơ & Tài Khoản Ngân Hàng</DialogTitle>
+          </DialogHeader>
 
-            {avatarUrl && avatarFileList.length === 0 && (
-              <div className="flex items-center gap-3">
-                <Image
-                  src={avatarUrl}
-                  alt="Avatar"
-                  width={68}
-                  height={68}
-                  className="rounded-xl border border-slate-300 object-cover"
-                />
-                <Button
-                  variant="link"
-                  size="sm"
-                  danger
-                  onClick={() => setAvatarUrl('')}
-                  className="px-0"
-                >
-                  Xóa ảnh đại diện
-                </Button>
-              </div>
-            )}
-          </div>
+          <div className="space-y-4">
+            <div className="border-b border-slate-200 pb-3 flex flex-wrap items-center gap-4">
+              <input
+                ref={avatarFileInputRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={handleAvatarInputChange}
+              />
 
-          <Form form={formBank} layout="vertical">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4">
-              <Form.Item
-                name="name"
-                label="Họ và Tên"
-                className="mb-3"
-                rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
-              >
-                <Input />
-              </Form.Item>
-
-              <Form.Item
-                name="phone"
-                label="Số Điện Thoại"
-                className="mb-3"
-                rules={[{ required: true, message: 'Vui lòng nhập số điện thoại!' }]}
-              >
-                <Input />
-              </Form.Item>
-
-              <Form.Item
-                name="bankName"
-                label="Ngân Hàng"
-                className="mb-3"
-                rules={[{ required: true, message: 'Vui lòng chọn ngân hàng!' }]}
-              >
-                <Select
-                  showSearch
-                  placeholder="Chọn ngân hàng"
-                  optionFilterProp="label"
-                  options={
-                    banks.length > 0
-                      ? banks.map((b) => ({
-                          value: b.shortName || b.code,
-                          label: `${b.shortName || b.code} - ${b.name}`,
-                        }))
-                      : VIETNAM_BANKS.map((bank) => ({
-                          value: bank.code,
-                          label: `${bank.code} - ${bank.name}`,
-                        }))
-                  }
-                />
-              </Form.Item>
-
-              <Form.Item
-                name="bankNumber"
-                label="Số Tài Khoản"
-                className="mb-3"
-                rules={[{ required: true, message: 'Vui lòng nhập số tài khoản!' }]}
-              >
-                <Input className="font-mono" placeholder="VD: 0123456789" />
-              </Form.Item>
-
-              <Form.Item
-                name="bankHolder"
-                label="Tên Chủ Tài Khoản (IN HOA)"
-                className="mb-3 sm:col-span-2"
-                rules={[{ required: true, message: 'Vui lòng nhập tên chủ tài khoản!' }]}
-              >
-                <Input
-                  className="uppercase font-mono"
-                  onChange={(e) =>
-                    formBank.setFieldsValue({ bankHolder: e.target.value.toUpperCase() })
-                  }
-                />
-              </Form.Item>
-            </div>
-
-            <div className="bg-slate-50 rounded-lg p-3 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="font-bold text-slate-800 text-xs">
-                  Ảnh Mã QR Nhận Lương (VietQR)
-                </div>
-                <div className="text-xs text-slate-500">
-                  Tải ảnh QR ngân hàng để chuyển khoản nhanh
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <Upload
-                  listType="picture-card"
-                  fileList={fileList}
-                  onChange={handleUploadChange}
-                  beforeUpload={() => false}
-                  maxCount={1}
-                  accept="image/*"
-                >
-                  {fileList.length === 0 && (
-                    <div>
-                      <UploadOutlined />
-                      <div className="mt-1 text-xs">Tải QR</div>
-                    </div>
-                  )}
-                </Upload>
-
-                {qrCodeUrl && fileList.length === 0 && (
-                  <div className="flex items-center gap-2">
-                    <Image
-                      src={qrCodeUrl}
-                      alt="QR"
-                      width={60}
-                      height={60}
-                      className="rounded border border-slate-300 object-contain bg-white p-1"
-                    />
+              {avatarPreviewUrl || avatarUrl ? (
+                <div className="flex items-center gap-3">
+                  <ImagePreview
+                    src={avatarPreviewUrl || avatarUrl}
+                    alt="Avatar"
+                    previewTitle="Ảnh đại diện"
+                    width={68}
+                    height={68}
+                    className="h-[68px] w-[68px] rounded-xl border border-slate-300 object-cover"
+                  />
+                  <div className="flex flex-col items-start gap-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      icon={<UploadIcon />}
+                      onClick={() => avatarFileInputRef.current?.click()}
+                    >
+                      Đổi ảnh đại diện
+                    </Button>
                     <Button
                       variant="link"
                       size="sm"
                       danger
-                      onClick={() => setQrCodeUrl('')}
+                      onClick={() => {
+                        setAvatarFile(null);
+                        setAvatarPreviewUrl('');
+                        setAvatarUrl('');
+                        if (avatarFileInputRef.current) avatarFileInputRef.current.value = '';
+                      }}
+                      className="px-0 h-auto text-xs"
                     >
-                      Xóa QR
+                      <X className="size-3" /> Xóa ảnh đại diện
                     </Button>
                   </div>
-                )}
-              </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => avatarFileInputRef.current?.click()}
+                  className="flex h-[72px] w-[72px] flex-col items-center justify-center rounded-full border border-dashed border-slate-300 bg-slate-50 text-slate-600 transition-colors hover:border-[#007a73] hover:text-[#007a73] cursor-pointer"
+                >
+                  <UploadIcon className="size-4" />
+                  <span className="mt-1 text-[11px] font-medium">Tải ảnh</span>
+                </button>
+              )}
             </div>
-          </Form>
-        </div>
-      </Modal>
+
+            <Form form={formBank} layout="vertical">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+                <Form.Item
+                  name="name"
+                  label="Họ và Tên"
+                  rules={[{ required: true, message: 'Vui lòng nhập họ tên!' }]}
+                >
+                  <Input />
+                </Form.Item>
+
+                <Form.Item
+                  name="phone"
+                  label="Số Điện Thoại"
+                  rules={[{ required: true, message: 'Vui lòng nhập số điện thoại!' }]}
+                >
+                  <Input />
+                </Form.Item>
+
+                <Form.Item
+                  name="bankName"
+                  label="Ngân Hàng"
+                  rules={[{ required: true, message: 'Vui lòng chọn ngân hàng!' }]}
+                >
+                  <SelectField
+                    showSearch
+                    placeholder="Chọn ngân hàng"
+                    options={
+                      banks.length > 0
+                        ? banks.map((b) => ({
+                            value: b.shortName || b.code,
+                            label: `${b.shortName || b.code} - ${b.name}`,
+                          }))
+                        : VIETNAM_BANKS.map((bank) => ({
+                            value: bank.code,
+                            label: `${bank.code} - ${bank.name}`,
+                          }))
+                    }
+                  />
+                </Form.Item>
+
+                <Form.Item
+                  name="bankNumber"
+                  label="Số Tài Khoản"
+                  rules={[{ required: true, message: 'Vui lòng nhập số tài khoản!' }]}
+                >
+                  <Input className="font-mono" placeholder="VD: 0123456789" />
+                </Form.Item>
+
+                <Form.Item
+                  name="bankHolder"
+                  label="Tên Chủ Tài Khoản (IN HOA)"
+                  className="sm:col-span-2"
+                  rules={[{ required: true, message: 'Vui lòng nhập tên chủ tài khoản!' }]}
+                >
+                  <Input
+                    className="uppercase font-mono"
+                    onChange={(e) =>
+                      formBank.setFieldsValue({ bankHolder: e.target.value.toUpperCase() })
+                    }
+                  />
+                </Form.Item>
+              </div>
+
+              <div className="mt-2 bg-slate-50 rounded-lg p-3 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-bold text-slate-800 text-xs">
+                    Ảnh Mã QR Nhận Lương (VietQR)
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    Tải ảnh QR ngân hàng để chuyển khoản nhanh
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <input
+                    ref={qrFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={handleQrInputChange}
+                  />
+
+                  {qrPreviewUrl || qrCodeUrl ? (
+                    <div className="flex items-center gap-2.5">
+                      <ImagePreview
+                        src={qrPreviewUrl || qrCodeUrl}
+                        alt="QR"
+                        previewTitle="Ảnh Mã QR Nhận Lương"
+                        width={60}
+                        height={60}
+                        className="h-[60px] w-[60px] rounded border border-slate-300 object-contain bg-white p-1"
+                      />
+                      <div className="flex flex-col items-start gap-1">
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          icon={<UploadIcon />}
+                          onClick={() => qrFileInputRef.current?.click()}
+                        >
+                          Đổi QR
+                        </Button>
+                        <Button
+                          variant="link"
+                          size="sm"
+                          danger
+                          onClick={() => {
+                            setQrFile(null);
+                            setQrPreviewUrl('');
+                            setQrCodeUrl('');
+                            if (qrFileInputRef.current) qrFileInputRef.current.value = '';
+                          }}
+                          className="px-0 h-auto text-xs"
+                        >
+                          Xóa QR
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => qrFileInputRef.current?.click()}
+                      className="flex h-[68px] w-[68px] flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white text-slate-600 transition-colors hover:border-[#007a73] hover:text-[#007a73] cursor-pointer"
+                    >
+                      <UploadIcon className="size-4" />
+                      <span className="mt-1 text-[11px] font-medium">Tải QR</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </Form>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsBankEditModalVisible(false)}>
+              Hủy
+            </Button>
+            <Button variant="default" onClick={handleUpdateBankInfo}>
+              Lưu Thay Đổi
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Nộp Sản Phẩm */}
-      <Modal
-        title={`Nộp Sản Phẩm Media: ${selectedJobForDeliverable?.title}`}
+      <Dialog
         open={isDeliverableModalVisible}
-        onOk={handleSubmitDeliverable}
-        onCancel={() => {
-          if (!isSubmittingDeliverable) {
+        onOpenChange={(open) => {
+          if (!open && !isSubmittingDeliverable) {
             setIsDeliverableModalVisible(false);
           }
         }}
-        confirmLoading={isSubmittingDeliverable}
-        okText={isSubmittingDeliverable ? 'Đang gửi...' : 'Gửi Sản Phẩm'}
-        cancelText="Hủy"
-        width={520}
       >
-        <Form form={formDeliverable} layout="vertical" className="mt-3">
-          <Form.Item
-            name="title"
-            label="Tên sản phẩm bàn giao"
-            rules={[{ required: true, message: 'Vui lòng nhập tên sản phẩm!' }]}
-          >
-            <Input placeholder="VD: Video Highlight TikTok, Bộ ảnh sự kiện..." />
-          </Form.Item>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>
+              Nộp Sản Phẩm Media: {selectedJobForDeliverable?.title}
+            </DialogTitle>
+          </DialogHeader>
 
-          <Form.Item
-            name="driveUrl"
-            label="Link lưu trữ Google Drive"
-            rules={[
-              { required: true, message: 'Vui lòng dán link Google Drive!' },
-              {
-                validator: (_, value) => {
-                  if (!value || /^https?:\/\//i.test(value.trim())) {
-                    return Promise.resolve();
-                  }
-                  return Promise.reject(new Error('Link phải bắt đầu bằng http:// hoặc https://'));
-                },
-              },
-            ]}
-          >
-            <Input
-              prefix={<LinkOutlined className="text-slate-400" />}
-              placeholder="https://drive.google.com/..."
-            />
-          </Form.Item>
-
-          <Form.Item name="status" label="Trạng thái sản phẩm" initialValue="RAW">
-            <Select
-              options={[
-                { value: 'RAW', label: 'File gốc (RAW)' },
-                { value: 'EDITING', label: 'Đang dựng' },
-                { value: 'APPROVED', label: 'Đã hoàn thiện' },
-                { value: 'PUBLISHED', label: 'Đã đăng bài' },
-              ]}
-            />
-          </Form.Item>
-
-          <Form.Item name="publishedUrl" label="Link bài đăng thực tế (nếu có)">
-            <Input
-              prefix={<GlobalOutlined className="text-slate-400" />}
-              placeholder="https://www.tiktok.com/@uthtv/..."
-            />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      {/* Modal Nhân Viên Tự Tham Gia Dự Án (Có chọn thiết bị luôn) */}
-      <Modal
-        title={`Tham Gia Công Việc: ${selectedJobForJoin?.title || ''}`}
-        open={isJoinModalVisible}
-        onOk={handleSelfJoinJob}
-        onCancel={() => {
-          if (isSubmittingJoin) return;
-          setIsJoinModalVisible(false);
-        }}
-        confirmLoading={isSubmittingJoin}
-        okButtonProps={{
-          disabled: isSubmittingJoin,
-          className: '!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600',
-        }}
-        okText="Xác Nhận Tham Gia"
-        cancelText="Hủy"
-      >
-        <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
-          <div className="text-xs text-slate-700">
-            <span>Nhân sự đăng ký: </span>
-            <strong className="text-slate-900 font-bold">{currentUser?.name}</strong>
-            {currentUser?.email ? (
-              <span className="text-slate-500"> ({currentUser.email})</span>
-            ) : null}
-          </div>
-          <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 flex-shrink-0">
-            Tự đăng ký (Không nhập hộ)
-          </span>
-        </div>
-
-        <Form form={formJoin} layout="vertical" className="mt-2">
-          <Form.Item name="role" hidden>
-            <Input />
-          </Form.Item>
-
-          <Form.Item name="roleTitle" label="Vị trí / Nhiệm vụ cụ thể">
-            <Input placeholder="VD: Quay phim, Dựng clip, Thiết kế ấn phẩm, MC dẫn talkshow... (Tùy chọn)" />
-          </Form.Item>
-
-          <Form.Item noStyle shouldUpdate={(prev, cur) => prev.role !== cur.role}>
-            {({ getFieldValue }) => {
-              const currentRole = getFieldValue('role');
-              if (isLogisticsRole(currentRole)) {
-                return (
-                  <div className="mb-3 p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2 shadow-xs">
-                    <span>
-                      <strong>Khối Hậu cần / Sản xuất:</strong> Không cần chọn thiết bị máy móc.
-                    </span>
-                  </div>
-                );
-              }
-              return (
-                <Form.Item
-                  name="deviceIds"
-                  label="Chọn thiết bị Media cần mượn cho Job này (Tùy chọn)"
-                >
-                  <Select
-                    mode="multiple"
-                    allowClear
-                    placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
-                    options={allDevices.map((d) =>
-                      getDeviceOptionForDate(d, selectedJobForJoin?.date)
-                    )}
-                  />
-                </Form.Item>
-              );
-            }}
-          </Form.Item>
-
-          <Form.Item name="notes" label="Ghi chú (Tùy chọn)">
-            <Input placeholder="Ghi chú thêm..." />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      {/* Modal Check-in / Check-out Sự Kiện & Nhận Thiết Bị */}
-      <Modal
-        title={
-          checkInOutModal.mode === 'EVENT_CHECKIN'
-            ? `Check-in Đến Sự Kiện: ${checkInOutModal.jobTitle || ''}`
-            : checkInOutModal.mode === 'EVENT_CHECKOUT'
-            ? `Check-out Xong Sự Kiện: ${checkInOutModal.jobTitle || ''}`
-            : `Check-in Nhận Thiết Bị: ${checkInOutModal.deviceAssignment?.device?.name || ''}`
-        }
-        open={checkInOutModal.open}
-        onOk={handlePortalCheckInOut}
-        onCancel={() => {
-          if (isSubmittingCheckInOut) return;
-          setCheckInOutModal((prev) => ({ ...prev, open: false }));
-        }}
-        confirmLoading={isSubmittingCheckInOut}
-        okText="Xác Nhận"
-        cancelText="Hủy"
-      >
-        <div className="mb-3 p-3 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-900 space-y-1">
-          <div>
-            Chụp ảnh bằng ứng dụng <strong>Timemark</strong>, tải lên Google Drive và dán link vào ô bên dưới.
-          </div>
-          {checkInOutModal.driveFolderUrl && (
-            <div className="pt-1">
-              <a
-                href={checkInOutModal.driveFolderUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-bold text-[#007a73] hover:underline"
-              >
-                <FolderOpenOutlined /> Mở thư mục Google Drive của Job
-              </a>
-            </div>
-          )}
-        </div>
-
-        <Form form={formCheckInOut} layout="vertical">
-          <Form.Item
-            name="proofUrl"
-            label="Link ảnh Timemark trên Google Drive"
-            rules={[
-              {
-                required: true,
-                message: 'Vui lòng dán link ảnh Timemark trên Google Drive!',
-              },
-            ]}
-          >
-            <Input
-              prefix={<LinkOutlined className="text-slate-400" />}
-              placeholder="https://drive.google.com/..."
-            />
-          </Form.Item>
-
-          {(checkInOutModal.mode === 'EVENT_CHECKIN' ||
-            checkInOutModal.mode === 'EVENT_CHECKOUT') && (
+          <Form form={formDeliverable} layout="vertical" className="mt-1">
             <Form.Item
-              name="location"
-              label={
-                <div className="flex items-center justify-between w-full gap-2">
-                  <span>Vị trí hiện tại / Tọa độ GPS</span>
-                  <Button
-                    variant="link"
-                    size="sm"
-                    loading={isFetchingGps}
-                    icon={<AimOutlined />}
-                    onClick={() => fetchPortalGpsLocation(formCheckInOut, checkInOutModal.location)}
-                    className="!p-0 !h-auto text-xs"
-                  >
-                    Lấy lại GPS
-                  </Button>
-                </div>
-              }
+              name="title"
+              label="Tên sản phẩm bàn giao"
+              rules={[{ required: true, message: 'Vui lòng nhập tên sản phẩm!' }]}
+            >
+              <Input placeholder="VD: Video Highlight TikTok, Bộ ảnh sự kiện..." />
+            </Form.Item>
+
+            <Form.Item
+              name="driveUrl"
+              label="Link lưu trữ Google Drive"
               rules={[
+                { required: true, message: 'Vui lòng dán link Google Drive!' },
                 {
-                  required: true,
-                  message: 'Vui lòng xác nhận vị trí!',
+                  validator: (_, value) => {
+                    if (!value || /^https?:\/\//i.test(value.trim())) {
+                      return Promise.resolve();
+                    }
+                    return Promise.reject(new Error('Link phải bắt đầu bằng http:// hoặc https://'));
+                  },
                 },
               ]}
             >
-              <Input
-                prefix={<EnvironmentOutlined className="text-teal-600" />}
-                placeholder="VD: Hội trường A UTH..."
+              <PortalPrefixInput
+                prefixIcon={<Link2 className="size-4 text-slate-400" />}
+                placeholder="https://drive.google.com/..."
               />
             </Form.Item>
-          )}
-        </Form>
-      </Modal>
+
+            <Form.Item name="status" label="Trạng thái sản phẩm" initialValue="RAW">
+              <SelectField
+                options={[
+                  { value: 'RAW', label: 'File gốc (RAW)' },
+                  { value: 'EDITING', label: 'Đang dựng' },
+                  { value: 'APPROVED', label: 'Đã hoàn thiện' },
+                  { value: 'PUBLISHED', label: 'Đã đăng bài' },
+                ]}
+              />
+            </Form.Item>
+
+            <Form.Item name="publishedUrl" label="Link bài đăng thực tế (nếu có)">
+              <PortalPrefixInput
+                prefixIcon={<Globe className="size-4 text-slate-400" />}
+                placeholder="https://www.tiktok.com/@uthtv/..."
+              />
+            </Form.Item>
+          </Form>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isSubmittingDeliverable}
+              onClick={() => setIsDeliverableModalVisible(false)}
+            >
+              Hủy
+            </Button>
+            <Button
+              variant="default"
+              loading={isSubmittingDeliverable}
+              onClick={handleSubmitDeliverable}
+            >
+              {isSubmittingDeliverable ? 'Đang gửi...' : 'Gửi Sản Phẩm'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Nhân Viên Tự Tham Gia Dự Án (Có chọn thiết bị luôn) */}
+      <Dialog
+        open={isJoinModalVisible}
+        onOpenChange={(open) => {
+          if (!open && !isSubmittingJoin) {
+            setIsJoinModalVisible(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[540px]">
+          <DialogHeader>
+            <DialogTitle>
+              Tham Gia Công Việc: {selectedJobForJoin?.title || ''}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div className="text-xs text-slate-700">
+              <span>Nhân sự đăng ký: </span>
+              <strong className="text-slate-900 font-bold">{currentUser?.name}</strong>
+              {currentUser?.email ? (
+                <span className="text-slate-500"> ({currentUser.email})</span>
+              ) : null}
+            </div>
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 flex-shrink-0">
+              Tự đăng ký (Không nhập hộ)
+            </span>
+          </div>
+
+          <Form form={formJoin} layout="vertical">
+            <Form.Item name="role" hidden>
+              <Input />
+            </Form.Item>
+
+            <Form.Item name="roleTitle" label="Vị trí / Nhiệm vụ cụ thể">
+              <Input placeholder="VD: Quay phim, Dựng clip, Thiết kế ấn phẩm, MC dẫn talkshow... (Tùy chọn)" />
+            </Form.Item>
+
+            <Form.Item noStyle shouldUpdate={(prev, cur) => prev.role !== cur.role}>
+              {({ getFieldValue }) => {
+                const currentRole = getFieldValue('role');
+                if (isLogisticsRole(currentRole)) {
+                  return (
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2 shadow-xs">
+                      <span>
+                        <strong>Khối Hậu cần / Sản xuất:</strong> Không cần chọn thiết bị máy móc.
+                      </span>
+                    </div>
+                  );
+                }
+                return (
+                  <Form.Item
+                    name="deviceIds"
+                    label="Chọn thiết bị Media cần mượn cho Job này (Tùy chọn)"
+                  >
+                    <SelectField
+                      mode="multiple"
+                      allowClear
+                      showSearch
+                      placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
+                      options={allDevices.map((d) =>
+                        getDeviceOptionForDate(d, selectedJobForJoin?.date)
+                      )}
+                    />
+                  </Form.Item>
+                );
+              }}
+            </Form.Item>
+
+            <Form.Item name="notes" label="Ghi chú (Tùy chọn)">
+              <Input placeholder="Ghi chú thêm..." />
+            </Form.Item>
+          </Form>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isSubmittingJoin}
+              onClick={() => setIsJoinModalVisible(false)}
+            >
+              Hủy
+            </Button>
+            <Button
+              variant="default"
+              loading={isSubmittingJoin}
+              disabled={isSubmittingJoin}
+              onClick={handleSelfJoinJob}
+              className="!bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600"
+            >
+              Xác Nhận Tham Gia
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Check-in / Check-out Sự Kiện & Nhận Thiết Bị */}
+      <Dialog
+        open={checkInOutModal.open}
+        onOpenChange={(open) => {
+          if (!open && !isSubmittingCheckInOut) {
+            setCheckInOutModal((prev) => ({ ...prev, open: false }));
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>
+              {checkInOutModal.mode === 'EVENT_CHECKIN'
+                ? `Check-in Đến Sự Kiện: ${checkInOutModal.jobTitle || ''}`
+                : checkInOutModal.mode === 'EVENT_CHECKOUT'
+                ? `Check-out Xong Sự Kiện: ${checkInOutModal.jobTitle || ''}`
+                : `Check-in Nhận Thiết Bị: ${checkInOutModal.deviceAssignment?.device?.name || ''}`}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="p-3 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-900 space-y-1">
+            <div>
+              Chụp ảnh bằng ứng dụng <strong>Timemark</strong>, tải lên Google Drive và dán link vào ô bên dưới.
+            </div>
+            {checkInOutModal.driveFolderUrl && (
+              <div className="pt-1">
+                <a
+                  href={checkInOutModal.driveFolderUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-bold text-[#007a73] hover:underline"
+                >
+                  <FolderOpen className="size-3.5" /> Mở thư mục Google Drive của Job
+                </a>
+              </div>
+            )}
+          </div>
+
+          <Form form={formCheckInOut} layout="vertical">
+            <Form.Item
+              name="proofUrl"
+              label="Link ảnh Timemark trên Google Drive"
+              rules={[
+                {
+                  required: true,
+                  message: 'Vui lòng dán link ảnh Timemark trên Google Drive!',
+                },
+              ]}
+            >
+              <PortalPrefixInput
+                prefixIcon={<Link2 className="size-4 text-slate-400" />}
+                placeholder="https://drive.google.com/..."
+              />
+            </Form.Item>
+
+            {(checkInOutModal.mode === 'EVENT_CHECKIN' ||
+              checkInOutModal.mode === 'EVENT_CHECKOUT') && (
+              <Form.Item
+                name="location"
+                label={
+                  <div className="flex items-center justify-between w-full gap-2">
+                    <span>Vị trí hiện tại / Tọa độ GPS</span>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      loading={isFetchingGps}
+                      icon={<Crosshair />}
+                      onClick={() => fetchPortalGpsLocation(formCheckInOut, checkInOutModal.location)}
+                      className="!p-0 !h-auto text-xs"
+                    >
+                      Lấy lại GPS
+                    </Button>
+                  </div>
+                }
+                rules={[
+                  {
+                    required: true,
+                    message: 'Vui lòng xác nhận vị trí!',
+                  },
+                ]}
+              >
+                <PortalPrefixInput
+                  prefixIcon={<MapPin className="size-4 text-teal-600" />}
+                  placeholder="VD: Hội trường A UTH..."
+                />
+              </Form.Item>
+            )}
+          </Form>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={isSubmittingCheckInOut}
+              onClick={() => setCheckInOutModal((prev) => ({ ...prev, open: false }))}
+            >
+              Hủy
+            </Button>
+            <Button
+              variant="default"
+              loading={isSubmittingCheckInOut}
+              onClick={handlePortalCheckInOut}
+            >
+              Xác Nhận
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

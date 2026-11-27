@@ -1,29 +1,36 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Card,
-  Modal,
-  Form,
-  Input,
-  InputNumber,
-  Space,
-  Popconfirm,
-  Tooltip,
-  Select,
-} from 'antd';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
+import { NumberInput } from '@/components/ui/number-input';
+import { SelectField } from '@/components/ui/select-field';
+import { Form } from '@/components/ui/form';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import {
-  GoldOutlined,
-  PlusOutlined,
-  EditOutlined,
-  DeleteOutlined,
-  ReloadOutlined,
-  CheckCircleOutlined,
-  CalculatorOutlined,
-} from '@ant-design/icons';
+  Coins,
+  Plus,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  CheckCircle2,
+  Calculator,
+} from 'lucide-react';
 import { JobLevelSetting, User } from '../../models/entities';
 import { jobLevelsApi } from '../../controllers';
 
@@ -71,7 +78,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       defaultPay: 200000,
       description: '',
       isActive: true,
-      sortOrder: (levels.length + 1),
+      sortOrder: levels.length + 1,
     });
     setModalVisible(true);
   };
@@ -231,42 +238,57 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       render: (_: any, record: JobLevelSetting) => {
         const isSystemDefault = ['LEVEL_1', 'LEVEL_2', 'OTHER'].includes(record.code);
         return (
-          <Space size="small">
+          <div className="inline-flex items-center justify-center gap-1">
             <Button
               variant="ghost"
-              icon={<EditOutlined className="text-blue-600" />}
+              size="icon-sm"
               onClick={() => handleOpenEdit(record)}
               title="Chỉnh sửa định mức & thông tin"
-            />
+            >
+              <Pencil className="text-blue-600" />
+            </Button>
             {isSystemDefault ? (
-              <Tooltip title="Cấp độ mặc định hệ thống: Không thể xóa (chỉ có thể sửa số tiền hoặc tắt)">
-                <Button variant="ghost" disabled icon={<DeleteOutlined className="text-slate-300" />} />
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span className="inline-flex">
+                      <Button variant="ghost" size="icon-sm" disabled>
+                        <Trash2 className="text-slate-300" />
+                      </Button>
+                    </span>
+                  }
+                />
+                <TooltipContent>
+                  Cấp độ mặc định hệ thống: Không thể xóa (chỉ có thể sửa số tiền hoặc tắt)
+                </TooltipContent>
               </Tooltip>
             ) : (
-              <Popconfirm
+              <ConfirmDialog
                 title="Xác nhận xóa cấp độ"
                 description={`Bạn có chắc muốn xóa cấp độ "${record.name}"?`}
                 onConfirm={() => handleDelete(record.code)}
                 okText="Xóa"
                 cancelText="Hủy"
-                okButtonProps={{ danger: true }}
+                danger
               >
-                <Button variant="ghost" danger icon={<DeleteOutlined />} title="Xóa cấp độ này" />
-              </Popconfirm>
+                <Button variant="ghost" size="icon-sm" danger title="Xóa cấp độ này">
+                  <Trash2 />
+                </Button>
+              </ConfirmDialog>
             )}
-          </Space>
+          </div>
         );
       },
     },
   ];
 
   return (
-    <div className="p-3.5 sm:p-5 max-w-7xl mx-auto space-y-3.5">
+    <div className="p-3.5 sm:p-5 max-w-7xl mx-auto flex flex-col gap-3.5">
       {/* Header thanh gọn */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center flex-shrink-0 text-lg shadow-xs">
-            <GoldOutlined />
+          <div className="size-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <Coins className="size-5" />
           </div>
           <div className="min-w-0">
             <h1 className="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
@@ -281,43 +303,42 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
             variant="default"
-            icon={<PlusOutlined />}
             onClick={handleOpenCreate}
             className="bg-emerald-600 hover:bg-emerald-700 font-bold border-none shadow-xs text-xs h-9 px-3.5"
           >
+            <Plus data-icon="inline-start" />
             Thêm Cấp Độ Mới
           </Button>
 
-          <Popconfirm
+          <ConfirmDialog
             title="Khôi phục chuẩn mặc định"
             description="Đặt lại định mức chuẩn: Level 1 (300k), Level 2 (200k), Khác (150k)?"
             onConfirm={handleResetDefaults}
             okText="Khôi phục"
             cancelText="Hủy"
           >
-            <Button variant="outline"
-              icon={<ReloadOutlined />}
+            <Button
+              variant="outline"
               className="text-xs font-semibold h-9 px-3"
             >
+              <RefreshCw data-icon="inline-start" />
               Chuẩn Mặc Định
             </Button>
-          </Popconfirm>
+          </ConfirmDialog>
 
           <Button
-            variant="ghost"
-            icon={<ReloadOutlined spin={loading} />}
+            variant="outline"
+            size="icon-lg"
             onClick={loadData}
             title="Làm mới dữ liệu"
-            className="text-slate-500 hover:text-slate-800 h-9 w-9 p-0 flex items-center justify-center rounded-lg border border-slate-200"
-          />
+          >
+            <RefreshCw className={loading ? 'animate-spin' : undefined} />
+          </Button>
         </div>
       </div>
 
       {/* Bảng Dữ Liệu Cấp Độ */}
-      <Card
-        className="rounded-xl border-slate-200 shadow-xs overflow-hidden"
-        bodyStyle={{ padding: '0px' }}
-      >
+      <Card className="rounded-xl border-slate-200 shadow-xs overflow-hidden p-0">
         <DataTable
           dataSource={levels}
           columns={columns}
@@ -328,11 +349,11 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
           className="overflow-x-auto"
         />
 
-        {/* Thanh công cụ tính dự toán nhanh & thống kê chân bảng (1 dòng gọn gàng) */}
+        {/* Thanh công cụ tính dự toán nhanh & thống kê chân bảng */}
         <div className="bg-slate-50/80 p-3 px-4 border-t border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-slate-600 font-medium">
             <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-              <CheckCircleOutlined /> {activeCount}/{levels.length} cấp độ khả dụng
+              <CheckCircle2 className="size-3.5" /> {activeCount}/{levels.length} cấp độ khả dụng
             </span>
             <span className="text-slate-300">•</span>
             <span>Mức cao nhất: <strong className="text-slate-800 font-mono font-bold">+{maxPay.toLocaleString('vi-VN')} ₫</strong>/ca</span>
@@ -340,11 +361,11 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
 
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-bold text-slate-700 flex items-center gap-1">
-              <CalculatorOutlined className="text-amber-600" /> Dự toán nhanh:
+              <Calculator className="size-3.5 text-amber-600" /> Dự toán nhanh:
             </span>
-            <Select
-              size="small"
-              style={{ width: 140 }}
+            <SelectField
+              size="sm"
+              className="w-36"
               value={simLevelCode}
               onChange={setSimLevelCode}
               options={levels.map((lvl) => ({
@@ -353,13 +374,12 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
               }))}
             />
             <span className="text-slate-400">×</span>
-            <InputNumber
-              size="small"
+            <NumberInput
               min={1}
               max={50}
               value={simCrewCount}
               onChange={(val) => setSimCrewCount(val || 1)}
-              style={{ width: 85 }}
+              className="w-24 h-7"
               addonAfter="người"
             />
             <span className="text-slate-400">=</span>
@@ -370,90 +390,113 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
         </div>
       </Card>
 
-      {/* Modal Thêm / Chỉnh Sửa Cấp Độ */}
-      <Modal
-        title={
-          <div className="flex items-center gap-2 text-base font-bold text-slate-800">
-            <GoldOutlined className="text-amber-500" />
-            {editingLevel ? `Chỉnh Sửa Cấp Độ: ${editingLevel.name}` : 'Thêm Cấp Độ Job Mới'}
-          </div>
-        }
-        open={modalVisible}
-        onCancel={() => setModalVisible(false)}
-        onOk={handleSave}
-        confirmLoading={isSubmitting}
-        okText={editingLevel ? 'Lưu Thay Đổi' : 'Thêm Cấp Độ'}
-        cancelText="Hủy Bỏ"
-        destroyOnClose
-        width={560}
-      >
-        <Form form={form} layout="vertical" className="pt-2">
-          <div className="grid grid-cols-2 gap-3">
+      {/* Dialog Thêm / Chỉnh Sửa Cấp Độ */}
+      <Dialog open={modalVisible} onOpenChange={setModalVisible}>
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-slate-800">
+              <Coins className="size-4 text-amber-500" />
+              {editingLevel ? `Chỉnh Sửa Cấp Độ: ${editingLevel.name}` : 'Thêm Cấp Độ Job Mới'}
+            </DialogTitle>
+          </DialogHeader>
+
+          <Form form={form} layout="vertical" className="pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Form.Item
+                name="code"
+                label="Mã Cấp Độ (Code)"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập mã cấp độ!' },
+                  {
+                    pattern: /^[A-Z0-9_]+$/,
+                    message: 'Chỉ chấp nhận chữ hoa, số và dấu gạch dưới (VD: LEVEL_3, VIP)!',
+                  },
+                ]}
+                extra={editingLevel ? 'Mã cấp độ không thể thay đổi sau khi tạo.' : 'Viết hoa không dấu, VD: LEVEL_3'}
+              >
+                <Input
+                  placeholder="VD: LEVEL_3"
+                  disabled={Boolean(editingLevel)}
+                  className="h-8 text-xs font-mono uppercase"
+                />
+              </Form.Item>
+
+              <Form.Item
+                name="defaultPay"
+                label="Mức Thù Lao (VNĐ / Ca)"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập mức thù lao!' },
+                  { type: 'number', min: 0, message: 'Mức tiền phải >= 0 VNĐ!' },
+                ]}
+              >
+                <NumberInput
+                  className="font-mono text-emerald-700 font-bold"
+                  thousandSeparator
+                  min={0}
+                  step={10000}
+                  addonAfter="₫"
+                />
+              </Form.Item>
+            </div>
+
             <Form.Item
-              name="code"
-              label="Mã Cấp Độ (Code)"
-              rules={[
-                { required: true, message: 'Vui lòng nhập mã cấp độ!' },
-                {
-                  pattern: /^[A-Z0-9_]+$/,
-                  message: 'Chỉ chấp nhận chữ hoa, số và dấu gạch dưới (VD: LEVEL_3, VIP)!',
-                },
-              ]}
-              extra={editingLevel ? 'Mã cấp độ không thể thay đổi sau khi tạo.' : 'Viết hoa không dấu, VD: LEVEL_3'}
+              name="name"
+              label="Tên Cấp Độ Job"
+              rules={[{ required: true, message: 'Vui lòng nhập tên cấp độ!' }]}
             >
               <Input
-                placeholder="VD: LEVEL_3"
-                disabled={Boolean(editingLevel)}
-                className="font-mono uppercase"
+                className="h-8 text-xs"
+                placeholder="VD: Level 1 (Sự kiện chính / Ưu tiên cao)"
               />
             </Form.Item>
 
-            <Form.Item
-              name="defaultPay"
-              label="Mức Thù Lao (VNĐ / Ca)"
-              rules={[
-                { required: true, message: 'Vui lòng nhập mức thù lao!' },
-                { type: 'number', min: 0, message: 'Mức tiền phải >= 0 VNĐ!' },
-              ]}
-            >
-              <InputNumber
-                className="w-full font-mono text-emerald-700 font-bold"
-                formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                parser={(value) => (value ? Number(value.replace(/\$\s?|(,*)/g, '')) : 0) as any}
-                step={10000}
-                addonAfter="₫"
+            <Form.Item name="description" label="Mô Tả & Tiêu Chuẩn Nhiệm Vụ">
+              <Textarea
+                rows={3}
+                placeholder="VD: Sự kiện quy mô lớn, khai giảng, bế giảng, yêu cầu kỹ thuật cao..."
               />
             </Form.Item>
-          </div>
 
-          <Form.Item
-            name="name"
-            label="Tên Cấp Độ Job"
-            rules={[{ required: true, message: 'Vui lòng nhập tên cấp độ!' }]}
-          >
-            <Input placeholder="VD: Level 1 (Sự kiện chính / Ưu tiên cao)" />
-          </Form.Item>
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+              <Form.Item name="sortOrder" label="Thứ Tự Sắp Xếp">
+                <NumberInput min={0} max={100} />
+              </Form.Item>
 
-          <Form.Item name="description" label="Mô Tả & Tiêu Chuẩn Nhiệm Vụ">
-            <Textarea
-              rows={3}
-              placeholder="VD: Sự kiện quy mô lớn, khai giảng, bế giảng, yêu cầu kỹ thuật cao..."
-            />
-          </Form.Item>
+              <Form.Item name="isActive" label="Trạng Thái Kích Hoạt" valuePropName="checked">
+                <SwitchControl />
+              </Form.Item>
+            </div>
+          </Form>
 
-          <div className="grid grid-cols-2 gap-3 pt-1 border-t border-slate-100">
-            <Form.Item name="sortOrder" label="Thứ Tự Sắp Xếp">
-              <InputNumber min={0} max={100} className="w-full" />
-            </Form.Item>
-
-            <Form.Item name="isActive" label="Trạng Thái Kích Hoạt" valuePropName="checked">
-              <Switch />
-            </Form.Item>
-          </div>
-        </Form>
-      </Modal>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModalVisible(false)} disabled={isSubmitting}>
+              Hủy Bỏ
+            </Button>
+            <Button variant="default" onClick={handleSave} loading={isSubmitting}>
+              {editingLevel ? 'Lưu Thay Đổi' : 'Thêm Cấp Độ'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
+
+function SwitchControl({
+  checked = false,
+  onChange,
+  id,
+}: {
+  checked?: boolean;
+  onChange?: (val: boolean) => void;
+  id?: string;
+}) {
+  return (
+    <div className="flex h-8 items-center gap-2">
+      <Switch id={id} checked={checked} onCheckedChange={(val) => onChange?.(val)} />
+      <span className="text-xs text-muted-foreground">{checked ? 'Đang bật' : 'Đang tắt'}</span>
+    </div>
+  );
+}
 
 export default JobLevelRatesView;

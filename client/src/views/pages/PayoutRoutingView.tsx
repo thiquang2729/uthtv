@@ -1,27 +1,28 @@
 import React, { useState } from 'react';
-import {
-  Modal,
-  Form,
-  Input,
-  InputNumber,
-  Select,
-  Card,
-  Popconfirm,
-} from 'antd';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { NumberInput } from '@/components/ui/number-input';
+import { SelectField } from '@/components/ui/select-field';
+import { Form } from '@/components/ui/form';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import {
-  PlusOutlined,
-  DollarOutlined,
-  CheckCircleOutlined,
-  ClockCircleOutlined,
-  DeleteOutlined,
-  BankOutlined,
-  ShareAltOutlined,
-} from '@ant-design/icons';
+  Plus,
+  CheckCircle2,
+  Clock,
+  Trash2,
+  Share2,
+} from 'lucide-react';
 import { MatrixResponse, PayoutRouting, User } from '../../models/entities';
 import { payrollApi } from '../../controllers';
 import './PayoutRoutingView.css';
@@ -63,7 +64,8 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
       setIsModalVisible(false);
       form.resetFields();
       onRefresh();
-    } catch {
+    } catch (err: any) {
+      if (err?.errorFields) return;
       toast.error('Thêm thất bại!');
     }
   };
@@ -145,7 +147,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
       width: 220,
       render: (recip: string) => (
         <div className="font-semibold text-xs text-slate-800 flex items-center gap-1.5">
-          <ShareAltOutlined className="text-orange-500" />
+          <Share2 className="size-3.5 text-orange-500" />
           <span>{recip}</span>
         </div>
       ),
@@ -168,12 +170,12 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
         <div>
           {done ? (
             <Badge variant="success" className="font-semibold">
-              <CheckCircleOutlined />
+              <CheckCircle2 className="size-3" />
               Đã chuyển khoản
             </Badge>
           ) : (
             <Badge variant="warning" className="font-semibold">
-              <ClockCircleOutlined />
+              <Clock className="size-3" />
               Chờ giải ngân
             </Badge>
           )}
@@ -186,7 +188,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
       width: 160,
       align: 'center' as const,
       render: (_: any, record: PayoutRouting) => (
-        <div className="flex items-center justify-center space-x-1.5">
+        <div className="flex items-center justify-center gap-1.5">
           {canEditRouting && (
             <>
               <Button
@@ -197,14 +199,18 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
               >
                 {record.isCompleted ? 'Hoàn lại' : 'Xác nhận chuyển'}
               </Button>
-              <Popconfirm
+              <ConfirmDialog
                 title="Xóa lệnh này?"
-                onConfirm={() => handleDeleteRouting(record.id)}
+                description="Thao tác này không thể hoàn tác."
                 okText="Xóa"
                 cancelText="Hủy"
+                danger
+                onConfirm={() => handleDeleteRouting(record.id)}
               >
-                <Button variant="ghost" danger icon={<DeleteOutlined />} size="sm" />
-              </Popconfirm>
+                <Button variant="ghost" danger size="icon-sm" aria-label="Xóa lệnh">
+                  <Trash2 />
+                </Button>
+              </ConfirmDialog>
             </>
           )}
         </div>
@@ -213,7 +219,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
   ];
 
   return (
-    <div className="payout-page-container space-y-4">
+    <div className="payout-page-container flex flex-col gap-4">
       <div className="payout-top-banner">
         <div className="payout-banner-content">
           <div className="min-w-0">
@@ -228,13 +234,13 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
           {canEditRouting && (
             <Button
               variant="default"
-              icon={<PlusOutlined />}
               onClick={() => {
                 form.resetFields();
                 setIsModalVisible(true);
               }}
               className="font-semibold w-full sm:w-auto"
             >
+              <Plus data-icon="inline-start" />
               Thêm Lệnh Gom Chi Trả
             </Button>
           )}
@@ -324,62 +330,72 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
         />
       </div>
 
-      <Modal
-        title="Thêm Lệnh Gom Chuyển Tiền Ủy Quyền"
-        open={isModalVisible}
-        onOk={handleCreateRouting}
-        onCancel={() => setIsModalVisible(false)}
-        okText="Tạo Lệnh"
-        cancelText="Hủy"
-      >
-        <Form form={form} layout="vertical">
-          <Form.Item
-            name="sourceName"
-            label="Nguồn chi trả"
-            rules={[{ required: true, message: 'Chọn nguồn chi!' }]}
-            initialValue="Tâm chuyển"
-          >
-            <Select
-              options={[
-                { value: 'Tâm chuyển', label: 'Tâm chuyển' },
-                { value: 'Ngọc chuyển', label: 'Ngọc chuyển' },
-                { value: 'Nc', label: 'Nc' },
-                { value: 'Chủ nhiệm duyệt', label: 'Chủ nhiệm duyệt' },
-                { value: 'Quỹ UTH-TV', label: 'Quỹ UTH-TV' },
-              ]}
-            />
-          </Form.Item>
+      <Dialog open={isModalVisible} onOpenChange={setIsModalVisible}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Thêm Lệnh Gom Chuyển Tiền Ủy Quyền</DialogTitle>
+          </DialogHeader>
 
-          <Form.Item
-            name="totalAmount"
-            label="Tổng tiền chuyển (VNĐ)"
-            rules={[{ required: true, message: 'Nhập số tiền!' }]}
-          >
-            <InputNumber
-              className="w-full"
-              formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-              parser={(val) => (val ? val.replace(/\$\s?|(,*)/g, '') : '') as any}
-              min={0}
-              step={100000}
-            />
-          </Form.Item>
+          <Form form={form} layout="vertical">
+            <Form.Item
+              name="sourceName"
+              label="Nguồn chi trả"
+              rules={[{ required: true, message: 'Chọn nguồn chi!' }]}
+              initialValue="Tâm chuyển"
+            >
+              <SelectField
+                options={[
+                  { value: 'Tâm chuyển', label: 'Tâm chuyển' },
+                  { value: 'Ngọc chuyển', label: 'Ngọc chuyển' },
+                  { value: 'Nc', label: 'Nc' },
+                  { value: 'Chủ nhiệm duyệt', label: 'Chủ nhiệm duyệt' },
+                  { value: 'Quỹ UTH-TV', label: 'Quỹ UTH-TV' },
+                ]}
+              />
+            </Form.Item>
 
-          <Form.Item
-            name="delegateRecipient"
-            label="Đại diện nhận gom chuyển khoản"
-            rules={[{ required: true, message: 'Nhập tên người đại diện nhận gom!' }]}
-          >
-            <Input placeholder="VD: Thiện Nhân, Lê Minh Thuận, Trịnh Đình Tuyến..." />
-          </Form.Item>
+            <Form.Item
+              name="totalAmount"
+              label="Tổng tiền chuyển (VNĐ)"
+              rules={[{ required: true, message: 'Nhập số tiền!' }]}
+            >
+              <NumberInput
+                thousandSeparator
+                min={0}
+                step={100000}
+                addonAfter="₫"
+              />
+            </Form.Item>
 
-          <Form.Item name="note" label="Ghi chú chi tiết mục đích ủy quyền">
-            <Textarea
-              rows={3}
-              placeholder="VD: Tâm chuyển 15.920.000 VNĐ cho Thiện Nhân gom phát tiền mặt cho CTV..."
-            />
-          </Form.Item>
-        </Form>
-      </Modal>
+            <Form.Item
+              name="delegateRecipient"
+              label="Đại diện nhận gom chuyển khoản"
+              rules={[{ required: true, message: 'Nhập tên người đại diện nhận gom!' }]}
+            >
+              <Input
+                className="h-8 text-xs"
+                placeholder="VD: Thiện Nhân, Lê Minh Thuận, Trịnh Đình Tuyến..."
+              />
+            </Form.Item>
+
+            <Form.Item name="note" label="Ghi chú chi tiết mục đích ủy quyền">
+              <Textarea
+                rows={3}
+                placeholder="VD: Tâm chuyển 15.920.000 VNĐ cho Thiện Nhân gom phát tiền mặt cho CTV..."
+              />
+            </Form.Item>
+          </Form>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsModalVisible(false)}>
+              Hủy
+            </Button>
+            <Button variant="default" onClick={handleCreateRouting}>
+              Tạo Lệnh
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

@@ -1,19 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { Input } from 'antd';
 import { Button } from '@/components/ui/button';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group';
 import { DataTable } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  HistoryOutlined,
-  SearchOutlined,
-  ReloadOutlined,
-  DollarOutlined,
-  VideoCameraOutlined,
-  CalendarOutlined,
-  TeamOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons';
+  History,
+  Search,
+  RefreshCw,
+  DollarSign,
+  Video,
+  Calendar,
+  Users,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import dayjs from 'dayjs';
 import { AuditLog } from '../../models/entities';
 import { auditApi } from '../../controllers';
@@ -31,7 +37,7 @@ export const AuditLogView: React.FC = () => {
       const data = await auditApi.getLogs(200);
       setLogs(data);
     } catch {
-
+      // Ignore error
     } finally {
       setLoading(false);
     }
@@ -109,13 +115,13 @@ export const AuditLogView: React.FC = () => {
           <span className="text-xs font-bold text-slate-800">{record.userName || 'Quản trị viên'}</span>
           <div>
             {record.userRole === 'SUPER_ADMIN' ? (
-              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#e6f7f6] text-[#007a73] border border-[#99f6e4]">
+              <Badge variant="teal" className="text-[10px] font-bold">
                 Thống Trị
-              </span>
+              </Badge>
             ) : (
-              <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
+              <Badge variant="warning" className="text-[10px] font-bold">
                 Ban Quản Lý (Admin)
-              </span>
+              </Badge>
             )}
           </div>
         </div>
@@ -126,8 +132,8 @@ export const AuditLogView: React.FC = () => {
       key: 'action',
       width: 210,
       render: (_: any, record: AuditLog) => (
-        <div className="space-y-1">
-          {getActionBadge(record)}
+        <div className="flex flex-col gap-1">
+          <div>{getActionBadge(record)}</div>
           <div className="text-[11px] text-slate-400 font-medium">
             Phân hệ: <span className="text-slate-600">{record.entityLabel || record.entity}</span>
           </div>
@@ -149,18 +155,18 @@ export const AuditLogView: React.FC = () => {
     cat === 'ALL' ? logs.length : logs.filter((l) => l.actionCategory === cat).length;
 
   return (
-    <div className="audit-page-container space-y-4">
+    <div className="audit-page-container flex flex-col gap-4">
       <div className="audit-top-banner">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="audit-banner-title m-0">
-                <HistoryOutlined style={{ color: '#00a299' }} />
+                <History className="size-5 text-[#00a299]" />
                 Nhật Ký Giám Sát Hoạt Động Quản Trị (Audit Log)
               </h2>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#e6f7f6] text-[#007a73] border border-[#99f6e4]">
-                <SafetyCertificateOutlined /> Đặc quyền Thống Trị
-              </span>
+              <Badge variant="teal" className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5">
+                <ShieldCheck className="size-3.5" /> Đặc quyền Thống Trị
+              </Badge>
             </div>
             <p className="audit-banner-subtitle mt-1">
               Theo dõi toàn bộ thao tác của Ban Quản Lý (Admin): chỉnh sửa lương cứng, thêm thưởng/phụ cấp, thêm/xóa thiết bị, bàn giao máy móc, tạo Job và chấm công.
@@ -168,16 +174,30 @@ export const AuditLogView: React.FC = () => {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
-            <Input
-              placeholder="Tìm theo tên Admin, nhân sự, thiết bị, Job..."
-              prefix={<SearchOutlined className="text-slate-400 text-xs" />}
-              size="middle"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full sm:w-72"
-              allowClear
-            />
-            <Button variant="outline" icon={<ReloadOutlined />} onClick={loadLogs} size="default" className="w-full sm:w-auto">
+            <InputGroup className="w-full sm:w-72 bg-background">
+              <InputGroupAddon align="inline-start">
+                <Search className="size-3.5 text-muted-foreground" />
+              </InputGroupAddon>
+              <InputGroupInput
+                placeholder="Tìm theo tên Admin, nhân sự, thiết bị, Job..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="text-xs"
+              />
+              {search && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={() => setSearch('')}
+                    aria-label="Xóa tìm kiếm"
+                  >
+                    <X />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
+            <Button variant="outline" onClick={loadLogs} size="default" className="w-full sm:w-auto">
+              <RefreshCw data-icon="inline-start" className={loading ? 'animate-spin' : undefined} />
               Làm mới
             </Button>
           </div>
@@ -190,11 +210,11 @@ export const AuditLogView: React.FC = () => {
           >
             <TabsList className="flex-wrap h-auto">
               {[
-                { key: 'ALL', label: 'Tất cả hoạt động', icon: <HistoryOutlined /> },
-                { key: 'PAYROLL', label: 'Lương, Thưởng & Kỳ Lương', icon: <DollarOutlined /> },
-                { key: 'DEVICE', label: 'Thêm Thiết Bị & Bàn Giao Máy', icon: <VideoCameraOutlined /> },
-                { key: 'JOB', label: 'Tạo Job & Sửa Thù Lao', icon: <CalendarOutlined /> },
-                { key: 'PERSONNEL', label: 'Quản Lý Nhân Sự', icon: <TeamOutlined /> },
+                { key: 'ALL', label: 'Tất cả hoạt động', icon: <History /> },
+                { key: 'PAYROLL', label: 'Lương, Thưởng & Kỳ Lương', icon: <DollarSign /> },
+                { key: 'DEVICE', label: 'Thêm Thiết Bị & Bàn Giao Máy', icon: <Video /> },
+                { key: 'JOB', label: 'Tạo Job & Sửa Thù Lao', icon: <Calendar /> },
+                { key: 'PERSONNEL', label: 'Quản Lý Nhân Sự', icon: <Users /> },
               ].map((tab) => (
                 <TabsTrigger key={tab.key} value={tab.key} className="text-xs font-semibold">
                   {tab.icon}

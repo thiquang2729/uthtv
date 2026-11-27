@@ -1,31 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Modal,
-  Form,
-  Input,
-  Select,
-  Card,
-  Popconfirm,
-  Space,
-  InputNumber,
-} from 'antd';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { NumberInput } from '@/components/ui/number-input';
+import { SelectField } from '@/components/ui/select-field';
+import { Form } from '@/components/ui/form';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  PlusOutlined,
-  VideoCameraOutlined,
-  CheckCircleOutlined,
-  ToolOutlined,
-  SyncOutlined,
-  UserOutlined,
-  WarningOutlined,
-  RollbackOutlined,
-  DeleteOutlined,
-} from '@ant-design/icons';
+  Plus,
+  CheckCircle2,
+  Wrench,
+  RefreshCw,
+  User as UserIcon,
+  AlertTriangle,
+  Undo2,
+  Trash2,
+} from 'lucide-react';
 import { Device, User, DeviceMaintenanceLog } from '../../models/entities';
 import { devicesApi } from '../../controllers';
 import { generateAutoDeviceCode } from '../../controllers/deviceController';
@@ -111,7 +112,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       form.resetFields();
       loadData();
     } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Thêm thiết bị thất bại!');
+      if (err?.errorFields) return;
+      toast.error(err.response?.data?.message || err?.message || 'Thêm thiết bị thất bại!');
     }
   };
 
@@ -132,6 +134,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       formMaintenance.resetFields();
       loadData();
     } catch (err: any) {
+      if (err?.errorFields) return;
       toast.error(err.message || 'Không thể tạo phiếu bảo trì!');
     }
   };
@@ -203,19 +206,19 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       case 'AVAILABLE':
         return (
           <Badge variant="success">
-            <CheckCircleOutlined /> Sẵn sàng trong kho
+            <CheckCircle2 className="size-3" /> Sẵn sàng trong kho
           </Badge>
         );
       case 'IN_USE':
         return (
           <Badge variant="info">
-            <SyncOutlined spin /> Đang đi Job
+            <RefreshCw className="size-3 animate-spin" /> Đang đi Job
           </Badge>
         );
       case 'MAINTENANCE':
         return (
           <Badge variant="warning">
-            <ToolOutlined /> Bảo trì / Hỏng
+            <Wrench className="size-3" /> Bảo trì / Hỏng
           </Badge>
         );
       default:
@@ -228,6 +231,21 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     const matchesCat = filterCategory === 'ALL' || d.category === filterCategory;
     return matchesOwner && matchesCat;
   });
+
+  const categoryOptions =
+    deviceCategories.length > 0
+      ? deviceCategories.map((c) => ({
+          value: c.code,
+          label: `${c.name} (${c.code})`,
+        }))
+      : [
+          { value: 'CAMERA', label: 'Máy ảnh / Camera (CAMERA)' },
+          { value: 'LENS', label: 'Ống kính (LENS)' },
+          { value: 'LIGHT', label: 'Đèn quay / Studio (LIGHT)' },
+          { value: 'AUDIO', label: 'Thu âm / Micro (AUDIO)' },
+          { value: 'GIMBAL', label: 'Gimbal / Chân máy (GIMBAL)' },
+          { value: 'ACCESSORY', label: 'Phụ kiện khác (ACCESSORY)' },
+        ];
 
   const deviceColumns = [
     {
@@ -354,19 +372,24 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       render: (_: any, record: Device) => (
         <div>
           {isLeadOrAdmin && (
-            <Popconfirm
+            <ConfirmDialog
               title="Xóa thiết bị này khỏi danh mục?"
+              description={`Bạn có chắc muốn xóa thiết bị "${record.name}" (${record.code})?`}
               onConfirm={() => handleDeleteDevice(record.id)}
               okText="Xóa"
               cancelText="Hủy"
+              danger
             >
               <Button
                 variant="ghost"
+                size="icon-sm"
                 danger
-                icon={<DeleteOutlined />}
                 className="border border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg"
-              />
-            </Popconfirm>
+                aria-label="Xóa thiết bị"
+              >
+                <Trash2 />
+              </Button>
+            </ConfirmDialog>
           )}
         </div>
       ),
@@ -427,8 +450,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       width: 200,
       render: (_: any, record: any) => (
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-[#007a73] flex items-center justify-center font-bold text-xs flex-shrink-0">
-            <UserOutlined />
+          <div className="size-7 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-[#007a73] flex items-center justify-center font-bold text-xs shrink-0">
+            <UserIcon className="size-3.5" />
           </div>
           <div className="min-w-0">
             <div className="font-bold text-xs text-slate-800 truncate">
@@ -449,11 +472,11 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         <div>
           {record.status === 'BORROWED' ? (
             <Badge variant="info">
-              <SyncOutlined spin /> Đang giữ máy
+              <RefreshCw className="size-3 animate-spin" /> Đang giữ máy
             </Badge>
           ) : (
             <Badge variant="success">
-              <CheckCircleOutlined /> Đã hoàn trả
+              <CheckCircle2 className="size-3" /> Đã hoàn trả
             </Badge>
           )}
           {record.returnNote && (
@@ -475,7 +498,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             <Button
               variant="default"
               size="sm"
-              icon={<RollbackOutlined />}
               onClick={() => {
                 setSelectedAssignment(record);
                 formReturn.setFieldsValue({
@@ -489,6 +511,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               }}
               className="text-xs"
             >
+              <Undo2 data-icon="inline-start" />
               {record.status === 'BORROWED' ? 'Hoàn trả' : 'Bổ sung Timemark'}
             </Button>
           ) : (
@@ -575,12 +598,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       width: 140,
       render: (status: string) => {
         if (status === 'FIXED') {
-          return <Badge variant="success"><CheckCircleOutlined /> Đã khắc phục</Badge>;
+          return <Badge variant="success"><CheckCircle2 className="size-3" /> Đã khắc phục</Badge>;
         }
         if (status === 'CANT_FIX') {
-          return <Badge variant="error"><WarningOutlined /> Không thể sửa</Badge>;
+          return <Badge variant="error"><AlertTriangle className="size-3" /> Không thể sửa</Badge>;
         }
-        return <Badge variant="warning"><ToolOutlined /> Đang sửa chữa</Badge>;
+        return <Badge variant="warning"><Wrench className="size-3" /> Đang sửa chữa</Badge>;
       },
     },
     {
@@ -589,35 +612,39 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       width: 150,
       align: 'center' as const,
       render: (_: any, record: DeviceMaintenanceLog) => (
-        <Space size={4}>
+        <div className="inline-flex items-center justify-center gap-1">
           {isLeadOrAdmin && record.status === 'IN_PROGRESS' && (
             <Button
               variant="default"
               size="sm"
-              icon={<CheckCircleOutlined />}
               onClick={() => handleUpdateMaintenanceStatus(record, 'FIXED')}
               className="bg-emerald-600 hover:bg-emerald-500 text-xs"
             >
+              <CheckCircle2 data-icon="inline-start" />
               Đã sửa xong
             </Button>
           )}
           {isLeadOrAdmin && (
-            <Popconfirm
+            <ConfirmDialog
               title="Xóa phiếu bảo trì này?"
+              description="Thao tác này sẽ xóa bản ghi bảo trì khỏi hệ thống."
               onConfirm={() => handleDeleteMaintenanceLog(record.id)}
               okText="Xóa"
               cancelText="Hủy"
+              danger
             >
-              <Button variant="ghost" danger icon={<DeleteOutlined />} size="sm" />
-            </Popconfirm>
+              <Button variant="ghost" danger size="icon-sm" aria-label="Xóa phiếu bảo trì">
+                <Trash2 />
+              </Button>
+            </ConfirmDialog>
           )}
-        </Space>
+        </div>
       ),
     },
   ];
 
   return (
-    <div className="equipment-page-container space-y-4">
+    <div className="equipment-page-container flex flex-col gap-4">
       <div className="equipment-top-banner">
         <div className="equipment-banner-content">
           <div className="min-w-0">
@@ -632,7 +659,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           {isLeadOrAdmin && (
             <Button
               variant="default"
-              icon={<PlusOutlined />}
               onClick={() => {
                 const defaultCategory = deviceCategories[0]?.code || 'CAMERA';
                 form.resetFields();
@@ -645,6 +671,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               }}
               className="font-semibold w-full sm:w-auto"
             >
+              <Plus data-icon="inline-start" />
               Thêm Thiết Bị Mới
             </Button>
           )}
@@ -707,10 +734,9 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           <TabsContent value="list">
             <div className="flex flex-col gap-3">
               <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
-                <Select
+                <SelectField
                   value={filterOwnership}
                   onChange={setFilterOwnership}
-                  size="middle"
                   className="w-full sm:w-52"
                   options={[
                     { value: 'ALL', label: 'Tất cả nguồn gốc sở hữu' },
@@ -719,26 +745,13 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                   ]}
                 />
 
-                <Select
+                <SelectField
                   value={filterCategory}
                   onChange={setFilterCategory}
-                  size="middle"
                   className="w-full sm:w-56"
                   options={[
                     { value: 'ALL', label: 'Tất cả chủng loại thiết bị' },
-                    ...(deviceCategories.length > 0
-                      ? deviceCategories.map((c) => ({
-                          value: c.code,
-                          label: `${c.name} (${c.code})`,
-                        }))
-                      : [
-                          { value: 'CAMERA', label: 'Máy ảnh / Camera (CAMERA)' },
-                          { value: 'LENS', label: 'Ống kính (LENS)' },
-                          { value: 'LIGHT', label: 'Đèn quay / Studio (LIGHT)' },
-                          { value: 'AUDIO', label: 'Thu âm / Micro (AUDIO)' },
-                          { value: 'GIMBAL', label: 'Gimbal / Chân máy (GIMBAL)' },
-                          { value: 'ACCESSORY', label: 'Phụ kiện khác (ACCESSORY)' },
-                        ]),
+                    ...categoryOptions,
                   ]}
                 />
               </div>
@@ -779,12 +792,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 <Button
                   variant="default"
                   size="sm"
-                  icon={<ToolOutlined />}
                   onClick={() => {
                     formMaintenance.resetFields();
                     setIsMaintenanceModalVisible(true);
                   }}
                 >
+                  <Wrench data-icon="inline-start" />
                   + Báo Cáo Bảo Trì / Hỏng Hóc
                 </Button>
               </div>
@@ -803,233 +816,266 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         </Tabs>
       </div>
 
-      <Modal
-        title="Thêm Thiết Bị Sản Xuất Mới"
-        open={isModalVisible}
-        onOk={handleCreateDevice}
-        onCancel={() => setIsModalVisible(false)}
-        okText="Lưu Thiết Bị"
-        cancelText="Hủy"
-      >
-        <Form form={form} layout="vertical">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Form.Item
-              name="category"
-              label="Phân loại thiết bị"
-              rules={[{ required: true, message: 'Vui lòng chọn phân loại thiết bị!' }]}
-            >
-              <Select
-                placeholder="Chọn chủng loại"
-                onChange={(newCat) => {
-                  form.setFieldsValue({
-                    code: generateAutoDeviceCode(newCat, devices),
-                  });
-                }}
-                options={
-                  deviceCategories.length > 0
-                    ? deviceCategories.map((c) => ({
-                        value: c.code,
-                        label: `${c.name} (${c.code})`,
-                      }))
-                    : [
-                        { value: 'CAMERA', label: 'Máy ảnh / Camera (CAMERA)' },
-                        { value: 'LENS', label: 'Ống kính (LENS)' },
-                        { value: 'LIGHT', label: 'Đèn quay / Studio (LIGHT)' },
-                        { value: 'AUDIO', label: 'Thu âm / Micro (AUDIO)' },
-                        { value: 'GIMBAL', label: 'Gimbal / Chân máy (GIMBAL)' },
-                        { value: 'ACCESSORY', label: 'Phụ kiện khác (ACCESSORY)' },
-                      ]
-                }
-              />
-            </Form.Item>
+      {/* Dialog Thêm Thiết Bị */}
+      <Dialog open={isModalVisible} onOpenChange={setIsModalVisible}>
+        <DialogContent className="sm:max-w-[540px]">
+          <DialogHeader>
+            <DialogTitle>Thêm Thiết Bị Sản Xuất Mới</DialogTitle>
+          </DialogHeader>
+
+          <Form form={form} layout="vertical">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Form.Item
+                name="category"
+                label="Phân loại thiết bị"
+                rules={[{ required: true, message: 'Vui lòng chọn phân loại thiết bị!' }]}
+              >
+                <SelectField
+                  placeholder="Chọn chủng loại"
+                  onChange={(newCat) => {
+                    form.setFieldsValue({
+                      code: generateAutoDeviceCode(newCat, devices),
+                    });
+                  }}
+                  options={categoryOptions}
+                />
+              </Form.Item>
+
+              <Form.Item name="code" label="Mã thiết bị (Tự động cấp)">
+                <Input
+                  disabled
+                  className="h-8 text-xs font-mono font-bold text-[#007a73] bg-slate-50"
+                  placeholder="Tự động tạo theo phân loại..."
+                />
+              </Form.Item>
+            </div>
 
             <Form.Item
-              name="code"
-              label="Mã thiết bị (Tự động cấp)"
+              name="name"
+              label="Tên model thiết bị"
+              rules={[{ required: true, message: 'Nhập tên thiết bị!' }]}
             >
               <Input
-                disabled
-                className="font-mono font-bold text-[#007a73] bg-slate-50"
-                placeholder="Tự động tạo theo phân loại..."
+                className="h-8 text-xs"
+                placeholder="VD: Sony FX3, DJI RS3 Pro Gimbal..."
               />
             </Form.Item>
-          </div>
 
-          <Form.Item
-            name="name"
-            label="Tên model thiết bị"
-            rules={[{ required: true, message: 'Nhập tên thiết bị!' }]}
-          >
-            <Input placeholder="VD: Sony FX3, DJI RS3 Pro Gimbal..." />
-          </Form.Item>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Form.Item
+                name="ownership"
+                label="Phân loại Nguồn gốc"
+                rules={[{ required: true }]}
+                initialValue="UTH_MEDIA"
+              >
+                <SelectField
+                  options={[
+                    { value: 'UTH_MEDIA', label: 'Media UTH' },
+                    { value: 'PERSONAL', label: 'Cá nhân' },
+                  ]}
+                />
+              </Form.Item>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Form.Item
+                noStyle
+                shouldUpdate={(prev, curr) => prev.ownership !== curr.ownership}
+              >
+                {({ getFieldValue }) =>
+                  getFieldValue('ownership') === 'PERSONAL' && (
+                    <Form.Item name="ownerName" label="Tên người sở hữu">
+                      <Input
+                        className="h-8 text-xs"
+                        placeholder="Tên thành viên mang máy đến hỗ trợ..."
+                      />
+                    </Form.Item>
+                  )
+                }
+              </Form.Item>
+            </div>
+
+            <Form.Item name="specs" label="Thông số kỹ thuật / Lens đi kèm">
+              <Input
+                className="h-8 text-xs"
+                placeholder="Cảm biến, ngàm ống kính, phụ kiện đi kèm..."
+              />
+            </Form.Item>
+
+            <Form.Item name="notes" label="Vị trí lưu kho">
+              <Input
+                className="h-8 text-xs"
+                placeholder="Tủ A, phòng Studio Media..."
+              />
+            </Form.Item>
+          </Form>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsModalVisible(false)}>
+              Hủy
+            </Button>
+            <Button variant="default" onClick={handleCreateDevice}>
+              Lưu Thiết Bị
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog Hoàn Trả Thiết Bị */}
+      <Dialog open={isReturnModalVisible} onOpenChange={setIsReturnModalVisible}>
+        <DialogContent className="sm:max-w-[540px]">
+          <DialogHeader>
+            <DialogTitle>
+              Xác Nhận Hoàn Trả: {selectedAssignment?.device?.name}
+            </DialogTitle>
+          </DialogHeader>
+
+          <Form form={formReturn} layout="vertical">
+            {!selectedAssignment?.checkInProofUrl && (
+              <Form.Item
+                name="checkInProofUrl"
+                label="Link ảnh Timemark lúc NHẬN thiết bị (Google Drive)"
+                rules={[
+                  {
+                    required: true,
+                    message: 'Vui lòng dán link ảnh/thư mục Timemark lúc nhận thiết bị trên Google Drive!',
+                  },
+                ]}
+              >
+                <Input className="h-8 text-xs" placeholder="https://drive.google.com/..." />
+              </Form.Item>
+            )}
+
             <Form.Item
-              name="ownership"
-              label="Phân loại Nguồn gốc"
-              rules={[{ required: true }]}
-              initialValue="UTH_MEDIA"
+              name="checkOutProofUrl"
+              label="Link ảnh Timemark lúc TRẢ thiết bị trên Google Drive"
+              rules={[
+                {
+                  required: true,
+                  message: 'Bắt buộc phải dán link ảnh/thư mục Timemark lúc trả thiết bị trên Google Drive!',
+                },
+              ]}
             >
-              <Select
+              <Input className="h-8 text-xs" placeholder="https://drive.google.com/..." />
+            </Form.Item>
+
+            <Form.Item name="location" label="Vị trí bàn giao trả máy">
+              <Input className="h-8 text-xs" placeholder="VD: Phòng Studio Media UTH..." />
+            </Form.Item>
+
+            <Form.Item
+              name="deviceCondition"
+              label="Tình trạng máy sau khi sử dụng"
+              initialValue="AVAILABLE"
+            >
+              <SelectField
                 options={[
-                  { value: 'UTH_MEDIA', label: 'Media UTH' },
-                  { value: 'PERSONAL', label: 'Cá nhân' },
+                  { value: 'AVAILABLE', label: 'Bình thường, sẵn sàng cho Job tiếp theo' },
+                  { value: 'MAINTENANCE', label: 'Có dấu hiệu hỏng hóc / Cần bảo trì' },
                 ]}
               />
             </Form.Item>
 
-            <Form.Item
-              noStyle
-              shouldUpdate={(prev, curr) => prev.ownership !== curr.ownership}
-            >
-              {({ getFieldValue }) =>
-                getFieldValue('ownership') === 'PERSONAL' && (
-                  <Form.Item name="ownerName" label="Tên người sở hữu">
-                    <Input placeholder="Tên thành viên mang máy đến hỗ trợ..." />
-                  </Form.Item>
-                )
-              }
+            <Form.Item name="returnNote" label="Ghi chú khi nhận lại máy">
+              <Textarea rows={3} placeholder="Kiểm tra pin, thẻ nhớ, thân máy và ống kính..." />
             </Form.Item>
-          </div>
+          </Form>
 
-          <Form.Item name="specs" label="Thông số kỹ thuật / Lens đi kèm">
-            <Input placeholder="Cảm biến, ngàm ống kính, phụ kiện đi kèm..." />
-          </Form.Item>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsReturnModalVisible(false)}>
+              Hủy
+            </Button>
+            <Button variant="default" onClick={handleReturnDevice}>
+              Xác Nhận Hoàn Trả
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-          <Form.Item name="notes" label="Vị trí lưu kho">
-            <Input placeholder="Tủ A, phòng Studio Media..." />
-          </Form.Item>
-        </Form>
-      </Modal>
+      {/* Dialog Báo Cáo Bảo Trì */}
+      <Dialog open={isMaintenanceModalVisible} onOpenChange={setIsMaintenanceModalVisible}>
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>
+              Báo Cáo Bảo Trì / Sự Cố Thiết Bị (Device Maintenance Log)
+            </DialogTitle>
+          </DialogHeader>
 
-      <Modal
-        title={`Xác Nhận Hoàn Trả: ${selectedAssignment?.device?.name}`}
-        open={isReturnModalVisible}
-        onOk={handleReturnDevice}
-        onCancel={() => setIsReturnModalVisible(false)}
-        okText="Xác Nhận Hoàn Trả"
-        cancelText="Hủy"
-      >
-        <Form form={formReturn} layout="vertical">
-          {!selectedAssignment?.checkInProofUrl && (
+          <Form form={formMaintenance} layout="vertical">
             <Form.Item
-              name="checkInProofUrl"
-              label="Link ảnh Timemark lúc NHẬN thiết bị (Google Drive)"
-              rules={[
-                {
-                  required: true,
-                  message: 'Vui lòng dán link ảnh/thư mục Timemark lúc nhận thiết bị trên Google Drive!',
-                },
-              ]}
+              name="deviceId"
+              label="Thiết bị gặp sự cố / cần bảo dưỡng"
+              rules={[{ required: true, message: 'Vui lòng chọn thiết bị!' }]}
             >
-              <Input placeholder="https://drive.google.com/..." />
-            </Form.Item>
-          )}
-
-          <Form.Item
-            name="checkOutProofUrl"
-            label="Link ảnh Timemark lúc TRẢ thiết bị trên Google Drive"
-            rules={[
-              {
-                required: true,
-                message: 'Bắt buộc phải dán link ảnh/thư mục Timemark lúc trả thiết bị trên Google Drive!',
-              },
-            ]}
-          >
-            <Input placeholder="https://drive.google.com/..." />
-          </Form.Item>
-
-          <Form.Item name="location" label="Vị trí bàn giao trả máy">
-            <Input placeholder="VD: Phòng Studio Media UTH..." />
-          </Form.Item>
-
-          <Form.Item
-            name="deviceCondition"
-            label="Tình trạng máy sau khi sử dụng"
-            initialValue="AVAILABLE"
-          >
-            <Select
-              options={[
-                { value: 'AVAILABLE', label: 'Bình thường, sẵn sàng cho Job tiếp theo' },
-                { value: 'MAINTENANCE', label: 'Có dấu hiệu hỏng hóc / Cần bảo trì' },
-              ]}
-            />
-          </Form.Item>
-
-          <Form.Item name="returnNote" label="Ghi chú khi nhận lại máy">
-            <Textarea rows={3} placeholder="Kiểm tra pin, thẻ nhớ, thân máy và ống kính..." />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal
-        title="Báo Cáo Bảo Trì / Sự Cố Thiết Bị (Device Maintenance Log)"
-        open={isMaintenanceModalVisible}
-        onOk={handleReportMaintenance}
-        onCancel={() => setIsMaintenanceModalVisible(false)}
-        okText="Ghi Nhận Bảo Trì"
-        cancelText="Hủy"
-        width={560}
-      >
-        <Form form={formMaintenance} layout="vertical">
-          <Form.Item
-            name="deviceId"
-            label="Thiết bị gặp sự cố / cần bảo dưỡng"
-            rules={[{ required: true, message: 'Vui lòng chọn thiết bị!' }]}
-          >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="Chọn thiết bị trong danh mục"
-              options={devices.map((d) => ({
-                value: d.id,
-                label: `[${d.code}] ${d.name} (${d.status})`,
-              }))}
-            />
-          </Form.Item>
-
-          <Form.Item
-            name="issueDescription"
-            label="Mô tả chi tiết sự cố / hạng mục bảo trì"
-            rules={[{ required: true, message: 'Vui lòng nhập mô tả sự cố!' }]}
-          >
-            <Textarea rows={2} placeholder="VD: Kẹt màn trập, lỗi chân kết nối mic, vệ sinh cảm biến..." />
-          </Form.Item>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Form.Item name="responsibleUserId" label="Nhân sự liên quan / phụ trách">
-              <Select
-                allowClear
-                placeholder="Chọn nhân sự (nếu có)"
-                options={users
-                  .filter((u) => u.isActive !== false)
-                  .map((u) => ({
-                    value: u.id,
-                    label: `${u.name} (${u.department})`,
-                  }))}
+              <SelectField
+                showSearch
+                placeholder="Chọn thiết bị trong danh mục"
+                options={devices.map((d) => ({
+                  value: d.id,
+                  label: `[${d.code}] ${d.name} (${d.status})`,
+                }))}
               />
             </Form.Item>
 
-            <Form.Item name="repairCost" label="Chi phí sửa chữa dự kiến (VNĐ)" initialValue={0}>
-              <InputNumber
-                className="w-full"
-                min={0}
-                step={50000}
-                formatter={(val) => `${val}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                parser={(val) => (val ? val.replace(/\$\s?|(,*)/g, '') : '') as any}
+            <Form.Item
+              name="issueDescription"
+              label="Mô tả chi tiết sự cố / hạng mục bảo trì"
+              rules={[{ required: true, message: 'Vui lòng nhập mô tả sự cố!' }]}
+            >
+              <Textarea
+                rows={2}
+                placeholder="VD: Kẹt màn trập, lỗi chân kết nối mic, vệ sinh cảm biến..."
               />
             </Form.Item>
-          </div>
 
-          <Form.Item name="repairVendor" label="Đơn vị sửa chữa / Trung tâm bảo hành">
-            <Input placeholder="VD: Sony Center, Giang Duy Đạt, Tự bảo dưỡng tại Studio..." />
-          </Form.Item>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Form.Item name="responsibleUserId" label="Nhân sự liên quan / phụ trách">
+                <SelectField
+                  allowClear
+                  showSearch
+                  placeholder="Chọn nhân sự (nếu có)"
+                  options={users
+                    .filter((u) => u.isActive !== false)
+                    .map((u) => ({
+                      value: u.id,
+                      label: `${u.name} (${u.department})`,
+                    }))}
+                />
+              </Form.Item>
 
-          <Form.Item name="notes" label="Ghi chú biên nhận / hẹn trả">
-            <Input placeholder="Số phiếu bảo hành, ngày hẹn lấy máy..." />
-          </Form.Item>
-        </Form>
-      </Modal>
+              <Form.Item name="repairCost" label="Chi phí sửa chữa dự kiến (VNĐ)" initialValue={0}>
+                <NumberInput
+                  min={0}
+                  step={50000}
+                  thousandSeparator
+                  addonAfter="₫"
+                />
+              </Form.Item>
+            </div>
+
+            <Form.Item name="repairVendor" label="Đơn vị sửa chữa / Trung tâm bảo hành">
+              <Input
+                className="h-8 text-xs"
+                placeholder="VD: Sony Center, Giang Duy Đạt, Tự bảo dưỡng tại Studio..."
+              />
+            </Form.Item>
+
+            <Form.Item name="notes" label="Ghi chú biên nhận / hẹn trả">
+              <Input
+                className="h-8 text-xs"
+                placeholder="Số phiếu bảo hành, ngày hẹn lấy máy..."
+              />
+            </Form.Item>
+          </Form>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsMaintenanceModalVisible(false)}>
+              Hủy
+            </Button>
+            <Button variant="default" onClick={handleReportMaintenance}>
+              Ghi Nhận Bảo Trì
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

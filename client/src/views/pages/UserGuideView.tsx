@@ -2,21 +2,14 @@ import React, { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  ReadOutlined,
-  SafetyCertificateOutlined,
-  UserSwitchOutlined,
-  UserOutlined,
-  TableOutlined,
-  CalendarOutlined,
-  VideoCameraOutlined,
-  TeamOutlined,
-  HistoryOutlined,
-  ArrowRightOutlined,
-  ClockCircleOutlined,
-  CheckCircleOutlined,
-  FileDoneOutlined,
-  DollarOutlined,
-} from '@ant-design/icons';
+  BookOpen,
+  ShieldCheck,
+  UserCog,
+  User as UserIcon,
+  ArrowRight,
+  Clock,
+  Video,
+} from 'lucide-react';
 import { User } from '../../models/entities';
 import './UserGuideView.css';
 
@@ -56,7 +49,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
       <div className="ug-compact-header">
         <div className="flex items-center gap-2.5">
           <div className="ug-compact-icon">
-            <ReadOutlined />
+            <BookOpen className="size-4" />
           </div>
           <div>
             <h2 className="ug-compact-title">Hướng Dẫn Nhanh UTH-TV Media Hub</h2>
@@ -74,7 +67,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
           <TabsList className="flex-wrap h-auto">
             {visibleRoles.includes('EMPLOYEE') && (
               <TabsTrigger value="EMPLOYEE" className="text-xs font-semibold">
-                <UserOutlined />
+                <UserIcon />
                 <span>Nhân Viên / CTV</span>
                 {userRole === 'EMPLOYEE' && <Badge variant="teal" className="text-[10px] py-0 px-1.5">Bạn</Badge>}
               </TabsTrigger>
@@ -82,7 +75,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
 
             {visibleRoles.includes('ADMIN') && (
               <TabsTrigger value="ADMIN" className="text-xs font-semibold">
-                <UserSwitchOutlined />
+                <UserCog />
                 <span>Quản Trị Viên (Admin)</span>
                 {userRole === 'ADMIN' && <Badge variant="error" className="text-[10px] py-0 px-1.5">Bạn</Badge>}
               </TabsTrigger>
@@ -90,7 +83,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
 
             {visibleRoles.includes('SUPER_ADMIN') && (
               <TabsTrigger value="SUPER_ADMIN" className="text-xs font-semibold">
-                <SafetyCertificateOutlined />
+                <ShieldCheck />
                 <span>Thống Trị</span>
                 {userRole === 'SUPER_ADMIN' && <Badge variant="teal" className="text-[10px] py-0 px-1.5">Bạn</Badge>}
               </TabsTrigger>
@@ -126,7 +119,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   className="ug-btn-action emp"
                 >
                   <span>Mở Cổng Cá Nhân</span>
-                  <ArrowRightOutlined />
+                  <ArrowRight className="size-3.5" />
                 </button>
               </div>
 
@@ -147,7 +140,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   className="ug-btn-action emp"
                 >
                   <span>Mở Lịch Quay & Job</span>
-                  <ArrowRightOutlined />
+                  <ArrowRight className="size-3.5" />
                 </button>
               </div>
 
@@ -168,7 +161,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   className="ug-btn-action emp"
                 >
                   <span>Mở Cổng Cá Nhân</span>
-                  <ArrowRightOutlined />
+                  <ArrowRight className="size-3.5" />
                 </button>
               </div>
             </div>
@@ -201,7 +194,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                     className="ug-btn-action adm flex-1"
                   >
                     <span>Lịch Job</span>
-                    <ArrowRightOutlined />
+                    <ArrowRight className="size-3.5" />
                   </button>
                   <button
                     type="button"
@@ -209,7 +202,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                     className="ug-btn-action adm flex-1"
                   >
                     <span>Kho Máy</span>
-                    <ArrowRightOutlined />
+                    <ArrowRight className="size-3.5" />
                   </button>
                 </div>
               </div>
@@ -231,7 +224,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   className="ug-btn-action adm mt-auto"
                 >
                   <span>Mở Lịch Quay & Job</span>
-                  <ArrowRightOutlined />
+                  <ArrowRight className="size-3.5" />
                 </button>
               </div>
 
@@ -252,7 +245,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   className="ug-btn-action adm mt-auto"
                 >
                   <span>Mở Bảng Lương Ma Trận</span>
-                  <ArrowRightOutlined />
+                  <ArrowRight className="size-3.5" />
                 </button>
               </div>
             </div>
@@ -284,7 +277,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   className="ug-btn-action sup mt-auto"
                 >
                   <span>Quản Lý Bảng Lương</span>
-                  <ArrowRightOutlined />
+                  <ArrowRight className="size-3.5" />
                 </button>
               </div>
 
@@ -305,7 +298,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   className="ug-btn-action sup mt-auto"
                 >
                   <span>Mở Nhật Ký Audit</span>
-                  <ArrowRightOutlined />
+                  <ArrowRight className="size-3.5" />
                 </button>
               </div>
 
@@ -326,7 +319,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   className="ug-btn-action sup mt-auto"
                 >
                   <span>Mở Danh Bạ Nhân Sự</span>
-                  <ArrowRightOutlined />
+                  <ArrowRight className="size-3.5" />
                 </button>
               </div>
             </div>
@@ -337,15 +330,15 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
       {/* 3 Lưu Ý Cốt Lõi Siêu Ngắn */}
       <div className="ug-compact-notes">
         <div className="ug-note-pill">
-          <ClockCircleOutlined className="text-[#007a73]" />
+          <Clock className="size-4 shrink-0 text-[#007a73]" />
           <span><strong>Giờ & Ngày:</strong> Bắt buộc có giờ bắt đầu; không chọn ngày/giờ quá khứ.</span>
         </div>
         <div className="ug-note-pill">
-          <UserOutlined className="text-sky-600" />
+          <UserIcon className="size-4 shrink-0 text-sky-600" />
           <span><strong>Đăng Ký Job:</strong> Nhân viên tự bấm tham gia bằng tài khoản của mình, không nhập hộ.</span>
         </div>
         <div className="ug-note-pill">
-          <VideoCameraOutlined className="text-amber-600" />
+          <Video className="size-4 shrink-0 text-amber-600" />
           <span><strong>Mượn Thiết Bị:</strong> Máy bận cùng ngày thì chặn; khác ngày vẫn mượn bình thường.</span>
         </div>
       </div>

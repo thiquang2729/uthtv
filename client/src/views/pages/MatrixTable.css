@@ -97,7 +97,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.mp-board-card .ant-table-thead > tr > th {
+.mp-board-card thead > tr > th {
   background-color: #f1f5f9 !important;
   color: #1e293b !important;
   font-weight: 700 !important;
@@ -105,39 +105,17 @@
   border-bottom: 2px solid #cbd5e1 !important;
 }
 
-.mp-board-card .ant-table-tbody > tr > td {
+.mp-board-card tbody > tr > td {
   padding: 0.75rem 0.875rem !important;
   border-bottom: 1px solid #e2e8f0 !important;
   vertical-align: middle !important;
 }
 
-.mp-board-card .ant-table-tbody > tr:hover > td {
-  background-color: #f8fafc !important;
-}
-
-.mp-board-card .ant-table-cell-fix-left,
-.mp-board-card .ant-table-cell-fix-right {
-  background-color: #ffffff !important;
-  z-index: 10 !important;
-}
-
-.mp-board-card .ant-table-thead > tr > th.ant-table-cell-fix-left,
-.mp-board-card .ant-table-thead > tr > th.ant-table-cell-fix-right {
-  background-color: #f1f5f9 !important;
-  z-index: 15 !important;
-}
-
-.mp-board-card .ant-table-tbody > tr:hover > td.ant-table-cell-fix-left,
-.mp-board-card .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right {
+.mp-board-card tbody > tr:hover > td {
   background-color: #f8fafc !important;
 }
 
 @media (max-width: 767px) {
-  .mp-board-card .ant-table-cell-fix-left,
-  .mp-board-card .ant-table-cell-fix-right {
-    position: static !important;
-  }
-
   .mp-job-chip {
     max-width: 200px;
   }
@@ -148,7 +126,7 @@
   background: #ffffff;
 }
 
-.mp-pdf-table .ant-table-thead > tr > th {
+.mp-pdf-table thead > tr > th {
   background-color: #f8fafc !important;
   color: #0f172a !important;
   font-weight: 700 !important;
@@ -156,12 +134,12 @@
   padding: 6px 8px !important;
 }
 
-.mp-pdf-table .ant-table-tbody > tr > td {
+.mp-pdf-table tbody > tr > td {
   border-color: #e2e8f0 !important;
   padding: 6px 8px !important;
 }
 
-.mp-pdf-table .ant-table-summary > tr > td {
+.mp-pdf-table tfoot > tr > td {
   background-color: #f0fdfa !important;
   border-color: #99f6e4 !important;
   padding: 8px !important;
@@ -195,14 +173,15 @@
   .mp-command-bar,
   .mp-toolbar,
   .mp-bento-grid,
-  .ant-layout-sider,
-  .ant-layout-header,
+  [data-slot="sidebar"],
   header,
   nav,
-  .ant-btn,
+  [data-slot="button"],
   .mp-view-switcher,
-  .ant-drawer,
-  .ant-modal-root {
+  [data-slot="sheet-content"],
+  [data-slot="sheet-overlay"],
+  [data-slot="dialog-content"],
+  [data-slot="dialog-overlay"] {
     display: none !important;
   }
 
@@ -222,15 +201,15 @@
     width: 100% !important;
   }
 
-  .mp-pdf-table .ant-table-thead > tr > th,
-  .mp-pdf-table .ant-table-tbody > tr > td,
-  .mp-pdf-table .ant-table-summary > tr > td {
+  .mp-pdf-table thead > tr > th,
+  .mp-pdf-table tbody > tr > td,
+  .mp-pdf-table tfoot > tr > td {
     border: 1px solid #94a3b8 !important;
     padding: 3px 4px !important;
     font-size: 8px !important;
   }
 
-  .mp-pdf-table .ant-table-thead > tr > th {
+  .mp-pdf-table thead > tr > th {
     background-color: #f1f5f9 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;

@@ -1,13 +1,12 @@
 import * as React from "react"
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
-import { Slot } from "@radix-ui/react-slot"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 import { Spinner } from "@/components/ui/spinner"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none cursor-pointer focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_.anticon]:inline-flex [&_.anticon]:items-center [&_.anticon]:leading-none",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none cursor-pointer focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -43,7 +42,6 @@ const buttonVariants = cva(
 export interface ButtonProps
   extends Omit<ButtonPrimitive.Props, "type">,
     VariantProps<typeof buttonVariants> {
-  asChild?: boolean
   type?: "button" | "submit" | "reset"
   htmlType?: "button" | "submit" | "reset"
   danger?: boolean
@@ -62,7 +60,6 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       className,
       variant = "default",
       size = "default",
-      asChild = false,
       type,
       htmlType,
       danger,
@@ -74,6 +71,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       target,
       rel,
       disabled,
+      render,
+      nativeButton,
       children,
       ...props
     },
@@ -106,32 +105,25 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       className
     )
 
-    if (asChild) {
-      return (
-        <Slot
-          ref={ref as React.Ref<HTMLElement>}
-          data-slot="button"
-          className={classes}
-          {...(props as React.HTMLAttributes<HTMLElement>)}
-        >
-          {children}
-        </Slot>
-      )
-    }
-
     if (href) {
       return (
-        <a
+        <ButtonPrimitive
           data-slot="button"
-          href={href}
-          target={target}
-          rel={rel ?? (target === "_blank" ? "noreferrer noopener" : undefined)}
+          nativeButton={false}
+          disabled={disabled || loading}
+          render={
+            <a
+              href={href}
+              target={target}
+              rel={rel ?? (target === "_blank" ? "noreferrer noopener" : undefined)}
+            />
+          }
           className={classes}
-          {...(props as unknown as React.AnchorHTMLAttributes<HTMLAnchorElement>)}
+          {...props}
         >
           {loading ? <Spinner className="size-3.5" /> : icon}
           {children}
-        </a>
+        </ButtonPrimitive>
       )
     }
 
@@ -139,7 +131,9 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <ButtonPrimitive
         ref={ref}
         data-slot="button"
-        type={htmlType ?? type ?? "button"}
+        type={render ? undefined : (htmlType ?? type ?? "button")}
+        nativeButton={nativeButton}
+        render={render}
         disabled={disabled || loading}
         className={classes}
         {...props}

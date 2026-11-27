@@ -1,46 +1,59 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  Card,
-  Input,
-  Avatar,
-  Progress,
-  Modal,
-  Tooltip,
-  Row,
-  Col,
-  Statistic,
-  Empty,
-  Alert,
-} from 'antd';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from '@/components/ui/avatar';
+import { Progress } from '@/components/ui/progress';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '@/components/ui/input-group';
+import { SelectField } from '@/components/ui/select-field';
 import { DataTable } from '@/components/ui/data-table';
 import { Badge, mapColorToBadgeVariant } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  TrophyOutlined,
-  CrownOutlined,
-  FireOutlined,
-  StarOutlined,
-  VideoCameraOutlined,
-  EditOutlined,
-  AudioOutlined,
-  FormatPainterOutlined,
-  ToolOutlined,
-  UserOutlined,
-  CalendarOutlined,
-  DollarOutlined,
-  SearchOutlined,
-  ReloadOutlined,
-  SafetyCertificateOutlined,
-  RiseOutlined,
-  EyeOutlined,
-  CheckCircleOutlined,
-  ThunderboltOutlined,
-  LaptopOutlined,
-} from '@ant-design/icons';
+  Trophy,
+  Crown,
+  Flame,
+  Star,
+  Video,
+  PenLine,
+  Wrench,
+  User as UserIcon,
+  Search,
+  RefreshCw,
+  Eye,
+  CheckCircle2,
+  Laptop,
+  X,
+} from 'lucide-react';
 import dayjs from 'dayjs';
-import { User, Job, Specialization, JobAssignment, DeviceAssignment } from '../../models/entities';
+import { User, Job } from '../../models/entities';
 import { jobsApi, authApi, checkUserUsesPersonalDevice } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 
@@ -82,7 +95,6 @@ export interface SpecLeaderboardRow {
   }>;
 }
 
-// Danh mục 3 khối chuyên môn chính và cấu hình hiển thị
 const SPEC_CONFIG: Record<
   string,
   {
@@ -95,29 +107,29 @@ const SPEC_CONFIG: Record<
 > = {
   TECHNICAL: {
     name: 'Khối Kỹ Thuật (Quay Dựng & Thiết Kế)',
-    icon: <VideoCameraOutlined />,
-    color: '#0284c7', // Sky blue
+    icon: <Video className="size-3.5" />,
+    color: '#0284c7',
     gradient: 'from-sky-500 to-blue-600',
     titleMvp: 'Thủ Lĩnh Kỹ Thuật & Đồ Họa',
   },
   CONTENT: {
     name: 'Khối Biên Tập (Content & MC)',
-    icon: <EditOutlined />,
-    color: '#8b5cf6', // Violet
+    icon: <PenLine className="size-3.5" />,
+    color: '#8b5cf6',
     gradient: 'from-purple-500 to-indigo-600',
     titleMvp: 'Bậc Thầy Biên Tập & MC',
   },
   LOGISTICS: {
     name: 'Khối Hậu Cần (Sản Xuất & Đạo Cụ)',
-    icon: <ToolOutlined />,
-    color: '#10b981', // Emerald
+    icon: <Wrench className="size-3.5" />,
+    color: '#10b981',
     gradient: 'from-emerald-500 to-teal-600',
     titleMvp: 'Trụ Cột Hậu Cần Vững Vàng',
   },
   OTHER: {
     name: 'Khối Khác',
-    icon: <StarOutlined />,
-    color: '#64748b', // Slate
+    icon: <Star className="size-3.5" />,
+    color: '#64748b',
     gradient: 'from-slate-500 to-slate-700',
     titleMvp: 'Chiến Thần Đa Nhiệm',
   },
@@ -127,7 +139,6 @@ export const normalizeSpecCode = (role?: string): string => {
   if (!role) return 'OTHER';
   const upper = role.trim().toUpperCase();
 
-  // 1. Khối Biên Tập (Bao gồm Biên tập, Content, Kịch bản và Dẫn chương trình / MC)
   if (
     upper === 'CONTENT' ||
     upper === 'MC' ||
@@ -145,7 +156,6 @@ export const normalizeSpecCode = (role?: string): string => {
     return 'CONTENT';
   }
 
-  // 2. Khối Kỹ Thuật (Bao gồm Kỹ thuật, Quay, Dựng phim và Thiết kế ấn phẩm / Đồ họa)
   if (
     upper === 'TECHNICAL' ||
     upper === 'DESIGN' ||
@@ -168,7 +178,6 @@ export const normalizeSpecCode = (role?: string): string => {
     return 'TECHNICAL';
   }
 
-  // 3. Khối Hậu Cần (Bao gồm Hậu cần, Sản xuất, Đạo cụ, Hiện trường)
   if (
     upper === 'LOGISTICS' ||
     upper.includes('HẬU CẦN') ||
@@ -215,17 +224,35 @@ export const getHonorTitle = (
   return { title: 'Thành Viên Dự Bị', color: 'default' };
 };
 
+function UserAvatar({
+  src,
+  name,
+  className,
+}: {
+  src?: string;
+  name?: string;
+  className?: string;
+}) {
+  return (
+    <Avatar className={className}>
+      <AvatarImage src={src || undefined} alt={name || 'Avatar'} />
+      <AvatarFallback className="bg-slate-100 text-slate-600 font-semibold">
+        <UserIcon className="size-4" />
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
 export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardViewProps> = ({
   currentUser,
   users: propUsers,
 }) => {
   const isEmployee = currentUser?.role === 'EMPLOYEE';
-  const { specializations: catalogSpecs } = useCatalogs();
+  useCatalogs();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [usersList, setUsersList] = useState<User[]>(propUsers || []);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Bộ lọc
   const [selectedSpec, setSelectedSpec] = useState<string>('ALL');
   const [timeRangeType, setTimeRangeType] = useState<'MONTH' | 'YEAR' | 'ALL'>('MONTH');
   const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
@@ -234,7 +261,6 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [viewMode, setViewMode] = useState<'TABLE' | 'PODIUM'>('TABLE');
 
-  // Modal chi tiết lịch sử Job của cá nhân
   const [detailModalOpen, setDetailModalOpen] = useState<boolean>(false);
   const [selectedDetail, setSelectedDetail] = useState<SpecLeaderboardRow | null>(null);
 
@@ -244,13 +270,11 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     }
   }, [isEmployee, sortMetric]);
 
-  // Tải dữ liệu Job
   const loadData = async () => {
     setLoading(true);
     try {
-      // Tải song song danh sách Jobs và danh sách Users (nếu chưa có)
       const [fetchedJobs, fetchedUsers] = await Promise.all([
-        jobsApi.getJobs({}), // Tải tất cả Job để hỗ trợ lọc tháng/năm/toàn thời gian mượt mà
+        jobsApi.getJobs({}),
         propUsers && propUsers.length > 0 ? Promise.resolve(propUsers) : authApi.getUsers().catch(() => []),
       ]);
       setJobs(fetchedJobs || []);
@@ -274,7 +298,6 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     }
   }, [propUsers]);
 
-  // Map users theo id để tra cứu nhanh thông tin
   const usersMap = useMemo(() => {
     const map = new Map<string, User>();
     usersList.forEach((u) => {
@@ -283,7 +306,6 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     return map;
   }, [usersList]);
 
-  // Lọc Job theo khoảng thời gian đã chọn
   const filteredJobs = useMemo(() => {
     return jobs.filter((job) => {
       if (!job.date) return false;
@@ -296,13 +318,10 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
       if (timeRangeType === 'YEAR') {
         return jobDate.year() === selectedYear;
       }
-      // 'ALL': Toàn thời gian
       return true;
     });
   }, [jobs, timeRangeType, selectedMonth, selectedYear]);
 
-  // Tổng hợp dữ liệu xếp hạng theo từng chuyên môn
-  // Cấu trúc map: `${userId}__${specCode}` -> SpecLeaderboardRow
   const aggregatedStats = useMemo(() => {
     const map = new Map<string, SpecLeaderboardRow>();
 
@@ -392,16 +411,13 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     return Array.from(map.values());
   }, [filteredJobs, usersMap]);
 
-  // Lọc theo Chuyên môn & Từ khóa tìm kiếm & Sắp xếp
   const displayedRows = useMemo(() => {
     let rows = aggregatedStats;
 
-    // Lọc theo Chuyên môn đã chọn
     if (selectedSpec !== 'ALL') {
       rows = rows.filter((r) => r.specCode === selectedSpec);
     }
 
-    // Lọc theo tìm kiếm tên hoặc email
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       rows = rows.filter(
@@ -412,8 +428,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
       );
     }
 
-    // Sắp xếp theo tiêu chí đã chọn
-    rows.sort((a, b) => {
+    rows = [...rows].sort((a, b) => {
       if (sortMetric === 'COMPLETED_JOBS') {
         if (b.completedJobs !== a.completedJobs) {
           return b.completedJobs - a.completedJobs;
@@ -438,7 +453,6 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
       return 0;
     });
 
-    // Gán danh hiệu danh dự theo thứ hạng
     return rows.map((row, index) => {
       const rank = index + 1;
       const honor = getHonorTitle(rank, row.specCode, row.completedJobs, row.completionRate);
@@ -450,7 +464,6 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     });
   }, [aggregatedStats, selectedSpec, searchQuery, sortMetric]);
 
-  // Tìm MVP (Hạng 1) của từng khối chuyên môn chính để hiển thị Spotlight Card
   const departmentMvps = useMemo(() => {
     const specs = ['TECHNICAL', 'CONTENT', 'LOGISTICS'];
     const result: Record<string, SpecLeaderboardRow | null> = {};
@@ -475,12 +488,10 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
     return result;
   }, [aggregatedStats]);
 
-  // Danh sách Top 3 Podium cho chuyên môn hiện tại (hoặc tổng thể)
   const podiumTop3 = useMemo(() => {
     return displayedRows.slice(0, 3);
   }, [displayedRows]);
 
-  // Cấu hình cột bảng xếp hạng
   const columns = useMemo(() => {
     const baseCols: any[] = [
       {
@@ -493,7 +504,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
           if (rank === 1) {
             return (
               <div className="flex items-center justify-center">
-                <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-white font-black text-sm shadow-md border-2 border-amber-200">
+                <span className="inline-flex items-center justify-center size-8 rounded-full bg-gradient-to-br from-amber-300 via-amber-400 to-yellow-500 text-white font-black text-sm shadow-md border-2 border-amber-200">
                   1
                 </span>
               </div>
@@ -502,7 +513,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
           if (rank === 2) {
             return (
               <div className="flex items-center justify-center">
-                <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-slate-200 via-slate-300 to-gray-400 text-slate-800 font-black text-sm shadow border border-slate-300">
+                <span className="inline-flex items-center justify-center size-8 rounded-full bg-gradient-to-br from-slate-200 via-slate-300 to-gray-400 text-slate-800 font-black text-sm shadow border border-slate-300">
                   2
                 </span>
               </div>
@@ -511,14 +522,14 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
           if (rank === 3) {
             return (
               <div className="flex items-center justify-center">
-                <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-amber-700 via-amber-600 to-amber-800 text-white font-black text-sm shadow border border-amber-500">
+                <span className="inline-flex items-center justify-center size-8 rounded-full bg-gradient-to-br from-amber-700 via-amber-600 to-amber-800 text-white font-black text-sm shadow border border-amber-500">
                   3
                 </span>
               </div>
             );
           }
           return (
-            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 text-slate-600 font-bold text-xs">
+            <span className="inline-flex items-center justify-center size-7 rounded-full bg-slate-100 text-slate-600 font-bold text-xs">
               #{rank}
             </span>
           );
@@ -529,11 +540,10 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         key: 'user',
         render: (_: any, record: SpecLeaderboardRow) => (
           <div className="flex items-center gap-3">
-            <Avatar
+            <UserAvatar
               src={record.avatarUrl}
-              icon={!record.avatarUrl ? <UserOutlined /> : undefined}
-              size={40}
-              className="border border-slate-200 shadow-sm shrink-0 bg-slate-100 text-slate-600 font-semibold"
+              name={record.name}
+              className="size-10 border border-slate-200 shadow-sm shrink-0"
             />
             <div>
               <div className="font-bold text-slate-900 hover:text-emerald-700 transition-colors flex items-center gap-2">
@@ -595,7 +605,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         render: (val: number, record: SpecLeaderboardRow) => (
           <div className="flex flex-col items-center">
             <span className="inline-flex items-center gap-1 text-base font-black text-emerald-600">
-              <CheckCircleOutlined className="text-emerald-500 text-sm" />
+              <CheckCircle2 className="size-3.5 text-emerald-500" />
               {val}{' '}
               <span className="text-xs font-normal text-slate-500">
                 / {record.totalJobs} Job
@@ -615,20 +625,14 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         align: 'center' as const,
         sorter: (a: SpecLeaderboardRow, b: SpecLeaderboardRow) => a.completionRate - b.completionRate,
         render: (rate: number) => {
-          let strokeColor = '#10b981';
-          if (rate < 60) strokeColor = '#f59e0b';
-          if (rate < 40) strokeColor = '#ef4444';
+          let indicatorColor = 'bg-emerald-500';
+          if (rate < 60) indicatorColor = 'bg-amber-500';
+          if (rate < 40) indicatorColor = 'bg-rose-500';
 
           return (
-            <div className="w-24 mx-auto text-center">
-              <Progress
-                percent={rate}
-                size="small"
-                strokeColor={strokeColor}
-                format={(p) => (
-                  <span className="text-xs font-bold text-slate-700">{p}%</span>
-                )}
-              />
+            <div className="w-28 mx-auto flex items-center gap-2">
+              <Progress value={rate} indicatorClassName={indicatorColor} className="flex-1" />
+              <span className="text-xs font-bold text-slate-700 tabular-nums">{rate}%</span>
             </div>
           );
         },
@@ -644,11 +648,20 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             return <span className="text-xs text-slate-400">-</span>;
           }
           return (
-            <Tooltip title={`Đã sử dụng thiết bị cá nhân trong ${count} Job`}>
-              <Badge variant="cyan" className="font-semibold">
-                <LaptopOutlined />
-                <span>{count} Job (+15%)</span>
-              </Badge>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <span className="inline-flex">
+                    <Badge variant="cyan" className="font-semibold">
+                      <Laptop className="size-3" />
+                      <span>{count} Job (+15%)</span>
+                    </Badge>
+                  </span>
+                }
+              />
+              <TooltipContent>
+                Đã sử dụng thiết bị cá nhân trong {count} Job
+              </TooltipContent>
             </Tooltip>
           );
         },
@@ -685,9 +698,9 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             className="font-semibold"
           >
             {record.honorTitle.includes('Vàng') || record.honorTitle.includes('Quán Quân') ? (
-              <CrownOutlined />
+              <Crown className="size-3" />
             ) : (
-              <FireOutlined />
+              <Flame className="size-3" />
             )}
             <span>{record.honorTitle}</span>
           </Badge>
@@ -702,13 +715,13 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
           <Button
             variant="ghost"
             size="sm"
-            icon={<EyeOutlined />}
             onClick={() => {
               setSelectedDetail(record);
               setDetailModalOpen(true);
             }}
             className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 font-medium"
           >
+            <Eye data-icon="inline-start" />
             Chi tiết
           </Button>
         ),
@@ -719,12 +732,12 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
   }, [isEmployee]);
 
   return (
-    <div className="p-3.5 sm:p-5 max-w-7xl mx-auto space-y-3">
+    <div className="p-3.5 sm:p-5 max-w-7xl mx-auto flex flex-col gap-3">
       {/* Tiêu đề trang & Nút làm mới */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 sm:p-3.5 rounded-xl border border-slate-200 shadow-xs">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#007a73] text-white flex items-center justify-center flex-shrink-0 text-base shadow-xs">
-            <TrophyOutlined />
+          <div className="size-9 rounded-xl bg-[#007a73] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <Trophy className="size-4" />
           </div>
           <div className="min-w-0">
             <h1 className="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
@@ -743,45 +756,39 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             <span>Nhân sự tác nghiệp: <strong className="text-emerald-700 font-mono">{displayedRows.length}</strong></span>
           </div>
 
-          <Button variant="outline"
-            icon={<ReloadOutlined spin={loading} />}
+          <Button
+            variant="outline"
             onClick={loadData}
             size="default"
             className="text-xs font-semibold h-9 px-3"
           >
+            <RefreshCw data-icon="inline-start" className={loading ? 'animate-spin' : undefined} />
             Làm mới
           </Button>
         </div>
       </div>
 
-      {/* Thanh điều khiển bộ lọc gọn 1 dòng */}
-      <Card className="rounded-xl border-slate-200 shadow-xs" bodyStyle={{ padding: '10px 14px' }}>
+      {/* Thanh điều khiển bộ lọc */}
+      <Card className="rounded-xl border-slate-200 shadow-xs py-2.5 px-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-          {/* Nhóm lọc bên trái: Chuyên môn & Thời gian */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
               Chuyên môn:
             </span>
-            <Select
+            <SelectField
               value={selectedSpec}
-              onValueChange={(val) => val && setSelectedSpec(String(val))}
-            >
-              <SelectTrigger className="w-[195px] text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="ALL">Tất cả chuyên môn</SelectItem>
-                  {Object.keys(SPEC_CONFIG)
-                    .filter((k) => k !== 'OTHER')
-                    .map((specKey) => (
-                      <SelectItem key={specKey} value={specKey}>
-                        {SPEC_CONFIG[specKey].name.split('/')[0].trim()}
-                      </SelectItem>
-                    ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+              onChange={(val) => val && setSelectedSpec(String(val))}
+              className="w-[195px]"
+              options={[
+                { value: 'ALL', label: 'Tất cả chuyên môn' },
+                ...Object.keys(SPEC_CONFIG)
+                  .filter((k) => k !== 'OTHER')
+                  .map((specKey) => ({
+                    value: specKey,
+                    label: SPEC_CONFIG[specKey].name.split('/')[0].trim(),
+                  })),
+              ]}
+            />
 
             <Tabs
               value={timeRangeType}
@@ -796,94 +803,75 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
 
             {timeRangeType === 'MONTH' && (
               <div className="flex items-center gap-1">
-                <Select
-                  value={String(selectedMonth)}
-                  onValueChange={(val) => val && setSelectedMonth(Number(val))}
-                >
-                  <SelectTrigger className="w-[100px] text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {Array.from({ length: 12 }, (_, i) => (
-                        <SelectItem key={i + 1} value={String(i + 1)}>
-                          Tháng {i + 1}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={String(selectedYear)}
-                  onValueChange={(val) => val && setSelectedYear(Number(val))}
-                >
-                  <SelectTrigger className="w-[85px] text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {[2024, 2025, 2026, 2027].map((y) => (
-                        <SelectItem key={y} value={String(y)}>
-                          {y}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                <SelectField
+                  value={selectedMonth}
+                  onChange={(val) => val && setSelectedMonth(Number(val))}
+                  className="w-[105px]"
+                  options={Array.from({ length: 12 }, (_, i) => ({
+                    value: i + 1,
+                    label: `Tháng ${i + 1}`,
+                  }))}
+                />
+                <SelectField
+                  value={selectedYear}
+                  onChange={(val) => val && setSelectedYear(Number(val))}
+                  className="w-[90px]"
+                  options={[2024, 2025, 2026, 2027].map((y) => ({
+                    value: y,
+                    label: String(y),
+                  }))}
+                />
               </div>
             )}
 
             {timeRangeType === 'YEAR' && (
-              <Select
-                value={String(selectedYear)}
-                onValueChange={(val) => val && setSelectedYear(Number(val))}
-              >
-                <SelectTrigger className="w-[100px] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {[2024, 2025, 2026, 2027].map((y) => (
-                      <SelectItem key={y} value={String(y)}>
-                        Năm {y}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <SelectField
+                value={selectedYear}
+                onChange={(val) => val && setSelectedYear(Number(val))}
+                className="w-[105px]"
+                options={[2024, 2025, 2026, 2027].map((y) => ({
+                  value: y,
+                  label: `Năm ${y}`,
+                }))}
+              />
             )}
           </div>
 
-          {/* Nhóm điều khiển bên phải: Sắp xếp, Tìm kiếm, Chế độ xem */}
           <div className="flex flex-wrap items-center gap-2">
-            <Select
+            <SelectField
               value={sortMetric}
-              onValueChange={(val) => val && setSortMetric(val as any)}
-            >
-              <SelectTrigger className="w-[185px] text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value="COMPLETED_JOBS">Số Job hoàn thành</SelectItem>
-                  <SelectItem value="TOTAL_JOBS">Tổng Job tham gia</SelectItem>
-                  <SelectItem value="COMPLETION_RATE">Tỷ lệ hoàn thành</SelectItem>
-                  {!isEmployee && (
-                    <SelectItem value="EARNINGS">Thù lao chuyên môn</SelectItem>
-                  )}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-
-            <Input
-              placeholder="Tìm tên, email..."
-              prefix={<SearchOutlined className="text-slate-400" />}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              allowClear
-              size="middle"
-              style={{ width: 165 }}
+              onChange={(val) => val && setSortMetric(val as any)}
+              className="w-[185px]"
+              options={[
+                { value: 'COMPLETED_JOBS', label: 'Số Job hoàn thành' },
+                { value: 'TOTAL_JOBS', label: 'Tổng Job tham gia' },
+                { value: 'COMPLETION_RATE', label: 'Tỷ lệ hoàn thành' },
+                ...(!isEmployee ? [{ value: 'EARNINGS', label: 'Thù lao chuyên môn' }] : []),
+              ]}
             />
+
+            <InputGroup className="w-[175px] bg-background">
+              <InputGroupAddon align="inline-start">
+                <Search className="size-3.5 text-muted-foreground" />
+              </InputGroupAddon>
+              <InputGroupInput
+                placeholder="Tìm tên, email..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="text-xs"
+              />
+              {searchQuery && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Xóa tìm kiếm"
+                  >
+                    <X />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
 
             <Tabs
               value={viewMode}
@@ -898,18 +886,14 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         </div>
       </Card>
 
-      {/* Khi ở chế độ Bảng Dữ Liệu (Mặc định - Vừa vặn 1 màn hình) */}
+      {/* Chế độ Bảng */}
       {viewMode === 'TABLE' && (
-        <Card
-          className="rounded-xl border-slate-200 shadow-xs overflow-hidden"
-          bodyStyle={{ padding: '0px' }}
-        >
-          {/* Thanh Top 3 Dẫn Đầu siêu gọn ở đầu bảng */}
+        <Card className="rounded-xl border-slate-200 shadow-xs overflow-hidden p-0">
           {podiumTop3.length > 0 && (
             <div className="bg-amber-50/70 border-b border-amber-200/80 px-3.5 py-1.5 flex items-center justify-between text-xs gap-2 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-bold text-amber-900 flex items-center gap-1">
-                  <CrownOutlined className="text-amber-500" /> Dẫn Đầu:
+                  <Crown className="size-3.5 text-amber-500" /> Dẫn Đầu:
                 </span>
                 {podiumTop3.map((champ, idx) => {
                   const medal = idx === 0 ? '1' : idx === 1 ? '2' : '3';
@@ -951,10 +935,17 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             size="middle"
             locale={{
               emptyText: (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="Không tìm thấy dữ liệu xếp hạng phù hợp"
-                />
+                <Empty className="border-0 py-6">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <Trophy />
+                    </EmptyMedia>
+                    <EmptyTitle>Không tìm thấy dữ liệu xếp hạng phù hợp</EmptyTitle>
+                    <EmptyDescription>
+                      Thử thay đổi bộ lọc thời gian hoặc chuyên môn để xem kết quả.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
               ),
             }}
             className="overflow-x-auto"
@@ -962,15 +953,14 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         </Card>
       )}
 
-      {/* Khi ở chế độ Bục Vinh Danh (PODIUM) */}
+      {/* Chế độ Bục Vinh Danh */}
       {viewMode === 'PODIUM' && (
-        <div className="space-y-4">
-          {/* Podium Top 3 */}
+        <div className="flex flex-col gap-4">
           {podiumTop3.length > 0 && (
-            <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden" bodyStyle={{ padding: '20px' }}>
+            <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden p-5">
               <div className="text-center max-w-md mx-auto mb-4">
                 <div className="inline-flex items-center gap-2 text-xs font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-200 mb-1">
-                  <CrownOutlined />
+                  <Crown className="size-3.5" />
                   <span>BỤC VINH QUANG TÁC NGHIỆP</span>
                 </div>
                 <h3 className="text-base font-black text-slate-900 m-0">
@@ -981,25 +971,23 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end max-w-4xl mx-auto">
-                {/* Rank 2 (Á Quân 1) */}
                 {podiumTop3[1] && (
                   <div className="order-2 md:order-1 bg-gradient-to-t from-slate-100 via-white to-slate-50 p-4 rounded-2xl border-2 border-slate-300 text-center shadow-sm">
-                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-200 text-slate-700 font-black text-base border-2 border-slate-300 mb-1.5">
+                    <div className="inline-flex items-center justify-center size-8 rounded-full bg-slate-200 text-slate-700 font-black text-base border-2 border-slate-300 mb-1.5">
                       2
                     </div>
                     <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
                       Hạng 2 • Á Quân
                     </div>
-                    <Avatar
+                    <UserAvatar
                       src={podiumTop3[1].avatarUrl}
-                      icon={!podiumTop3[1].avatarUrl ? <UserOutlined /> : undefined}
-                      size={48}
-                      className="mx-auto mb-1.5 border-2 border-slate-300 shadow"
+                      name={podiumTop3[1].name}
+                      className="size-12 mx-auto mb-1.5 border-2 border-slate-300 shadow"
                     />
                     <div className="font-bold text-slate-900 text-sm">{podiumTop3[1].name}</div>
                     <div className="text-[11px] text-slate-500 mb-2">{podiumTop3[1].department || 'UTH Media'}</div>
 
-                    <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-0.5 mb-2">
+                    <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col gap-0.5 mb-2">
                       <div className="text-base font-black text-slate-800">
                         {podiumTop3[1].completedJobs}{' '}
                         <span className="text-xs font-medium text-slate-500">Job hoàn thành</span>
@@ -1015,31 +1003,29 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                   </div>
                 )}
 
-                {/* Rank 1 (Quán Quân) */}
                 {podiumTop3[0] && (
                   <div className="order-1 md:order-2 bg-gradient-to-t from-amber-100 via-amber-50 to-yellow-50 p-5 rounded-2xl border-2 border-amber-400 text-center shadow-md relative transform md:-translate-y-2">
                     <div className="absolute -top-3.5 left-1/2 transform -translate-x-1/2">
                       <Badge variant="gold" className="bg-amber-500 text-white border-amber-500 font-black text-[11px] shadow-sm">
-                        <CrownOutlined /> QUÁN QUÂN
+                        <Crown className="size-3" /> QUÁN QUÂN
                       </Badge>
                     </div>
 
-                    <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-yellow-500 text-white font-black text-xl shadow border-2 border-amber-200 mb-1.5 mt-1">
+                    <div className="inline-flex items-center justify-center size-10 rounded-full bg-gradient-to-br from-amber-400 to-yellow-500 text-white font-black text-xl shadow border-2 border-amber-200 mb-1.5 mt-1">
                       1
                     </div>
                     <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider mb-1.5">
                       Hạng 1 • Dẫn Đầu
                     </div>
-                    <Avatar
+                    <UserAvatar
                       src={podiumTop3[0].avatarUrl}
-                      icon={!podiumTop3[0].avatarUrl ? <UserOutlined /> : undefined}
-                      size={58}
-                      className="mx-auto mb-1.5 border-4 border-amber-300 shadow-md ring-2 ring-amber-100"
+                      name={podiumTop3[0].name}
+                      className="size-14 mx-auto mb-1.5 border-4 border-amber-300 shadow-md ring-2 ring-amber-100"
                     />
                     <div className="font-black text-slate-900 text-base">{podiumTop3[0].name}</div>
                     <div className="text-[11px] text-slate-600 mb-2">{podiumTop3[0].department || 'UTH Media'}</div>
 
-                    <div className="bg-white p-3 rounded-xl border border-amber-200 shadow-xs space-y-0.5 mb-2">
+                    <div className="bg-white p-3 rounded-xl border border-amber-200 shadow-xs flex flex-col gap-0.5 mb-2">
                       <div className="text-xl font-black text-emerald-600">
                         {podiumTop3[0].completedJobs}{' '}
                         <span className="text-xs font-normal text-slate-500">Job hoàn thành</span>
@@ -1060,25 +1046,23 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                   </div>
                 )}
 
-                {/* Rank 3 (Á Quân 2) */}
                 {podiumTop3[2] && (
                   <div className="order-3 md:order-3 bg-gradient-to-t from-orange-100/50 via-white to-amber-50/30 p-4 rounded-2xl border-2 border-amber-600/40 text-center shadow-sm">
-                    <div className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-700 text-white font-black text-base border-2 border-amber-600 mb-1.5">
+                    <div className="inline-flex items-center justify-center size-8 rounded-full bg-amber-700 text-white font-black text-base border-2 border-amber-600 mb-1.5">
                       3
                     </div>
                     <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider mb-1.5">
                       Hạng 3 • Top 3
                     </div>
-                    <Avatar
+                    <UserAvatar
                       src={podiumTop3[2].avatarUrl}
-                      icon={!podiumTop3[2].avatarUrl ? <UserOutlined /> : undefined}
-                      size={48}
-                      className="mx-auto mb-1.5 border-2 border-amber-600/50 shadow"
+                      name={podiumTop3[2].name}
+                      className="size-12 mx-auto mb-1.5 border-2 border-amber-600/50 shadow"
                     />
                     <div className="font-bold text-slate-900 text-sm">{podiumTop3[2].name}</div>
                     <div className="text-[11px] text-slate-500 mb-2">{podiumTop3[2].department || 'UTH Media'}</div>
 
-                    <div className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-0.5 mb-2">
+                    <div className="bg-white p-2.5 rounded-xl border border-slate-200 flex flex-col gap-0.5 mb-2">
                       <div className="text-base font-black text-slate-800">
                         {podiumTop3[2].completedJobs}{' '}
                         <span className="text-xs font-medium text-slate-500">Job hoàn thành</span>
@@ -1097,11 +1081,10 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
             </Card>
           )}
 
-          {/* MVP Spotlight theo chuyên môn */}
           {selectedSpec === 'ALL' && (
-            <div className="space-y-2.5">
+            <div className="flex flex-col gap-2.5">
               <div className="flex items-center gap-2">
-                <CrownOutlined className="text-amber-500 text-base" />
+                <Crown className="size-4 text-amber-500" />
                 <h2 className="text-sm font-bold text-slate-800 m-0">
                   Gương Mặt Xuất Sắc Dẫn Đầu Từng Chuyên Môn (MVP Spotlight)
                 </h2>
@@ -1130,13 +1113,12 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                         </div>
 
                         {mvp ? (
-                          <div className="space-y-1.5">
+                          <div className="flex flex-col gap-1.5">
                             <div className="flex items-center gap-2">
-                              <Avatar
+                              <UserAvatar
                                 src={mvp.avatarUrl}
-                                icon={!mvp.avatarUrl ? <UserOutlined /> : undefined}
-                                size={36}
-                                className="border border-amber-300 shadow-2xs shrink-0"
+                                name={mvp.name}
+                                className="size-9 border border-amber-300 shadow-2xs shrink-0"
                               />
                               <div className="min-w-0">
                                 <div className="font-bold text-slate-900 text-xs truncate">
@@ -1148,7 +1130,7 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                               </div>
                             </div>
 
-                            <div className="bg-slate-50 p-2 rounded-lg border border-slate-100 text-xs space-y-0.5">
+                            <div className="bg-slate-50 p-2 rounded-lg border border-slate-100 text-xs flex flex-col gap-0.5">
                               <div className="flex justify-between items-center text-[11px]">
                                 <span className="text-slate-500">Hoàn thành:</span>
                                 <span className="font-bold text-emerald-600">
@@ -1170,9 +1152,11 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
                             </div>
                           </div>
                         ) : (
-                          <div className="py-4 text-center text-slate-400 text-xs">
-                            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có dữ liệu" />
-                          </div>
+                          <Empty className="border-0 py-4 px-2">
+                            <EmptyHeader>
+                              <EmptyDescription>Chưa có dữ liệu</EmptyDescription>
+                            </EmptyHeader>
+                          </Empty>
                         )}
                       </div>
 
@@ -1198,150 +1182,146 @@ export const SpecializationLeaderboardView: React.FC<SpecializationLeaderboardVi
         </div>
       )}
 
-      {/* Modal Chi Tiết Lịch Sử Tác Nghiệp Của Cá Nhân */}
-      <Modal
-        open={detailModalOpen}
-        onCancel={() => setDetailModalOpen(false)}
-        footer={[
-          <Button key="close" variant="default" onClick={() => setDetailModalOpen(false)} className="bg-emerald-600">
-            Đóng
-          </Button>,
-        ]}
-        width={780}
-        title={
-          <div className="flex items-center gap-2 text-slate-900 font-bold">
-            <TrophyOutlined className="text-amber-500" />
-            <span>Lịch Sử Hoạt Động & Đóng Góp Job Chuyên Môn</span>
-          </div>
-        }
-      >
-        {selectedDetail && (
-          <div className="space-y-4">
-            {/* Header thông tin cá nhân */}
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <Avatar
-                  src={selectedDetail.avatarUrl}
-                  icon={!selectedDetail.avatarUrl ? <UserOutlined /> : undefined}
-                  size={52}
-                  className="border-2 border-emerald-500 shadow-sm"
-                />
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base m-0 flex items-center gap-2">
-                    {selectedDetail.name}
-                    <Badge variant={mapColorToBadgeVariant(selectedDetail.honorBadgeColor)} className="font-semibold">
-                      {selectedDetail.honorTitle}
-                    </Badge>
-                  </h3>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    {selectedDetail.email} • {selectedDetail.department || 'UTH Media'}
-                  </div>
-                </div>
-              </div>
+      {/* Dialog Chi Tiết Lịch Sử Tác Nghiệp */}
+      <Dialog open={detailModalOpen} onOpenChange={setDetailModalOpen}>
+        <DialogContent className="sm:max-w-[780px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-slate-900 font-bold">
+              <Trophy className="size-4 text-amber-500" />
+              <span>Lịch Sử Hoạt Động & Đóng Góp Job Chuyên Môn</span>
+            </DialogTitle>
+          </DialogHeader>
 
-              <div className="text-right sm:border-l sm:border-slate-200 sm:pl-4">
-                <div className="text-xs text-slate-500">Chuyên môn tác nghiệp</div>
-                <div className="font-bold text-emerald-700 text-sm">
-                  {selectedDetail.specName}
-                </div>
-              </div>
-            </div>
-
-            {/* Chỉ số nhanh */}
-            <div className={`grid grid-cols-2 ${!isEmployee ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3 text-center`}>
-              <div className="bg-emerald-50/60 p-3 rounded-xl border border-emerald-100">
-                <div className="text-xs text-emerald-700 font-medium">Hoàn thành</div>
-                <div className="text-xl font-black text-emerald-600 mt-0.5">
-                  {selectedDetail.completedJobs} Job
-                </div>
-              </div>
-              <div className="bg-blue-50/60 p-3 rounded-xl border border-blue-100">
-                <div className="text-xs text-blue-700 font-medium">Tỷ lệ hoàn thành</div>
-                <div className="text-xl font-black text-blue-600 mt-0.5">
-                  {selectedDetail.completionRate}%
-                </div>
-              </div>
-              <div className="bg-cyan-50/60 p-3 rounded-xl border border-cyan-100">
-                <div className="text-xs text-cyan-700 font-medium">Dùng máy cá nhân</div>
-                <div className="text-xl font-black text-cyan-600 mt-0.5">
-                  {selectedDetail.personalDeviceCount} Job (+15%)
-                </div>
-              </div>
-              {!isEmployee && (
-                <div className="bg-amber-50/60 p-3 rounded-xl border border-amber-100">
-                  <div className="text-xs text-amber-700 font-medium">Tổng thù lao</div>
-                  <div className="text-lg font-black text-amber-600 mt-0.5">
-                    {selectedDetail.totalEarnings.toLocaleString('vi-VN')} ₫
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Danh sách các Job đã tham gia */}
-            <div>
-              <div className="font-bold text-slate-800 text-sm mb-2 flex items-center justify-between">
-                <span>Danh Sách Lịch Trình Đã Tham Gia ({selectedDetail.jobsList.length} Job)</span>
-                <span className="text-xs text-slate-400 font-normal">
-                  Chỉ tính các Job trong khoảng thời gian đang lọc
-                </span>
-              </div>
-
-              <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
-                {selectedDetail.jobsList.map((j, idx) => (
-                  <div
-                    key={`${j.jobId}_${idx}`}
-                    className="p-3 bg-white rounded-xl border border-slate-200 hover:border-emerald-300 transition-colors flex items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="space-y-1">
-                      <div className="font-bold text-slate-800 flex items-center gap-2">
-                        <span>{j.jobTitle}</span>
-                        {j.level && (
-                          <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
-                            {j.level}
-                          </Badge>
-                        )}
-                        {j.hasPersonalDevice && (
-                          <Badge variant="cyan" className="text-[10px] py-0 px-2">
-                            Máy cá nhân (+15%)
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="text-slate-500 flex items-center gap-3">
-                        <span>{j.jobDate}</span>
-                        {j.shiftTime && <span>{j.shiftTime}</span>}
-                        {j.location && <span>{j.location}</span>}
-                      </div>
+          {selectedDetail && (
+            <div className="flex flex-col gap-4">
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <UserAvatar
+                    src={selectedDetail.avatarUrl}
+                    name={selectedDetail.name}
+                    className="size-12 border-2 border-emerald-500 shadow-sm"
+                  />
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-base m-0 flex items-center gap-2 flex-wrap">
+                      {selectedDetail.name}
+                      <Badge variant={mapColorToBadgeVariant(selectedDetail.honorBadgeColor)} className="font-semibold">
+                        {selectedDetail.honorTitle}
+                      </Badge>
+                    </h3>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      {selectedDetail.email} • {selectedDetail.department || 'UTH Media'}
                     </div>
+                  </div>
+                </div>
 
-                    <div className="text-right shrink-0">
-                      <div>
-                        {j.status === 'APPROVED' ? (
-                          <Badge variant="success" className="font-semibold">
-                            Hoàn thành
-                          </Badge>
-                        ) : j.status === 'PENDING' ? (
-                          <Badge variant="warning" className="font-semibold">
-                            Đang xử lý
-                          </Badge>
-                        ) : (
-                          <Badge variant="error" className="font-semibold">
-                            Từ chối
-                          </Badge>
-                        )}
-                      </div>
-                      {!isEmployee && (
-                        <div className="font-bold text-slate-900 mt-1">
-                          {Number(j.dailyPay || 0).toLocaleString('vi-VN')} ₫
+                <div className="text-right sm:border-l sm:border-slate-200 sm:pl-4">
+                  <div className="text-xs text-slate-500">Chuyên môn tác nghiệp</div>
+                  <div className="font-bold text-emerald-700 text-sm">
+                    {selectedDetail.specName}
+                  </div>
+                </div>
+              </div>
+
+              <div className={`grid grid-cols-2 ${!isEmployee ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-3 text-center`}>
+                <div className="bg-emerald-50/60 p-3 rounded-xl border border-emerald-100">
+                  <div className="text-xs text-emerald-700 font-medium">Hoàn thành</div>
+                  <div className="text-xl font-black text-emerald-600 mt-0.5">
+                    {selectedDetail.completedJobs} Job
+                  </div>
+                </div>
+                <div className="bg-blue-50/60 p-3 rounded-xl border border-blue-100">
+                  <div className="text-xs text-blue-700 font-medium">Tỷ lệ hoàn thành</div>
+                  <div className="text-xl font-black text-blue-600 mt-0.5">
+                    {selectedDetail.completionRate}%
+                  </div>
+                </div>
+                <div className="bg-cyan-50/60 p-3 rounded-xl border border-cyan-100">
+                  <div className="text-xs text-cyan-700 font-medium">Dùng máy cá nhân</div>
+                  <div className="text-xl font-black text-cyan-600 mt-0.5">
+                    {selectedDetail.personalDeviceCount} Job (+15%)
+                  </div>
+                </div>
+                {!isEmployee && (
+                  <div className="bg-amber-50/60 p-3 rounded-xl border border-amber-100">
+                    <div className="text-xs text-amber-700 font-medium">Tổng thù lao</div>
+                    <div className="text-lg font-black text-amber-600 mt-0.5">
+                      {selectedDetail.totalEarnings.toLocaleString('vi-VN')} ₫
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <div className="font-bold text-slate-800 text-sm mb-2 flex items-center justify-between">
+                  <span>Danh Sách Lịch Trình Đã Tham Gia ({selectedDetail.jobsList.length} Job)</span>
+                  <span className="text-xs text-slate-400 font-normal">
+                    Chỉ tính các Job trong khoảng thời gian đang lọc
+                  </span>
+                </div>
+
+                <div className="max-h-72 overflow-y-auto flex flex-col gap-2 pr-1">
+                  {selectedDetail.jobsList.map((j, idx) => (
+                    <div
+                      key={`${j.jobId}_${idx}`}
+                      className="p-3 bg-white rounded-xl border border-slate-200 hover:border-emerald-300 transition-colors flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="flex flex-col gap-1">
+                        <div className="font-bold text-slate-800 flex items-center gap-2 flex-wrap">
+                          <span>{j.jobTitle}</span>
+                          {j.level && (
+                            <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
+                              {j.level}
+                            </Badge>
+                          )}
+                          {j.hasPersonalDevice && (
+                            <Badge variant="cyan" className="text-[10px] py-0 px-2">
+                              Máy cá nhân (+15%)
+                            </Badge>
+                          )}
                         </div>
-                      )}
+                        <div className="text-slate-500 flex items-center gap-3 flex-wrap">
+                          <span>{j.jobDate}</span>
+                          {j.shiftTime && <span>{j.shiftTime}</span>}
+                          {j.location && <span>{j.location}</span>}
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div>
+                          {j.status === 'APPROVED' ? (
+                            <Badge variant="success" className="font-semibold">
+                              Hoàn thành
+                            </Badge>
+                          ) : j.status === 'PENDING' ? (
+                            <Badge variant="warning" className="font-semibold">
+                              Đang xử lý
+                            </Badge>
+                          ) : (
+                            <Badge variant="error" className="font-semibold">
+                              Từ chối
+                            </Badge>
+                          )}
+                        </div>
+                        {!isEmployee && (
+                          <div className="font-bold text-slate-900 mt-1">
+                            {Number(j.dailyPay || 0).toLocaleString('vi-VN')} ₫
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
-      </Modal>
+          )}
+
+          <DialogFooter>
+            <Button variant="default" onClick={() => setDetailModalOpen(false)} className="bg-emerald-600 hover:bg-emerald-700">
+              Đóng
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

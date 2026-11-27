@@ -93,14 +93,14 @@ export const App: React.FC = () => {
   useEffect(() => {
     const startModalDrag = (clientX: number, clientY: number, target: HTMLElement | null, preventDefault: () => void) => {
       if (!target) return;
-      if (target.closest('.ant-modal-close, button, input, textarea, a, .ant-select')) {
+      if (target.closest('[data-slot="dialog-close"], button, input, textarea, a, [data-slot="select-trigger"]')) {
         return;
       }
 
-      const headerEl = target.closest('.ant-modal-header, .ant-modal-confirm-title') as HTMLElement | null;
+      const headerEl = target.closest('[data-slot="dialog-header"], [data-slot="alert-dialog-header"]') as HTMLElement | null;
       if (!headerEl) return;
 
-      const modalEl = headerEl.closest('.ant-modal') as HTMLElement | null;
+      const modalEl = headerEl.closest('[data-slot="dialog-content"], [data-slot="alert-dialog-content"]') as HTMLElement | null;
       if (!modalEl) return;
 
       preventDefault();
@@ -122,7 +122,7 @@ export const App: React.FC = () => {
 
         modalEl.dataset.dragX = String(nextX);
         modalEl.dataset.dragY = String(nextY);
-        modalEl.style.transform = `translate3d(${nextX}px, ${nextY}px, 0)`;
+        modalEl.style.transform = `translate3d(calc(-50% + ${nextX}px), calc(-50% + ${nextY}px), 0)`;
       };
 
       const handleMouseMove = (moveEvent: MouseEvent) => {
@@ -507,11 +507,21 @@ export const App: React.FC = () => {
         </Navbar>
       )}
 
-      <Dialog open={Boolean(supersededSessionInfo?.open)}>
+      <Dialog
+        open={Boolean(supersededSessionInfo?.open)}
+        disablePointerDismissal
+        onOpenChange={(_open, eventDetails) => {
+          if (
+            eventDetails.reason === 'escape-key' ||
+            eventDetails.reason === 'outside-press'
+          ) {
+            eventDetails.cancel();
+          }
+        }}
+      >
         <DialogContent
-          className="sm:max-w-[480px] rounded-xl border border-[#cbd5e1] bg-white p-6 text-[#0f172a] [&>button]:hidden"
-          onInteractOutside={(e) => e.preventDefault()}
-          onEscapeKeyDown={(e) => e.preventDefault()}
+          showCloseButton={false}
+          className="sm:max-w-[480px] rounded-xl border border-[#cbd5e1] bg-white p-6 text-[#0f172a]"
         >
           <div className="text-center">
             <div className="w-16 h-16 bg-amber-50 text-amber-600 border border-amber-200 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm">

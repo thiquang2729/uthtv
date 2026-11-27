@@ -1,7 +1,30 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Form, Input, Checkbox, Modal } from "antd";
-import { toast } from '@/components/ui/toast';
-import { ArrowRight, Mail, Lock, Phone, HelpCircle } from "lucide-react";
+import { Form } from "@/components/ui/form";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel } from "@/components/ui/field";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { toast } from "@/components/ui/toast";
+import {
+  ArrowRight,
+  Mail,
+  Lock,
+  Phone,
+  HelpCircle,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 import gsap from "gsap";
 import { User } from "../../models/entities";
 import { authApi } from "../../controllers";
@@ -124,10 +147,66 @@ const GALLERY_MOBILE_ROW = [
   ...GALLERY_IMAGES.slice(5),
 ];
 
-export const Login: React.FC<LoginProps> = ({
-  onLoginSuccess,
-  availableUsers = [],
-}) => {
+const LoginEmailInput: React.FC<{
+  value?: string;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+  id?: string;
+  "aria-invalid"?: boolean;
+}> = ({ value = "", onChange, id, "aria-invalid": ariaInvalid }) => (
+  <InputGroup className="h-11 rounded-xl border-[#e4e4e7] bg-[#fafafa] px-1 has-[[data-slot=input-group-control]:focus-visible]:bg-white has-[[data-slot=input-group-control]:focus-visible]:border-[#111215]">
+    <InputGroupAddon align="inline-start">
+      <Mail className="size-4 text-zinc-400" />
+    </InputGroupAddon>
+    <InputGroupInput
+      id={id}
+      type="email"
+      value={value}
+      onChange={onChange}
+      aria-invalid={ariaInvalid}
+      placeholder="email@uth.edu.vn"
+      autoComplete="username"
+      className="text-sm text-[#111215]"
+    />
+  </InputGroup>
+);
+
+const LoginPasswordInput: React.FC<{
+  value?: string;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+  id?: string;
+  "aria-invalid"?: boolean;
+}> = ({ value = "", onChange, id, "aria-invalid": ariaInvalid }) => {
+  const [visible, setVisible] = useState(false);
+  return (
+    <InputGroup className="h-11 rounded-xl border-[#e4e4e7] bg-[#fafafa] px-1 has-[[data-slot=input-group-control]:focus-visible]:bg-white has-[[data-slot=input-group-control]:focus-visible]:border-[#111215]">
+      <InputGroupAddon align="inline-start">
+        <Lock className="size-4 text-zinc-400" />
+      </InputGroupAddon>
+      <InputGroupInput
+        id={id}
+        type={visible ? "text" : "password"}
+        value={value}
+        onChange={onChange}
+        aria-invalid={ariaInvalid}
+        placeholder="••••••••"
+        autoComplete="current-password"
+        className="text-sm text-[#111215]"
+      />
+      <InputGroupAddon align="inline-end">
+        <InputGroupButton
+          size="icon-xs"
+          tabIndex={-1}
+          onClick={() => setVisible((prev) => !prev)}
+          aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+        >
+          {visible ? <EyeOff /> : <Eye />}
+        </InputGroupButton>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+};
+
+export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [loading, setLoading] = useState(false);
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
   const [form] = Form.useForm();
@@ -302,7 +381,7 @@ export const Login: React.FC<LoginProps> = ({
   return (
     <div className="atrium-page-root font-editorial-body flex flex-col justify-center overflow-x-hidden w-full max-w-full">
       <div className="w-full max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-16 py-6 sm:py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 items-start lg:items-center min-w-0 overflow-hidden lg:overflow-visible">
-        <div className="lg:col-span-5 flex flex-col justify-center items-center lg:items-start space-y-4 sm:space-y-6 max-w-xl w-full mx-auto lg:mx-0 min-w-0">
+        <div className="lg:col-span-5 flex flex-col justify-center items-center lg:items-start gap-4 sm:gap-6 max-w-xl w-full mx-auto lg:mx-0 min-w-0">
           <div className="flex items-center justify-center lg:justify-start w-full pt-4 pb-2 sm:pt-2 sm:pb-0">
             <img
               src="/assets/logo-uthtv.png"
@@ -329,7 +408,7 @@ export const Login: React.FC<LoginProps> = ({
               onFinish={handleLogin}
               layout="vertical"
               initialValues={{ remember: true }}
-              className="space-y-3.5 sm:space-y-4 w-full"
+              className="flex flex-col gap-3.5 sm:gap-4 w-full"
             >
               <div>
                 <label
@@ -344,15 +423,8 @@ export const Login: React.FC<LoginProps> = ({
                     { required: true, message: "Vui lòng nhập email!" },
                     { type: "email", message: "Email không hợp lệ!" },
                   ]}
-                  className="mb-0"
                 >
-                  <Input
-                    id="login_email"
-                    placeholder="email@uth.edu.vn"
-                    prefix={<Mail className="w-4 h-4 text-zinc-400 mr-2" />}
-                    className="atrium-form-input"
-                    autoComplete="username"
-                  />
+                  <LoginEmailInput id="login_email" />
                 </Form.Item>
               </div>
 
@@ -368,29 +440,22 @@ export const Login: React.FC<LoginProps> = ({
                   rules={[
                     { required: true, message: "Vui lòng nhập mật khẩu!" },
                   ]}
-                  className="mb-0"
                 >
-                  <Input.Password
-                    id="login_password"
-                    placeholder="••••••••"
-                    prefix={<Lock className="w-4 h-4 text-zinc-400 mr-2" />}
-                    className="atrium-form-input"
-                    autoComplete="current-password"
-                  />
+                  <LoginPasswordInput id="login_password" />
                 </Form.Item>
               </div>
 
-              <div>
-                <Form.Item
-                  name="remember"
-                  valuePropName="checked"
-                  className="mb-0"
-                >
-                  <Checkbox className="text-xs font-semibold text-zinc-600">
-                    Ghi nhớ tài khoản Email
-                  </Checkbox>
+              <Field orientation="horizontal" className="items-center gap-2">
+                <Form.Item name="remember" valuePropName="checked" noStyle>
+                  <Checkbox id="login_remember" />
                 </Form.Item>
-              </div>
+                <FieldLabel
+                  htmlFor="login_remember"
+                  className="cursor-pointer text-xs font-semibold text-zinc-600"
+                >
+                  Ghi nhớ tài khoản Email
+                </FieldLabel>
+              </Field>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                 <button
@@ -399,7 +464,7 @@ export const Login: React.FC<LoginProps> = ({
                   className="atrium-pill-btn atrium-pill-btn-black w-full sm:w-auto justify-center disabled:opacity-50"
                 >
                   <span>{loading ? "Đang xác thực..." : "Đăng Nhập"}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="size-4" />
                 </button>
 
                 <button
@@ -477,49 +542,48 @@ export const Login: React.FC<LoginProps> = ({
         </div>
       </div>
 
-      <Modal
-        title={
-          <div className="flex items-center gap-2 font-editorial-title text-base sm:text-lg font-bold uppercase text-zinc-900">
-            <HelpCircle className="w-5 h-5 text-zinc-600" />
-            <span>Khôi Phục Mật Khẩu</span>
-          </div>
-        }
-        open={isForgotModalOpen}
-        onOk={() => setIsForgotModalOpen(false)}
-        onCancel={() => setIsForgotModalOpen(false)}
-        footer={[
-          <button
-            key="ok"
-            type="button"
-            onClick={() => setIsForgotModalOpen(false)}
-            className="atrium-pill-btn atrium-pill-btn-black text-xs py-2 px-5"
-          >
-            Đã Hiểu
-          </button>,
-        ]}
-      >
-        <div className="py-3 space-y-3 text-sm text-zinc-600 leading-relaxed font-editorial-body">
-          <p>
-            Hệ thống <strong>UTH-TV Media</strong> là cổng vận hành nội bộ. Để
-            đảm bảo an toàn bảo mật thông tin, tính năng tự động đặt lại mật
-            khẩu qua email được kiểm soát bởi ban quản trị.
-          </p>
-          <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-200 space-y-2">
-            <div className="flex items-center gap-2 text-zinc-800 font-semibold text-xs">
-              <Phone className="w-4 h-4 text-zinc-500" />
-              <span>Hotline Kỹ Thuật: 028 3899 2862</span>
+      <Dialog open={isForgotModalOpen} onOpenChange={setIsForgotModalOpen}>
+        <DialogContent className="sm:max-w-[460px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 font-editorial-title text-base sm:text-lg font-bold uppercase text-zinc-900">
+              <HelpCircle className="size-5 text-zinc-600" />
+              <span>Khôi Phục Mật Khẩu</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="py-1 flex flex-col gap-3 text-sm text-zinc-600 leading-relaxed font-editorial-body">
+            <p>
+              Hệ thống <strong>UTH-TV Media</strong> là cổng vận hành nội bộ. Để
+              đảm bảo an toàn bảo mật thông tin, tính năng tự động đặt lại mật
+              khẩu qua email được kiểm soát bởi ban quản trị.
+            </p>
+            <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-200 flex flex-col gap-2">
+              <div className="flex items-center gap-2 text-zinc-800 font-semibold text-xs">
+                <Phone className="size-4 text-zinc-500" />
+                <span>Hotline Kỹ Thuật: 028 3899 2862</span>
+              </div>
+              <div className="flex items-center gap-2 text-zinc-800 font-semibold text-xs">
+                <Mail className="size-4 text-zinc-500" />
+                <span>Email: media@uth.edu.vn</span>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-zinc-800 font-semibold text-xs">
-              <Mail className="w-4 h-4 text-zinc-500" />
-              <span>Email: media@uth.edu.vn</span>
-            </div>
+            <p className="text-xs text-zinc-500">
+              Vui lòng liên hệ Trưởng bộ phận hoặc Quản trị viên để được cấp lại
+              mật khẩu mới.
+            </p>
           </div>
-          <p className="text-xs text-zinc-500">
-            Vui lòng liên hệ Trưởng bộ phận hoặc Quản trị viên để được cấp lại
-            mật khẩu mới.
-          </p>
-        </div>
-      </Modal>
+
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setIsForgotModalOpen(false)}
+              className="atrium-pill-btn atrium-pill-btn-black text-xs py-2 px-5"
+            >
+              Đã Hiểu
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

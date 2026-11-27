@@ -49,7 +49,7 @@
   overflow: hidden;
 }
 
-.equipment-table-card .ant-table-thead > tr > th {
+.equipment-table-card thead > tr > th {
   background-color: #f8fafc !important;
   color: #334155 !important;
   font-size: 11px !important;
@@ -61,14 +61,14 @@
   border-bottom: 1px solid #cbd5e1 !important;
 }
 
-.equipment-table-card .ant-table-tbody > tr > td {
+.equipment-table-card tbody > tr > td {
   vertical-align: middle !important;
   padding: 13px 14px !important;
   border-bottom: 1px solid #e2e8f0 !important;
   background-color: #ffffff !important;
 }
 
-.equipment-table-card .ant-table-tbody > tr:hover > td {
+.equipment-table-card tbody > tr:hover > td {
   background-color: #f8fafc !important;
 }
 
