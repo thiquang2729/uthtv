@@ -367,3 +367,103 @@ body,
     margin: 0 6px 0 0 !important;
   }
 }
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 47.4% 11.2%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 47.4% 11.2%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 47.4% 11.2%;
+    --primary: 176.6 100% 23.9%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 172.9 54.8% 93.9%;
+    --accent-foreground: 176.8 100% 18.6%;
+    --destructive: 0 72.2% 50.6%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 212.7 26.8% 83.9%;
+    --input: 212.7 26.8% 83.9%;
+    --ring: 176.6 100% 23.9%;
+    --radius: 0.5rem;
+
+    /* UTH-TV Old Palette mapped to dashboard-01 Inset Sidebar */
+    --sidebar-background: 210 40% 96.1%;
+    --sidebar-foreground: 215.3 25% 26.7%;
+    --sidebar-primary: 176.6 100% 23.9%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 214.3 31.8% 91.4%;
+    --sidebar-accent-foreground: 222.2 47.4% 11.2%;
+    --sidebar-border: 212.7 26.8% 83.9%;
+    --sidebar-ring: 176.6 100% 23.9%;
+  }
+
+  /* Zero-specificity (@layer base + :where) normalization for shadcn/ui so Tailwind utilities ALWAYS win */
+  :where(
+    [data-sidebar="sidebar"] *:not([class*="ant-"]),
+    [data-uth-header="true"] *:not([class*="ant-"]),
+    [data-uth-dialog="true"]:not([class*="ant-"]),
+    [data-uth-dialog="true"] *:not([class*="ant-"]),
+    [data-radix-popper-content-wrapper] *:not([class*="ant-"])
+  ) {
+    border-width: 0;
+    border-style: solid;
+    border-color: hsl(var(--border));
+  }
+
+  :where(
+    [data-sidebar="sidebar"] ul,
+    [data-sidebar="sidebar"] ol,
+    [data-sidebar="sidebar"] li
+  ) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  :where(
+    [data-sidebar="sidebar"] h1,
+    [data-sidebar="sidebar"] h2,
+    [data-sidebar="sidebar"] h3,
+    [data-sidebar="sidebar"] p,
+    [data-uth-header="true"] h1,
+    [data-uth-header="true"] p,
+    [data-uth-dialog="true"] h2,
+    [data-uth-dialog="true"] p
+  ) {
+    margin: 0;
+  }
+
+  :where(
+    [data-sidebar="sidebar"] a,
+    [data-uth-header="true"] a,
+    [data-radix-popper-content-wrapper] a
+  ) {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  :where(
+    [data-sidebar="sidebar"] button:not([class*="ant-"]),
+    [data-sidebar="rail"]:not([class*="ant-"]),
+    [data-uth-header="true"] button:not([class*="ant-"]),
+    [data-uth-dialog="true"] button:not([class*="ant-"]),
+    [data-radix-popper-content-wrapper] button:not([class*="ant-"])
+  ) {
+    appearance: none;
+    background-color: transparent;
+    background-image: none;
+    border-width: 0;
+    border-style: solid;
+    padding: 0;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+}

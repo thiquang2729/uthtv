@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ConfigProvider, message, Spin, Modal } from 'antd';
-import viVN from 'antd/locale/vi_VN';
+import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Toaster } from '@/components/ui/sonner';
 import { Navbar } from './views/components/Navbar';
 import { MatrixPayroll } from './views/pages/MatrixPayroll';
 import { PersonnelDirectory } from './views/pages/PersonnelDirectory';
@@ -72,7 +74,7 @@ export const App: React.FC = () => {
       } catch (error: any) {
         if (isMounted) {
           setError(error?.message || 'Không thể kết nối Supabase');
-          message.error('Không thể kết nối Supabase! Kiểm tra cấu hình môi trường');
+          toast.error('Không thể kết nối Supabase! Kiểm tra cấu hình môi trường');
         }
       } finally {
         if (isMounted) {
@@ -179,7 +181,7 @@ export const App: React.FC = () => {
         }
       }
     } catch {
-      message.error('Không thể kết nối đến máy chủ API!');
+      toast.error('Không thể kết nối đến máy chủ API!');
     }
   };
 
@@ -187,7 +189,6 @@ export const App: React.FC = () => {
     setCurrentUser(user);
     setIsAuthenticated(true);
     localStorage.setItem('uth_current_user', JSON.stringify(user));
-    message.success(`Chào mừng ${user.name}!`);
 
     if (user.role === 'EMPLOYEE') {
       setActiveTab('portal');
@@ -220,7 +221,7 @@ export const App: React.FC = () => {
     localStorage.removeItem('uth_current_user');
     localStorage.removeItem('uth_access_token');
     localStorage.removeItem('uth_remember_me');
-    message.info('Đã đăng xuất!');
+    toast.info('Đã đăng xuất!');
   };
 
   const startSessionCheck = () => {
@@ -335,7 +336,7 @@ export const App: React.FC = () => {
       const data = await payrollApi.getMatrix(m, y);
       setMatrixData(data);
     } catch {
-      message.error('Không thể tải bảng tổng hợp ma trận kỳ lương!');
+      toast.error('Không thể tải bảng tổng hợp ma trận kỳ lương!');
       const lastDay = new Date(y, m, 0).getDate();
       const days = Array.from({ length: lastDay }, (_, i) => i + 1);
       setMatrixData({
@@ -388,22 +389,11 @@ export const App: React.FC = () => {
   };
 
   return (
-    <ConfigProvider
-      locale={viVN}
-      theme={{
-        token: {
-          colorPrimary: '#00a299',
-          colorInfo: '#00a299',
-          colorSuccess: '#10b981',
-          colorWarning: '#f59e0b',
-          colorError: '#eb4d38',
-          borderRadius: 10,
-          fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
-        },
-      }}
-    >
+    <>
+      <Toaster />
+
       {error ? (
-        <div className="min-h-screen flex items-center justify-center bg-[#f6f6f7] p-4">
+        <div className="min-h-screen flex items-center justify-center bg-[#f1f5f9] p-4">
           <div className="atrium-card p-8 max-w-md w-full">
             <h1 className="font-editorial-title text-2xl text-[#eb4d38] mb-3">⚠️ Lỗi Kết Nối</h1>
             <p className="text-zinc-700 mb-4 text-sm">{error}</p>
@@ -424,8 +414,9 @@ export const App: React.FC = () => {
         </div>
       ) : !isAuthenticated ? (
         isLoadingAuth ? (
-          <div className="min-h-screen flex items-center justify-center bg-[#f6f6f7]">
-            <Spin size="large" tip="Đang tải..." />
+          <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[#f1f5f9]">
+            <Loader2 className="h-9 w-9 animate-spin text-[#007a73]" />
+            <span className="text-xs font-semibold text-[#475569]">Đang tải hệ thống...</span>
           </div>
         ) : (
           <Login onLoginSuccess={handleLoginSuccess} availableUsers={users} />
@@ -517,55 +508,55 @@ export const App: React.FC = () => {
         </Navbar>
       )}
 
-      <Modal
-        open={Boolean(supersededSessionInfo?.open)}
-        closable={false}
-        maskClosable={false}
-        footer={null}
-        centered
-        width={480}
-      >
-        <div className="p-4 text-center">
-          <div className="w-16 h-16 bg-amber-50 text-amber-600 border border-amber-200 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm">
-            ⚠️
-          </div>
-
-          <h2 className="text-lg font-bold text-slate-900 mb-1">
-            Phiên Đăng Nhập Đã Bị Thay Thế
-          </h2>
-
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 text-xs font-semibold rounded-full mb-3">
-            <span>🛡️ Single Session / Concurrent Restriction (SRS 2.4)</span>
-          </div>
-
-          <div className="text-slate-600 text-xs leading-relaxed mb-4 text-left bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
-            <p className="text-slate-700">
-              Tài khoản của bạn vừa được đăng nhập thành công từ một thiết bị khác:
-            </p>
-            <div className="bg-white p-2.5 rounded-lg border border-slate-200 font-mono text-[11px] text-slate-800">
-              <div>📱 <strong>Thiết bị mới:</strong> {supersededSessionInfo?.deviceInfo || 'Thiết bị khác'}</div>
-              <div>⏰ <strong>Thời gian:</strong> {supersededSessionInfo?.loginTime || 'Vừa xong'}</div>
+      <Dialog open={Boolean(supersededSessionInfo?.open)}>
+        <DialogContent
+          className="sm:max-w-[480px] rounded-xl border border-[#cbd5e1] bg-white p-6 text-[#0f172a] [&>button]:hidden"
+          onInteractOutside={(e) => e.preventDefault()}
+          onEscapeKeyDown={(e) => e.preventDefault()}
+        >
+          <div className="text-center">
+            <div className="w-16 h-16 bg-amber-50 text-amber-600 border border-amber-200 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm">
+              ⚠️
             </div>
-            <p className="text-[11px] text-slate-500 pt-1">
-              * Theo tiêu chuẩn bảo mật hệ thống UTH-TV Media, mỗi tài khoản chỉ được duy trì <strong>1 phiên làm việc duy nhất</strong> tại một thời điểm để chống gian lận chấm công và bảo vệ tài sản media. Phiên trên thiết bị này đã được thu hồi an toàn.
-            </p>
-          </div>
 
-          <button
-            onClick={() => {
-              setSupersededSessionInfo(null);
-              setIsAuthenticated(false);
-              setCurrentUser(null);
-              setUsers([]);
-              setMatrixData(null);
-            }}
-            className="w-full bg-[#007a73] hover:bg-[#005f5a] text-white font-bold py-2.5 px-4 rounded-xl transition-colors cursor-pointer border-0 shadow-sm"
-          >
-            Tôi Đã Hiểu - Đăng Nhập Lại
-          </button>
-        </div>
-      </Modal>
-    </ConfigProvider>
+            <DialogTitle className="text-lg font-bold text-slate-900 mb-2 text-center">
+              Phiên Đăng Nhập Đã Bị Thay Thế
+            </DialogTitle>
+
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-100 text-amber-900 text-xs font-semibold rounded-full mb-3">
+              <span>🛡️ Single Session / Concurrent Restriction (SRS 2.4)</span>
+            </div>
+
+            <div className="text-slate-600 text-xs leading-relaxed mb-4 text-left bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
+              <p className="text-slate-700">
+                Tài khoản của bạn vừa được đăng nhập thành công từ một thiết bị khác:
+              </p>
+              <div className="bg-white p-2.5 rounded-lg border border-slate-200 font-mono text-[11px] text-slate-800">
+                <div>📱 <strong>Thiết bị mới:</strong> {supersededSessionInfo?.deviceInfo || 'Thiết bị khác'}</div>
+                <div>⏰ <strong>Thời gian:</strong> {supersededSessionInfo?.loginTime || 'Vừa xong'}</div>
+              </div>
+              <p className="text-[11px] text-slate-500 pt-1">
+                * Theo tiêu chuẩn bảo mật hệ thống UTH-TV Media, mỗi tài khoản chỉ được duy trì <strong>1 phiên làm việc duy nhất</strong> tại một thời điểm để chống gian lận chấm công và bảo vệ tài sản media. Phiên trên thiết bị này đã được thu hồi an toàn.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSupersededSessionInfo(null);
+                setIsAuthenticated(false);
+                setCurrentUser(null);
+                setUsers([]);
+                setMatrixData(null);
+              }}
+              className="w-full bg-[#007a73] hover:bg-[#005f5a] text-white font-bold py-2.5 px-4 rounded-xl transition-colors cursor-pointer border-0 shadow-sm"
+            >
+              Tôi Đã Hiểu - Đăng Nhập Lại
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 };
 
