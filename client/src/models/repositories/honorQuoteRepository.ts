@@ -76,7 +76,7 @@ export const honorQuoteRepository = {
     if (error) {
       if (isMissingTableError(error)) {
         throw new AppError(
-          'Chưa tạo bảng monthly_top_quotes trên Supabase! Vui lòng chạy file migration 005_create_monthly_top_quotes.sql.',
+          'Chưa tạo bảng monthly_top_quotes trên Supabase! Vui lòng chạy file migration 001_initial_complete_schema.sql (hoặc database_complete.sql).',
           'MISSING_TABLE',
           500
         );

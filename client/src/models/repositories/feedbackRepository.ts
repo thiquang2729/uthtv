@@ -93,7 +93,7 @@ export const feedbackRepository = {
           const msg = String(uploadError.message || '').toLowerCase();
           if (msg.includes('bucket') && msg.includes('not found')) {
             throw new AppError(
-              'Chưa tạo Storage bucket "feedback-images" trên Supabase! Vui lòng chạy file migration 006_create_user_feedbacks.sql.',
+              'Chưa tạo Storage bucket "feedback-images" trên Supabase! Vui lòng chạy file migration 001_initial_complete_schema.sql (hoặc database_complete.sql).',
               'MISSING_BUCKET',
               500
             );
@@ -153,7 +153,7 @@ export const feedbackRepository = {
     if (error) {
       if (isMissingTableError(error)) {
         throw new AppError(
-          'Chưa tạo bảng user_feedbacks trên Supabase! Vui lòng chạy file migration 006_create_user_feedbacks.sql.',
+          'Chưa tạo bảng user_feedbacks trên Supabase! Vui lòng chạy file migration 001_initial_complete_schema.sql (hoặc database_complete.sql).',
           'MISSING_TABLE',
           500
         );
@@ -202,7 +202,7 @@ export const feedbackRepository = {
     if (error) {
       if (isMissingTableError(error)) {
         throw new AppError(
-          'Chưa tạo bảng user_feedbacks trên Supabase! Vui lòng chạy file migration 006_create_user_feedbacks.sql.',
+          'Chưa tạo bảng user_feedbacks trên Supabase! Vui lòng chạy file migration 001_initial_complete_schema.sql (hoặc database_complete.sql).',
           'MISSING_TABLE',
           500
         );

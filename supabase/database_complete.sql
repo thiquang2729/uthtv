@@ -53,6 +53,8 @@ begin
 end $$;
 
 -- 0.2 Xóa chỉ định tất cả các bảng chính (đảm bảo sạch 100% kể cả trường hợp ngoại lệ)
+drop table if exists public.user_feedbacks cascade;
+drop table if exists public.monthly_top_quotes cascade;
 drop table if exists public.audit_logs cascade;
 drop table if exists public.notifications cascade;
 drop table if exists public.device_maintenance_logs cascade;
@@ -233,6 +235,8 @@ create table if not exists public.users (
   bank_name text null,
   bank_holder text null,
   bank_qr_code text null,
+  zalo_url text null,
+  must_complete_onboarding boolean not null default false,
 
   session_token text null,
   device_info text null,
@@ -321,7 +325,16 @@ end;
 $$;
 
 create or replace function public.get_user_directory()
-returns table (id uuid, name text, department text, role text, avatar_url text, phone text)
+returns table (
+  id uuid,
+  name text,
+  email text,
+  department text,
+  role text,
+  avatar_url text,
+  phone text,
+  zalo_url text
+)
 language plpgsql
 stable
 security definer
@@ -329,7 +342,15 @@ set search_path = public
 as $$
 begin
   return query
-  select u.id, u.name, u.department, u.role, u.avatar_url, u.phone
+  select
+    u.id,
+    u.name,
+    u.email,
+    u.department,
+    u.role,
+    u.avatar_url,
+    u.phone,
+    u.zalo_url
   from public.users u
   where public.is_member() and u.is_active = true
   order by u.name;
@@ -968,7 +989,8 @@ create or replace function public.admin_create_user(
   p_base_salary numeric default 0,
   p_bank_name text default null,
   p_bank_number text default null,
-  p_bank_holder text default null
+  p_bank_holder text default null,
+  p_zalo_url text default null
 )
 returns public.users
 language plpgsql
@@ -981,6 +1003,7 @@ declare
   v_clean_email text := lower(trim(coalesce(p_email, '')));
   v_clean_name text := trim(coalesce(p_name, ''));
   v_role text := coalesce(nullif(trim(p_role), ''), 'EMPLOYEE');
+  v_must_onboard boolean := (v_role = 'EMPLOYEE');
   v_result public.users;
 begin
   if v_caller_role is null or v_caller_role not in ('ADMIN', 'SUPER_ADMIN') then
@@ -1028,11 +1051,12 @@ begin
 
   -- 3. Thêm vào public.users
   insert into public.users (
-    id, name, email, role, department, phone, base_salary,
-    bank_name, bank_number, bank_holder, is_active, active
+    id, name, email, role, department, phone, zalo_url, base_salary,
+    bank_name, bank_number, bank_holder, must_complete_onboarding, is_active, active
   ) values (
     v_new_id, v_clean_name, v_clean_email, v_role, coalesce(p_department, 'TECHNICAL'),
-    p_phone, coalesce(p_base_salary, 0), p_bank_name, p_bank_number, p_bank_holder, true, true
+    p_phone, p_zalo_url, coalesce(p_base_salary, 0),
+    p_bank_name, p_bank_number, p_bank_holder, v_must_onboard, true, true
   )
   returning * into v_result;
 
@@ -1067,6 +1091,8 @@ alter table public.device_assignments enable row level security;
 alter table public.device_maintenance_logs enable row level security;
 alter table public.notifications enable row level security;
 alter table public.audit_logs enable row level security;
+alter table public.monthly_top_quotes enable row level security;
+alter table public.user_feedbacks enable row level security;
 
 -- Xóa các policy cũ trước khi tạo mới
 do $$
@@ -1381,6 +1407,38 @@ begin
     is_active = true,
     active = true;
 end $$;
+
+-- ------------------------------------------------------------------------------
+-- 12. SUPABASE REALTIME & SCHEMA RELOAD
+-- ------------------------------------------------------------------------------
+-- Bật Supabase Realtime (postgres_changes) cho bảng jobs và job_assignments phục vụ Bảng Xếp Hạng Realtime
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = 'jobs'
+    ) then
+      alter publication supabase_realtime add table public.jobs;
+    end if;
+
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = 'job_assignments'
+    ) then
+      alter publication supabase_realtime add table public.job_assignments;
+    end if;
+  end if;
+end $$;
+
+-- Làm mới bộ nhớ đệm schema của PostgREST ngay lập tức
+notify pgrst, 'reload schema';
 
 -- ==============================================================================
 -- HOÀN TẤT THIẾT LẬP DATABASE TOÀN DIỆN CHO UTH-TV MEDIA
