@@ -547,8 +547,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           da.status !== 'RETURNED'
       );
       if (alreadyHoldingDev) {
+        const isHoldingMedia =
+          alreadyHoldingDev.ownershipType !== 'PERSONAL' &&
+          alreadyHoldingDev.device?.ownership !== 'PERSONAL';
         toast.warning(
-          `Bạn hiện đang giữ thiết bị "${alreadyHoldingDev.device?.name || 'máy'}" trong Job này! Mỗi người chỉ được cầm 1 thiết bị.`
+          isHoldingMedia
+            ? `Bạn đã chọn máy Media UTH ("${alreadyHoldingDev.device?.name || 'máy'}") cho Job này rồi, không thể chọn thêm máy cá nhân!`
+            : `Bạn đã đăng ký máy cá nhân ("${alreadyHoldingDev.device?.name || 'máy'}") cho Job này rồi, không thể chọn thêm máy Media UTH!`
         );
         return;
       }
@@ -1934,21 +1939,47 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                           {/* CÁC NÚT THAO TÁC PHỤ BÊN PHẢI: CHỌN THIẾT BỊ, NỘP BÀI, RỜI JOB */}
                           <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
-                            {!isApproved && !isPastJob && !periodLocked && !isLogisticsRole(job.roleCode || job.role) && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                icon={<Video />}
-                                onClick={() => {
-                                  setSelectedJobForBorrow(job);
-                                  formBorrowDevice.resetFields();
-                                  setIsBorrowDeviceModalVisible(true);
-                                }}
-                                className="text-xs font-semibold !border-sky-300 !text-sky-700 !bg-sky-50"
-                              >
-                                + Chọn thiết bị
-                              </Button>
-                            )}
+                            {(() => {
+                              const myDev = (job.deviceAssignments || []).find(
+                                (da: any) =>
+                                  da.operatorId === currentUser?.id &&
+                                  da.isActive !== false &&
+                                  da.status !== 'RETURNED'
+                              );
+                              if (myDev) {
+                                return (
+                                  <span className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-bold border ${
+                                    myDev.ownershipType === 'PERSONAL'
+                                      ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                      : 'bg-teal-50 text-teal-800 border-teal-300'
+                                  }`}>
+                                    <Video className="size-3" />
+                                    {myDev.ownershipType === 'PERSONAL'
+                                      ? `Đã chọn máy cá nhân: ${myDev.device?.name || '1 máy'}`
+                                      : `Đã chọn máy Media UTH: ${myDev.device?.name || '1 máy'}`}
+                                  </span>
+                                );
+                              }
+                              if (!isApproved && !isPastJob && !periodLocked && !isLogisticsRole(job.roleCode || job.role)) {
+                                return (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    icon={<Video />}
+                                    onClick={() => {
+                                      setSelectedJobForBorrow(job);
+                                      formBorrowDevice.resetFields();
+                                      formBorrowDevice.setFieldsValue({ ownershipType: 'UTH_MEDIA' });
+                                      setIsBorrowDeviceModalVisible(true);
+                                    }}
+                                    className="text-xs font-semibold !border-sky-300 !text-sky-700 !bg-sky-50"
+                                  >
+                                    + Chọn thiết bị
+                                  </Button>
+                                );
+                              }
+                              return null;
+                            })()}
 
                             <Button
                               variant="outline"
@@ -2334,58 +2365,134 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </DialogHeader>
 
           <Form form={formBorrowDevice} layout="vertical" className="mt-1">
-            <Form.Item
-              name="ownershipType"
-              label="Chọn nguồn thiết bị sử dụng cho Job"
-              initialValue="UTH_MEDIA"
-              rules={[{ required: true, message: 'Vui lòng chọn nguồn thiết bị!' }]}
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => formBorrowDevice.setFieldValue('ownershipType', 'UTH_MEDIA')}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                    formBorrowDevice.getFieldValue('ownershipType') !== 'PERSONAL'
-                      ? 'bg-teal-50/80 border-[#007a73] ring-2 ring-[#007a73]/20 shadow-xs'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                      🏢 Của Media UTH
-                    </span>
-                    {formBorrowDevice.getFieldValue('ownershipType') !== 'PERSONAL' && (
-                      <span className="size-2 rounded-full bg-[#007a73]" />
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                    Mượn máy từ kho Media UTH
-                  </div>
-                </button>
+            {(() => {
+              const curEmpDev = (selectedJobForBorrow?.deviceAssignments || []).find(
+                (da: any) =>
+                  da.operatorId === currentUser?.id &&
+                  da.isActive !== false &&
+                  da.status !== 'RETURNED'
+              );
+              const hasMedia =
+                curEmpDev &&
+                curEmpDev.ownershipType !== 'PERSONAL' &&
+                curEmpDev.device?.ownership !== 'PERSONAL';
+              const hasPers =
+                curEmpDev &&
+                (curEmpDev.ownershipType === 'PERSONAL' ||
+                  curEmpDev.device?.ownership === 'PERSONAL');
 
-                <button
-                  type="button"
-                  onClick={() => formBorrowDevice.setFieldValue('ownershipType', 'PERSONAL')}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                    formBorrowDevice.getFieldValue('ownershipType') === 'PERSONAL'
-                      ? 'bg-amber-50/90 border-amber-500 ring-2 ring-amber-500/20 shadow-xs'
-                      : 'bg-white border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-amber-950 text-sm flex items-center gap-1.5">
-                      💼 Máy Cá Nhân
-                    </span>
-                    {formBorrowDevice.getFieldValue('ownershipType') === 'PERSONAL' && (
-                      <span className="size-2 rounded-full bg-amber-600" />
-                    )}
-                  </div>
-                  <div className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
-                    Nhân sự tự mang máy tác nghiệp
-                  </div>
-                </button>
-              </div>
-            </Form.Item>
+              return (
+                <>
+                  {hasMedia && (
+                    <div className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2">
+                      <span>
+                        ⚠️ <strong>Đã chọn máy Media UTH:</strong> Bạn đã nhận
+                        máy Media ({curEmpDev.device?.name || '1 máy'}). Nếu đã
+                        chọn máy Media thì không thể chọn thêm máy cá nhân!
+                      </span>
+                    </div>
+                  )}
+                  {hasPers && (
+                    <div className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2">
+                      <span>
+                        ⚠️ <strong>Đã đăng ký máy cá nhân:</strong> Bạn đã có
+                        máy cá nhân ({curEmpDev.device?.name || '1 máy'}). Không
+                        thể chọn thêm máy Media UTH!
+                      </span>
+                    </div>
+                  )}
+
+                  <Form.Item
+                    name="ownershipType"
+                    label="Chọn nguồn thiết bị sử dụng cho Job"
+                    initialValue="UTH_MEDIA"
+                    rules={[
+                      { required: true, message: 'Vui lòng chọn nguồn thiết bị!' },
+                    ]}
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        disabled={Boolean(hasPers)}
+                        onClick={() => {
+                          if (hasPers) return;
+                          formBorrowDevice.setFieldValue(
+                            'ownershipType',
+                            'UTH_MEDIA'
+                          );
+                          formBorrowDevice.setFieldsValue({
+                            customPersonalDevice: undefined,
+                            personalDeviceCategory: 'CAMERA',
+                            personalDeviceAccessories: undefined,
+                            deviceIds: undefined,
+                          });
+                        }}
+                        className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                          hasPers
+                            ? 'opacity-40 cursor-not-allowed bg-slate-100 border-slate-200'
+                            : formBorrowDevice.getFieldValue('ownershipType') !==
+                                'PERSONAL'
+                              ? 'bg-teal-50/80 border-[#007a73] ring-2 ring-[#007a73]/20 shadow-xs cursor-pointer'
+                              : 'bg-white border-slate-200 hover:border-slate-300 cursor-pointer'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                            🏢 Của Media UTH
+                          </span>
+                          {formBorrowDevice.getFieldValue('ownershipType') !==
+                            'PERSONAL' && (
+                            <span className="size-2 rounded-full bg-[#007a73]" />
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                          Mượn máy từ kho Media UTH
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={Boolean(hasMedia)}
+                        onClick={() => {
+                          if (hasMedia) return;
+                          formBorrowDevice.setFieldValue(
+                            'ownershipType',
+                            'PERSONAL'
+                          );
+                          formBorrowDevice.setFieldValue(
+                            'deviceIds',
+                            undefined
+                          );
+                        }}
+                        className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                          hasMedia
+                            ? 'opacity-40 cursor-not-allowed bg-slate-100 border-slate-200'
+                            : formBorrowDevice.getFieldValue('ownershipType') ===
+                                'PERSONAL'
+                              ? 'bg-amber-50/90 border-amber-500 ring-2 ring-amber-500/20 shadow-xs cursor-pointer'
+                              : 'bg-white border-slate-200 hover:border-slate-300 cursor-pointer'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-amber-950 text-sm flex items-center gap-1.5">
+                            💼 Máy Cá Nhân
+                          </span>
+                          {formBorrowDevice.getFieldValue('ownershipType') ===
+                            'PERSONAL' && (
+                            <span className="size-2 rounded-full bg-amber-600" />
+                          )}
+                        </div>
+                        <div className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
+                          {hasMedia
+                            ? 'Đã nhận máy Media (không thể chọn thêm)'
+                            : 'Nhân sự tự mang máy tác nghiệp'}
+                        </div>
+                      </button>
+                    </div>
+                  </Form.Item>
+                </>
+              );
+            })()}
 
             <Form.Item
               noStyle
@@ -2487,6 +2594,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <Button
               variant="default"
               loading={isSubmittingBorrow}
+              disabled={
+                isSubmittingBorrow ||
+                (selectedJobForBorrow?.deviceAssignments || []).some(
+                  (da: any) =>
+                    da.operatorId === currentUser?.id &&
+                    da.isActive !== false &&
+                    da.status !== 'RETURNED'
+                )
+              }
               onClick={handleBorrowDevicesForJob}
             >
               Xác Nhận Mượn Thiết Bị

@@ -181,6 +181,24 @@ export const deviceController = {
           .catch(() => {});
       } else if (!existingOpJobDate || !targetBorrowDate || existingOpJobDate === targetBorrowDate) {
         const curDevName = (existingOperatorActive.device as any)?.name || 'thiết bị khác';
+        const curDevOwnership = (existingOperatorActive as any).ownership_type;
+        const isCurMedia = curDevOwnership !== 'PERSONAL';
+        const isNewPersonal = assignmentData.ownershipType === 'PERSONAL';
+
+        if (isCurMedia && isNewPersonal) {
+          throw new AppError(
+            `Nhân sự này đã nhận máy Media UTH ("${curDevName}"). Nếu đã chọn máy Media thì không thể chọn thêm máy cá nhân! Mỗi người chỉ được cầm 1 thiết bị.`,
+            'OPERATOR_ALREADY_HAS_MEDIA_DEVICE',
+            400
+          );
+        } else if (!isCurMedia && !isNewPersonal) {
+          throw new AppError(
+            `Nhân sự này đã đăng ký máy cá nhân ("${curDevName}"). Không thể chọn thêm máy Media UTH! Mỗi người chỉ được cầm 1 thiết bị.`,
+            'OPERATOR_ALREADY_HAS_PERSONAL_DEVICE',
+            400
+          );
+        }
+
         throw new AppError(
           `Nhân sự này hiện đang giữ thiết bị "${curDevName}". Mỗi người chỉ được cầm 1 thiết bị!`,
           'OPERATOR_ALREADY_HAS_DEVICE',

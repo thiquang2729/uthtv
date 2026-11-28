@@ -1152,11 +1152,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           da.status !== "RETURNED",
       );
       if (alreadyHoldingDev) {
-        toast.warning(
-          isEmployee
-            ? `Bạn hiện đang giữ thiết bị "${alreadyHoldingDev.device?.name || "máy"}" trong Job này! Mỗi người chỉ được cầm 1 thiết bị.`
-            : `Nhân sự này hiện đang phụ trách thiết bị "${alreadyHoldingDev.device?.name || "máy"}" trong Job này! Mỗi người chỉ được cầm 1 thiết bị.`,
-        );
+        const isHoldingMedia =
+          alreadyHoldingDev.ownershipType !== "PERSONAL" &&
+          alreadyHoldingDev.device?.ownership !== "PERSONAL";
+        const msg = isHoldingMedia
+          ? isEmployee
+            ? `Bạn đã chọn máy Media UTH ("${alreadyHoldingDev.device?.name || "máy"}") cho Job này rồi, không thể chọn thêm máy cá nhân!`
+            : `Nhân sự này đã nhận máy Media UTH ("${alreadyHoldingDev.device?.name || "máy"}") trong Job này, không thể chọn thêm máy cá nhân!`
+          : isEmployee
+            ? `Bạn đã đăng ký máy cá nhân ("${alreadyHoldingDev.device?.name || "máy"}") cho Job này rồi, không thể chọn thêm máy Media UTH!`
+            : `Nhân sự này đã đăng ký máy cá nhân ("${alreadyHoldingDev.device?.name || "máy"}") trong Job này, không thể chọn thêm máy Media UTH!`;
+
+        toast.warning(msg);
         isSubmittingDeviceRef.current = false;
         setIsSubmittingDevice(false);
         return;
@@ -2428,7 +2435,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               )}
             </div>
 
-            {canSelectOrAssignDevice && (
+            {isEmployee && (record.deviceAssignments || []).some(
+              (da) => da.operatorId === currentUser?.id && da.isActive !== false && da.status !== "RETURNED",
+            ) ? (
+              <div className="text-[11px] font-bold text-center py-1 px-2 rounded bg-slate-50 border border-slate-200 text-slate-600 flex items-center justify-center gap-1">
+                <Video className="size-3 text-slate-500" />
+                <span>
+                  {(record.deviceAssignments || []).find(
+                    (da) => da.operatorId === currentUser?.id && da.isActive !== false && da.status !== "RETURNED",
+                  )?.ownershipType === "PERSONAL"
+                    ? "Đã chọn máy cá nhân"
+                    : "Đã chọn máy Media UTH"}
+                </span>
+              </div>
+            ) : canSelectOrAssignDevice && (
               <button
                 type="button"
                 onClick={() => {
@@ -4522,61 +4542,148 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
           <Form form={formDevice} layout="vertical">
             <Form.Item
-              name="ownershipType"
-              label="Chọn nguồn thiết bị sử dụng cho Job"
-              initialValue="UTH_MEDIA"
-              rules={[
-                {
-                  required: true,
-                  message: "Vui lòng chọn nguồn thiết bị!",
-                },
-              ]}
+              noStyle
+              shouldUpdate={(prev, cur) =>
+                prev.operatorId !== cur.operatorId ||
+                prev.ownershipType !== cur.ownershipType
+              }
             >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => formDevice.setFieldValue("ownershipType", "UTH_MEDIA")}
-                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                    formDevice.getFieldValue("ownershipType") !== "PERSONAL"
-                      ? "bg-teal-50/80 border-[#007a73] ring-2 ring-[#007a73]/20 shadow-xs"
-                      : "bg-white border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                      🏢 Của Media UTH
-                    </span>
-                    {formDevice.getFieldValue("ownershipType") !== "PERSONAL" && (
-                      <span className="size-2 rounded-full bg-[#007a73]" />
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                    Mượn máy từ kho thiết bị chung của UTH-TV
-                  </div>
-                </button>
+              {({ getFieldValue }) => {
+                const targetOpId =
+                  isEmployee && currentUser
+                    ? currentUser.id
+                    : getFieldValue("operatorId");
+                const existingDev = (
+                  selectedJob?.deviceAssignments || []
+                ).find(
+                  (da) =>
+                    da.operatorId === targetOpId &&
+                    da.isActive !== false &&
+                    da.status !== "RETURNED",
+                );
+                const hasMedia =
+                  existingDev &&
+                  existingDev.ownershipType !== "PERSONAL" &&
+                  existingDev.device?.ownership !== "PERSONAL";
+                const hasPers =
+                  existingDev &&
+                  (existingDev.ownershipType === "PERSONAL" ||
+                    existingDev.device?.ownership === "PERSONAL");
 
-                <button
-                  type="button"
-                  onClick={() => formDevice.setFieldValue("ownershipType", "PERSONAL")}
-                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                    formDevice.getFieldValue("ownershipType") === "PERSONAL"
-                      ? "bg-amber-50/90 border-amber-500 ring-2 ring-amber-500/20 shadow-xs"
-                      : "bg-white border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-amber-950 text-sm flex items-center gap-1.5">
-                      💼 Máy Cá Nhân
-                    </span>
-                    {formDevice.getFieldValue("ownershipType") === "PERSONAL" && (
-                      <span className="size-2 rounded-full bg-amber-600" />
+                return (
+                  <>
+                    {hasMedia && (
+                      <div className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2">
+                        <span>
+                          ⚠️ <strong>Đã nhận máy Media UTH:</strong>{" "}
+                          {isEmployee ? "Bạn" : "Nhân sự này"} đã nhận máy Media
+                          ({existingDev.device?.name || "1 máy"}). Nếu đã chọn
+                          máy Media thì không thể chọn thêm máy cá nhân!
+                        </span>
+                      </div>
                     )}
-                  </div>
-                  <div className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
-                    Nhân sự tự mang máy tác nghiệp
-                  </div>
-                </button>
-              </div>
+                    {hasPers && (
+                      <div className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 flex items-center gap-2">
+                        <span>
+                          ⚠️ <strong>Đã đăng ký máy cá nhân:</strong>{" "}
+                          {isEmployee ? "Bạn" : "Nhân sự này"} đã có máy cá
+                          nhân ({existingDev.device?.name || "1 máy"}). Không
+                          thể chọn thêm máy Media UTH!
+                        </span>
+                      </div>
+                    )}
+
+                    <Form.Item
+                      name="ownershipType"
+                      label="Chọn nguồn thiết bị sử dụng cho Job"
+                      initialValue="UTH_MEDIA"
+                      rules={[
+                        {
+                          required: true,
+                          message: "Vui lòng chọn nguồn thiết bị!",
+                        },
+                      ]}
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          disabled={Boolean(hasPers)}
+                          onClick={() => {
+                            if (hasPers) return;
+                            formDevice.setFieldValue(
+                              "ownershipType",
+                              "UTH_MEDIA",
+                            );
+                            formDevice.setFieldsValue({
+                              customPersonalDevice: undefined,
+                              personalDeviceCategory: "CAMERA",
+                              personalDeviceAccessories: undefined,
+                              deviceId: undefined,
+                            });
+                          }}
+                          className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                            hasPers
+                              ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200"
+                              : formDevice.getFieldValue("ownershipType") !==
+                                  "PERSONAL"
+                                ? "bg-teal-50/80 border-[#007a73] ring-2 ring-[#007a73]/20 shadow-xs cursor-pointer"
+                                : "bg-white border-slate-200 hover:border-slate-300 cursor-pointer"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                              🏢 Của Media UTH
+                            </span>
+                            {formDevice.getFieldValue("ownershipType") !==
+                              "PERSONAL" && (
+                              <span className="size-2 rounded-full bg-[#007a73]" />
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                            Mượn máy từ kho thiết bị chung của UTH-TV
+                          </div>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={Boolean(hasMedia)}
+                          onClick={() => {
+                            if (hasMedia) return;
+                            formDevice.setFieldValue(
+                              "ownershipType",
+                              "PERSONAL",
+                            );
+                            formDevice.setFieldValue("deviceId", undefined);
+                          }}
+                          className={`p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                            hasMedia
+                              ? "opacity-40 cursor-not-allowed bg-slate-100 border-slate-200"
+                              : formDevice.getFieldValue("ownershipType") ===
+                                  "PERSONAL"
+                                ? "bg-amber-50/90 border-amber-500 ring-2 ring-amber-500/20 shadow-xs cursor-pointer"
+                                : "bg-white border-slate-200 hover:border-slate-300 cursor-pointer"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-amber-950 text-sm flex items-center gap-1.5">
+                              💼 Máy Cá Nhân
+                            </span>
+                            {formDevice.getFieldValue("ownershipType") ===
+                              "PERSONAL" && (
+                              <span className="size-2 rounded-full bg-amber-600" />
+                            )}
+                          </div>
+                          <div className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
+                            {hasMedia
+                              ? "Đã nhận máy Media (không thể chọn thêm)"
+                              : "Nhân sự tự mang máy tác nghiệp"}
+                          </div>
+                        </button>
+                      </div>
+                    </Form.Item>
+                  </>
+                );
+              }}
             </Form.Item>
 
             <Form.Item
@@ -4743,18 +4850,31 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 isLogisticsRole(oa.role) ||
                                 isLogisticsRole(oa.roleTitle),
                             );
+                          const existingOpDev = (
+                            selectedJob?.deviceAssignments || []
+                          ).find(
+                            (da) =>
+                              da.operatorId === a.userId &&
+                              da.isActive !== false &&
+                              da.status !== "RETURNED",
+                          );
+                          const isDisabled =
+                            isAllLogistics || Boolean(existingOpDev);
+                          const opDevText = existingOpDev
+                            ? ` — [Đã nhận ${existingOpDev.ownershipType === "PERSONAL" ? "máy cá nhân" : "máy Media"}: ${existingOpDev.device?.name || "1 máy"}]`
+                            : "";
                           return [
                             a.userId,
                             {
                               value: a.userId,
-                              disabled: isAllLogistics,
+                              disabled: isDisabled,
                               label: isAllLogistics
                                 ? `${matchedUser?.name || "Thành viên"} (${userRoles}) — [Hậu cần: Không phụ trách thiết bị]`
                                 : `${matchedUser?.name || "Thành viên"} (${userRoles}${
                                     matchedUser?.phone
                                       ? ` · ${matchedUser.phone}`
                                       : ""
-                                  })`,
+                                  })${opDevText}`,
                             },
                           ];
                         }),

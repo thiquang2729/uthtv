@@ -260,6 +260,26 @@ describe('deviceController', () => {
         })
       ).rejects.toThrow(/Mỗi người chỉ được cầm 1 thiết bị/);
     });
+
+    it('throws AppError 400 when operator already holds media device and tries to assign personal device', async () => {
+      vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue(null);
+      vi.mocked(deviceRepository.findActiveBorrowedByOperatorId).mockResolvedValue({
+        id: 'da_media1',
+        device_id: 'd_media',
+        device: { name: 'Sony A7 IV' },
+        job: { title: 'Job Event', date: '2026-11-29' },
+        ownership_type: 'UTH_MEDIA',
+      } as any);
+
+      await expect(
+        deviceController.assignDevice({
+          deviceId: 'd_personal',
+          operatorId: 'u1',
+          borrowDate: '2026-11-29',
+          ownershipType: 'PERSONAL',
+        })
+      ).rejects.toThrow(/Nếu đã chọn máy Media thì không thể chọn thêm máy cá nhân/);
+    });
   });
 
   describe('returnDevice', () => {
