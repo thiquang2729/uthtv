@@ -1,3 +1,6 @@
+import { ProofUploadField } from "../components/proof/ProofUploadField";
+import { ProofPreviewModal } from "../components/proof/ProofPreviewModal";
+import { validateEventCheckInTime } from "@/utils/checkInValidation";
 import { GoogleMapLocationField } from "../components/GoogleMapLocationField";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -191,6 +194,32 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [jobLevels, setJobLevels] = useState<JobLevelSetting[]>(() =>
     jobLevelsApi.getJobLevelsSync(),
   );
+
+  const [proofPreviewState, setProofPreviewState] = useState<{
+    open: boolean;
+    url?: string | null;
+    title?: string;
+    operatorName?: string;
+    deviceName?: string;
+    timestamp?: string | null;
+    location?: string | null;
+    type?: string;
+  }>({ open: false });
+
+  const openProofPreviewModal = (params: {
+    url?: string | null;
+    title?: string;
+    operatorName?: string;
+    deviceName?: string;
+    timestamp?: string | null;
+    location?: string | null;
+    type?: string;
+  }) => {
+    setProofPreviewState({
+      open: true,
+      ...params,
+    });
+  };
 
   const [checkInOutModalState, setCheckInOutModalState] = useState<{
     open: boolean;
@@ -1805,11 +1834,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             <Tooltip>
                               <TooltipTrigger
                                 render={
-                                  <a
-                                    href={a.checkInProofUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100"
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openProofPreviewModal({
+                                        url: a.checkInProofUrl,
+                                        title: `Minh chứng Check-in: ${a.user?.name || "Nhân sự"}`,
+                                        operatorName: a.user?.name,
+                                        location: a.checkInLocation,
+                                        timestamp: a.checkInAt,
+                                        type: "EVENT_CHECKIN",
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
                                   />
                                 }
                               >
@@ -1829,23 +1866,62 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     <strong>Vị trí:</strong> {a.checkInLocation}
                                   </div>
                                 )}
-                                <div className="text-emerald-300">
-                                  Bấm để mở link Timemark Drive
+                                <div className="text-emerald-300 font-semibold">
+                                  Bấm để xem ảnh Timemark phóng to
                                 </div>
                               </TooltipContent>
                             </Tooltip>
                           ) : canActOnCheckInOut && a.status !== "APPROVED" ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                openCheckInOutModal("EVENT_CHECKIN", record, {
-                                  assignment: a,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-300 hover:bg-sky-100 cursor-pointer"
-                            >
-                              <Crosshair className="size-3" /> Check-in Sự Kiện
-                            </button>
+                            (() => {
+                              const timeCheck = validateEventCheckInTime(
+                                record.date,
+                                record.shiftTime,
+                              );
+                              return (
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (!timeCheck.arrived) {
+                                            toast.warning(
+                                              timeCheck.errorMessage ||
+                                                "Chưa đến thời gian diễn ra sự kiện!",
+                                            );
+                                            return;
+                                          }
+                                          openCheckInOutModal(
+                                            "EVENT_CHECKIN",
+                                            record,
+                                            {
+                                              assignment: a,
+                                            },
+                                          );
+                                        }}
+                                        className={`inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded border cursor-pointer transition-colors ${
+                                          timeCheck.arrived
+                                            ? "bg-sky-50 text-sky-700 border-sky-300 hover:bg-sky-100"
+                                            : "bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200"
+                                        }`}
+                                      >
+                                        <Crosshair className="size-3" />
+                                        <span>
+                                          {timeCheck.arrived
+                                            ? "Check-in Sự Kiện"
+                                            : "Chưa tới giờ"}
+                                        </span>
+                                      </button>
+                                    }
+                                  />
+                                  <TooltipContent>
+                                      {timeCheck.arrived
+                                        ? "Bấm để Check-in có mặt tại sự kiện (Timemark)"
+                                        : `Sự kiện bắt đầu lúc ${timeCheck.formattedStart}. Chỉ được Check-in khi tới ngày và giờ sự kiện.`}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                );
+                            })()
                           ) : (
                             <span className="text-[10px] text-slate-400 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
                               Chưa Check-in
@@ -1856,11 +1932,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             <Tooltip>
                               <TooltipTrigger
                                 render={
-                                  <a
-                                    href={a.checkOutProofUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openProofPreviewModal({
+                                        url: a.checkOutProofUrl,
+                                        title: `Minh chứng Check-out: ${a.user?.name || "Nhân sự"}`,
+                                        operatorName: a.user?.name,
+                                        location: a.checkOutLocation,
+                                        timestamp: a.checkOutAt,
+                                        type: "EVENT_CHECKOUT",
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
                                   />
                                 }
                               >
@@ -1881,8 +1965,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     {a.checkOutLocation}
                                   </div>
                                 )}
-                                <div className="text-emerald-300">
-                                  Bấm để mở link Timemark Drive
+                                <div className="text-emerald-300 font-semibold">
+                                  Bấm để xem ảnh Timemark phóng to
                                 </div>
                               </TooltipContent>
                             </Tooltip>
@@ -2193,11 +2277,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           <Tooltip>
                             <TooltipTrigger
                               render={
-                                <a
-                                  href={da.checkInProofUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100"
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openProofPreviewModal({
+                                      url: da.checkInProofUrl,
+                                      title: `Nhận thiết bị: ${da.device?.name || "Thiết bị"}`,
+                                      deviceName: da.device?.name,
+                                      operatorName: da.operator?.name,
+                                      timestamp: da.checkInAt,
+                                      type: "DEVICE_CHECKIN",
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
                                 />
                               }
                             >
@@ -2208,7 +2300,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               {da.checkInAt
                                 ? dayjs(da.checkInAt).format("HH:mm DD/MM")
                                 : ""}{" "}
-                              · Bấm xem Timemark Drive
+                              · Bấm xem ảnh phóng to
                             </TooltipContent>
                           </Tooltip>
                         ) : canActDevice ? (
@@ -2233,11 +2325,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           <Tooltip>
                             <TooltipTrigger
                               render={
-                                <a
-                                  href={da.checkOutProofUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openProofPreviewModal({
+                                      url: da.checkOutProofUrl,
+                                      title: `Trả thiết bị: ${da.device?.name || "Thiết bị"}`,
+                                      deviceName: da.device?.name,
+                                      operatorName: da.operator?.name,
+                                      timestamp: da.checkOutAt || da.returnDate,
+                                      type: "DEVICE_CHECKOUT",
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
                                 />
                               }
                             >
@@ -2250,7 +2350,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     "HH:mm DD/MM",
                                   )
                                 : ""}{" "}
-                              · Bấm xem Timemark Drive
+                              · Bấm xem ảnh phóng to
                             </TooltipContent>
                           </Tooltip>
                         ) : canActDevice ? (
@@ -5019,18 +5119,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               !checkInOutModalState.deviceAssignment?.checkInProofUrl && (
                 <Form.Item
                   name="checkInProofUrl"
-                  label="Link ảnh Timemark lúc NHẬN thiết bị (bổ sung do chưa Check-in lúc nhận)"
+                  label="Ảnh minh chứng Timemark lúc NHẬN thiết bị (bổ sung)"
                   rules={[
                     {
                       required: true,
-                      message:
-                        "Vui lòng dán link ảnh/thư mục Timemark lúc nhận thiết bị trên Google Drive!",
+                      message: "Vui lòng chụp hoặc tải ảnh minh chứng lúc nhận máy!",
                     },
                   ]}
                 >
-                  <JobPrefixInput
-                    prefixIcon={<Link2 className="size-4 text-slate-400" />}
-                    placeholder="https://drive.google.com/..."
+                  <ProofUploadField
+                    userId={currentUser?.id}
+                    subfolder="device_checkin"
+                    driveFolderUrl={checkInOutModalState.job?.driveFolderUrl}
                   />
                 </Form.Item>
               )}
@@ -5039,24 +5139,24 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               name="proofUrl"
               label={
                 checkInOutModalState.mode === "EVENT_CHECKIN"
-                  ? "Link ảnh / thư mục Timemark Check-in có mặt tại sự kiện (Google Drive)"
+                  ? "Ảnh minh chứng Timemark Check-in có mặt tại sự kiện"
                   : checkInOutModalState.mode === "EVENT_CHECKOUT"
-                    ? "Link ảnh / thư mục Timemark Check-out kết thúc sự kiện (Google Drive)"
+                    ? "Ảnh minh chứng Timemark Check-out kết thúc sự kiện"
                     : checkInOutModalState.mode === "DEVICE_CHECKIN"
-                      ? "Link ảnh / thư mục Timemark Check-in nhận thiết bị (Google Drive)"
-                      : "Link ảnh / thư mục Timemark Check-out bàn giao trả thiết bị (Google Drive)"
+                      ? "Ảnh minh chứng Timemark Check-in nhận thiết bị"
+                      : "Ảnh minh chứng Timemark Check-out bàn giao trả thiết bị"
               }
               rules={[
                 {
                   required: true,
-                  message:
-                    "Bắt buộc phải dán link minh chứng Timemark trên Google Drive!",
+                  message: "Vui lòng chụp ảnh hoặc tải ảnh minh chứng Timemark!",
                 },
               ]}
             >
-              <JobPrefixInput
-                prefixIcon={<Link2 className="size-4 text-slate-400" />}
-                placeholder="https://drive.google.com/drive/folders/... hoặc link file ảnh Timemark"
+              <ProofUploadField
+                userId={currentUser?.id}
+                subfolder="checkins"
+                driveFolderUrl={checkInOutModalState.job?.driveFolderUrl}
               />
             </Form.Item>
 
@@ -5158,6 +5258,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ProofPreviewModal
+        {...proofPreviewState}
+        onOpenChange={(open) =>
+          setProofPreviewState((prev) => ({ ...prev, open }))
+        }
+      />
     </div>
   );
 };

@@ -1,4 +1,7 @@
+import { ProofUploadField } from '../components/proof/ProofUploadField';
+import { ProofPreviewModal } from '../components/proof/ProofPreviewModal';
 import React, { useState, useEffect, useRef } from 'react';
+import { validateEventCheckInTime } from '../../utils/checkInValidation';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -214,12 +217,40 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [formBorrowDevice] = Form.useForm();
   const [formCheckInOut] = Form.useForm();
 
+  const [proofPreviewState, setProofPreviewState] = useState<{
+    open: boolean;
+    url?: string | null;
+    title?: string;
+    operatorName?: string;
+    deviceName?: string;
+    timestamp?: string | null;
+    location?: string | null;
+    type?: string;
+  }>({ open: false });
+
+  const openProofPreviewModal = (params: {
+    url?: string | null;
+    title?: string;
+    operatorName?: string;
+    deviceName?: string;
+    timestamp?: string | null;
+    location?: string | null;
+    type?: string;
+  }) => {
+    setProofPreviewState({
+      open: true,
+      ...params,
+    });
+  };
+
   const [checkInOutModal, setCheckInOutModal] = useState<{
     open: boolean;
     mode: 'EVENT_CHECKIN' | 'EVENT_CHECKOUT' | 'DEVICE_CHECKIN';
     jobTitle?: string;
     location?: string;
     driveFolderUrl?: string;
+    date?: string;
+    shiftTime?: string;
     assignment?: JobAssignment;
     deviceAssignment?: DeviceAssignment;
   }>({
@@ -685,10 +716,22 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       jobTitle?: string;
       location?: string;
       driveFolderUrl?: string;
+      date?: string;
+      shiftTime?: string;
       assignment?: JobAssignment;
       deviceAssignment?: DeviceAssignment;
     }
   ) => {
+    if (mode === 'EVENT_CHECKIN') {
+      const timeCheck = validateEventCheckInTime(params.date, params.shiftTime);
+      if (!timeCheck.arrived) {
+        toast.warning(
+          timeCheck.errorMessage || 'Chưa đến thời gian diễn ra sự kiện!'
+        );
+        return;
+      }
+    }
+
     const defaultDriveUrl = params.driveFolderUrl || '';
     formCheckInOut.resetFields();
     formCheckInOut.setFieldsValue({
@@ -723,6 +766,17 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       const { mode, assignment, deviceAssignment } = checkInOutModal;
 
       if (mode === 'EVENT_CHECKIN' && assignment) {
+        const timeCheck = validateEventCheckInTime(
+          checkInOutModal.date,
+          checkInOutModal.shiftTime
+        );
+        if (!timeCheck.arrived) {
+          toast.warning(
+            timeCheck.errorMessage || 'Chưa đến thời gian diễn ra sự kiện!'
+          );
+          setIsSubmittingCheckInOut(false);
+          return;
+        }
         await jobsApi.checkInAssignment(assignment.id, {
           proofUrl: values.proofUrl,
           location: values.location,
@@ -1988,31 +2042,64 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                             <div className="flex flex-wrap items-center gap-2">
                               {/* Bước 1: Check-in sự kiện */}
                               {readiness.hasEventCheckIn ? (
-                                <a
-                                  href={job.assignment.checkInProofUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-teal-50 text-[#007a73] border border-teal-200"
-                                >
-                                  ✓ ① Đã Check-in đến nơi
-                                </a>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="default"
-                                  icon={<Crosshair />}
+                                <button
+                                  type="button"
                                   onClick={() =>
-                                    openPortalCheckInOutModal('EVENT_CHECKIN', {
-                                      jobTitle: job.title,
-                                      location: job.location,
-                                      driveFolderUrl: job.driveFolderUrl,
-                                      assignment: job.assignment,
+                                    openProofPreviewModal({
+                                      url: job.assignment.checkInProofUrl,
+                                      title: `Minh chứng Check-in: ${job.title}`,
+                                      operatorName: currentUser?.name,
+                                      location: job.assignment.checkInLocation || job.location,
+                                      timestamp: job.assignment.checkInAt,
+                                      type: 'EVENT_CHECKIN',
                                     })
                                   }
-                                  className="text-xs font-bold !bg-sky-600 hover:!bg-sky-700 !border-sky-600"
+                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
                                 >
-                                  ① Bấm Check-in Đến Sự Kiện
-                                </Button>
+                                  ✓ ① Đã Check-in đến nơi (Xem ảnh)
+                                </button>
+                              ) : (
+                                (() => {
+                                  const timeCheck = validateEventCheckInTime(job.date, job.shiftTime);
+                                  return (
+                                    <Button
+                                      size="sm"
+                                      variant={timeCheck.arrived ? "default" : "outline"}
+                                      icon={<Crosshair />}
+                                      onClick={() => {
+                                        if (!timeCheck.arrived) {
+                                          toast.warning(
+                                            timeCheck.errorMessage ||
+                                              'Chưa đến thời gian diễn ra sự kiện!'
+                                          );
+                                          return;
+                                        }
+                                        openPortalCheckInOutModal('EVENT_CHECKIN', {
+                                          jobTitle: job.title,
+                                          location: job.location,
+                                          driveFolderUrl: job.driveFolderUrl,
+                                          assignment: job.assignment,
+                                          date: job.date,
+                                          shiftTime: job.shiftTime,
+                                        });
+                                      }}
+                                      className={
+                                        timeCheck.arrived
+                                          ? "text-xs font-bold !bg-sky-600 hover:!bg-sky-700 !border-sky-600 cursor-pointer"
+                                          : "text-xs font-semibold !bg-slate-100 !text-slate-500 !border-slate-300 cursor-pointer"
+                                      }
+                                      title={
+                                        timeCheck.arrived
+                                          ? "Bấm Check-in Đến Sự Kiện"
+                                          : `Sự kiện bắt đầu lúc ${timeCheck.formattedStart}. Chỉ được Check-in khi tới ngày và giờ sự kiện.`
+                                      }
+                                    >
+                                      {timeCheck.arrived
+                                        ? "① Bấm Check-in Đến Sự Kiện"
+                                        : "① Chưa Đến Giờ Check-in"}
+                                    </Button>
+                                  );
+                                })()
                               )}
 
                               <span>→</span>
@@ -2957,17 +3044,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           <Form form={formCheckInOut} layout="vertical">
             <Form.Item
               name="proofUrl"
-              label="Link ảnh Timemark trên Google Drive"
+              label="Ảnh minh chứng Timemark"
               rules={[
                 {
                   required: true,
-                  message: 'Vui lòng dán link ảnh Timemark trên Google Drive!',
+                  message: 'Vui lòng chụp ảnh hoặc tải ảnh minh chứng Timemark!',
                 },
               ]}
             >
-              <PortalPrefixInput
-                prefixIcon={<Link2 className="size-4 text-slate-400" />}
-                placeholder="https://drive.google.com/..."
+              <ProofUploadField
+                userId={currentUser?.id}
+                subfolder="portal_checkin"
+                driveFolderUrl={checkInOutModal.driveFolderUrl}
               />
             </Form.Item>
 
@@ -3023,6 +3111,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ProofPreviewModal
+        {...proofPreviewState}
+        onOpenChange={(open) =>
+          setProofPreviewState((prev) => ({ ...prev, open }))
+        }
+      />
     </div>
   );
 };
