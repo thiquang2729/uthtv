@@ -228,6 +228,17 @@ export const deviceController = {
     }
   },
 
+  unassignDevice: async (assignmentId: string): Promise<void> => {
+    if (!assignmentId) {
+      throw new AppError('Thiếu mã phân công thiết bị!', 'MISSING_ASSIGNMENT_ID', 400);
+    }
+    const target = await deviceRepository.findAssignmentById(assignmentId);
+    if (target?.deviceId) {
+      await deviceRepository.updateDeviceById(target.deviceId, { status: 'AVAILABLE' }).catch(() => {});
+    }
+    await deviceRepository.deleteAssignmentById(assignmentId);
+  },
+
   checkInDevice: async (
     assignmentId: string,
     data: { proofUrl: string; location?: string; checkInAt?: string }

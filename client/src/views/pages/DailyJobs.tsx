@@ -207,7 +207,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     type?: string;
     canManageProof?: boolean;
     onEditProof?: () => void;
-    onDeleteProof?: () => Promise<void> | void;
+    onDeleteProof?: () => void;
   }>({ open: false });
 
   const openProofPreviewModal = (params: {
@@ -220,7 +220,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     type?: string;
     canManageProof?: boolean;
     onEditProof?: () => void;
-    onDeleteProof?: () => Promise<void> | void;
+    onDeleteProof?: () => void;
   }) => {
     setProofPreviewState({
       open: true,
@@ -1091,31 +1091,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     }
   };
 
-  const handleDeleteProof = async (
-    type: "EVENT_CHECKIN" | "EVENT_CHECKOUT" | "DEVICE_CHECKIN" | "DEVICE_CHECKOUT",
-    target: { assignment?: JobAssignment; deviceAssignment?: DeviceAssignment }
-  ) => {
-    try {
-      if (type === "EVENT_CHECKIN" && target.assignment) {
-        await jobsApi.clearAssignmentProof(target.assignment.id, "CHECKIN");
-        toast.success("Đã xóa ảnh Check-in sự kiện! Bạn có thể thực hiện Check-in lại với ảnh mới.");
-      } else if (type === "EVENT_CHECKOUT" && target.assignment) {
-        await jobsApi.clearAssignmentProof(target.assignment.id, "CHECKOUT");
-        toast.success("Đã xóa ảnh Check-out sự kiện! Bạn có thể thực hiện Check-out lại với ảnh mới.");
-      } else if (type === "DEVICE_CHECKIN" && target.deviceAssignment) {
-        await devicesApi.clearDeviceAssignmentProof(target.deviceAssignment.id, "CHECKIN");
-        toast.success("Đã xóa ảnh Check-in nhận thiết bị! Bạn có thể nhận máy lại với ảnh mới.");
-      } else if (type === "DEVICE_CHECKOUT" && target.deviceAssignment) {
-        await devicesApi.clearDeviceAssignmentProof(target.deviceAssignment.id, "CHECKOUT");
-        toast.success("Đã xóa ảnh Check-out trả thiết bị! Máy đã được mở lại để hoàn trả với ảnh mới.");
-      }
-      loadData();
-      onDataChanged();
-    } catch (err: any) {
-      toast.error(err?.message || "Xóa ảnh minh chứng thất bại!");
-    }
-  };
-
   const handleSubmitCheckInOut = async () => {
     if (!checkInOutModalState.open || isSubmittingCheckInOut) return;
     try {
@@ -1192,6 +1167,88 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       );
     } finally {
       setIsSubmittingCheckInOut(false);
+    }
+  };
+
+  const handleDeleteProof = async (
+    type: string,
+    target: { assignment?: JobAssignment; deviceAssignment?: DeviceAssignment },
+  ) => {
+    try {
+      if (type === "EVENT_CHECKIN" && target.assignment) {
+        await jobsApi.clearAssignmentProof(target.assignment.id, "CHECKIN");
+        toast.success(
+          "Đã xóa ảnh Check-in sự kiện! Bạn có thể nộp lại ảnh mới bất cứ lúc nào.",
+        );
+      } else if (type === "EVENT_CHECKOUT" && target.assignment) {
+        await jobsApi.clearAssignmentProof(target.assignment.id, "CHECKOUT");
+        toast.success(
+          "Đã xóa ảnh Check-out sự kiện! Bạn có thể nộp lại ảnh mới.",
+        );
+      } else if (type === "DEVICE_CHECKIN" && target.deviceAssignment) {
+        await devicesApi.clearDeviceAssignmentProof(
+          target.deviceAssignment.id,
+          "CHECKIN",
+        );
+        toast.success(
+          `Đã xóa ảnh nhận máy "${target.deviceAssignment.device?.name || "thiết bị"}"! Bạn có thể chụp lại ảnh mới.`,
+        );
+      } else if (type === "DEVICE_CHECKOUT" && target.deviceAssignment) {
+        await devicesApi.clearDeviceAssignmentProof(
+          target.deviceAssignment.id,
+          "CHECKOUT",
+        );
+        toast.success(
+          `Đã hủy trả máy "${target.deviceAssignment.device?.name || "thiết bị"}". Máy đã quay lại trạng thái đang mượn.`,
+        );
+      }
+      loadData();
+      onDataChanged();
+    } catch (err: any) {
+      toast.error(err?.message || "Xóa ảnh minh chứng thất bại!");
+    }
+  };
+
+  const handleUnassignDevice = async (
+    job: Job,
+    da: DeviceAssignment,
+  ) => {
+    try {
+      await devicesApi.unassignDevice(da.id);
+      const isPersonal =
+        da.ownershipType === "PERSONAL" ||
+        da.device?.ownership === "PERSONAL";
+
+      if (isPersonal && da.operatorId) {
+        const remainingPersonalDevs = (job.deviceAssignments || []).filter(
+          (d) =>
+            d.id !== da.id &&
+            d.operatorId === da.operatorId &&
+            d.isActive !== false &&
+            (d.ownershipType === "PERSONAL" || d.device?.ownership === "PERSONAL"),
+        );
+        if (remainingPersonalDevs.length === 0) {
+          const targetAssignment = (job.assignments || []).find(
+            (a) => a.userId === da.operatorId && a.status !== "REJECTED",
+          );
+          if (targetAssignment) {
+            const baseLevelRate = jobLevelsApi.getRateForLevelSync(job.level);
+            await jobsApi.updateAssignment(targetAssignment.id, {
+              dailyPay: baseLevelRate,
+            });
+          }
+        }
+      }
+
+      toast.success(
+        isPersonal
+          ? "Đã gỡ máy cá nhân và khôi phục thù lao chuẩn của Job!"
+          : `Đã hoàn trả thiết bị "${da.device?.name || "thiết bị"}" về kho Media UTH!`,
+      );
+      loadData();
+      onDataChanged();
+    } catch (err: any) {
+      toast.error(err?.message || "Không thể gỡ thiết bị!");
     }
   };
 
@@ -2061,7 +2118,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   </div>
                                 )}
                                 <div className="text-emerald-300 font-semibold">
-                                  Bấm để xem ảnh, đổi ảnh khác hoặc xóa nếu gửi sai
+                                  Bấm để xem ảnh hoặc đổi sang ảnh mới nếu gửi sai
                                 </div>
                               </TooltipContent>
                             </Tooltip>
@@ -2175,7 +2232,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   </div>
                                 )}
                                 <div className="text-emerald-300 font-semibold">
-                                  Bấm để xem ảnh, đổi ảnh khác hoặc xóa nếu gửi sai
+                                  Bấm để xem ảnh hoặc đổi sang ảnh mới nếu gửi sai
                                 </div>
                               </TooltipContent>
                             </Tooltip>
@@ -2446,21 +2503,64 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         <span className="font-bold text-slate-800 text-xs truncate">
                           {da.device?.name}
                         </span>
-                        <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0 ${
-                            da.status === "RETURNED"
-                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded flex-shrink-0 ${
+                              da.status === "RETURNED"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : da.status === "ISSUE"
+                                  ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                  : "bg-sky-50 text-sky-700 border border-sky-200"
+                            }`}
+                          >
+                            {da.status === "RETURNED"
+                              ? "Đã trả"
                               : da.status === "ISSUE"
-                                ? "bg-rose-50 text-rose-700 border border-rose-200"
-                                : "bg-sky-50 text-sky-700 border border-sky-200"
-                          }`}
-                        >
-                          {da.status === "RETURNED"
-                            ? "Đã trả"
-                            : da.status === "ISSUE"
-                              ? "Báo hỏng"
-                              : "Đang mượn"}
-                        </span>
+                                ? "Báo hỏng"
+                                : "Đang mượn"}
+                          </span>
+
+                          {/* Nút Gỡ / Hủy thiết bị đã chọn */}
+                          {canActDevice && da.status !== "RETURNED" && (
+                            !hasDeviceCheckIn ? (
+                              <ConfirmDialog
+                                title="Gỡ thiết bị này khỏi Job?"
+                                description="Thiết bị sẽ được đưa lại về kho Media UTH (hoặc hủy máy cá nhân) để bạn có thể chọn lại thiết bị khác. Bạn có chắc chắn muốn gỡ không?"
+                                danger
+                                onConfirm={() => handleUnassignDevice(record, da)}
+                                okText="Gỡ thiết bị"
+                                cancelText="Hủy"
+                              >
+                                <button
+                                  type="button"
+                                  title="Gỡ / Hủy thiết bị đã chọn (chưa nhận máy)"
+                                  aria-label="Gỡ thiết bị"
+                                  className="text-slate-400 hover:text-rose-600 cursor-pointer p-0.5 transition-colors"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              </ConfirmDialog>
+                            ) : isLeadOrAdmin ? (
+                              <ConfirmDialog
+                                title="Duyệt gỡ nóng thiết bị đã Check-in?"
+                                description="⚠️ Thiết bị này ĐÃ CHECK-IN NHẬN MÁY! Thao tác này chỉ dành cho Quản lý / Lead khi đã xác nhận máy thực tế đã đặt lại trong tủ. Máy sẽ được trả về kho và ảnh check-in sẽ được hủy. Bạn có chắc muốn duyệt gỡ không?"
+                                danger
+                                onConfirm={() => handleUnassignDevice(record, da)}
+                                okText="Duyệt gỡ máy"
+                                cancelText="Hủy"
+                              >
+                                <button
+                                  type="button"
+                                  title="Quản lý duyệt gỡ máy cầm nhầm đã check-in"
+                                  aria-label="Quản lý duyệt gỡ máy"
+                                  className="text-amber-500 hover:text-rose-600 cursor-pointer p-0.5 transition-colors"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              </ConfirmDialog>
+                            ) : null
+                          )}
+                        </div>
                       </div>
                       <div className="text-[11px] text-slate-500 flex items-center justify-between">
                         <span>
@@ -2506,10 +2606,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                             deviceAssignment: da,
                                           },
                                         ),
-                                      onDeleteProof: () =>
-                                        handleDeleteProof("DEVICE_CHECKIN", {
-                                          deviceAssignment: da,
-                                        }),
+                                      onDeleteProof: isLeadOrAdmin
+                                        ? () =>
+                                            handleDeleteProof(
+                                              "DEVICE_CHECKIN",
+                                              {
+                                                deviceAssignment: da,
+                                              },
+                                            )
+                                        : undefined,
                                     })
                                   }
                                   className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
@@ -2523,7 +2628,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               {da.checkInAt
                                 ? dayjs(da.checkInAt).format("HH:mm DD/MM")
                                 : ""}{" "}
-                              · Bấm xem ảnh, đổi ảnh khác hoặc xóa nếu gửi sai
+                              · Bấm xem ảnh hoặc đổi sang ảnh mới nếu gửi sai
                             </TooltipContent>
                           </Tooltip>
                         ) : canActDevice ? (
@@ -2569,9 +2674,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           },
                                         ),
                                       onDeleteProof: () =>
-                                        handleDeleteProof("DEVICE_CHECKOUT", {
-                                          deviceAssignment: da,
-                                        }),
+                                        handleDeleteProof(
+                                          "DEVICE_CHECKOUT",
+                                          {
+                                            deviceAssignment: da,
+                                          },
+                                        ),
                                     })
                                   }
                                   className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
@@ -2587,7 +2695,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     "HH:mm DD/MM",
                                   )
                                 : ""}{" "}
-                              · Bấm xem ảnh, đổi ảnh khác hoặc xóa nếu gửi sai
+                              · Bấm xem ảnh hoặc đổi sang ảnh mới nếu gửi sai
                             </TooltipContent>
                           </Tooltip>
                         ) : canActDevice ? (

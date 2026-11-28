@@ -187,6 +187,28 @@ export const deviceRepository = {
     return mapDeviceAssignment(data);
   },
 
+  findAssignmentById: async (assignmentId: string): Promise<DeviceAssignment | null> => {
+    const { data, error } = await supabase
+      .from('device_assignments')
+      .select(`
+        *,
+        device:devices(*),
+        operator:users(*),
+        job:jobs(*)
+      `)
+      .eq('id', assignmentId)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return null;
+    return mapDeviceAssignment(data);
+  },
+
+  deleteAssignmentById: async (assignmentId: string): Promise<void> => {
+    const { error } = await supabase.from('device_assignments').delete().eq('id', assignmentId);
+    if (error) throw error;
+  },
+
   updateAssignmentById: async (
     assignmentId: string,
     payload: {

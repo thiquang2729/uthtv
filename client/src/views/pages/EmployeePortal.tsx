@@ -230,7 +230,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     type?: string;
     canManageProof?: boolean;
     onEditProof?: () => void;
-    onDeleteProof?: () => Promise<void> | void;
+    onDeleteProof?: () => void;
   }>({ open: false });
 
   const openProofPreviewModal = (params: {
@@ -243,7 +243,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     type?: string;
     canManageProof?: boolean;
     onEditProof?: () => void;
-    onDeleteProof?: () => Promise<void> | void;
+    onDeleteProof?: () => void;
   }) => {
     setProofPreviewState({
       open: true,
@@ -811,31 +811,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     }
   };
 
-  const handlePortalDeleteProof = async (
-    type: 'EVENT_CHECKIN' | 'EVENT_CHECKOUT' | 'DEVICE_CHECKIN' | 'DEVICE_CHECKOUT',
-    target: { assignment?: JobAssignment; deviceAssignment?: DeviceAssignment }
-  ) => {
-    try {
-      if (type === 'EVENT_CHECKIN' && target.assignment) {
-        await jobsApi.clearAssignmentProof(target.assignment.id, 'CHECKIN');
-        toast.success('Đã xóa ảnh Check-in sự kiện! Bạn có thể thực hiện Check-in lại với ảnh mới.');
-      } else if (type === 'EVENT_CHECKOUT' && target.assignment) {
-        await jobsApi.clearAssignmentProof(target.assignment.id, 'CHECKOUT');
-        toast.success('Đã xóa ảnh Check-out sự kiện! Bạn có thể thực hiện Check-out lại với ảnh mới.');
-      } else if (type === 'DEVICE_CHECKIN' && target.deviceAssignment) {
-        await devicesApi.clearDeviceAssignmentProof(target.deviceAssignment.id, 'CHECKIN');
-        toast.success('Đã xóa ảnh Check-in nhận thiết bị! Bạn có thể nhận máy lại với ảnh mới.');
-      } else if (type === 'DEVICE_CHECKOUT' && target.deviceAssignment) {
-        await devicesApi.clearDeviceAssignmentProof(target.deviceAssignment.id, 'CHECKOUT');
-        toast.success('Đã xóa ảnh Check-out trả máy! Thiết bị đã được mở lại để hoàn trả với ảnh mới.');
-      }
-      onRefresh();
-      loadPersonalData(selectedMonth, selectedYear);
-    } catch (err: any) {
-      toast.error(err?.message || 'Xóa ảnh minh chứng thất bại!');
-    }
-  };
-
   const handlePortalCheckInOut = async () => {
     if (!checkInOutModal.open || isSubmittingCheckInOut) return;
     try {
@@ -897,6 +872,59 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       toast.error(err?.message || 'Lưu thông tin Check-in / Check-out thất bại!');
     } finally {
       setIsSubmittingCheckInOut(false);
+    }
+  };
+
+  const handlePortalDeleteProof = async (
+    type: string,
+    target: { assignment?: JobAssignment; deviceAssignment?: DeviceAssignment }
+  ) => {
+    try {
+      if (type === 'EVENT_CHECKIN' && target.assignment) {
+        await jobsApi.clearAssignmentProof(target.assignment.id, 'CHECKIN');
+        toast.success('Đã xóa ảnh Check-in sự kiện! Bạn có thể nộp lại ảnh mới.');
+      } else if (type === 'EVENT_CHECKOUT' && target.assignment) {
+        await jobsApi.clearAssignmentProof(target.assignment.id, 'CHECKOUT');
+        toast.success('Đã xóa ảnh Check-out sự kiện! Bạn có thể nộp lại ảnh mới.');
+      } else if (type === 'DEVICE_CHECKIN' && target.deviceAssignment) {
+        await devicesApi.clearDeviceAssignmentProof(target.deviceAssignment.id, 'CHECKIN');
+        toast.success(`Đã xóa ảnh nhận máy "${target.deviceAssignment.device?.name || 'thiết bị'}"! Bạn có thể nộp lại ảnh mới.`);
+      }
+      onRefresh();
+      loadPersonalData(selectedMonth, selectedYear);
+    } catch (err: any) {
+      toast.error(err?.message || 'Xóa ảnh minh chứng thất bại!');
+    }
+  };
+
+  const handlePortalUnassignDevice = async (jobItem: any, da: DeviceAssignment) => {
+    try {
+      await devicesApi.unassignDevice(da.id);
+      const isPersonal = da.ownershipType === 'PERSONAL' || da.device?.ownership === 'PERSONAL';
+      if (isPersonal && da.operatorId && jobItem?.assignment) {
+        const remainingPersonalDevs = (jobItem.deviceAssignments || []).filter(
+          (d: any) =>
+            d.id !== da.id &&
+            d.operatorId === da.operatorId &&
+            d.isActive !== false &&
+            (d.ownershipType === 'PERSONAL' || d.device?.ownership === 'PERSONAL')
+        );
+        if (remainingPersonalDevs.length === 0) {
+          const baseLevelRate = jobLevelsApi.getRateForLevelSync(jobItem.level);
+          await jobsApi.updateAssignment(jobItem.assignment.id, {
+            dailyPay: baseLevelRate,
+          });
+        }
+      }
+      toast.success(
+        isPersonal
+          ? 'Đã gỡ máy cá nhân và khôi phục thù lao chuẩn của Job!'
+          : `Đã hoàn trả thiết bị "${da.device?.name || 'thiết bị'}" về kho Media UTH!`
+      );
+      onRefresh();
+      loadPersonalData(selectedMonth, selectedYear);
+    } catch (err: any) {
+      toast.error(err?.message || 'Không thể gỡ thiết bị!');
     }
   };
 
@@ -2155,10 +2183,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                               driveFolderUrl: job.driveFolderUrl,
                                               deviceAssignment: da,
                                             }),
-                                          onDeleteProof: () =>
-                                            handlePortalDeleteProof('DEVICE_CHECKIN', {
-                                              deviceAssignment: da,
-                                            }),
                                         })
                                       }
                                       className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
@@ -2208,10 +2232,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                             });
                                             setIsReturnModalVisible(true);
                                           },
-                                          onDeleteProof: () =>
-                                            handlePortalDeleteProof('DEVICE_CHECKOUT', {
-                                              deviceAssignment: da,
-                                            }),
                                         })
                                       }
                                       className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
@@ -2298,10 +2318,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                           date: job.date,
                                           shiftTime: job.shiftTime,
                                         }),
-                                      onDeleteProof: () =>
-                                        handlePortalDeleteProof('EVENT_CHECKIN', {
-                                          assignment: job.assignment,
-                                        }),
                                     })
                                   }
                                   className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
@@ -2375,10 +2391,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                           assignment: job.assignment,
                                           date: job.date,
                                           shiftTime: job.shiftTime,
-                                        }),
-                                      onDeleteProof: () =>
-                                        handlePortalDeleteProof('EVENT_CHECKOUT', {
-                                          assignment: job.assignment,
                                         }),
                                     })
                                   }

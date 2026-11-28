@@ -15,8 +15,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Button } from '@/components/ui/button';
 import { parseProofUrl } from '@/utils/proofStorage';
 import dayjs from 'dayjs';
 
@@ -32,7 +32,7 @@ export interface ProofPreviewModalProps {
   type?: 'EVENT_CHECKIN' | 'EVENT_CHECKOUT' | 'DEVICE_CHECKIN' | 'DEVICE_CHECKOUT' | string;
   canManageProof?: boolean;
   onEditProof?: () => void;
-  onDeleteProof?: () => Promise<void> | void;
+  onDeleteProof?: () => void;
 }
 
 export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
@@ -122,43 +122,42 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
               </div>
             </div>
 
-            {/* Thao tác Đổi ảnh khác hoặc Xóa ảnh khi người thực hiện gửi sai ảnh */}
+            {/* Thao tác Đổi ảnh hoặc Xóa ảnh khi gửi sai ảnh */}
             {canManageProof && (onEditProof || onDeleteProof) && (
-              <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+              <div className="flex items-center gap-1.5 self-start sm:self-center shrink-0">
                 {onEditProof && (
                   <Button
                     size="sm"
                     variant="outline"
-                    className="border-sky-300 text-sky-700 bg-sky-50 hover:bg-sky-100 hover:text-sky-800 text-xs font-semibold h-8"
+                    className="border-sky-400 text-sky-800 bg-sky-50 hover:bg-sky-100 hover:text-sky-900 text-xs font-semibold h-8 shadow-xs"
                     onClick={() => {
                       onOpenChange(false);
                       onEditProof();
                     }}
-                    title="Gửi lại ảnh khác nếu đã gửi nhầm ảnh"
+                    title="Thay thế bằng ảnh mới nếu gửi sai ảnh"
                   >
                     <RefreshCw className="size-3.5 mr-1 text-sky-600" /> Đổi ảnh khác
                   </Button>
                 )}
-
                 {onDeleteProof && (
                   <ConfirmDialog
                     title="Xác nhận xóa ảnh minh chứng?"
-                    description="Nếu bạn gửi sai ảnh, thao tác này sẽ xóa ảnh hiện tại để bạn có thể thực hiện Check-in / Check-out lại từ đầu."
-                    okText="Xác nhận xóa ảnh"
-                    cancelText="Giữ lại"
+                    description="Sau khi xóa ảnh, bạn có thể gửi lại ảnh mới bất cứ lúc nào. Bạn có chắc muốn xóa không?"
                     danger
-                    onConfirm={async () => {
-                      await onDeleteProof();
+                    onConfirm={() => {
                       onOpenChange(false);
+                      onDeleteProof();
                     }}
+                    okText="Xóa ảnh"
+                    cancelText="Giữ lại"
                   >
                     <Button
                       size="sm"
                       variant="outline"
-                      className="border-red-200 text-red-600 bg-red-50 hover:bg-red-100 hover:text-red-700 text-xs font-semibold h-8"
-                      title="Xóa ảnh minh chứng này"
+                      className="border-rose-300 text-rose-700 bg-rose-50 hover:bg-rose-100 hover:text-rose-800 text-xs font-semibold h-8 shadow-xs"
+                      title="Xóa minh chứng này"
                     >
-                      <Trash2 className="size-3.5 mr-1 text-red-500" /> Xóa ảnh
+                      <Trash2 className="size-3.5 mr-1 text-rose-600" /> Xóa ảnh
                     </Button>
                   </ConfirmDialog>
                 )}
