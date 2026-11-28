@@ -92,10 +92,12 @@ drop function if exists public.protect_user_update cascade;
 drop function if exists public.check_device_assignment_insert cascade;
 drop function if exists public.sync_device_status cascade;
 drop function if exists public.sync_user_catalog_links cascade;
+drop function if exists public.get_user_directory cascade;
 drop function if exists public.is_super_admin cascade;
 drop function if exists public.is_admin cascade;
 drop function if exists public.is_member cascade;
 drop function if exists public.current_app_role cascade;
+drop function if exists public.request_session_token cascade;
 drop function if exists public.update_updated_at_column cascade;
 drop function if exists public.admin_create_user cascade;
 
@@ -323,6 +325,8 @@ begin
   return coalesce(public.current_app_role() = 'SUPER_ADMIN', false);
 end;
 $$;
+
+drop function if exists public.get_user_directory() cascade;
 
 create or replace function public.get_user_directory()
 returns table (
@@ -979,6 +983,8 @@ create index if not exists idx_audit_logs_created on public.audit_logs (created_
 -- ------------------------------------------------------------------------------
 -- 9. RPC FUNCTION: ADMIN TẠO TÀI KHOẢN NHÂN SỰ
 -- ------------------------------------------------------------------------------
+drop function if exists public.admin_create_user cascade;
+
 create or replace function public.admin_create_user(
   p_email text,
   p_password text,
