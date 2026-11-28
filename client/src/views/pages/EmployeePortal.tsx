@@ -74,6 +74,7 @@ import { useCatalogs } from '../../hooks';
 import { parseUserDepartments, userHasDepartment, formatUserDepartmentsLabel } from '../../controllers';
 import { VIETNAM_BANKS } from '../../constants/banks';
 import { isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
+import { getGoogleMapsUrl, formatLocationDisplay } from '../../utils/locationHelper';
 import { ZaloQrDecodeField } from '../components/ZaloQrDecodeField';
 import './EmployeePortal.css';
 
@@ -1718,13 +1719,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 mt-1">
                                   <a
-                                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(proj.location || 'Trường Đại học Giao thông Vận tải TP.HCM')}`}
+                                    href={getGoogleMapsUrl(proj.location)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="hover:text-[#007a73] hover:underline inline-flex items-center gap-1 text-slate-700"
-                                    title="Xem vị trí đánh dấu trên Google Maps"
+                                    title={`Xem vị trí đánh dấu trên Google Maps (${formatLocationDisplay(proj.location)})`}
                                   >
-                                    <span>{proj.location || 'Khuôn viên UTH'}</span>
+                                    <span>{formatLocationDisplay(proj.location)}</span>
                                   </a>
                                   {proj.shiftTime && <span>{proj.shiftTime}</span>}
                                   {proj.campaign?.name && (
@@ -1882,13 +1883,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               {/* Dòng thông tin ngắn gọn: Địa điểm, Giờ, Drive, Người làm cùng */}
                               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 mt-1.5">
                                 <a
-                                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(job.location || 'Trường Đại học Giao thông Vận tải TP.HCM')}`}
+                                  href={getGoogleMapsUrl(job.location)}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="hover:text-[#007a73] hover:underline inline-flex items-center gap-1 text-slate-700"
-                                  title="Xem vị trí đánh dấu trên Google Maps"
+                                  title={`Xem vị trí đánh dấu trên Google Maps (${formatLocationDisplay(job.location)})`}
                                 >
-                                  <span>{job.location || 'Khuôn viên UTH'}</span>
+                                  <span>{formatLocationDisplay(job.location)}</span>
                                 </a>
                                 {job.shiftTime && <span>{job.shiftTime}</span>}
                                 {endD && (

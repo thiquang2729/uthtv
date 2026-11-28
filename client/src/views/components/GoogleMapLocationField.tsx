@@ -7,6 +7,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '@/components/ui/input-group';
+import { extractGpsCoordinates, getGoogleMapsUrl } from '@/utils/locationHelper';
 
 interface GoogleMapLocationFieldProps {
   value?: string;
@@ -79,9 +80,9 @@ export const GoogleMapLocationField: React.FC<GoogleMapLocationFieldProps> = ({
     const raw = (debouncedValue || '').trim();
     if (!raw) return 'Trường Đại học Giao thông Vận tải TP.HCM';
 
-    const gpsMatch = raw.match(/GPS:\s*(-?\d+\.\d+),\s*(-?\d+\.\d+)/i);
-    if (gpsMatch) {
-      return `${gpsMatch[1]},${gpsMatch[2]}`;
+    const coords = extractGpsCoordinates(raw);
+    if (coords) {
+      return `${coords.lat},${coords.lng}`;
     }
 
     const lower = raw.toLowerCase();
@@ -100,11 +101,16 @@ export const GoogleMapLocationField: React.FC<GoogleMapLocationFieldProps> = ({
       return 'Trường Đại học Giao thông Vận tải TP.HCM Cơ sở 3, Phước Long B, Thành phố Thủ Đức, TP.HCM';
     }
 
-    return raw;
+    return (
+      raw
+        .replace(/Vị trí GPS \([^)]+\)/gi, '')
+        .replace(/\s*\(GPS:[^)]+\)/gi, '')
+        .trim() || raw
+    );
   }, [debouncedValue]);
 
   const googleMapsUrl = `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=&z=16&ie=UTF8&iwloc=&output=embed`;
-  const directMapsLink = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+  const directMapsLink = getGoogleMapsUrl(debouncedValue);
 
   return (
     <div ref={wrapperRef} className="google-map-location-picker flex flex-col gap-2">

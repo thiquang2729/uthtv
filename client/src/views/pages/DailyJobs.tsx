@@ -91,6 +91,7 @@ import {
   userHasDepartment,
   formatUserDepartmentsLabel,
 } from "../../controllers";
+import { getGoogleMapsUrl, formatLocationDisplay } from "../../utils/locationHelper";
 import "./DailyJobs.css";
 
 interface DailyJobsProps {
@@ -245,17 +246,80 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     }
     setIsFetchingJobLocationGps(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = pos.coords.latitude.toFixed(6);
-        const lng = pos.coords.longitude.toFixed(6);
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
         const currentLoc = (form.getFieldValue("location") || "")
-          .replace(/\s*\(GPS:[^)]+\)/g, "")
+          .replace(/Vị trí GPS \([^)]+\)/gi, "")
+          .replace(/\s*\(GPS:[^)]+\)/gi, "")
           .trim();
-        form.setFieldsValue({
-          location: currentLoc
-            ? `${currentLoc} (GPS: ${lat}, ${lng})`
-            : `Vị trí GPS (${lat}, ${lng})`,
-        });
+
+        let resolvedAddress = "";
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 2500);
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+            { signal: controller.signal, headers: { Accept: "application/json" } },
+          );
+          clearTimeout(timer);
+          if (res.ok) {
+            const data = await res.json();
+            if (data?.address) {
+              const a = data.address;
+              const street = a.road || a.pedestrian || a.suburb || "";
+              const quarter =
+                a.neighbourhood ||
+                a.quarter ||
+                (a.suburb !== street ? a.suburb : "");
+              const district = a.city_district || a.district || a.county || "";
+              const city = a.city || a.state || "TP.HCM";
+              const segments = [street, quarter, district, city].filter(Boolean);
+              if (segments.length >= 2) {
+                resolvedAddress = segments.join(", ");
+              } else if (data.display_name) {
+                resolvedAddress = data.display_name
+                  .split(",")
+                  .slice(0, 3)
+                  .join(",")
+                  .trim();
+              }
+            }
+          }
+        } catch {
+          // Bỏ qua nếu timeout hoặc mạng bị giới hạn
+        }
+
+        // Kiểm tra nhận diện khoảng cách gần các cơ sở UTH chính
+        if (!resolvedAddress) {
+          const distCampus1 = Math.hypot(lat - 10.8033, lng - 106.7145);
+          const distCampus2 = Math.hypot(lat - 10.855, lng - 106.6186);
+          const distCampus3 = Math.hypot(lat - 10.8306, lng - 106.7725);
+
+          if (distCampus1 < 0.005) {
+            resolvedAddress = "Cơ sở 1 - Bình Thạnh (Số 2 Võ Oanh)";
+          } else if (distCampus2 < 0.005) {
+            resolvedAddress = "Cơ sở 2 - Quận 12 (70 Tô Ký)";
+          } else if (distCampus3 < 0.005) {
+            resolvedAddress = "Cơ sở 3 - Thủ Đức / Viện IEC";
+          }
+        }
+
+        if (resolvedAddress) {
+          form.setFieldsValue({
+            location: currentLoc
+              ? `${currentLoc} - ${resolvedAddress}`
+              : resolvedAddress,
+          });
+          toast.success(`Đã định vị: ${resolvedAddress}`);
+        } else {
+          form.setFieldsValue({
+            location: currentLoc
+              ? `${currentLoc} (${lat}, ${lng})`
+              : `${lat}, ${lng}`,
+          });
+          toast.success(`Đã lấy tọa độ: ${lat}, ${lng}`);
+        }
         setIsFetchingJobLocationGps(false);
       },
       () => {
@@ -1669,14 +1733,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               )}
               {record.location && (
                 <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(record.location)}`}
+                  href={getGoogleMapsUrl(record.location)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="dj-meta-chip hover:bg-emerald-100 transition-colors cursor-pointer text-slate-700"
-                  title="Nhấn để xem vị trí đánh dấu trên Google Maps"
+                  title={`Xem vị trí đánh dấu trên Google Maps (${formatLocationDisplay(record.location)})`}
                 >
                   <MapPin className="size-3 text-emerald-600" />
-                  <span>{record.location}</span>
+                  <span>{formatLocationDisplay(record.location)}</span>
                 </a>
               )}
               {record.campaign && (
