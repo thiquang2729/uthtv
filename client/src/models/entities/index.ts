@@ -34,6 +34,7 @@ export interface User {
   department: string;
   specializationId?: string;
   phone?: string;
+  zaloUrl?: string;
   avatarUrl?: string;
   bankId?: string;
   bankNumber?: string;
@@ -41,6 +42,7 @@ export interface User {
   bankHolder?: string;
   bankQRCode?: string;
   baseSalary: number;
+  mustCompleteOnboarding?: boolean;
   active: boolean;
   isActive: boolean;
   sessionToken?: string | null;
@@ -309,4 +311,23 @@ export interface AuditLog {
   details?: string;
   isActive?: boolean;
   createdAt: string;
+}
+
+export type FeedbackCategory = 'BUG' | 'SUGGESTION' | 'FEATURE';
+export type FeedbackStatus = 'RECEIVED' | 'RESOLVED';
+
+export interface UserFeedback {
+  id: string;
+  userId: string;
+  category: FeedbackCategory;
+  title: string;
+  content: string;
+  imageUrls: string[];
+  status: FeedbackStatus;
+  resolvedBy?: string | null;
+  resolvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: Pick<User, 'id' | 'name' | 'email' | 'role' | 'avatarUrl' | 'department'>;
+  resolver?: Pick<User, 'id' | 'name' | 'role'>;
 }

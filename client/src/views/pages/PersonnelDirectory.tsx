@@ -34,6 +34,8 @@ import {
 import { DataTable } from '@/components/ui/data-table';
 import { toast } from '@/components/ui/toast';
 import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -68,6 +70,8 @@ import { User, Job, MatrixResponse } from '../../models/entities';
 import { jobsApi, authApi, parseUserDepartments, userHasDepartment } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import { VIETNAM_BANKS } from '../../constants/banks';
+import { getZaloOpenUrl, isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
+import { ZaloQrDecodeField } from '../components/ZaloQrDecodeField';
 import './PersonnelDirectory.css';
 import './PersonnelDirectory-override.css';
 
@@ -88,6 +92,17 @@ const JOB_PALETTES = [
   { borderL: '#f97316', bg: '#fff7ed', dateBg: '#fed7aa', dateText: '#7c2d12', payBg: '#fed7aa', payText: '#6c2311', divider: '#fdba74', roleColor: 'gold' as const },
   { borderL: '#6366f1', bg: '#eef2ff', dateBg: '#e0e7ff', dateText: '#3730a3', payBg: '#e0e7ff', payText: '#312e81', divider: '#c7d2fe', roleColor: 'geekblue' as const },
 ];
+
+const ZaloBadgeIcon: React.FC<{ className?: string }> = ({ className = 'size-3.5' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M12 2C6.477 2 2 6.145 2 11.258c0 2.91 1.453 5.507 3.727 7.206-.162 1.132-.618 2.41-1.356 3.247-.226.256-.034.657.305.635 1.727-.112 3.39-.744 4.555-1.425.887.224 1.819.345 2.769.345 5.523 0 10-4.145 10-9.008C22 6.145 17.523 2 12 2zm3.24 12.24H8.76a.72.72 0 0 1-.562-1.17l4.38-5.475H9.12a.72.72 0 1 1 0-1.44h5.88a.72.72 0 0 1 .562 1.17l-4.38 5.475h4.058a.72.72 0 1 1 0 1.44z" />
+  </svg>
+);
 
 function PasswordFieldInput({
   value = '',
@@ -333,6 +348,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       name: targetUser.name,
       email: targetUser.email,
       phone: targetUser.phone || '',
+      zaloUrl: targetUser.zaloUrl || '',
       role: targetUser.role,
       department: parseUserDepartments(targetUser.department),
       baseSalary: targetUser.baseSalary || 0,
@@ -362,6 +378,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       const payload: Partial<User> = {
         name: values.name?.trim(),
         phone: values.phone?.trim() || undefined,
+        zaloUrl: values.zaloUrl?.trim() ? normalizeZaloUrl(values.zaloUrl) : '',
         department: deptStr,
         specializationId: matchedSpec?.id,
         bankId: matchedBank?.id,
@@ -434,24 +451,26 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     {
       title: 'Nhân Sự',
       key: 'name',
-      render: (_: any, record: User) => (
-        <div
-          className="flex items-center gap-3 py-1 cursor-pointer"
-          onClick={() => setSelectedUser(record)}
-        >
-          <div className="size-9 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
-            {record.avatarUrl ? (
-              <img src={record.avatarUrl} alt={record.name} className="size-full object-cover" />
-            ) : (
-              record.name.charAt(0)
-            )}
+      render: (_: any, record: User) => {
+        const initials = record.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase();
+        return (
+          <div
+            className="flex items-center gap-3 py-1 cursor-pointer"
+            onClick={() => setSelectedUser(record)}
+          >
+            <Avatar className="size-9 border border-solid border-[#007a73]/25 shrink-0">
+              <AvatarImage src={record.avatarUrl || undefined} alt={record.name} />
+              <AvatarFallback className="bg-teal-50 text-[#007a73] font-bold text-xs">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <div className="font-bold text-slate-900 text-sm hover:text-[#007a73] transition-colors truncate">{record.name}</div>
+              <div className="text-xs text-slate-500 truncate">{getDeptLabel(record.department)}</div>
+            </div>
           </div>
-          <div>
-            <div className="font-bold text-slate-800 text-sm hover:text-[#007a73] transition-colors">{record.name}</div>
-            <div className="text-xs text-slate-400">{getDeptLabel(record.department)}</div>
-          </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       title: 'Email',
@@ -468,24 +487,40 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       ),
     },
     {
-      title: 'Số Điện Thoại',
+      title: 'Liên Hệ (SĐT & Zalo)',
       dataIndex: 'phone',
       key: 'phone',
-      width: 170,
-      render: (phone: string) => (
-        phone ? (
-          <a
-            href={`tel:${phone}`}
-            onClick={(e) => e.stopPropagation()}
-            className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-300 transition-colors"
-            title="Bấm để gọi điện"
-          >
-            <Phone className="size-3.5" /> {phone}
-          </a>
-        ) : (
-          <span className="text-xs text-slate-400 italic">Chưa có SĐT</span>
-        )
-      ),
+      width: 240,
+      render: (phone: string, record: User) => {
+        const zaloHref = getZaloOpenUrl(record.zaloUrl);
+        return (
+          <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            {phone ? (
+              <a
+                href={`tel:${phone}`}
+                className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-solid border-emerald-200 transition-colors"
+                title="Bấm để gọi điện"
+              >
+                <Phone className="size-3.5" /> {phone}
+              </a>
+            ) : (
+              <span className="text-xs text-slate-400 italic">Chưa có SĐT</span>
+            )}
+            {zaloHref && (
+              <a
+                href={zaloHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="no-underline hover:no-underline inline-flex items-center gap-1 font-bold text-xs !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2.5 py-1 rounded-lg border border-solid border-[#0052cc] shadow-xs transition-colors"
+                title="Mở trang cá nhân trên ứng dụng Zalo"
+              >
+                <ZaloBadgeIcon className="size-3.5" />
+                <span>Zalo</span>
+              </a>
+            )}
+          </div>
+        );
+      },
     },
     {
       title: '',
@@ -511,37 +546,39 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       key: 'name',
       render: (_: any, record: User) => {
         const isLocked = record.isActive === false;
+        const initials = record.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase();
         return (
           <div className="flex items-center gap-3 cursor-pointer py-1" onClick={() => setSelectedUser(record)}>
-            <div
-              className={`size-9 rounded-lg border flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden ${
-                isLocked
-                  ? 'bg-rose-50 text-rose-600 border-rose-200 opacity-75'
-                  : 'bg-slate-100 text-slate-700 border-slate-200'
+            <Avatar
+              className={`size-9 border border-solid shrink-0 ${
+                isLocked ? 'border-rose-200 opacity-75' : 'border-[#007a73]/25'
               }`}
             >
-              {record.avatarUrl ? (
-                <img src={record.avatarUrl} alt={record.name} className="size-full object-cover" />
-              ) : (
-                record.name.charAt(0)
-              )}
-            </div>
-            <div>
+              <AvatarImage src={record.avatarUrl || undefined} alt={record.name} />
+              <AvatarFallback
+                className={`font-bold text-xs ${
+                  isLocked ? 'bg-rose-50 text-rose-600' : 'bg-teal-50 text-[#007a73]'
+                }`}
+              >
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span
                   className={`font-bold text-sm transition-colors ${
-                    isLocked ? 'text-slate-400 line-through' : 'text-slate-800 hover:text-blue-600'
+                    isLocked ? 'text-slate-400 line-through' : 'text-slate-900 hover:text-[#007a73]'
                   }`}
                 >
                   {record.name}
                 </span>
                 {isLocked && (
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200">
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-solid border-rose-200">
                     Đã khóa
                   </span>
                 )}
               </div>
-              <div className="text-xs text-slate-400">{getDeptLabel(record.department)}</div>
+              <div className="text-xs text-slate-500 truncate">{getDeptLabel(record.department)}</div>
             </div>
           </div>
         );
@@ -604,12 +641,25 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     {
       title: 'Thao Tác',
       key: 'action',
-      width: 195,
+      width: 245,
       render: (_: any, record: User) => {
         const isLocked = record.isActive === false;
         const canManage = canLockOrEditUser(record);
+        const zaloHref = getZaloOpenUrl(record.zaloUrl);
         return (
           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+            {zaloHref && (
+              <a
+                href={zaloHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="no-underline hover:no-underline inline-flex items-center justify-center gap-1 h-7 px-2.5 rounded-lg font-bold text-[11px] !text-white bg-[#0068ff] hover:bg-[#0052cc] border border-solid border-[#0052cc] shadow-xs transition-colors"
+                title="Mở trang cá nhân trên ứng dụng Zalo"
+              >
+                <ZaloBadgeIcon className="size-3.5" />
+                <span>Zalo</span>
+              </a>
+            )}
             <Button
               variant="default"
               size="sm"
@@ -667,23 +717,168 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="bg-white rounded-xl border border-slate-300 p-3.5 sm:p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="size-10 rounded-lg bg-[#007a73] flex items-center justify-center text-white shrink-0">
-              <Users className="size-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-base font-bold text-slate-900 m-0 leading-tight" style={{ fontFamily: 'var(--font-display)' }}>
-                Hồ Sơ Nhân Sự & Lịch Sử Job
-              </h2>
-              <p className="text-slate-600 text-xs m-0 mt-1">
-                UTH-TV Media · Kỳ thống kê Tháng {String(selectedMonth).padStart(2, '0')}/{selectedYear}
-              </p>
-            </div>
+      {/* Hàng 1: 3 thẻ thống kê tổng quan */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        {[
+          {
+            icon: <Users className="size-4" />,
+            label: 'Tổng Nhân Sự',
+            value: `${users.length} người`,
+            sub: `${activeMembers} nhân sự đã phát sinh job`,
+            iconBoxClass: 'bg-teal-50 text-[#007a73] border-teal-200/80',
+          },
+          {
+            icon: <Calendar className="size-4" />,
+            label: `Job Tháng ${selectedMonth}`,
+            value: `${totalJobs} sự kiện`,
+            sub: `Kỳ thống kê Tháng ${String(selectedMonth).padStart(2, '0')}/${selectedYear}`,
+            iconBoxClass: 'bg-sky-50 text-sky-600 border-sky-200/80',
+          },
+          {
+            icon: <Trophy className="size-4" />,
+            label: isEmployee ? `Top Job · ${getDeptLabel(currentUser?.department)}` : 'Top Job Trong Tháng',
+            value: topJobMember.name || 'Chưa có dữ liệu',
+            sub: topJobMember.count > 0 ? `${topJobMember.count} Job hoàn thành` : 'Chưa phát sinh Job trong kỳ',
+            iconBoxClass: 'bg-amber-50 text-amber-600 border-amber-200/80',
+          },
+        ].map((item, i) => (
+          <Card
+            key={i}
+            className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0"
+          >
+            <CardContent className="p-4 flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                  {item.label}
+                </div>
+                <div className="text-lg font-extrabold text-slate-900 leading-tight mt-1 truncate">
+                  {item.value}
+                </div>
+                <div className="text-xs text-slate-500 mt-1 truncate">
+                  {item.sub}
+                </div>
+              </div>
+              <div
+                className={`size-10 rounded-xl border border-solid flex items-center justify-center shrink-0 ${item.iconBoxClass}`}
+              >
+                {item.icon}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {/* Hàng 2: Thanh công cụ tìm kiếm, lọc, chọn kỳ & chuyển chế độ hiển thị */}
+      <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
+        <CardContent className="p-3 sm:p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          {/* Trái: Tìm kiếm + Bộ lọc hiện có + Đếm số lượng */}
+          <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
+            <InputGroup className="w-full sm:w-72 h-9 border border-solid border-slate-200 bg-slate-50/70 focus-within:bg-white rounded-lg">
+              <InputGroupAddon align="inline-start">
+                <Search className="size-3.5 text-slate-400" />
+              </InputGroupAddon>
+              <InputGroupInput
+                placeholder={isEmployee ? 'Tìm theo tên, email, SĐT...' : 'Tìm theo tên, email, SĐT, số TK...'}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                className="text-xs"
+              />
+              {searchText && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={() => setSearchText('')}
+                    aria-label="Xóa tìm kiếm"
+                  >
+                    <X />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
+
+            {!isEmployee && (
+              <SelectField
+                value={filterRole}
+                onChange={setFilterRole}
+                className="w-full sm:w-40 h-9 border border-solid border-slate-200"
+                options={[
+                  { value: 'ALL', label: 'Tất cả vai trò' },
+                  { value: 'ADMIN', label: 'Ban Quản Lý' },
+                  { value: 'SUPER_ADMIN', label: 'Thống Trị' },
+                  { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
+                ]}
+              />
+            )}
+
+            {!isEmployee && (
+              <SelectField
+                value={filterStatus}
+                onChange={setFilterStatus}
+                className="w-full sm:w-48 h-9 border border-solid border-slate-200"
+                options={[
+                  { value: 'ACTIVE', label: `Đang hoạt động (${activeUsersCount})` },
+                  { value: 'INACTIVE', label: `Đã khóa / Ngừng HĐ (${lockedUsersCount})` },
+                  { value: 'ALL', label: `Tất cả trạng thái (${users.length})` },
+                ]}
+              />
+            )}
+
+            {(filterRole !== 'ALL' || filterStatus !== 'ACTIVE' || searchText) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setFilterDepartment('ALL');
+                  setFilterRole('ALL');
+                  setFilterStatus('ACTIVE');
+                  setSearchText('');
+                }}
+                className="h-9 text-xs text-slate-600 border border-solid border-slate-200"
+              >
+                Xóa bộ lọc
+              </Button>
+            )}
+
+            <span className="text-xs text-slate-500 whitespace-nowrap sm:ml-1">
+              Hiển thị <strong className="font-bold text-slate-800">{filteredUsers.length}</strong>/{users.length} nhân sự
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          {/* Phải: Kỳ thống kê + Chuyển Thẻ/Bảng + Thêm Nhân Viên */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="inline-flex items-center gap-1.5 h-9 bg-slate-50/80 px-2.5 rounded-lg border border-solid border-slate-200 text-xs text-slate-700">
+              <Calendar className="size-3.5 text-[#007a73] shrink-0" />
+              <span className="text-slate-500 font-medium">Kỳ:</span>
+              <SelectField
+                size="sm"
+                value={`${selectedMonth}-${selectedYear}`}
+                onChange={(val) => {
+                  if (!val) return;
+                  const [m, y] = String(val).split('-').map(Number);
+                  setSelectedMonth(m);
+                  setSelectedYear(y);
+                }}
+                className="w-32 font-semibold text-slate-800 border-0 bg-transparent shadow-none"
+                options={periodOptions}
+              />
+            </div>
+
+            <Tabs
+              value={viewMode}
+              onValueChange={(val) => setViewMode(val as 'grid' | 'table')}
+            >
+              <TabsList className="h-9 border border-solid border-slate-200 bg-slate-100/80 p-0.5">
+                <TabsTrigger value="grid" className="text-xs font-semibold px-2.5 h-7">
+                  <LayoutGrid className="size-3.5" />
+                  <span>Thẻ</span>
+                </TabsTrigger>
+                <TabsTrigger value="table" className="text-xs font-semibold px-2.5 h-7">
+                  <List className="size-3.5" />
+                  <span>Bảng</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+
             {(currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN') && (
               <Button
                 variant="default"
@@ -696,162 +891,19 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   });
                   setIsAddUserModalVisible(true);
                 }}
-                className="font-semibold"
+                className="h-9 font-semibold text-xs bg-[#007a73] hover:bg-[#005f5a] text-white"
               >
-                <Plus data-icon="inline-start" />
-                Thêm Nhân Viên
+                <Plus className="size-3.5" />
+                <span>Thêm Nhân Viên</span>
               </Button>
             )}
-
-            <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-300 text-xs text-slate-700">
-              <Calendar className="size-3.5 text-slate-500" />
-              <span className="text-slate-600 font-medium">Kỳ:</span>
-              <SelectField
-                size="sm"
-                value={`${selectedMonth}-${selectedYear}`}
-                onChange={(val) => {
-                  if (!val) return;
-                  const [m, y] = String(val).split('-').map(Number);
-                  setSelectedMonth(m);
-                  setSelectedYear(y);
-                }}
-                className="w-36 font-semibold text-slate-800 border-0 bg-transparent shadow-none"
-                options={periodOptions}
-              />
-            </div>
-
-            <Tabs
-              value={viewMode}
-              onValueChange={(val) => setViewMode(val as 'grid' | 'table')}
-            >
-              <TabsList>
-                <TabsTrigger value="grid" className="text-xs font-semibold">
-                  <LayoutGrid />
-                  <span>Thẻ</span>
-                </TabsTrigger>
-                <TabsTrigger value="table" className="text-xs font-semibold">
-                  <List />
-                  <span>Bảng</span>
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
           </div>
-        </div>
+        </CardContent>
+      </Card>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4">
-          {[
-            {
-              icon: <Users className="size-4" />,
-              label: 'Tổng Nhân Sự',
-              value: `${users.length} người`,
-              sub: `${activeMembers} đã phát sinh job`,
-              accent: '#007a73',
-            },
-            {
-              icon: <Calendar className="size-4" />,
-              label: `Job Tháng ${selectedMonth}`,
-              value: `${totalJobs} sự kiện`,
-              sub: 'Đã được ghi nhận',
-              accent: '#0284c7',
-            },
-            {
-              icon: <Trophy className="size-4" />,
-              label: isEmployee ? `Top Job · ${getDeptLabel(currentUser?.department)}` : 'Top Job',
-              value: topJobMember.name || '—',
-              sub: topJobMember.count > 0 ? `${topJobMember.count} Job trong tháng` : 'Chưa có dữ liệu',
-              accent: '#d97706',
-            },
-          ].map((item, i) => (
-            <div
-              key={i}
-              className="rounded-lg p-3 bg-slate-50 border border-slate-300"
-            >
-              <div className="flex items-center gap-1.5 mb-1.5 text-slate-600">
-                <span style={{ color: item.accent }}>{item.icon}</span>
-                <span className="text-[11px] font-bold uppercase tracking-wide">{item.label}</span>
-              </div>
-              <div className="text-slate-900 font-bold text-base leading-none mb-1 truncate">{item.value}</div>
-              <div className="text-slate-500 text-[11px] truncate">{item.sub}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-xl border border-slate-300 px-3.5 sm:px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto">
-          {!isEmployee && (
-            <SelectField
-              value={filterRole}
-              onChange={setFilterRole}
-              className="w-full sm:w-44"
-              options={[
-                { value: 'ALL', label: 'Tất cả vai trò' },
-                { value: 'ADMIN', label: 'Ban Quản Lý' },
-                { value: 'SUPER_ADMIN', label: 'Thống Trị' },
-                { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
-              ]}
-            />
-          )}
-          {!isEmployee && (
-            <SelectField
-              value={filterStatus}
-              onChange={setFilterStatus}
-              className="w-full sm:w-52"
-              options={[
-                { value: 'ACTIVE', label: `Đang hoạt động (${activeUsersCount})` },
-                { value: 'INACTIVE', label: `Đã khóa / Ngừng HĐ (${lockedUsersCount})` },
-                { value: 'ALL', label: `Tất cả trạng thái (${users.length})` },
-              ]}
-            />
-          )}
-          {(filterRole !== 'ALL' || filterStatus !== 'ACTIVE' || searchText) && (
-            <Button
-              variant="outline"
-              size="default"
-              onClick={() => {
-                setFilterDepartment('ALL');
-                setFilterRole('ALL');
-                setFilterStatus('ACTIVE');
-                setSearchText('');
-              }}
-              className="text-xs text-slate-600"
-            >
-              Xoá bộ lọc
-            </Button>
-          )}
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full lg:w-auto">
-          <span className="text-xs text-slate-500 whitespace-nowrap">
-            Hiển thị <strong className="text-slate-800">{filteredUsers.length}</strong>/{users.length} nhân sự
-          </span>
-          <InputGroup className="w-full sm:w-72 bg-background">
-            <InputGroupAddon align="inline-start">
-              <Search className="size-3.5 text-muted-foreground" />
-            </InputGroupAddon>
-            <InputGroupInput
-              placeholder={isEmployee ? 'Tìm theo tên, email, SĐT...' : 'Tìm theo tên, email, SĐT, số TK...'}
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              className="text-xs"
-            />
-            {searchText && (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  onClick={() => setSearchText('')}
-                  aria-label="Xóa tìm kiếm"
-                >
-                  <X />
-                </InputGroupButton>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
-        </div>
-      </div>
-
+      {/* Hàng 3: Danh sách nhân sự (Thẻ mặc định / Bảng) */}
       {viewMode === 'table' ? (
-        <div className="bg-white rounded-xl border border-slate-300 overflow-hidden">
+        <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs overflow-hidden gap-0">
           <DataTable
             dataSource={filteredUsers}
             columns={isEmployee ? employeeTableColumns : tableColumns}
@@ -861,7 +913,21 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             rowClassName={isEmployee ? 'hover:bg-slate-50' : 'hover:bg-slate-50 cursor-pointer'}
             scroll={{ x: 760 }}
           />
-        </div>
+        </Card>
+      ) : filteredUsers.length === 0 ? (
+        <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
+          <CardContent className="py-12 flex flex-col items-center justify-center text-center gap-2">
+            <div className="size-11 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
+              <Users className="size-5" />
+            </div>
+            <p className="text-sm font-bold text-slate-700 m-0">
+              Không tìm thấy nhân sự phù hợp
+            </p>
+            <p className="text-xs text-slate-500 m-0">
+              Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc hiện tại.
+            </p>
+          </CardContent>
+        </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredUsers.map((user) => {
@@ -872,35 +938,42 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             const canManage = canLockOrEditUser(user);
 
             return (
-              <div
+              <Card
                 key={user.id}
                 onClick={() => setSelectedUser(user)}
-                className={`group cursor-pointer rounded-xl bg-white border transition-colors duration-150 overflow-hidden flex flex-col min-w-0 ${
+                className={`group cursor-pointer rounded-xl border border-solid transition-all duration-150 overflow-hidden flex flex-col min-w-0 gap-0 shadow-xs hover:shadow-md ${
                   isLocked
-                    ? 'border-rose-300 bg-rose-50/20 opacity-85'
-                    : 'border-slate-300 hover:border-[#007a73]'
+                    ? 'border-rose-200 bg-rose-50/20 opacity-90'
+                    : 'border-slate-200/90 bg-white hover:border-[#007a73]/60'
                 }`}
               >
                 <div className="p-4 flex flex-col flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2 mb-3">
+                  {/* Header thẻ: Avatar tròn + Tên + Chuyên môn */}
+                  <div className="flex items-start justify-between gap-2.5 mb-3.5">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`size-11 rounded-lg text-white border flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden ${
+                      <Avatar
+                        className={`size-11 border-2 border-solid shrink-0 shadow-xs ${
                           isLocked
-                            ? 'bg-slate-400 border-slate-500'
-                            : 'bg-[#007a73] border-[#005f5a]'
+                            ? 'border-rose-200'
+                            : 'border-[#007a73]/25'
                         }`}
                       >
-                        {user.avatarUrl ? (
-                          <img src={user.avatarUrl} alt={user.name} className="size-full object-cover" />
-                        ) : (
-                          initials
-                        )}
-                      </div>
+                        <AvatarImage src={user.avatarUrl || undefined} alt={user.name} />
+                        <AvatarFallback
+                          className={`font-bold text-sm ${
+                            isLocked
+                              ? 'bg-slate-200 text-slate-500'
+                              : 'bg-teal-50 text-[#007a73]'
+                          }`}
+                        >
+                          {initials}
+                        </AvatarFallback>
+                      </Avatar>
+
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <div
-                            className={`font-bold text-sm transition-colors leading-tight truncate ${
+                            className={`font-bold text-sm transition-colors leading-snug truncate ${
                               isLocked
                                 ? 'text-slate-500 line-through'
                                 : 'text-slate-900 group-hover:text-[#007a73]'
@@ -909,26 +982,30 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                             {user.name}
                           </div>
                           {isLocked && (
-                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-300">
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-solid border-rose-200">
                               Đã khóa
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-600 mt-0.5 truncate">{getDeptLabel(user.department)}</div>
-                        {!isEmployee && (
-                          <span
-                            className="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded border leading-none"
-                            style={{ color: roleInfo.color, background: roleInfo.bg, borderColor: roleInfo.border }}
-                          >
-                            {roleInfo.label}
+                        <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                          <span className="inline-flex items-center text-[11px] font-medium text-slate-600 bg-slate-100 border border-solid border-slate-200/80 px-2 py-0.5 rounded-full leading-none truncate max-w-full">
+                            {getDeptLabel(user.department)}
                           </span>
-                        )}
+                          {!isEmployee && (
+                            <span
+                              className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border border-solid leading-none"
+                              style={{ color: roleInfo.color, background: roleInfo.bg, borderColor: roleInfo.border }}
+                            >
+                              {roleInfo.label}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
                     {!isEmployee && stats.userJobCount > 0 && (
-                      <div className="text-center px-2.5 py-1 rounded-md bg-[#e6f7f5] border border-[#80cbc4] shrink-0">
-                        <div className="text-sm font-bold text-[#005f5a] leading-none">
+                      <div className="text-center px-2.5 py-1 rounded-lg bg-teal-50 border border-solid border-teal-200 shrink-0">
+                        <div className="text-sm font-extrabold text-[#005f5a] leading-none">
                           {stats.userJobCount}
                         </div>
                         <div className="text-[9px] font-bold text-[#007a73] uppercase mt-0.5">job</div>
@@ -936,111 +1013,128 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     )}
                   </div>
 
-                  <div className="rounded-lg p-2.5 mb-3 flex flex-col gap-1 bg-slate-50 border border-slate-200 text-xs">
+                  {/* Khối thông tin liên hệ */}
+                  <div className="rounded-lg px-3 py-2.5 flex flex-col gap-1.5 bg-slate-50/80 border border-solid border-slate-200/80 text-xs">
                     <div className="flex items-center gap-2 text-slate-600 truncate">
                       <Mail className="size-3.5 text-slate-400 shrink-0" />
                       <span className="truncate">{user.email}</span>
                     </div>
-                    <div className="flex items-center justify-between text-slate-600">
-                      <span className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2 text-slate-600">
+                      <span className="flex items-center gap-2 min-w-0">
                         <Phone className="size-3.5 text-slate-400 shrink-0" />
-                        <span>{user.phone || 'Chưa có SĐT'}</span>
+                        <span className="truncate font-mono text-[12px]">{user.phone || 'Chưa có SĐT'}</span>
                       </span>
-                      {user.phone && (
-                        <a
-                          href={`tel:${user.phone}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 transition-colors"
-                          title="Bấm để gọi điện"
-                        >
-                          <Phone className="size-3" /> Gọi
-                        </a>
-                      )}
-                      {!isEmployee && user.bankName && (
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-300">
-                          <Landmark className="size-3 text-slate-500" />
-                          {user.bankName}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {user.phone && (
+                          <a
+                            href={`tel:${user.phone}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md border border-solid border-emerald-200 transition-colors"
+                            title="Bấm để gọi điện"
+                          >
+                            <Phone className="size-3" /> Gọi
+                          </a>
+                        )}
+                        {getZaloOpenUrl(user.zaloUrl) && (
+                          <a
+                            href={getZaloOpenUrl(user.zaloUrl)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2 py-0.5 rounded-md border border-solid border-[#0052cc] shadow-xs transition-colors"
+                            title="Mở trang cá nhân trên ứng dụng Zalo"
+                          >
+                            <ZaloBadgeIcon className="size-3" /> Zalo
+                          </a>
+                        )}
+                        {!isEmployee && user.bankName && (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-solid border-slate-200">
+                            <Landmark className="size-3 text-slate-500" />
+                            {user.bankName}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  {isEmployee ? (
-                    <div className="mt-auto pt-2.5 flex items-center justify-between text-xs font-bold text-[#007a73] border-t border-slate-200">
-                      <span>Xem hồ sơ & gọi thoại</span>
-                      <ChevronRight className="size-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+                  {/* Thống kê tháng cho Quản lý / Thống Trị */}
+                  {!isEmployee && (
+                    <div className="grid grid-cols-2 gap-2 mt-3">
+                      <div className="rounded-lg px-2.5 py-2 text-center bg-slate-50/70 border border-solid border-slate-200/80">
+                        <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
+                          Job Tháng {selectedMonth}
+                        </div>
+                        <div className="font-bold text-xs text-slate-900">
+                          {stats.userJobCount} <span className="font-normal text-[11px] text-slate-500">sự kiện</span>
+                        </div>
+                      </div>
+                      <div className="rounded-lg px-2.5 py-2 text-center bg-slate-50/70 border border-solid border-slate-200/80">
+                        <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
+                          Thù Lao Phát Sinh
+                        </div>
+                        <div className="font-bold text-xs truncate text-[#047857]">
+                          {stats.totalVariable > 0 ? `+${formatVND(stats.totalVariable)}` : '0 đ'}
+                        </div>
+                      </div>
                     </div>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-2 gap-2 mt-auto">
-                        <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
-                            Job Tháng {selectedMonth}
-                          </div>
-                          <div className="font-bold text-xs text-slate-900">
-                            {stats.userJobCount} <span className="font-normal text-[11px] text-slate-500">sự kiện</span>
-                          </div>
-                        </div>
-                        <div className="rounded-lg p-2 text-center bg-slate-50 border border-slate-200">
-                          <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
-                            Thù Lao Phát Sinh
-                          </div>
-                          <div className="font-bold text-xs truncate text-[#047857]">
-                            {stats.totalVariable > 0 ? `+${formatVND(stats.totalVariable)}` : '0 đ'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 pt-2.5 flex items-center justify-between text-xs font-bold text-slate-600 group-hover:text-[#007a73] transition-colors border-t border-slate-200">
-                        <span>Xem các Job đã tham gia</span>
-                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                          {canManage && (
-                            isLocked ? (
-                              <ConfirmDialog
-                                title="Mở khóa tài khoản nhân sự này?"
-                                description="Khôi phục quyền đăng nhập hệ thống cho nhân sự."
-                                onConfirm={() => handleToggleUserStatus(user, true)}
-                                okText="Mở khóa"
-                                cancelText="Hủy"
-                              >
-                                <Button
-                                  variant="outline"
-                                  size="xs"
-                                  className="!text-[11px] !text-emerald-700 !border-emerald-300 !bg-emerald-50"
-                                >
-                                  <Unlock data-icon="inline-start" />
-                                  Mở khóa
-                                </Button>
-                              </ConfirmDialog>
-                            ) : (
-                              <ConfirmDialog
-                                title={`Xóa (Khóa trạng thái) "${user.name}"?`}
-                                description="Chỉ chuyển trạng thái sang Đã khóa (không thể đăng nhập), giữ nguyên lịch sử dữ liệu."
-                                onConfirm={() => handleToggleUserStatus(user, false)}
-                                okText="Xóa (Khóa)"
-                                cancelText="Hủy"
-                                danger
-                              >
-                                <Button
-                                  variant="outline"
-                                  size="xs"
-                                  danger
-                                  className="!text-[11px]"
-                                  title="Xóa (Chuyển trạng thái khóa tài khoản)"
-                                >
-                                  <Trash2 data-icon="inline-start" />
-                                  Xóa
-                                </Button>
-                              </ConfirmDialog>
-                            )
-                          )}
-                          <ChevronRight className="size-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
-                        </div>
-                      </div>
-                    </>
                   )}
                 </div>
-              </div>
+
+                {/* Footer thẻ */}
+                {isEmployee ? (
+                  <div className="mt-auto px-4 py-2.5 bg-slate-50/50 border-0 border-t border-solid border-slate-100 flex items-center justify-between text-xs font-semibold text-[#007a73] group-hover:bg-teal-50/40 transition-colors">
+                    <span>Xem hồ sơ & gọi thoại</span>
+                    <ChevronRight className="size-3.5 text-slate-400 group-hover:text-[#007a73] group-hover:translate-x-0.5 transition-all" />
+                  </div>
+                ) : (
+                  <div className="mt-auto px-4 py-2.5 bg-slate-50/50 border-0 border-t border-solid border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-600 group-hover:text-[#007a73] group-hover:bg-teal-50/30 transition-colors">
+                    <span>Xem các Job đã tham gia</span>
+                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                      {canManage && (
+                        isLocked ? (
+                          <ConfirmDialog
+                            title="Mở khóa tài khoản nhân sự này?"
+                            description="Khôi phục quyền đăng nhập hệ thống cho nhân sự."
+                            onConfirm={() => handleToggleUserStatus(user, true)}
+                            okText="Mở khóa"
+                            cancelText="Hủy"
+                          >
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              className="!text-[11px] !text-emerald-700 !border-emerald-300 !bg-emerald-50"
+                            >
+                              <Unlock data-icon="inline-start" />
+                              Mở khóa
+                            </Button>
+                          </ConfirmDialog>
+                        ) : (
+                          <ConfirmDialog
+                            title={`Xóa (Khóa trạng thái) "${user.name}"?`}
+                            description="Chỉ chuyển trạng thái sang Đã khóa (không thể đăng nhập), giữ nguyên lịch sử dữ liệu."
+                            onConfirm={() => handleToggleUserStatus(user, false)}
+                            okText="Xóa (Khóa)"
+                            cancelText="Hủy"
+                            danger
+                          >
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              danger
+                              className="!text-[11px]"
+                              title="Xóa (Chuyển trạng thái khóa tài khoản)"
+                            >
+                              <Trash2 data-icon="inline-start" />
+                              Xóa
+                            </Button>
+                          </ConfirmDialog>
+                        )
+                      )}
+                      <ChevronRight className="size-3.5 text-slate-400 group-hover:text-[#007a73] group-hover:translate-x-0.5 transition-all" />
+                    </div>
+                  </div>
+                )}
+              </Card>
             );
           })}
         </div>
@@ -1098,23 +1192,33 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       {selectedUser.phone ? (
                         <a
                           href={`tel:${selectedUser.phone}`}
-                          className="inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base shadow-md transition-all active:scale-98"
+                          className="no-underline hover:no-underline inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base shadow-md transition-all active:scale-98"
                         >
                           <Phone className="size-5" /> Gọi Điện Ngay: {selectedUser.phone}
                         </a>
                       ) : (
-                        <div className="py-3 px-4 rounded-xl bg-slate-100 text-slate-400 text-xs font-medium border border-slate-200">
+                        <div className="py-3 px-4 rounded-xl bg-slate-100 text-slate-400 text-xs font-medium border border-solid border-slate-200">
                           Chưa cập nhật số điện thoại
                         </div>
                       )}
 
-                      {selectedUser.email && (
+                      {getZaloOpenUrl(selectedUser.zaloUrl) ? (
                         <a
-                          href={`mailto:${selectedUser.email}`}
-                          className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs border border-slate-300 transition-all"
+                          href={getZaloOpenUrl(selectedUser.zaloUrl)!}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="no-underline hover:no-underline inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white font-bold text-base border border-solid border-[#0052cc] shadow-md transition-all active:scale-98"
                         >
-                          <Mail className="size-4" /> Gửi Email: {selectedUser.email}
+                          <ZaloBadgeIcon className="size-5" /> Mở Trang Cá Nhân Zalo
                         </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => toast.info('Nhân sự này chưa cập nhật link trang cá nhân Zalo!')}
+                          className="inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white font-bold text-base border border-solid border-[#0052cc] shadow-md transition-all cursor-pointer"
+                        >
+                          <ZaloBadgeIcon className="size-5" /> Mở Trang Cá Nhân Zalo
+                        </button>
                       )}
                     </div>
                   </div>
@@ -1165,6 +1269,26 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                         <a href={`mailto:${selectedUser.email}`} className="text-[#007a73] hover:underline">
                           {selectedUser.email}
                         </a>
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs py-1">
+                      <span className="text-slate-500 flex items-center gap-2">
+                        <Link2 className="size-3.5 text-slate-400" /> Zalo cá nhân
+                      </span>
+                      <span>
+                        {getZaloOpenUrl(selectedUser.zaloUrl) ? (
+                          <a
+                            href={getZaloOpenUrl(selectedUser.zaloUrl)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-bold text-[#0068ff] hover:underline"
+                          >
+                            <ZaloBadgeIcon className="size-3.5" /> Mở Zalo
+                          </a>
+                        ) : (
+                          <span className="text-slate-400">Chưa cập nhật</span>
+                        )}
                       </span>
                     </div>
                   </div>
@@ -1276,6 +1400,19 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                             {selectedUser.phone && (
                               <div className="text-[11px] text-slate-400 mt-0.5">
                                 SĐT: {selectedUser.phone}
+                              </div>
+                            )}
+                            {getZaloOpenUrl(selectedUser.zaloUrl) && (
+                              <div className="mt-1.5 flex justify-end">
+                                <a
+                                  href={getZaloOpenUrl(selectedUser.zaloUrl)!}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2.5 py-1 rounded-md border border-solid border-[#0052cc] shadow-xs transition-colors"
+                                  title="Mở trang cá nhân trên ứng dụng Zalo"
+                                >
+                                  <ZaloBadgeIcon className="size-3" /> Mở Zalo
+                                </a>
                               </div>
                             )}
                           </div>
@@ -1905,6 +2042,23 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
               <Form.Item name="phone" label="Số Điện Thoại">
                 <Input className="h-8 text-xs" placeholder="VD: 0901234567" />
+              </Form.Item>
+
+              <Form.Item
+                name="zaloUrl"
+                label="Mã QR Trang Cá Nhân Zalo (Tự giải mã lấy link)"
+                className="sm:col-span-2"
+                rules={[
+                  {
+                    validator: async (_, val) => {
+                      if (val && String(val).trim() && !isValidZaloUrl(String(val))) {
+                        throw new Error('Link Zalo không hợp lệ, vui lòng tải lại ảnh QR Zalo cá nhân!');
+                      }
+                    },
+                  },
+                ]}
+              >
+                <ZaloQrDecodeField allowClear />
               </Form.Item>
 
               <Form.Item name="email" label="Email Công Vụ (Cố định)">

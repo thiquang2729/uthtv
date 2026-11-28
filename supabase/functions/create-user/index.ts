@@ -128,10 +128,12 @@ serve(async (req) => {
         role: targetRole,
         department: userData.department || 'TECHNICAL',
         phone: userData.phone || null,
+        zalo_url: userData.zaloUrl || null,
         base_salary: targetRole === 'SUPER_ADMIN' ? 0 : Math.max(0, Number(userData.baseSalary) || 0),
         bank_number: userData.bankNumber || null,
         bank_name: userData.bankName || null,
         bank_holder: userData.bankHolder || null,
+        must_complete_onboarding: targetRole === 'EMPLOYEE',
         is_active: true,
       })
       .select()

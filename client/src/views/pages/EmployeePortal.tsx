@@ -70,6 +70,8 @@ import {
 import { useCatalogs } from '../../hooks';
 import { parseUserDepartments, userHasDepartment, formatUserDepartmentsLabel } from '../../controllers';
 import { VIETNAM_BANKS } from '../../constants/banks';
+import { isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
+import { ZaloQrDecodeField } from '../components/ZaloQrDecodeField';
 import './EmployeePortal.css';
 
 interface PortalPasswordInputProps {
@@ -366,6 +368,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     formBank.setFieldsValue({
       name: currentUser.name,
       phone: currentUser.phone,
+      zaloUrl: currentUser.zaloUrl || '',
       bankName: currentUser.bankName,
       bankNumber: currentUser.bankNumber,
       bankHolder: currentUser.bankHolder || currentUser.name?.toUpperCase(),
@@ -791,9 +794,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         (b) => b.shortName === values.bankName || b.name === values.bankName || b.code === values.bankName
       );
 
+      const cleanZaloUrl = values.zaloUrl?.trim() ? normalizeZaloUrl(values.zaloUrl) : undefined;
+
       const updateData = {
         name: values.name,
         phone: values.phone,
+        zaloUrl: cleanZaloUrl,
         bankId: matchedBank?.id || currentUser.bankId,
         bankName: values.bankName,
         bankNumber: values.bankNumber,
@@ -809,6 +815,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         ...currentUser,
         name: values.name,
         phone: values.phone,
+        zaloUrl: cleanZaloUrl ?? currentUser.zaloUrl,
         bankName: values.bankName,
         bankNumber: values.bankNumber,
         bankHolder: values.bankHolder,
@@ -2333,6 +2340,24 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   rules={[{ required: true, message: 'Vui lòng nhập số điện thoại!' }]}
                 >
                   <Input />
+                </Form.Item>
+
+                <Form.Item
+                  name="zaloUrl"
+                  label="Mã QR Trang Cá Nhân Zalo (Tự giải mã lấy link)"
+                  className="sm:col-span-2"
+                  rules={[
+                    { required: true, message: 'Vui lòng tải ảnh QR Zalo cá nhân để giải mã lấy link!' },
+                    {
+                      validator: async (_, val) => {
+                        if (val && String(val).trim() && !isValidZaloUrl(String(val))) {
+                          throw new Error('Link Zalo không hợp lệ, vui lòng tải lại ảnh QR Zalo cá nhân!');
+                        }
+                      },
+                    },
+                  ]}
+                >
+                  <ZaloQrDecodeField />
                 </Form.Item>
 
                 <Form.Item

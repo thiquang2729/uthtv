@@ -165,6 +165,7 @@ export const userRepository = {
           role: userData.role,
           department: userData.department,
           phone: userData.phone,
+          zaloUrl: userData.zaloUrl,
           baseSalary: userData.baseSalary || 0,
           bankNumber: userData.bankNumber,
           bankName: userData.bankName,

@@ -1,21 +1,23 @@
-import * as React from "react"
+import * as React from "react";
 import {
   BookOpen,
   CalendarDays,
   CircleDollarSign,
   Coins,
   History,
+  MessageSquarePlus,
+  MessageSquareText,
   Table2,
   Trophy,
   UserCircle,
   Users,
   Video,
   type LucideIcon,
-} from "lucide-react"
+} from "lucide-react";
 
-import { NavMain, type NavGroupData } from "@/components/nav-main"
-import { NavSecondary } from "@/components/nav-secondary"
-import { NavUser } from "@/components/nav-user"
+import { NavMain, type NavGroupData } from "@/components/nav-main";
+import { NavSecondary } from "@/components/nav-secondary";
+import { NavUser } from "@/components/nav-user";
 import {
   Sidebar,
   SidebarContent,
@@ -25,23 +27,26 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/components/ui/sidebar"
-import type { User } from "@/models/entities"
+} from "@/components/ui/sidebar";
+import type { User } from "@/models/entities";
 
 export interface NavItemConfig {
-  key: string
-  section: "OPERATIONS" | "FINANCE" | "MANAGEMENT" | "SECONDARY"
-  label: string
-  shortLabel: string
-  subtitle: string
-  icon: LucideIcon
+  key: string;
+  section: "OPERATIONS" | "FINANCE" | "MANAGEMENT" | "SECONDARY";
+  label: string;
+  shortLabel: string;
+  subtitle: string;
+  icon: LucideIcon;
 }
 
-export const NAV_SECTIONS: { key: "OPERATIONS" | "FINANCE" | "MANAGEMENT"; title: string }[] = [
+export const NAV_SECTIONS: {
+  key: "OPERATIONS" | "FINANCE" | "MANAGEMENT";
+  title: string;
+}[] = [
   { key: "OPERATIONS", title: "Tác Nghiệp & Sản Xuất" },
   { key: "FINANCE", title: "Tài Chính & Thù Lao" },
   { key: "MANAGEMENT", title: "Quản Trị & Hệ Thống" },
-]
+];
 
 export const NAV_ITEMS: NavItemConfig[] = [
   {
@@ -65,7 +70,8 @@ export const NAV_ITEMS: NavItemConfig[] = [
     section: "OPERATIONS",
     label: "Bảng Xếp Hạng Chuyên Môn",
     shortLabel: "Bảng Xếp Hạng",
-    subtitle: "Vinh danh thành viên tác nghiệp xuất sắc & dẫn đầu số lượng Job theo chuyên môn",
+    subtitle:
+      "Vinh danh thành viên tác nghiệp xuất sắc & dẫn đầu số lượng Job theo chuyên môn",
     icon: Trophy,
   },
   {
@@ -73,7 +79,8 @@ export const NAV_ITEMS: NavItemConfig[] = [
     section: "OPERATIONS",
     label: "Cổng Cá Nhân (CTV)",
     shortLabel: "Cổng Cá Nhân",
-    subtitle: "Xem lịch quay cá nhân, phiếu lương, thiết bị đang giữ & thông tin ngân hàng",
+    subtitle:
+      "Xem lịch quay cá nhân, phiếu lương, thiết bị đang giữ & thông tin ngân hàng",
     icon: UserCircle,
   },
   {
@@ -87,7 +94,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   {
     key: "payout",
     section: "FINANCE",
-    label: "Luồng Chi Trả (Routing)",
+    label: "Luồng Chi Trả",
     shortLabel: "Luồng Chi Trả",
     subtitle: "Điều phối nguồn tiền và đại diện nhận gom chuyển khoản",
     icon: CircleDollarSign,
@@ -117,44 +124,59 @@ export const NAV_ITEMS: NavItemConfig[] = [
     icon: History,
   },
   {
+    key: "feedback-manage",
+    section: "MANAGEMENT",
+    label: "Quản Lý Feedback Người Dùng",
+    shortLabel: "Quản Lý Feedback",
+    subtitle:
+      "Tiếp nhận và xử lý báo lỗi, góp ý, đề xuất tính năng từ các thành viên",
+    icon: MessageSquareText,
+  },
+  {
     key: "guide",
     section: "SECONDARY",
     label: "Cẩm Nang & Hướng Dẫn Sử Dụng Hệ Thống",
     shortLabel: "Hướng Dẫn Sử Dụng",
-    subtitle: "Quy trình nghiệp vụ chuẩn & phân quyền chi tiết cho Thống Trị, Admin và Nhân Viên",
+    subtitle:
+      "Quy trình nghiệp vụ chuẩn & phân quyền chi tiết cho Thống Trị, Admin và Nhân Viên",
     icon: BookOpen,
   },
-]
+];
 
 export function getVisibleNavItems(role?: string): NavItemConfig[] {
-  const isLeadOrAdmin = role === "ADMIN" || role === "SUPER_ADMIN"
+  const isLeadOrAdmin = role === "ADMIN" || role === "SUPER_ADMIN";
   return NAV_ITEMS.filter((item) => {
-    if (item.key === "audit") {
-      return role === "SUPER_ADMIN"
+    if (item.key === "audit" || item.key === "feedback-manage") {
+      return role === "SUPER_ADMIN";
     }
-    if (item.key === "payout" || item.key === "job-rates" || item.key === "matrix") {
-      return isLeadOrAdmin
+    if (
+      item.key === "payout" ||
+      item.key === "job-rates" ||
+      item.key === "matrix"
+    ) {
+      return isLeadOrAdmin;
     }
-    return true
-  })
+    return true;
+  });
 }
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
-  activeTab: string
-  setActiveTab: (tab: string) => void
-  currentUser: User | null
-  onOpenChangePassword: () => void
-  onLogout?: () => void
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  currentUser: User | null;
+  onOpenChangePassword: () => void;
+  onOpenFeedback: () => void;
+  onLogout?: () => void;
 }
 
 function BrandButton({
   currentUser,
   setActiveTab,
 }: {
-  currentUser: User | null
-  setActiveTab: (tab: string) => void
+  currentUser: User | null;
+  setActiveTab: (tab: string) => void;
 }) {
-  const { isMobile, setOpenMobile } = useSidebar()
+  const { isMobile, setOpenMobile } = useSidebar();
 
   return (
     <SidebarMenu>
@@ -163,8 +185,8 @@ function BrandButton({
           size="lg"
           type="button"
           onClick={() => {
-            setActiveTab(currentUser?.role === "EMPLOYEE" ? "portal" : "jobs")
-            if (isMobile) setOpenMobile(false)
+            setActiveTab(currentUser?.role === "EMPLOYEE" ? "portal" : "jobs");
+            if (isMobile) setOpenMobile(false);
           }}
           className="h-12 gap-3 rounded-[10px] px-2.5 py-2 hover:bg-[#e2e8f0]/70 transition-colors"
         >
@@ -184,7 +206,7 @@ function BrandButton({
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>
-  )
+  );
 }
 
 export function AppSidebar({
@@ -192,13 +214,14 @@ export function AppSidebar({
   setActiveTab,
   currentUser,
   onOpenChangePassword,
+  onOpenFeedback,
   onLogout,
   ...props
 }: AppSidebarProps) {
   const visibleItems = React.useMemo(
     () => getVisibleNavItems(currentUser?.role),
-    [currentUser?.role]
-  )
+    [currentUser?.role],
+  );
 
   const mainGroups: NavGroupData[] = React.useMemo(
     () =>
@@ -214,12 +237,18 @@ export function AppSidebar({
             icon: item.icon,
           })),
       })).filter((g) => g.items.length > 0),
-    [visibleItems]
-  )
+    [visibleItems],
+  );
 
   const secondaryItems = React.useMemo(
-    () =>
-      visibleItems
+    () => [
+      {
+        key: "send-feedback",
+        title: "Gửi Feedback",
+        fullTitle: "Gửi Feedback & Góp Ý Hệ Thống",
+        icon: MessageSquarePlus,
+      },
+      ...visibleItems
         .filter((item) => item.section === "SECONDARY")
         .map((item) => ({
           key: item.key,
@@ -227,8 +256,9 @@ export function AppSidebar({
           fullTitle: item.label,
           icon: item.icon,
         })),
-    [visibleItems]
-  )
+    ],
+    [visibleItems],
+  );
 
   return (
     <Sidebar collapsible="offcanvas" {...props}>
@@ -244,7 +274,13 @@ export function AppSidebar({
         <NavSecondary
           items={secondaryItems}
           activeKey={activeTab}
-          onSelect={setActiveTab}
+          onSelect={(key) => {
+            if (key === "send-feedback") {
+              onOpenFeedback();
+              return;
+            }
+            setActiveTab(key);
+          }}
           className="mt-auto pt-2"
         />
       </SidebarContent>
@@ -257,5 +293,5 @@ export function AppSidebar({
         />
       </SidebarFooter>
     </Sidebar>
-  )
+  );
 }

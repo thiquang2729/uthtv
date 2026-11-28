@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
@@ -166,7 +167,6 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
   const simTotalCost = simIndividualPay * (simCrewCount || 0);
 
   const activeCount = levels.filter((l) => l.isActive !== false).length;
-  const maxPay = levels.reduce((max, l) => Math.max(max, l.defaultPay || 0), 0);
 
   const columns = [
     {
@@ -177,13 +177,31 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
         const cleanName = text.replace(/^[\s]+/, '');
         const isSystemDefault = ['LEVEL_1', 'LEVEL_2', 'OTHER'].includes(record.code);
         return (
-          <div>
-            <div className="font-bold text-slate-800 text-sm">{cleanName}</div>
-            <div className="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5 flex-wrap">
-              <span>Mã: <strong className="text-slate-600">{record.code}</strong></span>
-              {isSystemDefault && <span className="text-amber-600 font-semibold">• Hệ thống chuẩn</span>}
-              {record.description && <span className="text-slate-500">• {record.description}</span>}
+          <div className="py-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold text-slate-900 text-sm leading-snug">
+                {cleanName}
+              </span>
+              <Badge
+                variant="neutral"
+                className="text-[11px] font-semibold px-2 py-0.5 border border-solid border-slate-200"
+              >
+                {record.code}
+              </Badge>
+              {isSystemDefault && (
+                <Badge
+                  variant="gold"
+                  className="text-[11px] font-semibold px-2 py-0.5 border border-solid border-amber-200"
+                >
+                  Hệ thống chuẩn
+                </Badge>
+              )}
             </div>
+            {record.description && (
+              <p className="text-xs text-slate-500 leading-relaxed m-0">
+                {record.description}
+              </p>
+            )}
           </div>
         );
       },
@@ -192,14 +210,16 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       title: 'Định Mức Thù Lao (VNĐ / Ca)',
       dataIndex: 'defaultPay',
       key: 'defaultPay',
-      width: 210,
+      width: 220,
       align: 'right' as const,
       render: (pay: number) => (
-        <div className="text-right">
-          <span className="font-black text-emerald-700 text-base font-mono">
+        <div className="text-right py-1">
+          <div className="font-extrabold text-[#007a73] text-[15px] leading-tight tabular-nums">
             +{pay.toLocaleString('vi-VN')} ₫
-          </span>
-          <div className="text-[11px] text-slate-400 font-medium">/ 1 nhân sự / ca</div>
+          </div>
+          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+            / 1 nhân sự / ca
+          </div>
         </div>
       ),
     },
@@ -210,13 +230,17 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       width: 120,
       align: 'center' as const,
       render: (isActive: boolean, record: JobLevelSetting) => (
-        <div className="inline-flex items-center justify-center gap-1.5">
+        <div className="inline-flex items-center justify-center gap-2">
           <Switch
             checked={isActive !== false}
             disabled={!isAdmin}
             onCheckedChange={(checked) => handleToggleActive(record, checked)}
           />
-          <span className="text-[11px] font-medium text-slate-600">
+          <span
+            className={`text-xs font-semibold ${
+              isActive !== false ? 'text-emerald-700' : 'text-slate-400'
+            }`}
+          >
             {isActive !== false ? 'Bật' : 'Tắt'}
           </span>
         </div>
@@ -228,12 +252,16 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       key: 'sortOrder',
       width: 90,
       align: 'center' as const,
-      render: (val: number) => <span className="text-xs font-semibold text-slate-500">{val ?? 0}</span>,
+      render: (val: number) => (
+        <span className="inline-flex items-center justify-center size-7 rounded-lg bg-slate-100 border border-solid border-slate-200 text-xs font-bold text-slate-700 tabular-nums">
+          {val ?? 0}
+        </span>
+      ),
     },
     {
       title: 'Thao Tác',
       key: 'actions',
-      width: 130,
+      width: 110,
       align: 'center' as const,
       render: (_: any, record: JobLevelSetting) => {
         const isSystemDefault = ['LEVEL_1', 'LEVEL_2', 'OTHER'].includes(record.code);
@@ -244,8 +272,9 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
               size="icon-sm"
               onClick={() => handleOpenEdit(record)}
               title="Chỉnh sửa định mức & thông tin"
+              className="hover:bg-teal-50"
             >
-              <Pencil className="text-blue-600" />
+              <Pencil className="size-4 text-[#007a73]" />
             </Button>
             {isSystemDefault ? (
               <Tooltip>
@@ -253,7 +282,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
                   render={
                     <span className="inline-flex">
                       <Button variant="ghost" size="icon-sm" disabled>
-                        <Trash2 className="text-slate-300" />
+                        <Trash2 className="size-4 text-slate-300" />
                       </Button>
                     </span>
                   }
@@ -272,7 +301,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
                 danger
               >
                 <Button variant="ghost" size="icon-sm" danger title="Xóa cấp độ này">
-                  <Trash2 />
+                  <Trash2 className="size-4" />
                 </Button>
               </ConfirmDialog>
             )}
@@ -283,62 +312,115 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
   ];
 
   return (
-    <div className="p-3.5 sm:p-5 max-w-7xl mx-auto flex flex-col gap-3.5">
-      {/* Header thanh gọn */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="size-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Coins className="size-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-base font-bold text-slate-900 m-0 flex items-center gap-2">
-              Cấu Hình Định Mức Cấp Độ Job
-            </h1>
-            <p className="text-xs text-slate-500 m-0 mt-0.5 truncate">
-              Tự động áp mức thù lao khi phân công và nghiệm thu Job theo từng cấp độ
-            </p>
-          </div>
-        </div>
+    <div className="flex flex-col gap-4">
+      {/* Hàng 1: Thẻ thống kê + công cụ dự toán nhanh */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+        <Card className="lg:col-span-4 rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
+          <CardContent className="p-4 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Cấp Độ Khả Dụng
+              </div>
+              <div className="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">
+                {activeCount}/{levels.length}
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                Đang áp dụng tự động
+              </div>
+            </div>
+            <div className="size-10 rounded-xl bg-emerald-50 border border-solid border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="size-5" />
+            </div>
+          </CardContent>
+        </Card>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button
-            variant="default"
-            onClick={handleOpenCreate}
-            className="bg-emerald-600 hover:bg-emerald-700 font-bold border-none shadow-xs text-xs h-9 px-3.5"
-          >
-            <Plus data-icon="inline-start" />
-            Thêm Cấp Độ Mới
-          </Button>
-
-          <ConfirmDialog
-            title="Khôi phục chuẩn mặc định"
-            description="Đặt lại định mức chuẩn: Level 1 (300k), Level 2 (200k), Khác (150k)?"
-            onConfirm={handleResetDefaults}
-            okText="Khôi phục"
-            cancelText="Hủy"
-          >
-            <Button
-              variant="outline"
-              className="text-xs font-semibold h-9 px-3"
-            >
-              <RefreshCw data-icon="inline-start" />
-              Chuẩn Mặc Định
-            </Button>
-          </ConfirmDialog>
-
-          <Button
-            variant="outline"
-            size="icon-lg"
-            onClick={loadData}
-            title="Làm mới dữ liệu"
-          >
-            <RefreshCw className={loading ? 'animate-spin' : undefined} />
-          </Button>
-        </div>
+        <Card className="lg:col-span-8 rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
+          <CardContent className="p-4 flex flex-col justify-between gap-2.5 h-full">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <Calculator className="size-3.5 text-amber-600" />
+                Dự Toán Nhanh Theo Ca
+              </span>
+              <span className="text-sm font-extrabold text-amber-800 bg-amber-50 border border-solid border-amber-200 px-2.5 py-0.5 rounded-lg tabular-nums">
+                {simTotalCost.toLocaleString('vi-VN')} ₫
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <SelectField
+                size="sm"
+                className="w-40 h-8 border border-solid border-slate-200"
+                value={simLevelCode}
+                onChange={setSimLevelCode}
+                options={levels.map((lvl) => ({
+                  value: lvl.code,
+                  label: lvl.name.replace(/^[\s]+/, '').split('(')[0].trim(),
+                }))}
+              />
+              <span className="text-slate-400 font-semibold">×</span>
+              <NumberInput
+                min={1}
+                max={50}
+                value={simCrewCount}
+                onChange={(val) => setSimCrewCount(val || 1)}
+                className="w-28 h-8"
+                addonAfter="người"
+              />
+              <span className="text-xs text-slate-500 tabular-nums">
+                ({simIndividualPay.toLocaleString('vi-VN')} ₫ / người)
+              </span>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Bảng Dữ Liệu Cấp Độ */}
-      <Card className="rounded-xl border-slate-200 shadow-xs overflow-hidden p-0">
+      {/* Hàng 2: Thanh thao tác */}
+      <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
+        <CardContent className="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs text-slate-600 leading-relaxed">
+            Danh sách định mức thù lao áp dụng tự động khi phân công và nghiệm thu Job theo từng cấp độ.
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="default"
+              onClick={handleOpenCreate}
+              className="bg-[#007a73] hover:bg-[#005f5a] text-white font-semibold shadow-xs text-xs h-9 px-3.5"
+            >
+              <Plus className="size-3.5" />
+              <span>Thêm Cấp Độ Mới</span>
+            </Button>
+
+            <ConfirmDialog
+              title="Khôi phục chuẩn mặc định"
+              description="Đặt lại định mức chuẩn: Level 1 (300k), Level 2 (200k), Khác (150k)?"
+              onConfirm={handleResetDefaults}
+              okText="Khôi phục"
+              cancelText="Hủy"
+            >
+              <Button
+                variant="outline"
+                className="text-xs font-semibold h-9 px-3 border border-solid border-slate-200"
+              >
+                <RefreshCw className="size-3.5" />
+                <span>Chuẩn Mặc Định</span>
+              </Button>
+            </ConfirmDialog>
+
+            <Button
+              variant="outline"
+              size="icon-lg"
+              onClick={loadData}
+              title="Làm mới dữ liệu"
+              className="h-9 w-9 border border-solid border-slate-200"
+            >
+              <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Hàng 3: Bảng Dữ Liệu Cấp Độ */}
+      <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs overflow-hidden gap-0">
         <DataTable
           dataSource={levels}
           columns={columns}
@@ -348,46 +430,6 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
           size="middle"
           className="overflow-x-auto"
         />
-
-        {/* Thanh công cụ tính dự toán nhanh & thống kê chân bảng */}
-        <div className="bg-slate-50/80 p-3 px-4 border-t border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 text-slate-600 font-medium">
-            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-              <CheckCircle2 className="size-3.5" /> {activeCount}/{levels.length} cấp độ khả dụng
-            </span>
-            <span className="text-slate-300">•</span>
-            <span>Mức cao nhất: <strong className="text-slate-800 font-mono font-bold">+{maxPay.toLocaleString('vi-VN')} ₫</strong>/ca</span>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold text-slate-700 flex items-center gap-1">
-              <Calculator className="size-3.5 text-amber-600" /> Dự toán nhanh:
-            </span>
-            <SelectField
-              size="sm"
-              className="w-36"
-              value={simLevelCode}
-              onChange={setSimLevelCode}
-              options={levels.map((lvl) => ({
-                value: lvl.code,
-                label: lvl.name.replace(/^[\s]+/, '').split('(')[0].trim(),
-              }))}
-            />
-            <span className="text-slate-400">×</span>
-            <NumberInput
-              min={1}
-              max={50}
-              value={simCrewCount}
-              onChange={(val) => setSimCrewCount(val || 1)}
-              className="w-24 h-7"
-              addonAfter="người"
-            />
-            <span className="text-slate-400">=</span>
-            <span className="font-black text-amber-800 bg-amber-100/80 border border-amber-300 px-2 py-0.5 rounded font-mono text-xs">
-              {simTotalCost.toLocaleString('vi-VN')} ₫
-            </span>
-          </div>
-        </div>
       </Card>
 
       {/* Dialog Thêm / Chỉnh Sửa Cấp Độ */}
@@ -417,7 +459,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
                 <Input
                   placeholder="VD: LEVEL_3"
                   disabled={Boolean(editingLevel)}
-                  className="h-8 text-xs font-mono uppercase"
+                  className="h-8 text-xs uppercase font-semibold"
                 />
               </Form.Item>
 
@@ -430,7 +472,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
                 ]}
               >
                 <NumberInput
-                  className="font-mono text-emerald-700 font-bold"
+                  className="text-[#007a73] font-bold tabular-nums"
                   thousandSeparator
                   min={0}
                   step={10000}

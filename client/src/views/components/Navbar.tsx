@@ -31,6 +31,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { FeedbackDialog } from "./FeedbackDialog"
 import { authApi } from "../../controllers"
 import type { User } from "../../models/entities"
 
@@ -50,6 +51,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   children,
 }) => {
   const [isPasswordModalVisible, setIsPasswordModalVisible] = useState(false)
+  const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false)
   const [loadingPassword, setLoadingPassword] = useState(false)
   const [currentPassword, setCurrentPassword] = useState("")
   const [newPassword, setNewPassword] = useState("")
@@ -124,6 +126,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           resetPasswordForm()
           setIsPasswordModalVisible(true)
         }}
+        onOpenFeedback={() => setIsFeedbackModalOpen(true)}
         onLogout={onLogout}
       />
 
@@ -287,6 +290,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           </form>
         </DialogContent>
       </Dialog>
+
+      <FeedbackDialog
+        open={isFeedbackModalOpen}
+        onOpenChange={setIsFeedbackModalOpen}
+        currentUser={currentUser}
+      />
     </SidebarProvider>
   )
 }

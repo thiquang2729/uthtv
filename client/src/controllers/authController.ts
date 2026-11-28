@@ -5,6 +5,7 @@ import {
 } from '../core/supabaseClient';
 import { AppError, normalizeErrorMessage } from '../core/errors';
 import { userRepository } from '../models/repositories/userRepository';
+import { isValidZaloUrl, normalizeZaloUrl } from '../utils/zaloLink';
 import type { User } from '../models/entities';
 
 export const authController = {
@@ -228,5 +229,68 @@ export const authController = {
     }
 
     return data;
+  },
+
+  completeFirstLoginOnboarding: async (params: {
+    userId: string;
+    phone: string;
+    bankId?: string | null;
+    bankName: string;
+    bankNumber: string;
+    bankHolder: string;
+    zaloUrl: string;
+    newPassword: string;
+  }): Promise<User> => {
+    const cleanPhone = (params.phone || '').trim();
+    const cleanBankName = (params.bankName || '').trim();
+    const cleanBankNumber = (params.bankNumber || '').trim();
+    const cleanBankHolder = (params.bankHolder || '').trim().toUpperCase();
+    const cleanZaloUrl = normalizeZaloUrl(params.zaloUrl);
+    const newPassword = params.newPassword || '';
+
+    if (!cleanPhone || !/^[0-9+\s.-]{9,15}$/.test(cleanPhone)) {
+      throw new AppError('Vui lòng nhập số điện thoại hợp lệ!');
+    }
+    if (!cleanBankName) {
+      throw new AppError('Vui lòng chọn ngân hàng nhận lương!');
+    }
+    if (!cleanBankNumber) {
+      throw new AppError('Vui lòng nhập số tài khoản ngân hàng!');
+    }
+    if (!cleanBankHolder) {
+      throw new AppError('Vui lòng nhập tên chủ tài khoản!');
+    }
+    if (!cleanZaloUrl || !isValidZaloUrl(params.zaloUrl)) {
+      throw new AppError(
+        'Vui lòng tải ảnh Mã QR cá nhân Zalo hợp lệ để hệ thống giải mã lấy link!'
+      );
+    }
+    if (newPassword.length < 6) {
+      throw new AppError('Mật khẩu mới phải có tối thiểu 6 ký tự!');
+    }
+
+    // 1. Đổi mật khẩu bắt buộc trên Supabase Auth
+    const { error: pwError } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (pwError) {
+      throw new AppError(normalizeErrorMessage(pwError, 'Không thể cập nhật mật khẩu mới!'));
+    }
+
+    // 2. Lưu thông tin hồ sơ & tắt cờ bắt buộc onboarding
+    const payload: Record<string, any> = {
+      phone: cleanPhone,
+      bank_name: cleanBankName,
+      bank_number: cleanBankNumber,
+      bank_holder: cleanBankHolder,
+      zalo_url: cleanZaloUrl,
+      must_complete_onboarding: false,
+    };
+    if (params.bankId) {
+      payload.bank_id = params.bankId;
+    }
+
+    return userRepository.updateProfile(params.userId, payload);
   },
 };

@@ -2,6 +2,7 @@ import { supabase } from '../core/supabaseClient';
 import { AppError, normalizeErrorMessage } from '../core/errors';
 import { userRepository } from '../models/repositories/userRepository';
 import { authController } from './authController';
+import { normalizeZaloUrl } from '../utils/zaloLink';
 import type { User } from '../models/entities';
 
 export const userController = {
@@ -23,6 +24,7 @@ export const userController = {
     department: string;
     specializationId?: string | null;
     phone?: string | null;
+    zaloUrl?: string | null;
     bankId?: string | null;
     bankName?: string | null;
     bankNumber?: string | null;
@@ -40,15 +42,27 @@ export const userController = {
       throw new AppError('Mật khẩu nhân sự phải có ít nhất 6 ký tự!');
     }
 
-    const created = await userRepository.createViaEdgeFunction(userData, callerJwt);
+    const cleanZalo = userData.zaloUrl ? normalizeZaloUrl(userData.zaloUrl) : null;
+    const created = await userRepository.createViaEdgeFunction(
+      { ...userData, zaloUrl: cleanZalo },
+      callerJwt
+    );
+
     if (created.id) {
       const extraPayload: Record<string, any> = {};
       if (userData.bankId && !created.bankId) extraPayload.bank_id = userData.bankId;
       if (userData.specializationId && !created.specializationId) {
         extraPayload.specialization_id = userData.specializationId;
       }
+      if (cleanZalo && !created.zaloUrl) {
+        extraPayload.zalo_url = cleanZalo;
+      }
+      if ((userData.role || 'EMPLOYEE') === 'EMPLOYEE' && !created.mustCompleteOnboarding) {
+        extraPayload.must_complete_onboarding = true;
+      }
       if (Object.keys(extraPayload).length > 0) {
-        await userRepository.updateProfile(created.id, extraPayload).catch(() => {});
+        const synced = await userRepository.updateProfile(created.id, extraPayload).catch(() => null);
+        if (synced) return synced;
       }
     }
     return created;
@@ -59,6 +73,12 @@ export const userController = {
 
     if (updateData.name !== undefined) payload.name = updateData.name;
     if (updateData.phone !== undefined) payload.phone = updateData.phone;
+    if (updateData.zaloUrl !== undefined) {
+      payload.zalo_url = updateData.zaloUrl ? normalizeZaloUrl(updateData.zaloUrl) : null;
+    }
+    if (updateData.mustCompleteOnboarding !== undefined) {
+      payload.must_complete_onboarding = updateData.mustCompleteOnboarding;
+    }
     if (updateData.role !== undefined) payload.role = updateData.role;
     if (updateData.department !== undefined) payload.department = updateData.department;
     if (updateData.specializationId !== undefined) payload.specialization_id = updateData.specializationId;

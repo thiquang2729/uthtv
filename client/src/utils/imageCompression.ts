@@ -93,3 +93,122 @@ export const compressIfTooLarge = async (
 
   return base64Images;
 };
+
+interface CompressToFileOptions {
+  maxDimension?: number;
+  targetMaxBytes?: number;
+  initialQuality?: number;
+  minQuality?: number;
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number
+): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), mimeType, quality);
+  });
+}
+
+function replaceFileExtension(fileName: string, newExt: string): string {
+  const cleanName = fileName.replace(/\.[^/.]+$/, '') || 'image';
+  return `${cleanName}.${newExt}`;
+}
+
+export const compressImageToFile = async (
+  file: File,
+  options: CompressToFileOptions = {}
+): Promise<File> => {
+  const {
+    maxDimension = 1600,
+    targetMaxBytes = 350 * 1024, // 350KB mục tiêu để tối ưu băng thông & dung lượng
+    initialQuality = 0.82,
+    minQuality = 0.5,
+  } = options;
+
+  // Giữ nguyên GIF để không mất hiệu ứng động nếu kích thước đã nhỏ
+  if (file.type === 'image/gif') {
+    return file;
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = document.createElement('img');
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Không thể đọc dữ liệu hình ảnh'));
+      el.src = objectUrl;
+    });
+
+    let width = img.naturalWidth || img.width;
+    let height = img.naturalHeight || img.height;
+
+    if (width > maxDimension || height > maxDimension) {
+      const ratio = Math.min(maxDimension / width, maxDimension / height);
+      width = Math.max(1, Math.round(width * ratio));
+      height = Math.max(1, Math.round(height * ratio));
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return file;
+    }
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, width, height);
+
+    // Ưu tiên WebP để tối ưu dung lượng tốt nhất, fallback JPEG nếu trình duyệt không hỗ trợ
+    let mimeType = 'image/webp';
+    let bestBlob = await canvasToBlob(canvas, mimeType, initialQuality);
+
+    if (!bestBlob || bestBlob.type !== 'image/webp') {
+      mimeType = 'image/jpeg';
+      bestBlob = await canvasToBlob(canvas, mimeType, initialQuality);
+    }
+
+    if (!bestBlob) {
+      return file;
+    }
+
+    // Giảm chất lượng từng bước nếu ảnh vẫn lớn hơn ngưỡng mục tiêu
+    let quality = initialQuality;
+    while (bestBlob.size > targetMaxBytes && quality > minQuality) {
+      quality = Math.max(minQuality, Number((quality - 0.1).toFixed(2)));
+      const nextBlob = await canvasToBlob(canvas, mimeType, quality);
+      if (nextBlob && nextBlob.size < bestBlob.size) {
+        bestBlob = nextBlob;
+      } else {
+        break;
+      }
+    }
+
+    // Nếu ảnh gốc đã nhỏ hơn bản nén và không cần thu nhỏ kích thước, giữ nguyên ảnh gốc
+    const wasResized = width < (img.naturalWidth || img.width) || height < (img.naturalHeight || img.height);
+    if (!wasResized && bestBlob.size >= file.size) {
+      return file;
+    }
+
+    const ext = mimeType === 'image/webp' ? 'webp' : 'jpg';
+    return new File([bestBlob], replaceFileExtension(file.name, ext), {
+      type: mimeType,
+      lastModified: Date.now(),
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+};
+
+export const compressFeedbackImage = (file: File): Promise<File> => {
+  return compressImageToFile(file, {
+    maxDimension: 1600,
+    targetMaxBytes: 350 * 1024,
+    initialQuality: 0.82,
+    minQuality: 0.5,
+  });
+};

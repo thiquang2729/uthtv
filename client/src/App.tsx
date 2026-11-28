@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Toaster, toast } from '@/components/ui/toast';
 import { Spinner } from '@/components/ui/spinner';
 import { Navbar } from './views/components/Navbar';
+import { FirstLoginOnboardingDialog } from './views/components/FirstLoginOnboardingDialog';
 import { MonthlyTopHonorsDialog } from './views/components/MonthlyTopHonorsDialog';
 import { MatrixPayroll } from './views/pages/MatrixPayroll';
 import { PersonnelDirectory } from './views/pages/PersonnelDirectory';
@@ -13,6 +14,7 @@ import { PayoutRoutingView } from './views/pages/PayoutRoutingView';
 import { JobLevelRatesView } from './views/pages/JobLevelRatesView';
 import { EmployeePortal } from './views/pages/EmployeePortal';
 import { AuditLogView } from './views/pages/AuditLogView';
+import { FeedbackManagementView } from './views/pages/FeedbackManagementView';
 import { UserGuideView } from './views/pages/UserGuideView';
 import { Login } from './views/pages/Login';
 import { User, MatrixResponse } from './models/entities';
@@ -381,7 +383,7 @@ export const App: React.FC = () => {
   };
 
   useEffect(() => {
-    if (isAuthenticated && activeTab === 'matrix') {
+    if (isAuthenticated && (activeTab === 'matrix' || activeTab === 'payout')) {
       loadMatrix(selectedMonth, selectedYear);
     }
   }, [isAuthenticated, activeTab, selectedMonth, selectedYear]);
@@ -439,6 +441,13 @@ export const App: React.FC = () => {
     setSelectedYear(y);
     loadMatrix(m, y);
   };
+
+  const mustShowOnboarding = Boolean(
+    isAuthenticated &&
+      currentUser?.role === 'EMPLOYEE' &&
+      currentUser?.mustCompleteOnboarding &&
+      !supersededSessionInfo?.open
+  );
 
   return (
     <>
@@ -527,6 +536,8 @@ export const App: React.FC = () => {
           {activeTab === 'payout' && currentUser?.role !== 'EMPLOYEE' && (
             <PayoutRoutingView
               data={matrixData}
+              loading={loadingMatrix}
+              users={users}
               currentUser={currentUser}
               onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
             />
@@ -557,12 +568,32 @@ export const App: React.FC = () => {
           {activeTab === 'audit' && currentUser?.role === 'SUPER_ADMIN' && (
             <AuditLogView />
           )}
+
+          {activeTab === 'feedback-manage' && currentUser?.role === 'SUPER_ADMIN' && (
+            <FeedbackManagementView currentUser={currentUser} />
+          )}
         </Navbar>
+      )}
+
+      {isAuthenticated && currentUser && (
+        <FirstLoginOnboardingDialog
+          open={mustShowOnboarding}
+          currentUser={currentUser}
+          onCompleted={(updatedUser) => {
+            setCurrentUser(updatedUser);
+            localStorage.setItem('uth_current_user', JSON.stringify(updatedUser));
+            setUsers((prev) =>
+              prev.map((u) => (u.id === updatedUser.id ? updatedUser : u))
+            );
+            void loadUsers();
+          }}
+          onLogout={handleLogout}
+        />
       )}
 
       {isAuthenticated && monthlyHonors && monthlyHonors.honors.length > 0 && (
         <MonthlyTopHonorsDialog
-          open={topHonorsModalOpen}
+          open={topHonorsModalOpen && !mustShowOnboarding}
           onOpenChange={setTopHonorsModalOpen}
           month={monthlyHonors.month}
           year={monthlyHonors.year}

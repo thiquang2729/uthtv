@@ -27,6 +27,13 @@ import {
   type MonthlyTopHonorsPayload,
   type HonorSpecCode,
 } from './honorQuoteController';
+import {
+  feedbackController,
+  FEEDBACK_CATEGORY_META,
+  FEEDBACK_STATUS_META,
+  FEEDBACK_MAX_IMAGES,
+  FEEDBACK_MAX_IMAGE_SIZE_BYTES,
+} from './feedbackController';
 
 export {
   authController,
@@ -49,6 +56,11 @@ export {
   jobLevelController,
   honorQuoteController,
   getPreviousMonthPeriod,
+  feedbackController,
+  FEEDBACK_CATEGORY_META,
+  FEEDBACK_STATUS_META,
+  FEEDBACK_MAX_IMAGES,
+  FEEDBACK_MAX_IMAGE_SIZE_BYTES,
 };
 
 export type { MonthlyTopHonorItem, MonthlyTopHonorsPayload, HonorSpecCode };
@@ -66,3 +78,4 @@ export const notificationApi = notificationController;
 export const auditApi = auditController;
 export const jobLevelsApi = jobLevelController;
 export const honorQuotesApi = honorQuoteController;
+export const feedbackApi = feedbackController;
