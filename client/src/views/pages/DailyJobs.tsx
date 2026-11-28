@@ -843,10 +843,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         assignedRole === "LOGISTICS" ||
         isLogisticsRole(assignedRole) ||
         isLogisticsRole(values.roleTitle);
-      const selectedDeviceIds: string[] =
-        !isLogistics && Array.isArray(values.deviceIds)
+      const rawDeviceIds = values.deviceIds
+        ? Array.isArray(values.deviceIds)
           ? values.deviceIds.filter(Boolean)
-          : [];
+          : [values.deviceIds].filter(Boolean)
+        : [];
+      const selectedDeviceIds: string[] = !isLogistics ? rawDeviceIds : [];
+
+      if (selectedDeviceIds.length > 1) {
+        toast.warning("Mỗi người chỉ được cầm 1 thiết bị!");
+        return;
+      }
       const hasPersonalDevice =
         !isLogistics &&
         devices.some(
@@ -1138,12 +1145,43 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         return;
       }
 
+      const alreadyHoldingDev = (selectedJob.deviceAssignments || []).find(
+        (da) =>
+          da.operatorId === targetOperatorId &&
+          da.isActive !== false &&
+          da.status !== "RETURNED",
+      );
+      if (alreadyHoldingDev) {
+        toast.warning(
+          isEmployee
+            ? `Bạn hiện đang giữ thiết bị "${alreadyHoldingDev.device?.name || "máy"}" trong Job này! Mỗi người chỉ được cầm 1 thiết bị.`
+            : `Nhân sự này hiện đang phụ trách thiết bị "${alreadyHoldingDev.device?.name || "máy"}" trong Job này! Mỗi người chỉ được cầm 1 thiết bị.`,
+        );
+        isSubmittingDeviceRef.current = false;
+        setIsSubmittingDevice(false);
+        return;
+      }
+
       const isPersonal = values.ownershipType === "PERSONAL";
       let deviceIds: string[] = Array.isArray(values.deviceId)
         ? values.deviceId.filter(Boolean)
         : values.deviceId
           ? [values.deviceId]
           : [];
+
+      // Kiểm tra 1 người chỉ được cầm 1 thiết bị
+      if (
+        isPersonal &&
+        values.customPersonalDevice?.trim() &&
+        deviceIds.length > 0
+      ) {
+        toast.warning(
+          "Mỗi người chỉ được cầm 1 thiết bị! Vui lòng chỉ nhập tên máy mới HOẶC chọn máy có sẵn trong danh sách.",
+        );
+        isSubmittingDeviceRef.current = false;
+        setIsSubmittingDevice(false);
+        return;
+      }
 
       // Nếu là thiết bị cá nhân và có tự nhập tên máy cá nhân
       if (isPersonal && values.customPersonalDevice?.trim()) {
@@ -1172,6 +1210,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         if (existingPersonalDev && !deviceIds.includes(existingPersonalDev.id)) {
           deviceIds.push(existingPersonalDev.id);
         }
+      }
+
+      if (deviceIds.length > 1) {
+        toast.warning("Mỗi người chỉ được cầm 1 thiết bị!");
+        isSubmittingDeviceRef.current = false;
+        setIsSubmittingDevice(false);
+        return;
       }
 
       if (deviceIds.length === 0) {
@@ -4376,14 +4421,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           <>
                             <Form.Item
                               name="deviceIds"
-                              label="Chọn thiết bị Media cần sử dụng trong Job (Tùy chọn — có thể chọn nhiều máy)"
+                              label="Chọn thiết bị Media cần sử dụng trong Job (Tùy chọn — tối đa 1 máy)"
                             >
                               <SelectField
-                                mode="multiple"
                                 allowClear
                                 showSearch
                                 disabled={!canSelectMember}
-                                placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho (nếu cần)..."
+                                placeholder="Chọn 1 máy ảnh, ống kính, mic hoặc gimbal sẵn sàng trong kho (nếu cần)..."
                                 options={devices.map((d) =>
                                   getDeviceOptionForJobDate(
                                     d,
@@ -4599,10 +4643,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           label="Hoặc chọn thiết bị cá nhân đã đăng ký trên hệ thống (Tùy chọn)"
                         >
                           <SelectField
-                            mode="multiple"
                             allowClear
                             showSearch
-                            placeholder="Chọn thiết bị cá nhân có sẵn..."
+                            placeholder="Chọn 1 thiết bị cá nhân có sẵn..."
                             options={devices
                               .filter((d) => d.ownership === "PERSONAL")
                               .map((d) =>
@@ -4618,19 +4661,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 return (
                   <Form.Item
                     name="deviceId"
-                    label="Thiết bị mượn từ kho Media UTH (Có thể chọn nhiều máy)"
+                    label="Thiết bị mượn từ kho Media UTH (1 người chỉ cầm 1 thiết bị)"
                     rules={[
                       {
                         required: true,
-                        message: "Vui lòng chọn ít nhất 1 thiết bị từ kho Media!",
+                        message: "Vui lòng chọn 1 thiết bị từ kho Media!",
                       },
                     ]}
                   >
                     <SelectField
-                      mode="multiple"
                       allowClear
                       showSearch
-                      placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
+                      placeholder="Chọn 1 máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
                       options={devices
                         .filter((d) => d.ownership !== "PERSONAL")
                         .map((d) =>

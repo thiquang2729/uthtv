@@ -10,6 +10,7 @@ vi.mock('../models/repositories/deviceRepository', () => ({
     deleteDeviceById: vi.fn(),
     findAllAssignments: vi.fn(),
     findActiveBorrowedByDeviceId: vi.fn(),
+    findActiveBorrowedByOperatorId: vi.fn(),
     insertAssignment: vi.fn(),
     updateAssignmentById: vi.fn(),
     findMaintenanceLogs: vi.fn(),
@@ -240,6 +241,24 @@ describe('deviceController', () => {
 
       expect(res.id).toBe('da_day2');
       expect(deviceRepository.insertAssignment).toHaveBeenCalledOnce();
+    });
+
+    it('throws AppError 400 when operator already holds another device on the same day', async () => {
+      vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue(null);
+      vi.mocked(deviceRepository.findActiveBorrowedByOperatorId).mockResolvedValue({
+        id: 'da_op1',
+        device_id: 'd_other',
+        device: { name: 'Sony FX3' },
+        job: { title: 'Job Live', date: '2026-11-29' },
+      } as any);
+
+      await expect(
+        deviceController.assignDevice({
+          deviceId: 'd1',
+          operatorId: 'u1',
+          borrowDate: '2026-11-29',
+        })
+      ).rejects.toThrow(/Mỗi người chỉ được cầm 1 thiết bị/);
     });
   });
 

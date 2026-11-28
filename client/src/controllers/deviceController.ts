@@ -157,6 +157,38 @@ export const deviceController = {
       }
     }
 
+    // Kiểm tra nguyên tắc: 1 người chỉ được cầm 1 thiết bị tại một thời điểm
+    const existingOperatorActive = await deviceRepository.findActiveBorrowedByOperatorId(
+      assignmentData.operatorId,
+      targetBorrowDate
+    );
+
+    if (existingOperatorActive && existingOperatorActive.device_id !== assignmentData.deviceId) {
+      const todayStr = formatLocalDate();
+      const existingOpJobDate = (existingOperatorActive.job as any)?.date
+        ? String((existingOperatorActive.job as any).date).slice(0, 10)
+        : (existingOperatorActive as any).borrow_date
+        ? String((existingOperatorActive as any).borrow_date).slice(0, 10)
+        : null;
+
+      if (existingOpJobDate && existingOpJobDate < todayStr) {
+        await deviceRepository
+          .updateAssignmentById(existingOperatorActive.id, {
+            status: 'RETURNED',
+            return_date: new Date().toISOString(),
+            return_note: 'Hệ thống tự động đóng phiếu mượn cũ do Job đã qua ngày',
+          })
+          .catch(() => {});
+      } else if (!existingOpJobDate || !targetBorrowDate || existingOpJobDate === targetBorrowDate) {
+        const curDevName = (existingOperatorActive.device as any)?.name || 'thiết bị khác';
+        throw new AppError(
+          `Nhân sự này hiện đang giữ thiết bị "${curDevName}". Mỗi người chỉ được cầm 1 thiết bị!`,
+          'OPERATOR_ALREADY_HAS_DEVICE',
+          400
+        );
+      }
+    }
+
     try {
       const created = await deviceRepository.insertAssignment({
         device_id: assignmentData.deviceId,

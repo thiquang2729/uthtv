@@ -473,9 +473,17 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       }
 
       const isLogistics = assignedRole === 'LOGISTICS' || isLogisticsRole(assignedRole) || isLogisticsRole(values.roleTitle);
-      const selectedDeviceIds: string[] = (!isLogistics && Array.isArray(values.deviceIds))
-        ? values.deviceIds.filter(Boolean)
+      const rawDeviceIds = values.deviceIds
+        ? Array.isArray(values.deviceIds)
+          ? values.deviceIds.filter(Boolean)
+          : [values.deviceIds].filter(Boolean)
         : [];
+      const selectedDeviceIds: string[] = !isLogistics ? rawDeviceIds : [];
+
+      if (selectedDeviceIds.length > 1) {
+        toast.warning('Mỗi người chỉ được cầm 1 thiết bị!');
+        return;
+      }
       const hasPersonalDevice = !isLogistics && allDevices.some(
         (d) => selectedDeviceIds.includes(d.id) && d.ownership === 'PERSONAL'
       );
@@ -532,6 +540,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       return;
     }
     try {
+      const alreadyHoldingDev = (selectedJobForBorrow.deviceAssignments || []).find(
+        (da: any) =>
+          da.operatorId === currentUser.id &&
+          da.isActive !== false &&
+          da.status !== 'RETURNED'
+      );
+      if (alreadyHoldingDev) {
+        toast.warning(
+          `Bạn hiện đang giữ thiết bị "${alreadyHoldingDev.device?.name || 'máy'}" trong Job này! Mỗi người chỉ được cầm 1 thiết bị.`
+        );
+        return;
+      }
+
       const values = await formBorrowDevice.validateFields();
       isSubmittingBorrowRef.current = true;
       setIsSubmittingBorrow(true);
@@ -542,6 +563,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         : values.deviceIds
           ? [values.deviceIds]
           : [];
+
+      if (
+        isPersonal &&
+        values.customPersonalDevice?.trim() &&
+        deviceIds.length > 0
+      ) {
+        toast.warning(
+          'Mỗi người chỉ được cầm 1 thiết bị! Vui lòng chỉ nhập tên máy mới HOẶC chọn máy có sẵn trong danh sách.'
+        );
+        isSubmittingBorrowRef.current = false;
+        setIsSubmittingBorrow(false);
+        return;
+      }
 
       if (isPersonal && values.customPersonalDevice?.trim()) {
         const customName = values.customPersonalDevice.trim();
@@ -568,6 +602,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         if (existingPersonalDev && !deviceIds.includes(existingPersonalDev.id)) {
           deviceIds.push(existingPersonalDev.id);
         }
+      }
+
+      if (deviceIds.length > 1) {
+        toast.warning('Mỗi người chỉ được cầm 1 thiết bị!');
+        isSubmittingBorrowRef.current = false;
+        setIsSubmittingBorrow(false);
+        return;
       }
 
       if (deviceIds.length === 0) {
@@ -2398,10 +2439,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           label="Hoặc chọn thiết bị cá nhân đã đăng ký trên hệ thống (Tùy chọn)"
                         >
                           <SelectField
-                            mode="multiple"
                             allowClear
                             showSearch
-                            placeholder="Chọn thiết bị cá nhân có sẵn..."
+                            placeholder="Chọn 1 thiết bị cá nhân có sẵn..."
                             options={allDevices
                               .filter((d) => d.ownership === 'PERSONAL')
                               .map((d) =>
@@ -2417,14 +2457,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 return (
                   <Form.Item
                     name="deviceIds"
-                    label="Thiết bị mượn từ kho Media UTH (Có thể chọn nhiều máy)"
-                    rules={[{ required: true, message: 'Vui lòng chọn ít nhất 1 thiết bị từ kho Media!' }]}
+                    label="Thiết bị mượn từ kho Media UTH (1 người chỉ cầm 1 thiết bị)"
+                    rules={[{ required: true, message: 'Vui lòng chọn 1 thiết bị từ kho Media!' }]}
                   >
                     <SelectField
-                      mode="multiple"
                       allowClear
                       showSearch
-                      placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
+                      placeholder="Chọn 1 máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
                       options={allDevices
                         .filter((d) => d.ownership !== 'PERSONAL')
                         .map((d) =>
@@ -2905,13 +2944,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 return (
                   <Form.Item
                     name="deviceIds"
-                    label="Chọn thiết bị Media cần mượn cho Job này (Tùy chọn)"
+                    label="Chọn thiết bị Media cần mượn cho Job này (Tùy chọn — tối đa 1 máy)"
                   >
                     <SelectField
-                      mode="multiple"
                       allowClear
                       showSearch
-                      placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
+                      placeholder="Chọn 1 máy ảnh, ống kính, mic hoặc gimbal sẵn sàng trong kho (nếu cần)..."
                       options={allDevices.map((d) =>
                         getDeviceOptionForDate(d, selectedJobForJoin?.date)
                       )}

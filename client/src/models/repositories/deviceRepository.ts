@@ -116,6 +116,30 @@ export const deviceRepository = {
     return rows[0] || null;
   },
 
+  findActiveBorrowedByOperatorId: async (operatorId: string, targetDate?: string) => {
+    const { data, error } = await supabase
+      .from('device_assignments')
+      .select('id, borrow_date, device_id, device:devices(name), job:jobs(title, date)')
+      .eq('operator_id', operatorId)
+      .eq('status', 'BORROWED')
+      .eq('is_active', true);
+
+    if (error) throw error;
+    const rows = Array.isArray(data) ? data : data ? [data] : [];
+    if (rows.length === 0) return null;
+
+    if (targetDate) {
+      const cleanTarget = String(targetDate).slice(0, 10);
+      const matched = rows.find((r: any) => {
+        const jDate = r.job?.date ? String(r.job.date).slice(0, 10) : String(r.borrow_date || '').slice(0, 10);
+        return jDate === cleanTarget;
+      });
+      return matched || null;
+    }
+
+    return rows[0] || null;
+  },
+
   insertAssignment: async (payload: {
     device_id: string;
     operator_id: string;
