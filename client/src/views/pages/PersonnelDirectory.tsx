@@ -45,7 +45,9 @@ import {
   Search,
   Eye,
   EyeOff,
+  ChevronLeft,
   ChevronRight,
+  SlidersHorizontal,
   Video,
   Clock,
   MapPin,
@@ -158,6 +160,16 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   const [filterStatus, setFilterStatus] = useState<'ACTIVE' | 'INACTIVE' | 'ALL'>('ACTIVE');
   const [searchText, setSearchText] = useState<string>('');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [mobileFilterOpen, setMobileFilterOpen] = useState<boolean>(false);
+
+  const stepMonth = (delta: number) => {
+    const next = dayjs(`${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`).add(
+      delta,
+      'month'
+    );
+    setSelectedMonth(next.month() + 1);
+    setSelectedYear(next.year());
+  };
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [userJobs, setUserJobs] = useState<Job[]>([]);
@@ -716,27 +728,35 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   ];
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Hàng 1: 3 thẻ thống kê tổng quan */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+    <div className="flex flex-col gap-3 sm:gap-4">
+      {/* Hàng 1: 3 thẻ thống kê tổng quan (Mobile gọn 3 cột ngang, Desktop 3 thẻ đầy đủ) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3.5">
         {[
           {
             icon: <Users className="size-4" />,
+            shortLabel: 'Nhân Sự',
             label: 'Tổng Nhân Sự',
+            mobileValue: `${users.length}`,
             value: `${users.length} người`,
             sub: `${activeMembers} nhân sự đã phát sinh job`,
             iconBoxClass: 'bg-teal-50 text-[#007a73] border-teal-200/80',
           },
           {
             icon: <Calendar className="size-4" />,
+            shortLabel: `Job T${selectedMonth}`,
             label: `Job Tháng ${selectedMonth}`,
+            mobileValue: `${totalJobs}`,
             value: `${totalJobs} sự kiện`,
             sub: `Kỳ thống kê Tháng ${String(selectedMonth).padStart(2, '0')}/${selectedYear}`,
             iconBoxClass: 'bg-sky-50 text-sky-600 border-sky-200/80',
           },
           {
             icon: <Trophy className="size-4" />,
+            shortLabel: 'Top Job',
             label: isEmployee ? `Top Job · ${getDeptLabel(currentUser?.department)}` : 'Top Job Trong Tháng',
+            mobileValue: topJobMember.name
+              ? topJobMember.name.trim().split(/\s+/).slice(-2).join(' ')
+              : '—',
             value: topJobMember.name || 'Chưa có dữ liệu',
             sub: topJobMember.count > 0 ? `${topJobMember.count} Job hoàn thành` : 'Chưa phát sinh Job trong kỳ',
             iconBoxClass: 'bg-amber-50 text-amber-600 border-amber-200/80',
@@ -746,20 +766,22 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             key={i}
             className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0"
           >
-            <CardContent className="p-4 flex items-center justify-between gap-3">
+            <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-2 sm:gap-3">
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
-                  {item.label}
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                  <span className="sm:hidden">{item.shortLabel}</span>
+                  <span className="hidden sm:inline">{item.label}</span>
                 </div>
-                <div className="text-lg font-extrabold text-slate-900 leading-tight mt-1 truncate">
-                  {item.value}
+                <div className="text-sm sm:text-lg font-extrabold text-slate-900 leading-tight mt-0.5 sm:mt-1 truncate tabular-nums">
+                  <span className="sm:hidden">{item.mobileValue}</span>
+                  <span className="hidden sm:inline">{item.value}</span>
                 </div>
-                <div className="text-xs text-slate-500 mt-1 truncate">
+                <div className="hidden sm:block text-xs text-slate-500 mt-1 truncate">
                   {item.sub}
                 </div>
               </div>
               <div
-                className={`size-10 rounded-xl border border-solid flex items-center justify-center shrink-0 ${item.iconBoxClass}`}
+                className={`hidden sm:flex size-10 rounded-xl border border-solid items-center justify-center shrink-0 ${item.iconBoxClass}`}
               >
                 {item.icon}
               </div>
@@ -768,8 +790,135 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         ))}
       </div>
 
-      {/* Hàng 2: Thanh công cụ tìm kiếm, lọc, chọn kỳ & chuyển chế độ hiển thị */}
-      <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
+      {/* Hàng 2A: Thanh công cụ gọn trên Mobile (< md) */}
+      <Card className="md:hidden rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
+        <CardContent className="p-2.5 space-y-2">
+          <div className="flex items-center gap-1.5">
+            <InputGroup className="flex-1 min-w-0 h-9 border border-solid border-slate-200 bg-slate-50/70 focus-within:bg-white rounded-lg">
+              <InputGroupAddon align="inline-start">
+                <Search className="size-3.5 text-slate-400" />
+              </InputGroupAddon>
+              <InputGroupInput
+                placeholder="Tìm tên, email, SĐT..."
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                className="text-xs"
+              />
+              {searchText && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={() => setSearchText('')}
+                    aria-label="Xóa tìm kiếm"
+                  >
+                    <X />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
+
+            {!isEmployee && (
+              <button
+                type="button"
+                onClick={() => setMobileFilterOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 h-9 px-2.5 rounded-lg text-xs font-semibold border border-solid shrink-0 cursor-pointer transition-colors ${
+                  mobileFilterOpen || filterRole !== 'ALL' || filterStatus !== 'ACTIVE'
+                    ? 'bg-teal-50 text-[#007a73] border-teal-200'
+                    : 'bg-white text-slate-700 border-slate-200'
+                }`}
+              >
+                <SlidersHorizontal className="size-3.5" />
+                <span>Lọc</span>
+              </button>
+            )}
+
+            {(currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN') && (
+              <Button
+                variant="default"
+                onClick={() => {
+                  formAddUser.resetFields();
+                  formAddUser.setFieldsValue({
+                    role: 'EMPLOYEE',
+                    department: ['TECHNICAL'],
+                    baseSalary: 0,
+                  });
+                  setIsAddUserModalVisible(true);
+                }}
+                className="h-9 px-2.5 font-semibold text-xs bg-[#007a73] hover:bg-[#005f5a] text-white shrink-0"
+              >
+                <Plus className="size-3.5" />
+                <span>Thêm</span>
+              </Button>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="inline-flex items-center rounded-lg border border-solid border-slate-200 bg-slate-50 p-0.5">
+              <button
+                type="button"
+                onClick={() => stepMonth(-1)}
+                aria-label="Tháng trước"
+                className="inline-flex size-7 items-center justify-center rounded-md bg-transparent text-slate-600 hover:bg-white border-0 cursor-pointer"
+              >
+                <ChevronLeft className="size-3.5" />
+              </button>
+              <SelectField
+                size="sm"
+                value={`${selectedMonth}-${selectedYear}`}
+                onChange={(val) => {
+                  if (!val) return;
+                  const [m, y] = String(val).split('-').map(Number);
+                  setSelectedMonth(m);
+                  setSelectedYear(y);
+                }}
+                className="w-[122px] h-7 border-0 bg-transparent shadow-none font-bold text-slate-800 text-xs"
+                options={periodOptions}
+              />
+              <button
+                type="button"
+                onClick={() => stepMonth(1)}
+                aria-label="Tháng sau"
+                className="inline-flex size-7 items-center justify-center rounded-md bg-transparent text-slate-600 hover:bg-white border-0 cursor-pointer"
+              >
+                <ChevronRight className="size-3.5" />
+              </button>
+            </div>
+
+            <span className="text-[11px] text-slate-500 whitespace-nowrap">
+              Hiển thị <strong className="font-bold text-slate-800">{filteredUsers.length}</strong>/{users.length}
+            </span>
+          </div>
+
+          {!isEmployee && (mobileFilterOpen || filterRole !== 'ALL' || filterStatus !== 'ACTIVE') && (
+            <div className="pt-2 border-0 border-t border-solid border-slate-200 grid grid-cols-2 gap-2">
+              <SelectField
+                value={filterRole}
+                onChange={setFilterRole}
+                className="w-full h-8 text-xs"
+                options={[
+                  { value: 'ALL', label: 'Tất cả vai trò' },
+                  { value: 'ADMIN', label: 'Ban Quản Lý' },
+                  { value: 'SUPER_ADMIN', label: 'Thống Trị' },
+                  { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
+                ]}
+              />
+              <SelectField
+                value={filterStatus}
+                onChange={setFilterStatus}
+                className="w-full h-8 text-xs"
+                options={[
+                  { value: 'ACTIVE', label: `Hoạt động (${activeUsersCount})` },
+                  { value: 'INACTIVE', label: `Đã khóa (${lockedUsersCount})` },
+                  { value: 'ALL', label: `Tất cả (${users.length})` },
+                ]}
+              />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Hàng 2B: Thanh công cụ đầy đủ trên Desktop (>= md) */}
+      <Card className="hidden md:block rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
         <CardContent className="p-3 sm:p-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           {/* Trái: Tìm kiếm + Bộ lọc hiện có + Đếm số lượng */}
           <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 flex-1 min-w-0">
@@ -901,7 +1050,146 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         </CardContent>
       </Card>
 
-      {/* Hàng 3: Danh sách nhân sự (Thẻ mặc định / Bảng) */}
+      {/* Hàng 3A: Danh bạ siêu gọn trên Mobile (< md) */}
+      <div className="md:hidden">
+        {filteredUsers.length === 0 ? (
+          <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
+            <CardContent className="py-10 flex flex-col items-center justify-center text-center gap-2">
+              <div className="size-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
+                <Users className="size-5" />
+              </div>
+              <p className="text-sm font-bold text-slate-700 m-0">
+                Không tìm thấy nhân sự phù hợp
+              </p>
+              <p className="text-xs text-slate-500 m-0">
+                Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {filteredUsers.map((user) => {
+              const stats = getUserMonthStats(user.id);
+              const roleInfo = getRoleInfo(user.role);
+              const initials = user.name
+                .split(' ')
+                .slice(-2)
+                .map((w: string) => w[0])
+                .join('')
+                .toUpperCase();
+              const isLocked = user.isActive === false;
+              const zaloHref = getZaloOpenUrl(user.zaloUrl);
+
+              return (
+                <div
+                  key={user.id}
+                  onClick={() => setSelectedUser(user)}
+                  className={`cursor-pointer rounded-xl border border-solid p-3 flex items-center gap-3 shadow-2xs active:bg-slate-50 transition-colors ${
+                    isLocked
+                      ? 'border-rose-200 bg-rose-50/30 opacity-90'
+                      : 'border-slate-200/90 bg-white'
+                  }`}
+                >
+                  <Avatar
+                    className={`size-11 border-2 border-solid shrink-0 ${
+                      isLocked ? 'border-rose-200' : 'border-[#007a73]/25'
+                    }`}
+                  >
+                    <AvatarImage src={user.avatarUrl || undefined} alt={user.name} />
+                    <AvatarFallback
+                      className={`font-bold text-xs ${
+                        isLocked
+                          ? 'bg-slate-200 text-slate-500'
+                          : 'bg-teal-50 text-[#007a73]'
+                      }`}
+                    >
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className={`font-bold text-sm leading-tight truncate ${
+                          isLocked ? 'text-slate-500 line-through' : 'text-slate-900'
+                        }`}
+                      >
+                        {user.name}
+                      </span>
+                      {isLocked && (
+                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-solid border-rose-200">
+                          Đã khóa
+                        </span>
+                      )}
+                      {!isEmployee && user.role !== 'EMPLOYEE' && (
+                        <span
+                          className="text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-solid leading-none"
+                          style={{
+                            color: roleInfo.color,
+                            background: roleInfo.bg,
+                            borderColor: roleInfo.border,
+                          }}
+                        >
+                          {roleInfo.label}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-xs font-semibold text-[#007a73] truncate">
+                      {getDeptLabel(user.department)}
+                      {!isEmployee && stats.userJobCount > 0 && (
+                        <span className="text-emerald-700 font-bold">
+                          {' '}· {stats.userJobCount} Job
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-[11px] text-slate-500 truncate tabular-nums">
+                      {user.phone || user.email}
+                    </div>
+                  </div>
+
+                  {/* Cụm nút hành động nhanh Gọi & Zalo bên phải */}
+                  <div
+                    className="flex items-center gap-1.5 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {user.phone && (
+                      <a
+                        href={`tel:${user.phone}`}
+                        aria-label={`Gọi ${user.name}`}
+                        title={`Gọi ${user.phone}`}
+                        className="no-underline hover:no-underline inline-flex size-9 items-center justify-center rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-solid border-emerald-200 transition-colors"
+                      >
+                        <Phone className="size-4" />
+                      </a>
+                    )}
+                    {zaloHref && (
+                      <a
+                        href={zaloHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Mở Zalo ${user.name}`}
+                        title="Mở trang cá nhân trên ứng dụng Zalo"
+                        className="no-underline hover:no-underline inline-flex size-9 items-center justify-center rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white border border-solid border-[#0052cc] shadow-2xs transition-colors"
+                      >
+                        <ZaloBadgeIcon className="size-4" />
+                      </a>
+                    )}
+                    <ChevronRight
+                      onClick={() => setSelectedUser(user)}
+                      className="size-4 text-slate-400 ml-0.5"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Hàng 3B: Danh sách nhân sự trên Desktop (>= md) */}
+      <div className="hidden md:block">
       {viewMode === 'table' ? (
         <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs overflow-hidden gap-0">
           <DataTable
@@ -1139,6 +1427,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           })}
         </div>
       )}
+      </div>
 
       <Drawer
         swipeDirection="right"
@@ -1147,57 +1436,62 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           if (!open) setSelectedUser(null);
         }}
       >
-        <DrawerContent className={isEmployee ? 'max-w-[460px]' : 'max-w-[700px]'}>
+        <DrawerContent
+          className={
+            isEmployee
+              ? 'w-full rounded-none sm:rounded-l-xl sm:max-w-[460px]'
+              : 'w-full rounded-none sm:rounded-l-xl sm:max-w-[700px]'
+          }
+        >
           {selectedUser && (
-            <DrawerHeader>
-              <div className="flex items-center gap-3">
-                <div className="size-10 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
-                  {selectedUser.avatarUrl ? (
-                    <img src={selectedUser.avatarUrl} alt={selectedUser.name} className="size-full object-cover" />
-                  ) : (
-                    selectedUser.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase()
-                  )}
-                </div>
-                <div>
-                  <DrawerTitle className="font-bold text-slate-800 text-base leading-none">
+            <DrawerHeader className="px-4 py-3 sm:px-5 sm:py-4 pr-12 border-0 border-b border-solid border-slate-200 bg-white">
+              <div className="flex items-center gap-3 min-w-0">
+                <Avatar className="size-10 border-2 border-solid border-[#007a73]/25 shrink-0">
+                  <AvatarImage src={selectedUser.avatarUrl || undefined} alt={selectedUser.name} />
+                  <AvatarFallback className="bg-teal-50 text-[#007a73] font-bold text-xs">
+                    {selectedUser.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <DrawerTitle className="font-bold text-slate-800 text-sm sm:text-base leading-tight truncate">
                     {selectedUser.name}
                   </DrawerTitle>
-                  <DrawerDescription className="text-xs text-slate-400 font-normal mt-1">
+                  <DrawerDescription className="text-[11px] sm:text-xs text-slate-500 font-normal mt-0.5 truncate">
                     {getDeptLabel(selectedUser.department)} · {selectedUser.email}
                   </DrawerDescription>
                 </div>
               </div>
             </DrawerHeader>
           )}
-          <div className="flex-1 overflow-y-auto p-5 bg-[#f8fafc]">
+          <div className="flex-1 overflow-y-auto p-3.5 sm:p-5 bg-[#f8fafc]">
             {selectedUser && (
               isEmployee ? (
-                <div className="flex flex-col gap-4">
-                  <div className="bg-white rounded-2xl border border-slate-200 p-6 text-center shadow-xs">
-                    <div className="size-24 rounded-2xl bg-[#007a73] text-white border-2 border-[#005f5a] flex items-center justify-center font-bold text-3xl mx-auto overflow-hidden shadow-sm">
+                <div className="flex flex-col gap-3.5 sm:gap-4">
+                  <div className="bg-white rounded-2xl border border-solid border-slate-200 p-4 sm:p-6 text-center shadow-xs">
+                    <div className="size-16 sm:size-24 rounded-full bg-[#007a73] text-white border-2 border-solid border-[#005f5a] flex items-center justify-center font-bold text-xl sm:text-3xl mx-auto overflow-hidden shadow-sm">
                       {selectedUser.avatarUrl ? (
                         <img src={selectedUser.avatarUrl} alt={selectedUser.name} className="size-full object-cover" />
                       ) : (
                         selectedUser.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase()
                       )}
                     </div>
-                    <h3 className="text-xl font-bold text-slate-900 mt-3.5 m-0" style={{ fontFamily: 'var(--font-display)' }}>
+                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 mt-3 m-0" style={{ fontFamily: 'var(--font-display)' }}>
                       {selectedUser.name}
                     </h3>
-                    <div className="text-sm font-semibold text-[#007a73] mt-1">
+                    <div className="text-xs sm:text-sm font-semibold text-[#007a73] mt-0.5">
                       {getDeptLabel(selectedUser.department)}
                     </div>
 
-                    <div className="mt-6 flex flex-col gap-3">
+                    <div className="mt-4 sm:mt-6 flex flex-col gap-2.5">
                       {selectedUser.phone ? (
                         <a
                           href={`tel:${selectedUser.phone}`}
-                          className="no-underline hover:no-underline inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base shadow-md transition-all active:scale-98"
+                          className="no-underline hover:no-underline inline-flex items-center justify-center gap-2 w-full py-2.5 sm:py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 !text-white font-bold text-sm sm:text-base border border-solid border-emerald-700 shadow-sm transition-all active:scale-98"
                         >
-                          <Phone className="size-5" /> Gọi Điện Ngay: {selectedUser.phone}
+                          <Phone className="size-4 sm:size-5" /> Gọi Điện Ngay: {selectedUser.phone}
                         </a>
                       ) : (
-                        <div className="py-3 px-4 rounded-xl bg-slate-100 text-slate-400 text-xs font-medium border border-solid border-slate-200">
+                        <div className="py-2.5 px-4 rounded-xl bg-slate-100 text-slate-400 text-xs font-medium border border-solid border-slate-200">
                           Chưa cập nhật số điện thoại
                         </div>
                       )}
@@ -1207,47 +1501,47 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           href={getZaloOpenUrl(selectedUser.zaloUrl)!}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="no-underline hover:no-underline inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white font-bold text-base border border-solid border-[#0052cc] shadow-md transition-all active:scale-98"
+                          className="no-underline hover:no-underline inline-flex items-center justify-center gap-2 w-full py-2.5 sm:py-3.5 px-4 rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white font-bold text-sm sm:text-base border border-solid border-[#0052cc] shadow-sm transition-all active:scale-98"
                         >
-                          <ZaloBadgeIcon className="size-5" /> Mở Trang Cá Nhân Zalo
+                          <ZaloBadgeIcon className="size-4 sm:size-5" /> Mở Trang Cá Nhân Zalo
                         </a>
                       ) : (
                         <button
                           type="button"
                           onClick={() => toast.info('Nhân sự này chưa cập nhật link trang cá nhân Zalo!')}
-                          className="inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-4 rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white font-bold text-base border border-solid border-[#0052cc] shadow-md transition-all cursor-pointer"
+                          className="inline-flex items-center justify-center gap-2 w-full py-2.5 sm:py-3.5 px-4 rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white font-bold text-sm sm:text-base border border-solid border-[#0052cc] shadow-sm transition-all cursor-pointer"
                         >
-                          <ZaloBadgeIcon className="size-5" /> Mở Trang Cá Nhân Zalo
+                          <ZaloBadgeIcon className="size-4 sm:size-5" /> Mở Trang Cá Nhân Zalo
                         </button>
                       )}
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col gap-3.5">
-                    <div className="text-xs font-bold uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-100">
+                  <div className="bg-white rounded-2xl border border-solid border-slate-200 p-4 sm:p-5 flex flex-col gap-3">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 pb-2 border-0 border-b border-solid border-slate-100">
                       Hồ Sơ Thành Viên Media
                     </div>
 
-                    <div className="flex items-center justify-between text-xs py-1">
-                      <span className="text-slate-500 flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-3 text-xs py-0.5">
+                      <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <UserIcon className="size-3.5 text-slate-400" /> Họ và tên
                       </span>
-                      <span className="font-bold text-slate-800 text-sm">
+                      <span className="font-bold text-slate-800 text-xs sm:text-sm text-right truncate">
                         {selectedUser.name}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs py-1">
-                      <span className="text-slate-500 flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-3 text-xs py-0.5">
+                      <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <Users className="size-3.5 text-slate-400" /> Ban chuyên môn
                       </span>
-                      <span className="font-bold text-[#007a73]">
+                      <span className="font-bold text-[#007a73] text-right">
                         {getDeptLabel(selectedUser.department)}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs py-1">
-                      <span className="text-slate-500 flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-3 text-xs py-0.5">
+                      <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <Phone className="size-3.5 text-slate-400" /> Số điện thoại
                       </span>
                       <span className="font-mono font-bold text-slate-800">
@@ -1261,19 +1555,19 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs py-1">
-                      <span className="text-slate-500 flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-3 text-xs py-0.5">
+                      <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <Mail className="size-3.5 text-slate-400" /> Email công vụ
                       </span>
-                      <span className="font-semibold text-slate-800 truncate max-w-[220px]">
+                      <span className="font-semibold text-slate-800 truncate max-w-[190px] sm:max-w-[240px]">
                         <a href={`mailto:${selectedUser.email}`} className="text-[#007a73] hover:underline">
                           {selectedUser.email}
                         </a>
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs py-1">
-                      <span className="text-slate-500 flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-3 text-xs py-0.5">
+                      <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <Link2 className="size-3.5 text-slate-400" /> Zalo cá nhân
                       </span>
                       <span>
@@ -1294,13 +1588,15 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-4">
-                  <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-                    <div className="p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-col gap-3.5 sm:gap-4">
+                  <div className="bg-white rounded-xl border border-solid border-slate-200 shadow-xs overflow-hidden">
+                    <div className="p-3 sm:p-4 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                         <div className="flex flex-wrap items-end gap-2">
-                          <div>
-                            <div className="text-[11px] text-slate-400 mb-1 font-semibold uppercase tracking-wide">Kỳ Chấm Công</div>
+                          <div className="flex-1 min-w-[135px] sm:flex-none">
+                            <div className="text-[10px] sm:text-[11px] text-slate-400 mb-1 font-semibold uppercase tracking-wide">
+                              Kỳ Chấm Công
+                            </div>
                             <SelectField
                               value={`${selectedMonth}-${selectedYear}`}
                               onChange={(val) => {
@@ -1309,7 +1605,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                 setSelectedMonth(m);
                                 setSelectedYear(y);
                               }}
-                              className="w-44 font-bold"
+                              className="w-full sm:w-44 h-8 sm:h-9 font-bold text-xs"
                               options={periodOptions}
                             />
                           </div>
@@ -1318,12 +1614,12 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                             <>
                               <Button
                                 variant="outline"
-                                size="default"
+                                size="sm"
                                 onClick={() => openEditUserModal(selectedUser)}
-                                className="font-semibold text-[#007a73] border-[#99f6e4] bg-[#f0fdfa]"
+                                className="h-8 sm:h-9 text-xs font-semibold text-[#007a73] border border-solid border-[#99f6e4] bg-[#f0fdfa]"
                               >
                                 <Pencil data-icon="inline-start" />
-                                Chỉnh sửa hồ sơ
+                                Sửa hồ sơ
                               </Button>
                               {canLockOrEditUser(selectedUser) && (
                                 selectedUser.isActive === false ? (
@@ -1336,11 +1632,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                   >
                                     <Button
                                       variant="outline"
-                                      size="default"
-                                      className="font-semibold text-emerald-700 border-emerald-300 bg-emerald-50"
+                                      size="sm"
+                                      className="h-8 sm:h-9 text-xs font-semibold text-emerald-700 border border-solid border-emerald-300 bg-emerald-50"
                                     >
                                       <Unlock data-icon="inline-start" />
-                                      Mở khóa tài khoản
+                                      Mở khóa TK
                                     </Button>
                                   </ConfirmDialog>
                                 ) : (
@@ -1354,12 +1650,12 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                   >
                                     <Button
                                       variant="outline"
-                                      size="default"
+                                      size="sm"
                                       danger
-                                      className="font-semibold"
+                                      className="h-8 sm:h-9 text-xs font-semibold"
                                     >
                                       <Lock data-icon="inline-start" />
-                                      Xóa (Khóa TK)
+                                      Khóa TK
                                     </Button>
                                   </ConfirmDialog>
                                 )
@@ -1368,53 +1664,58 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           )}
                         </div>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 rounded-xl bg-slate-50/80 sm:bg-transparent border border-solid border-slate-200 sm:border-0 p-2.5 sm:p-0 w-full sm:w-auto">
                           {selectedUser.bankQRCode ? (
-                            <div className="bg-white p-1 rounded-lg border border-slate-200 shadow-sm flex flex-col items-center shrink-0">
+                            <div className="bg-white p-1 rounded-lg border border-solid border-slate-200 shadow-2xs flex flex-col items-center shrink-0">
                               <ImagePreview
                                 src={selectedUser.bankQRCode}
                                 alt="Mã QR Pay"
-                                className="size-[72px] rounded object-contain"
+                                className="size-16 sm:size-[72px] rounded object-contain"
                               />
-                              <span className="text-[9px] font-bold text-blue-700 mt-1 flex items-center gap-0.5">
-                                <QrCode className="size-3" /> QR Pay
+                              <span className="text-[9px] font-bold text-blue-700 mt-0.5 flex items-center gap-0.5">
+                                <QrCode className="size-2.5" /> QR Pay
                               </span>
                             </div>
                           ) : (
-                            <div className="border border-dashed border-slate-200 rounded-lg p-2 text-center text-[10px] text-slate-400 size-[72px] flex flex-col items-center justify-center shrink-0">
+                            <div className="border border-dashed border-slate-300 bg-white rounded-lg p-2 text-center text-[10px] text-slate-400 size-16 sm:size-[72px] flex flex-col items-center justify-center shrink-0">
                               <QrCode className="size-4 text-slate-300 mb-1" />
                               Chưa có QR
                             </div>
                           )}
 
-                          <div className="text-right">
-                            <div className="text-[11px] text-slate-400 mb-1 font-semibold uppercase tracking-wide">Tài Khoản Ngân Hàng</div>
-                            <div className="font-bold text-slate-800 text-sm">
+                          <div className="min-w-0 flex-1 sm:text-right">
+                            <div className="text-[10px] sm:text-[11px] text-slate-400 mb-0.5 font-semibold uppercase tracking-wide">
+                              Tài Khoản Ngân Hàng
+                            </div>
+                            <div className="font-bold text-slate-800 text-xs sm:text-sm truncate">
                               {selectedUser.bankNumber
                                 ? `${selectedUser.bankName} · ${selectedUser.bankNumber}`
                                 : 'Chưa cập nhật tài khoản'}
                             </div>
-                            <div className="text-[11px] text-slate-600 font-mono mt-0.5 font-bold">
+                            <div className="text-[11px] text-slate-600 font-mono mt-0.5 font-bold truncate">
                               {selectedUser.bankHolder || selectedUser.name.toUpperCase()}
                             </div>
-                            {selectedUser.phone && (
-                              <div className="text-[11px] text-slate-400 mt-0.5">
-                                SĐT: {selectedUser.phone}
-                              </div>
-                            )}
-                            {getZaloOpenUrl(selectedUser.zaloUrl) && (
-                              <div className="mt-1.5 flex justify-end">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:justify-end">
+                              {selectedUser.phone && (
+                                <a
+                                  href={`tel:${selectedUser.phone}`}
+                                  className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded-md border border-solid border-emerald-200 transition-colors"
+                                >
+                                  <Phone className="size-3" /> {selectedUser.phone}
+                                </a>
+                              )}
+                              {getZaloOpenUrl(selectedUser.zaloUrl) && (
                                 <a
                                   href={getZaloOpenUrl(selectedUser.zaloUrl)!}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2.5 py-1 rounded-md border border-solid border-[#0052cc] shadow-xs transition-colors"
+                                  className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2.5 py-0.5 rounded-md border border-solid border-[#0052cc] shadow-2xs transition-colors"
                                   title="Mở trang cá nhân trên ứng dụng Zalo"
                                 >
                                   <ZaloBadgeIcon className="size-3" /> Mở Zalo
                                 </a>
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -1422,27 +1723,30 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       {(() => {
                         const stats = getUserMonthStats(selectedUser.id);
                         return (
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4">
+                          <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5">
                             {[
                               {
-                                label: 'Lương Cứng (Fixed)',
+                                label: 'Lương Cứng',
                                 value: formatVND(stats.fixedSalary || selectedUser.baseSalary),
+                                boxCls: 'bg-slate-50 border-slate-200 text-slate-800',
                               },
                               {
-                                label: `∑ Phát Sinh (${userJobs.length} Job)`,
+                                label: `Phát Sinh (${userJobs.length})`,
                                 value: `+${formatVND(stats.totalVariable)}`,
+                                boxCls: 'bg-teal-50/60 border-teal-200/80 text-[#007a73]',
                               },
                               {
-                                label: 'Tổng Thu Nhập T' + selectedMonth,
+                                label: `Tổng T${selectedMonth}`,
                                 value: formatVND(stats.totalMonthIncome),
+                                boxCls: 'bg-amber-50/70 border-amber-200/80 text-amber-800',
                               },
                             ].map((m, i) => (
                               <div
                                 key={i}
-                                className="rounded-lg p-2.5 text-center bg-slate-50 border border-slate-200"
+                                className={`rounded-lg px-2 py-2 sm:p-2.5 text-center border border-solid min-w-0 ${m.boxCls}`}
                               >
-                                <div className="text-[10px] font-medium text-slate-500 mb-1">{m.label}</div>
-                                <div className="font-bold text-sm text-slate-800">{m.value}</div>
+                                <div className="text-[10px] font-medium text-slate-500 mb-0.5 truncate">{m.label}</div>
+                                <div className="font-bold text-[11px] sm:text-sm tabular-nums truncate">{m.value}</div>
                               </div>
                             ))}
                           </div>
@@ -1452,32 +1756,32 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="size-4 text-[#00529b]" />
-                        <span className="font-black text-slate-800 text-sm">
-                          Danh Sách Job Đã Chạy — Tháng {selectedMonth}/{selectedYear}
+                    <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
+                      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                        <Calendar className="size-4 text-[#00529b] shrink-0" />
+                        <span className="font-black text-slate-800 text-xs sm:text-sm truncate">
+                          Job Đã Chạy — Tháng {selectedMonth}/{selectedYear}
                         </span>
                       </div>
-                      <Badge variant="info" className="font-bold">
+                      <Badge variant="info" className="font-bold shrink-0">
                         {userJobs.length} sự kiện
                       </Badge>
                     </div>
 
                     {loadingUserJobs ? (
-                      <div className="py-16 text-center bg-white rounded-2xl border border-slate-100">
+                      <div className="py-12 sm:py-16 text-center bg-white rounded-2xl border border-solid border-slate-100">
                         <div className="inline-flex flex-col items-center gap-2 text-slate-500">
                           <Spinner className="size-6 text-[#007a73]" />
                           <span className="text-xs font-medium">Đang tải lịch sử công việc...</span>
                         </div>
                       </div>
                     ) : userJobs.length === 0 ? (
-                      <div className="py-14 text-center bg-white rounded-2xl border border-dashed border-slate-200 flex flex-col items-center">
-                        <Calendar className="size-8 text-slate-300 mb-2.5" />
-                        <div className="text-slate-400 text-sm">Không có Job nào trong tháng {selectedMonth}/{selectedYear}</div>
+                      <div className="py-10 sm:py-14 text-center bg-white rounded-2xl border border-dashed border-slate-200 flex flex-col items-center">
+                        <Calendar className="size-7 sm:size-8 text-slate-300 mb-2" />
+                        <div className="text-slate-400 text-xs sm:text-sm">Không có Job nào trong tháng {selectedMonth}/{selectedYear}</div>
                       </div>
                     ) : (
-                      <div className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-2.5 sm:gap-3">
                         {userJobs.map((job, jobIdx) => {
                           const myAssigns = job.assignments.filter((a) => a.userId === selectedUser.id);
                           const myTotalPay = myAssigns.reduce((sum, a) => sum + (Number(a.dailyPay) || 0), 0);
@@ -1490,16 +1794,16 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           return (
                             <div
                               key={job.id}
-                              className="rounded-2xl overflow-hidden hover:shadow-md transition-all"
+                              className="rounded-xl sm:rounded-2xl overflow-hidden hover:shadow-md transition-all"
                               style={{
                                 background: pal.bg,
                                 border: `1px solid ${pal.divider}`,
                               }}
                             >
-                              <div className="p-4">
+                              <div className="p-3 sm:p-4">
                                 <div className="flex items-start justify-between gap-2">
                                   <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2 mb-1.5">
+                                    <div className="flex items-center gap-1.5 mb-1.5 flex-wrap">
                                       <Badge
                                         variant="default"
                                         className="text-[10px] py-0 px-2 font-black"
@@ -1515,11 +1819,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                       </Badge>
                                     </div>
 
-                                    <div className="font-black text-slate-800 text-sm leading-snug mb-2">
+                                    <div className="font-black text-slate-800 text-xs sm:text-sm leading-snug mb-1.5 sm:mb-2">
                                       {job.title}
                                     </div>
 
-                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] sm:text-xs">
                                       <span
                                         className="font-semibold px-2 py-0.5 rounded-lg"
                                         style={{ background: pal.dateBg, color: pal.dateText }}
@@ -1530,33 +1834,33 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                         <span className="text-slate-500">{job.shiftTime}</span>
                                       )}
                                       {job.location && (
-                                        <span className="text-slate-500 truncate max-w-[180px]">{job.location}</span>
+                                        <span className="text-slate-500 truncate max-w-[160px] sm:max-w-[200px]">{job.location}</span>
                                       )}
                                     </div>
                                   </div>
 
                                   <div
-                                    className="text-center px-3 py-2 rounded-xl shrink-0"
+                                    className="text-center px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl shrink-0"
                                     style={{ background: pal.payBg, border: `1px solid ${pal.divider}` }}
                                   >
                                     <div className="text-[9px] font-semibold mb-0.5" style={{ color: pal.payText, opacity: 0.7 }}>
-                                      THÙ LAO {myAssigns.length > 1 ? `(${myAssigns.length} vai trò)` : ''}
+                                      THÙ LAO{myAssigns.length > 1 ? ` (${myAssigns.length})` : ''}
                                     </div>
-                                    <div className="font-black text-sm leading-none" style={{ color: pal.payText }}>
+                                    <div className="font-black text-xs sm:text-sm leading-none tabular-nums" style={{ color: pal.payText }}>
                                       +{formatVND(myTotalPay)}
                                     </div>
                                   </div>
                                 </div>
 
                                 <div
-                                  className="mt-3 pt-3 flex items-center justify-between"
+                                  className="mt-2.5 pt-2.5 sm:mt-3 sm:pt-3 flex flex-wrap items-center justify-between gap-2"
                                   style={{ borderTop: `1px dashed ${pal.divider}` }}
                                 >
-                                  <div className="flex items-center gap-2 text-xs">
-                                    <span className="text-slate-500">Vai trò:</span>
+                                  <div className="flex items-center gap-1.5 text-[11px] sm:text-xs min-w-0">
+                                    <span className="text-slate-500 shrink-0">Vai trò:</span>
                                     <Badge
                                       variant="secondary"
-                                      className="font-bold text-[11px]"
+                                      className="font-bold text-[10px] sm:text-[11px] truncate max-w-[170px] sm:max-w-none"
                                       style={{ background: pal.dateBg, color: pal.dateText, borderColor: pal.divider }}
                                     >
                                       {myRolesText || 'Thành viên'}
@@ -1566,7 +1870,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                   <button
                                     type="button"
                                     onClick={(e) => { e.stopPropagation(); handleOpenJobDetails(job); }}
-                                    className="flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl transition-all hover:shadow-sm active:scale-95"
+                                    className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl transition-all hover:shadow-sm active:scale-95 border-0 cursor-pointer shrink-0"
                                     style={{ background: pal.borderL, color: 'white' }}
                                   >
                                     <Users className="size-3.5" />
@@ -1651,14 +1955,14 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
-                    <Users className="size-4 text-[#00529b]" />
-                    <span className="font-black text-slate-800 text-sm">
+                    <Users className="size-4 text-[#00529b] shrink-0" />
+                    <span className="font-black text-slate-800 text-xs sm:text-sm">
                       Ekip Cùng Chạy ({selectedJob.assignments.length} thành viên)
                     </span>
                   </div>
-                  <span className="text-xs font-bold" style={{ color: '#059669' }}>
+                  <span className="text-xs font-bold tabular-nums" style={{ color: '#059669' }}>
                     Tổng quỹ: {formatVND(selectedJob.assignments.reduce((s, a) => s + a.dailyPay, 0))}
                   </span>
                 </div>
@@ -1672,31 +1976,31 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     return (
                       <div
                         key={assignment.id}
-                        className="rounded-xl p-3 flex items-center justify-between transition-all"
+                        className="rounded-xl p-2.5 sm:p-3 flex items-center justify-between gap-2 transition-all"
                         style={
                           isMe
                             ? { background: '#eff6ff', border: '1.5px solid #93c5fd' }
                             : { background: 'white', border: '1px solid #f1f5f9' }
                         }
                       >
-                        <div className="flex items-center gap-3">
-                          <div className="size-8 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center font-bold text-xs shrink-0">
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                          <div className="size-8 rounded-full bg-slate-100 text-slate-700 border border-solid border-slate-200 flex items-center justify-center font-bold text-xs shrink-0">
                             {assignedUser?.name.split(' ').slice(-1)[0]?.[0] || '?'}
                           </div>
-                          <div>
-                            <div className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                              {assignedUser?.name}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-bold text-slate-800 text-xs flex items-center gap-1.5 flex-wrap">
+                              <span className="truncate">{assignedUser?.name}</span>
                               {isMe && (
-                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background: '#1d4ed8', color: 'white' }}>
+                                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0" style={{ background: '#1d4ed8', color: 'white' }}>
                                   Bạn
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] mt-0.5 flex items-center gap-1.5">
-                              <span className="text-slate-400">{getDeptLabel(assignedUser?.department)}</span>
+                            <div className="text-[11px] mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              <span className="text-slate-400 truncate">{getDeptLabel(assignedUser?.department)}</span>
                               <span style={{ color: '#94a3b8' }}>·</span>
                               <span
-                                className="font-semibold"
+                                className="font-semibold truncate"
                                 style={{ color: pal.borderL }}
                               >
                                 {assignment.roleTitle || assignment.role}
@@ -1705,10 +2009,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                           <div className="text-right">
                             <div className="text-[9px] text-slate-400 mb-0.5">Thù lao</div>
-                            <div className="font-black text-xs" style={{ color: '#059669' }}>
+                            <div className="font-black text-xs tabular-nums" style={{ color: '#059669' }}>
                               +{formatVND(assignment.dailyPay)}
                             </div>
                           </div>
@@ -1719,15 +2023,15 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                 render={
                                   <Button
                                     variant="outline"
-                                    size="sm"
+                                    size="xs"
                                     onClick={() => {
                                       const full = users.find((u) => u.id === assignedUser.id);
                                       if (full) handleSwitchToMember(full);
                                     }}
-                                    style={{ fontSize: 11, borderColor: '#e2e8f0', color: '#475569' }}
+                                    className="border border-solid border-slate-200 text-slate-600 text-[11px]"
                                   >
                                     <UserIcon data-icon="inline-start" />
-                                    Hồ Sơ
+                                    <span className="hidden sm:inline">Hồ Sơ</span>
                                   </Button>
                                 }
                               />
