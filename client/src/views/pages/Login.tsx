@@ -24,6 +24,8 @@ import {
   HelpCircle,
   Eye,
   EyeOff,
+  CheckCircle2,
+  KeyRound,
 } from "lucide-react";
 import gsap from "gsap";
 import { User } from "../../models/entities";
@@ -209,6 +211,10 @@ const LoginPasswordInput: React.FC<{
 export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
   const [loading, setLoading] = useState(false);
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [isSendingReset, setIsSendingReset] = useState(false);
+  const [resetSentEmail, setResetSentEmail] = useState<string | null>(null);
+  const [forgotError, setForgotError] = useState<string | null>(null);
   const [form] = Form.useForm();
 
   const col1Ref = useRef<HTMLDivElement>(null);
@@ -318,6 +324,42 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
       toast.error(error?.message || "Đăng nhập thất bại! Email hoặc mật khẩu không đúng");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleOpenForgotModal = () => {
+    const currentInputEmail = form.getFieldValue("email") || "";
+    setForgotEmail(currentInputEmail);
+    setForgotError(null);
+    setResetSentEmail(null);
+    setIsForgotModalOpen(true);
+  };
+
+  const handleSendResetEmail = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setForgotError(null);
+    const cleanEmail = forgotEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setForgotError("Vui lòng nhập địa chỉ email tài khoản!");
+      return;
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      setForgotError("Địa chỉ email không đúng định dạng!");
+      return;
+    }
+
+    try {
+      setIsSendingReset(true);
+      await authApi.sendPasswordResetEmail(cleanEmail);
+      setResetSentEmail(cleanEmail);
+      toast.success("Đã gửi email khôi phục mật khẩu thành công!");
+    } catch (err: any) {
+      const msg = err?.message || "Không thể gửi email khôi phục mật khẩu!";
+      setForgotError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSendingReset(false);
     }
   };
 
@@ -469,7 +511,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
                 <button
                   type="button"
-                  onClick={() => setIsForgotModalOpen(true)}
+                  onClick={handleOpenForgotModal}
                   className="atrium-pill-btn atrium-pill-btn-outline w-full sm:w-auto justify-center"
                 >
                   <span>Quên mật khẩu?</span>
@@ -542,46 +584,125 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         </div>
       </div>
 
-      <Dialog open={isForgotModalOpen} onOpenChange={setIsForgotModalOpen}>
+      <Dialog
+        open={isForgotModalOpen}
+        onOpenChange={(open) => {
+          if (isSendingReset) return;
+          setIsForgotModalOpen(open);
+          if (!open) {
+            setResetSentEmail(null);
+            setForgotError(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[460px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-editorial-title text-base sm:text-lg font-bold uppercase text-zinc-900">
-              <HelpCircle className="size-5 text-zinc-600" />
+              <KeyRound className="size-5 text-[#007a73]" />
               <span>Khôi Phục Mật Khẩu</span>
             </DialogTitle>
           </DialogHeader>
 
-          <div className="py-1 flex flex-col gap-3 text-sm text-zinc-600 leading-relaxed font-editorial-body">
-            <p>
-              Hệ thống <strong>UTH-TV Media</strong> là cổng vận hành nội bộ. Để
-              đảm bảo an toàn bảo mật thông tin, tính năng tự động đặt lại mật
-              khẩu qua email được kiểm soát bởi ban quản trị.
-            </p>
-            <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-200 flex flex-col gap-2">
-              <div className="flex items-center gap-2 text-zinc-800 font-semibold text-xs">
-                <Phone className="size-4 text-zinc-500" />
-                <span>Hotline Kỹ Thuật: 028 3899 2862</span>
+          {resetSentEmail ? (
+            <div className="py-2 flex flex-col items-center text-center gap-3 font-editorial-body">
+              <div className="size-12 rounded-full bg-teal-50 border border-teal-200 text-[#007a73] flex items-center justify-center">
+                <CheckCircle2 className="size-6 text-[#007a73]" />
               </div>
-              <div className="flex items-center gap-2 text-zinc-800 font-semibold text-xs">
-                <Mail className="size-4 text-zinc-500" />
-                <span>Email: media@uth.edu.vn</span>
+              <h4 className="font-editorial-title text-base font-bold text-zinc-900">
+                Đã Gửi Liên Kết Khôi Phục!
+              </h4>
+              <p className="text-xs text-zinc-600 leading-relaxed">
+                Hệ thống đã gửi liên kết đặt lại mật khẩu an toàn đến hòm thư:
+                <br />
+                <strong className="text-zinc-900 font-bold">{resetSentEmail}</strong>
+              </p>
+              <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-200 text-left w-full text-xs text-zinc-600 space-y-1.5">
+                <p>• Vui lòng mở hòm thư của bạn và bấm vào liên kết để tạo mật khẩu mới.</p>
+                <p>• Nếu không tìm thấy trong Hộp thư đến, bạn vui lòng kiểm tra cả mục <strong>Thư rác (Spam/Junk)</strong>.</p>
+                <p>• Liên kết có hiệu lực trong vòng 24 giờ.</p>
               </div>
-            </div>
-            <p className="text-xs text-zinc-500">
-              Vui lòng liên hệ Trưởng bộ phận hoặc Quản trị viên để được cấp lại
-              mật khẩu mới.
-            </p>
-          </div>
 
-          <DialogFooter>
-            <button
-              type="button"
-              onClick={() => setIsForgotModalOpen(false)}
-              className="atrium-pill-btn atrium-pill-btn-black text-xs py-2 px-5"
-            >
-              Đã Hiểu
-            </button>
-          </DialogFooter>
+              <DialogFooter className="w-full pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetSentEmail(null);
+                    setIsForgotModalOpen(false);
+                  }}
+                  className="atrium-pill-btn atrium-pill-btn-black text-xs py-2 px-5 w-full justify-center"
+                >
+                  Đã Hiểu & Quay Lại Đăng Nhập
+                </button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={handleSendResetEmail} className="py-1 flex flex-col gap-3.5 text-sm text-zinc-600 leading-relaxed font-editorial-body">
+              <p className="text-xs text-zinc-600">
+                Nhập địa chỉ email tài khoản của bạn tại <strong>UTH-TV Media</strong>. Hệ thống sẽ tự động gửi một liên kết khôi phục an toàn để bạn tự thiết lập lại mật khẩu mới.
+              </p>
+
+              <div>
+                <label
+                  htmlFor="forgot_email"
+                  className="block text-xs font-bold uppercase tracking-wider text-zinc-600 mb-1"
+                >
+                  Email tài khoản
+                </label>
+                <InputGroup className="h-11 rounded-xl border-[#e4e4e7] bg-[#fafafa] px-1 has-[[data-slot=input-group-control]:focus-visible]:bg-white has-[[data-slot=input-group-control]:focus-visible]:border-[#111215]">
+                  <InputGroupAddon align="inline-start">
+                    <Mail className="size-4 text-zinc-400" />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="forgot_email"
+                    type="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="email@uth.edu.vn"
+                    autoComplete="email"
+                    disabled={isSendingReset}
+                    className="text-sm text-[#111215]"
+                  />
+                </InputGroup>
+              </div>
+
+              {forgotError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                  {forgotError}
+                </div>
+              )}
+
+              <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-200 flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-zinc-700">Cần hỗ trợ trực tiếp?</span>
+                <div className="flex items-center gap-2 text-zinc-600 text-xs">
+                  <Phone className="size-3.5 text-zinc-500" />
+                  <span>Hotline Kỹ Thuật: 028 3899 2862</span>
+                </div>
+                <div className="flex items-center gap-2 text-zinc-600 text-xs">
+                  <Mail className="size-3.5 text-zinc-500" />
+                  <span>Email: media@uth.edu.vn</span>
+                </div>
+              </div>
+
+              <DialogFooter className="flex flex-col sm:flex-row gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsForgotModalOpen(false)}
+                  className="atrium-pill-btn atrium-pill-btn-outline text-xs py-2 px-4 justify-center"
+                  disabled={isSendingReset}
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSendingReset || !forgotEmail.trim()}
+                  className="atrium-pill-btn atrium-pill-btn-black text-xs py-2 px-5 justify-center disabled:opacity-50"
+                >
+                  <span>{isSendingReset ? "Đang gửi liên kết..." : "Gửi liên kết khôi phục"}</span>
+                  <ArrowRight className="size-3.5 ml-1" />
+                </button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </div>

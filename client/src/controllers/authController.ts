@@ -231,6 +231,42 @@ export const authController = {
     return data;
   },
 
+  sendPasswordResetEmail: async (email: string): Promise<boolean> => {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      throw new AppError('Vui lòng nhập địa chỉ email tài khoản!', 'AUTH_EMAIL_REQUIRED', 400);
+    }
+
+    const redirectUrl = `${window.location.origin}/`;
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: redirectUrl,
+    });
+
+    if (error) {
+      throw new AppError(normalizeErrorMessage(error, 'Không thể gửi email khôi phục mật khẩu! Vui lòng thử lại sau.'));
+    }
+
+    return true;
+  },
+
+  resetPasswordWithRecovery: async (newPassword: string): Promise<void> => {
+    if (!newPassword || newPassword.length < 6) {
+      throw new AppError('Mật khẩu mới phải có tối thiểu 6 ký tự!', 'AUTH_WEAK_PASSWORD', 400);
+    }
+
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (error) {
+      throw new AppError(normalizeErrorMessage(error, 'Đặt lại mật khẩu mới thất bại!'));
+    }
+
+    // Đăng xuất phiên recovery để người dùng đăng nhập bằng mật khẩu mới
+    await supabase.auth.signOut().catch(() => {});
+    setStoredSessionToken(null);
+  },
+
   completeFirstLoginOnboarding: async (params: {
     userId: string;
     phone: string;

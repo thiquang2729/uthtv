@@ -17,6 +17,7 @@ import { AuditLogView } from './views/pages/AuditLogView';
 import { FeedbackManagementView } from './views/pages/FeedbackManagementView';
 import { UserGuideView } from './views/pages/UserGuideView';
 import { Login } from './views/pages/Login';
+import { ResetPasswordDialog } from './views/components/ResetPasswordDialog';
 import { User, MatrixResponse } from './models/entities';
 import {
   authApi,
@@ -45,6 +46,7 @@ export const App: React.FC = () => {
   } | null>(null);
   const [monthlyHonors, setMonthlyHonors] = useState<MonthlyTopHonorsPayload | null>(null);
   const [topHonorsModalOpen, setTopHonorsModalOpen] = useState<boolean>(false);
+  const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState<boolean>(false);
   const sessionCheckRef = useRef<number | null>(null);
   const currentUserRef = useRef<User | null>(null);
 
@@ -98,6 +100,31 @@ export const App: React.FC = () => {
     return () => {
       isMounted = false;
       clearTimeout(safetyTimeout);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Tự động bắt sự kiện và tham số URL khi người dùng bấm vào link khôi phục mật khẩu từ email
+    const hash = window.location.hash || '';
+    const search = window.location.search || '';
+    if (
+      hash.includes('type=recovery') ||
+      hash.includes('recovery_token') ||
+      search.includes('type=recovery')
+    ) {
+      setIsResetPasswordModalOpen(true);
+    }
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsResetPasswordModalOpen(true);
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
     };
   }, []);
 
@@ -661,6 +688,19 @@ export const App: React.FC = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ResetPasswordDialog
+        open={isResetPasswordModalOpen}
+        onOpenChange={setIsResetPasswordModalOpen}
+        onSuccess={() => {
+          setIsResetPasswordModalOpen(false);
+          if (window.location.hash) {
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+          setIsAuthenticated(false);
+          setCurrentUser(null);
+        }}
+      />
     </>
   );
 };
