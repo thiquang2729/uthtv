@@ -714,10 +714,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     ) {
       const deptName =
         jobDept === "LOGISTICS"
-          ? "Khối Hậu Cần"
+          ? "Ban Hậu Cần"
           : jobDept === "CONTENT"
-            ? "Khối Biên Tập"
-            : "Khối Kỹ Thuật";
+            ? "Ban Biên Tập"
+            : "Ban Kỹ Thuật";
       toast.warning(
         `Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn đang thuộc ${formatUserDepartmentsLabel(currentUser.department)}.`,
       );
@@ -1104,7 +1104,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         toast.warning(
           isEmployee
             ? "Bạn đang tham gia vai trò Hậu cần nên không nhận mượn thiết bị máy móc!"
-            : "Nhân sự này đảm nhận vai trò Hậu cần, không thuộc khối sử dụng thiết bị máy móc!",
+            : "Nhân sự này đảm nhận vai trò Hậu cần, không thuộc ban sử dụng thiết bị máy móc!",
         );
         return;
       }
@@ -2732,10 +2732,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       onChange={setSelectedDeptFilter}
                       className="w-full"
                       options={[
-                        { value: "ALL", label: "Tất cả các khối" },
-                        { value: "TECHNICAL", label: "Khối Kỹ Thuật" },
-                        { value: "CONTENT", label: "Khối Biên Tập" },
-                        { value: "LOGISTICS", label: "Khối Hậu Cần" },
+                        { value: "ALL", label: "Tất cả các ban" },
+                        { value: "TECHNICAL", label: "Ban Kỹ Thuật" },
+                        { value: "CONTENT", label: "Ban Biên Tập" },
+                        { value: "LOGISTICS", label: "Ban Hậu Cần" },
                       ]}
                     />
                     <SelectField
@@ -3010,10 +3010,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   onChange={setSelectedDeptFilter}
                   className="w-full sm:w-44"
                   options={[
-                    { value: "ALL", label: "Tất cả các khối" },
-                    { value: "TECHNICAL", label: "Khối Kỹ Thuật" },
-                    { value: "CONTENT", label: "Khối Biên Tập" },
-                    { value: "LOGISTICS", label: "Khối Hậu Cần" },
+                    { value: "ALL", label: "Tất cả các ban" },
+                    { value: "TECHNICAL", label: "Ban Kỹ Thuật" },
+                    { value: "CONTENT", label: "Ban Biên Tập" },
+                    { value: "LOGISTICS", label: "Ban Hậu Cần" },
                   ]}
                 />
                 <SelectField
@@ -3075,7 +3075,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           }
         }}
       >
-        <DialogContent className="sm:max-w-[820px] max-h-[90vh] overflow-y-auto p-6">
+        <DialogContent className="sm:max-w-[820px] max-h-[90vh] overflow-y-auto no-scrollbar p-6">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-foreground">
               {isEmployee
@@ -3483,12 +3483,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       return (
                         <Form.Item
                           name="department"
-                          label="Khối phụ trách Job"
+                          label="Ban phụ trách Job"
                           initialValue={empDepts[0]}
                           rules={[
                             {
                               required: true,
-                              message: "Vui lòng chọn khối phụ trách!",
+                              message: "Vui lòng chọn ban phụ trách!",
                             },
                           ]}
                         >
@@ -3498,10 +3498,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               value: d,
                               label:
                                 d === "LOGISTICS"
-                                  ? "Khối Hậu Cần"
+                                  ? "Ban Hậu Cần"
                                   : d === "CONTENT"
-                                    ? "Khối Biên Tập"
-                                    : "Khối Kỹ Thuật",
+                                    ? "Ban Biên Tập"
+                                    : "Ban Kỹ Thuật",
                             }))}
                           />
                         </Form.Item>
@@ -3510,7 +3510,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     const singleDept = empDepts[0] || "TECHNICAL";
                     return (
                       <Field className="gap-1.5">
-                        <FieldLabel>Khối phụ trách Job</FieldLabel>
+                        <FieldLabel>Ban phụ trách Job</FieldLabel>
                         <Form.Item
                           name="department"
                           hidden
@@ -3521,16 +3521,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         <div className="h-8 px-3 rounded-lg bg-teal-50 border border-teal-200 flex items-center justify-between gap-2">
                           <strong className="text-xs text-slate-900 font-semibold">
                             {singleDept === "LOGISTICS"
-                              ? "Khối Hậu Cần"
+                              ? "Ban Hậu Cần"
                               : singleDept === "CONTENT"
-                                ? "Khối Biên Tập"
-                                : "Khối Kỹ Thuật"}
+                                ? "Ban Biên Tập"
+                                : "Ban Kỹ Thuật"}
                           </strong>
                           <Badge
                             variant="teal"
                             className="text-[10px] py-0 px-2"
                           >
-                            Tự động theo khối của bạn
+                            Tự động theo ban của bạn
                           </Badge>
                         </div>
                       </Field>
@@ -3539,12 +3539,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 ) : (
                   <Form.Item
                     name="department"
-                    label="Khối / Bên phụ trách Job"
+                    label="Ban / Bên phụ trách Job"
                     initialValue={currentUser?.department || "TECHNICAL"}
                     rules={[
                       {
                         required: true,
-                        message: "Vui lòng chọn khối / bên phụ trách!",
+                        message: "Vui lòng chọn ban / bên phụ trách!",
                       },
                     ]}
                   >
@@ -3553,17 +3553,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       options={[
                         {
                           value: "TECHNICAL",
-                          label: "Khối Kỹ Thuật (Quay, Dựng, Kỹ thuật số)",
+                          label: "Ban Kỹ Thuật (Quay, Dựng, Kỹ thuật số)",
                         },
                         {
                           value: "CONTENT",
-                          label: "Khối Biên Tập (Content, Kịch bản, MC)",
+                          label: "Ban Biên Tập (Content, Kịch bản, MC)",
                         },
                         {
                           value: "LOGISTICS",
-                          label: "Khối Hậu Cần (Sản xuất, Hậu cần sự kiện)",
+                          label: "Ban Hậu Cần (Sản xuất, Hậu cần sự kiện)",
                         },
-                        { value: "ALL", label: "Toàn Đội (Tất cả các khối)" },
+                        { value: "ALL", label: "Toàn Đội (Tất cả các ban)" },
                       ]}
                     />
                   </Form.Item>
@@ -3955,7 +3955,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           <div className="p-2.5 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-xs text-[#005f5a]">
             {isEmployee ? (
               <>
-                <strong>Đăng ký tự tham gia dự án:</strong> Chọn khối chuyên môn
+                <strong>Đăng ký tự tham gia dự án:</strong> Chọn ban chuyên môn
                 và ghi rõ nhiệm vụ bạn đảm nhận trong dự án này. Sau khi hoàn
                 thành công việc, Ban Quản Lý sẽ nghiệm thu và nhập thù lao tại
                 Bảng Lương.
@@ -4019,7 +4019,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       selectedJob.department !== "ALL" && (
                         <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 flex items-center justify-between">
                           <span>
-                            <strong>Khối phụ trách:</strong>{" "}
+                            <strong>Ban phụ trách:</strong>{" "}
                             {selectedJob.department === "LOGISTICS"
                               ? "Hậu Cần"
                               : selectedJob.department === "CONTENT"
@@ -4027,7 +4027,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 : "Kỹ Thuật"}
                           </span>
                           <span className="text-[11px] text-slate-500 font-medium">
-                            (Chỉ hiển thị nhân sự thuộc khối này)
+                            (Chỉ hiển thị nhân sự thuộc ban này)
                           </span>
                         </div>
                       )}
@@ -4184,7 +4184,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           return (
                             <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2 shadow-xs">
                               <span>
-                                <strong>Khối Hậu cần / Sản xuất:</strong> Không
+                                <strong>Ban Hậu cần / Sản xuất:</strong> Không
                                 cần chọn thiết bị máy móc.
                               </span>
                             </div>

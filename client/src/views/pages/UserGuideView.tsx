@@ -308,7 +308,7 @@ export const UserGuideView: React.FC<UserGuideViewProps> = ({
                   <div className="font-bold text-slate-900 text-sm">Phân Quyền & Nhân Sự</div>
                 </div>
                 <div className="text-xs text-slate-600 mt-2 leading-relaxed">
-                  Thêm thành viên mới, phân bổ khối chuyên môn, cấp quyền Quản Trị Viên (Admin) hoặc đặt lại mật khẩu cho bất kỳ ai khi cần thiết.
+                  Thêm thành viên mới, phân bổ ban chuyên môn, cấp quyền Quản Trị Viên (Admin) hoặc đặt lại mật khẩu cho bất kỳ ai khi cần thiết.
                 </div>
                 <div className="text-[11px] text-sky-700 bg-sky-50 p-1.5 rounded mt-2 border border-sky-100">
                   ✓ Kiểm soát tài khoản ngân hàng và lịch sử công việc của đội ngũ.

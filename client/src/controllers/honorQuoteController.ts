@@ -32,15 +32,15 @@ export interface MonthlyTopHonorsPayload {
 
 const SPEC_META: Record<HonorSpecCode, { label: string; honorTitle: string }> = {
   TECHNICAL: {
-    label: 'Khối Kỹ Thuật',
+    label: 'Ban Kỹ Thuật',
     honorTitle: 'Thủ Lĩnh Kỹ Thuật & Đồ Họa',
   },
   CONTENT: {
-    label: 'Khối Biên Tập',
+    label: 'Ban Biên Tập',
     honorTitle: 'Bậc Thầy Biên Tập & MC',
   },
   LOGISTICS: {
-    label: 'Khối Hậu Cần',
+    label: 'Ban Hậu Cần',
     honorTitle: 'Trụ Cột Hậu Cần Vững Vàng',
   },
 };

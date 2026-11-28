@@ -461,7 +461,7 @@ export const payrollController = {
     const headers1 = [
       'STT',
       'Họ và Tên Nhân Sự',
-      'Khối Chuyên Môn',
+      'Ban Chuyên Môn',
       'Chức Danh / Vai Trò',
       'Ngân Hàng',
       'Số Tài Khoản',

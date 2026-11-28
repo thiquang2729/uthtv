@@ -155,28 +155,28 @@ const SPEC_CONFIG: Record<
   }
 > = {
   TECHNICAL: {
-    name: "Khối Kỹ Thuật (Quay Dựng & Thiết Kế)",
+    name: "Ban Kỹ Thuật (Quay Dựng & Thiết Kế)",
     icon: <Video className="size-3.5" />,
     color: "#0284c7",
     gradient: "from-sky-500 to-blue-600",
     titleMvp: "Thủ Lĩnh Kỹ Thuật & Đồ Họa",
   },
   CONTENT: {
-    name: "Khối Biên Tập (Content & MC)",
+    name: "Ban Biên Tập (Content & MC)",
     icon: <PenLine className="size-3.5" />,
     color: "#8b5cf6",
     gradient: "from-purple-500 to-indigo-600",
     titleMvp: "Bậc Thầy Biên Tập & MC",
   },
   LOGISTICS: {
-    name: "Khối Hậu Cần (Sản Xuất & Đạo Cụ)",
+    name: "Ban Hậu Cần (Sản Xuất & Đạo Cụ)",
     icon: <Wrench className="size-3.5" />,
     color: "#10b981",
     gradient: "from-emerald-500 to-teal-600",
     titleMvp: "Trụ Cột Hậu Cần Vững Vàng",
   },
   OTHER: {
-    name: "Khối Khác",
+    name: "Ban Khác",
     icon: <Star className="size-3.5" />,
     color: "#64748b",
     gradient: "from-slate-500 to-slate-700",
@@ -457,7 +457,7 @@ const LeaderboardBarShape: React.FC<LeaderboardBarShapeProps> = ({
               {isLeader && (
                 <span
                   className={`absolute -top-1 -right-1 ${compactMobile ? "size-3.5" : "size-4"} rounded-full bg-amber-400 text-white flex items-center justify-center shadow-xs border border-white`}
-                  title="Top 1 dẫn đầu khối"
+                  title="Top 1 dẫn đầu ban"
                 >
                   <Crown className={compactMobile ? "size-2" : "size-2.5"} />
                 </span>
@@ -482,117 +482,11 @@ const LeaderboardBarShape: React.FC<LeaderboardBarShapeProps> = ({
   );
 };
 
-function makeSampleAvatarSvg(initials: string, bg: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="32" fill="${bg}"/><text x="32" y="37" text-anchor="middle" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#ffffff">${initials}</text></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
-const SAMPLE_TECHNICAL_MEMBERS: Array<{
-  id: string;
-  name: string;
-  email: string;
-  roleTitle: string;
-  bg: string;
-  currentMonth: number;
-  prevMonth: number;
-}> = [
-  {
-    id: "mock-tech-1",
-    name: "Lê Quang Thi",
-    email: "quangthi@uth.edu.vn",
-    roleTitle: "Quay phim chính",
-    bg: "#007a73",
-    currentMonth: 14,
-    prevMonth: 10,
-  },
-  {
-    id: "mock-tech-2",
-    name: "Nguyễn Minh Khôi",
-    email: "minhkhoi@uth.edu.vn",
-    roleTitle: "Dựng video Highlight",
-    bg: "#0284c7",
-    currentMonth: 12,
-    prevMonth: 15,
-  },
-  {
-    id: "mock-tech-3",
-    name: "Trần Quốc Bảo",
-    email: "quocbao@uth.edu.vn",
-    roleTitle: "Đạo diễn hình ảnh",
-    bg: "#2563eb",
-    currentMonth: 11,
-    prevMonth: 8,
-  },
-  {
-    id: "mock-tech-4",
-    name: "Phạm Hoàng Nam",
-    email: "hoangnam@uth.edu.vn",
-    roleTitle: "Kỹ thuật Livestream",
-    bg: "#0d9488",
-    currentMonth: 9,
-    prevMonth: 9,
-  },
-  {
-    id: "mock-tech-5",
-    name: "Võ Gia Huy",
-    email: "giahuy@uth.edu.vn",
-    roleTitle: "Thiết kế đồ họa",
-    bg: "#4f46e5",
-    currentMonth: 8,
-    prevMonth: 5,
-  },
-  {
-    id: "mock-tech-6",
-    name: "Đặng Tuấn Kiệt",
-    email: "tuankiet@uth.edu.vn",
-    roleTitle: "Quay Flycam / Gimbal",
-    bg: "#0891b2",
-    currentMonth: 7,
-    prevMonth: 10,
-  },
-  {
-    id: "mock-tech-7",
-    name: "Bùi Thanh Tùng",
-    email: "thanhtung@uth.edu.vn",
-    roleTitle: "Dựng clip TikTok",
-    bg: "#059669",
-    currentMonth: 6,
-    prevMonth: 4,
-  },
-  {
-    id: "mock-tech-8",
-    name: "Hoàng Đức Anh",
-    email: "ducanh@uth.edu.vn",
-    roleTitle: "Nhiếp ảnh sự kiện",
-    bg: "#7c3aed",
-    currentMonth: 5,
-    prevMonth: 7,
-  },
-  {
-    id: "mock-tech-9",
-    name: "Ngô Nhật Minh",
-    email: "nhatminh@uth.edu.vn",
-    roleTitle: "Kỹ thuật âm thanh",
-    bg: "#ea580c",
-    currentMonth: 4,
-    prevMonth: 2,
-  },
-  {
-    id: "mock-tech-10",
-    name: "Đỗ Hải Đăng",
-    email: "haidang@uth.edu.vn",
-    roleTitle: "Thiết kế Poster",
-    bg: "#db2777",
-    currentMonth: 3,
-    prevMonth: 5,
-  },
-];
-
 const CAROUSEL_BLOCKS: Array<{
   specCode: "TECHNICAL" | "CONTENT" | "LOGISTICS";
   shortLabel: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   accentHex: string;
   currentVar: string;
   prevVar: string;
@@ -600,9 +494,9 @@ const CAROUSEL_BLOCKS: Array<{
 }> = [
   {
     specCode: "TECHNICAL",
-    shortLabel: "Khối Kỹ Thuật",
-    title: "Bảng Leo Rank Khối Kỹ Thuật",
-    subtitle: "Quay phim, Dựng clip, Kỹ thuật livestream & Thiết kế đồ họa",
+    shortLabel: "Ban Kỹ Thuật",
+    title: "Bảng Leo Rank Ban Kỹ Thuật",
+    // subtitle: "Quay phim, Dựng clip, Kỹ thuật livestream & Thiết kế đồ họa",
     accentHex: "#007a73",
     currentVar: "var(--chart-1)",
     prevVar: "var(--chart-2)",
@@ -610,8 +504,8 @@ const CAROUSEL_BLOCKS: Array<{
   },
   {
     specCode: "CONTENT",
-    shortLabel: "Khối Biên Tập",
-    title: "Bảng Leo Rank Khối Biên Tập",
+    shortLabel: "Ban Biên Tập",
+    title: "Bảng Leo Rank Ban Biên Tập",
     subtitle:
       "Biên tập nội dung, Kịch bản truyền thông & Dẫn chương trình (MC)",
     accentHex: "#7c3aed",
@@ -621,8 +515,8 @@ const CAROUSEL_BLOCKS: Array<{
   },
   {
     specCode: "LOGISTICS",
-    shortLabel: "Khối Hậu Cần",
-    title: "Bảng Leo Rank Khối Hậu Cần",
+    shortLabel: "Ban Hậu Cần",
+    title: "Bảng Leo Rank Ban Hậu Cần",
     subtitle: "Sản xuất hiện trường, Điều phối sự kiện & Quản lý đạo cụ",
     accentHex: "#d97706",
     currentVar: "var(--chart-5)",
@@ -848,104 +742,11 @@ export const SpecializationLeaderboardView: React.FC<
     [selectedMonth, selectedYear],
   );
 
-  // Dữ liệu mẫu Khối Kỹ Thuật (chỉ tạo trên bộ nhớ giao diện để xem thử, không ghi vào DB)
-  const effectiveJobs = useMemo(() => {
-    const mockMembers = SAMPLE_TECHNICAL_MEMBERS.map((sample) => {
-      const avatarUrl = makeSampleAvatarSvg(
-        getInitials(sample.name),
-        sample.bg,
-      );
-      const userObj: User = {
-        id: sample.id,
-        name: sample.name,
-        email: sample.email,
-        role: "EMPLOYEE",
-        department: "TECHNICAL",
-        baseSalary: 0,
-        avatarUrl,
-        active: true,
-        isActive: true,
-      };
-      return {
-        ...sample,
-        userObj,
-      };
-    });
-
-    const curPrefix = `${selectedYear}-${String(selectedMonth).padStart(2, "0")}`;
-    const prvPrefix = `${prevPeriod.year}-${String(prevPeriod.month).padStart(2, "0")}`;
-    const generatedJobs: Job[] = [];
-
-    const maxCur = Math.max(...mockMembers.map((m) => m.currentMonth));
-    for (let i = 0; i < maxCur; i++) {
-      const dayStr = String((i % 25) + 1).padStart(2, "0");
-      const jobId = `sample-tech-cur-${i + 1}`;
-      generatedJobs.push({
-        id: jobId,
-        date: `${curPrefix}-${dayStr}`,
-        title: `Sự kiện Media Kỹ Thuật #${i + 1} (Mẫu)`,
-        location: "Hội trường A - Cơ sở chính UTH",
-        shiftTime: "08:00 - 11:30",
-        level: i % 2 === 0 ? "LEVEL_1" : "LEVEL_2",
-        department: "TECHNICAL",
-        status: "COMPLETED",
-        isActive: true,
-        assignments: mockMembers
-          .filter((m) => m.currentMonth > i)
-          .map((m) => ({
-            id: `${jobId}-${m.userObj.id}`,
-            jobId,
-            userId: m.userObj.id,
-            user: m.userObj,
-            role: "TECHNICAL",
-            roleTitle: m.roleTitle,
-            dailyPay: 300000,
-            status: "APPROVED",
-            isActive: true,
-          })),
-        deviceAssignments: [],
-      });
-    }
-
-    const maxPrv = Math.max(...mockMembers.map((m) => m.prevMonth));
-    for (let i = 0; i < maxPrv; i++) {
-      const dayStr = String((i % 25) + 1).padStart(2, "0");
-      const jobId = `sample-tech-prv-${i + 1}`;
-      generatedJobs.push({
-        id: jobId,
-        date: `${prvPrefix}-${dayStr}`,
-        title: `Sự kiện Media Tháng Trước #${i + 1} (Mẫu)`,
-        location: "Cơ sở 1 - UTH",
-        shiftTime: "13:30 - 17:00",
-        level: "LEVEL_1",
-        department: "TECHNICAL",
-        status: "COMPLETED",
-        isActive: true,
-        assignments: mockMembers
-          .filter((m) => m.prevMonth > i)
-          .map((m) => ({
-            id: `${jobId}-${m.userObj.id}`,
-            jobId,
-            userId: m.userObj.id,
-            user: m.userObj,
-            role: "TECHNICAL",
-            roleTitle: m.roleTitle,
-            dailyPay: 300000,
-            status: "APPROVED",
-            isActive: true,
-          })),
-        deviceAssignments: [],
-      });
-    }
-
-    return [...jobs, ...generatedJobs];
-  }, [jobs, usersList, selectedMonth, selectedYear, prevPeriod]);
-
   const currentPeriodLabel = `Tháng ${String(selectedMonth).padStart(2, "0")}/${selectedYear}`;
   const prevPeriodLabel = `Tháng ${String(prevPeriod.month).padStart(2, "0")}/${prevPeriod.year}`;
 
   const slidesData = useMemo(() => {
-    const curJobs = effectiveJobs.filter((j) => {
+    const curJobs = jobs.filter((j) => {
       if (!j.date) return false;
       const d = dayjs(j.date);
       return (
@@ -955,7 +756,7 @@ export const SpecializationLeaderboardView: React.FC<
       );
     });
 
-    const prvJobs = effectiveJobs.filter((j) => {
+    const prvJobs = jobs.filter((j) => {
       if (!j.date) return false;
       const d = dayjs(j.date);
       return (
@@ -1097,7 +898,7 @@ export const SpecializationLeaderboardView: React.FC<
       };
     });
   }, [
-    effectiveJobs,
+    jobs,
     selectedMonth,
     selectedYear,
     prevPeriod,
@@ -1109,7 +910,7 @@ export const SpecializationLeaderboardView: React.FC<
 
   // --- Dữ liệu cho Bảng danh sách chi tiết & Bục Vinh Danh phía dưới ---
   const filteredJobs = useMemo(() => {
-    return effectiveJobs.filter((job) => {
+    return jobs.filter((job) => {
       if (!job.date) return false;
       const jobDate = dayjs(job.date);
       if (!jobDate.isValid()) return false;
@@ -1125,7 +926,7 @@ export const SpecializationLeaderboardView: React.FC<
       }
       return true;
     });
-  }, [effectiveJobs, timeRangeType, selectedMonth, selectedYear]);
+  }, [jobs, timeRangeType, selectedMonth, selectedYear]);
 
   const aggregatedStats = useMemo(() => {
     const map = new Map<string, SpecLeaderboardRow>();
@@ -1315,7 +1116,7 @@ export const SpecializationLeaderboardView: React.FC<
       {
         title: "Hạng",
         key: "rank",
-        width: 75,
+        width: isEmployee ? "6%" : "5%",
         align: "center" as const,
         render: (_: any, __: any, index: number) => {
           const rank = index + 1;
@@ -1356,6 +1157,8 @@ export const SpecializationLeaderboardView: React.FC<
       {
         title: "Thành viên / Nhân sự",
         key: "user",
+        width: isEmployee ? "23%" : "19%",
+        align: "left" as const,
         render: (_: any, record: SpecLeaderboardRow) => (
           <div className="flex items-center gap-3">
             <UserAvatar
@@ -1363,9 +1166,9 @@ export const SpecializationLeaderboardView: React.FC<
               name={record.name}
               className="size-10 border border-slate-200 shadow-sm shrink-0"
             />
-            <div>
-              <div className="font-bold text-slate-900 hover:text-emerald-700 transition-colors flex items-center gap-2">
-                <span>{record.name}</span>
+            <div className="min-w-0">
+              <div className="font-bold text-slate-900 hover:text-emerald-700 transition-colors flex items-center gap-2 flex-wrap">
+                <span className="truncate">{record.name}</span>
                 {record.user?.role === "SUPER_ADMIN" && (
                   <Badge variant="teal" className="text-[10px] py-0 px-2">
                     Thống Trị
@@ -1377,16 +1180,8 @@ export const SpecializationLeaderboardView: React.FC<
                   </Badge>
                 )}
               </div>
-              <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
+              <div className="text-xs text-slate-500 mt-0.5 truncate">
                 <span>{record.email || "Chưa cập nhật email"}</span>
-                {record.department && (
-                  <>
-                    <span className="text-slate-300">•</span>
-                    <span className="text-slate-600 font-medium">
-                      {record.department}
-                    </span>
-                  </>
-                )}
               </div>
             </div>
           </div>
@@ -1396,7 +1191,8 @@ export const SpecializationLeaderboardView: React.FC<
         title: "Chuyên môn",
         dataIndex: "specName",
         key: "specName",
-        width: 170,
+        width: isEmployee ? "21%" : "16%",
+        align: "center" as const,
         render: (_: any, record: SpecLeaderboardRow) => {
           const spec = SPEC_CONFIG[record.specCode] || SPEC_CONFIG.OTHER;
           const specVariant =
@@ -1408,10 +1204,12 @@ export const SpecializationLeaderboardView: React.FC<
                   ? "success"
                   : "neutral";
           return (
-            <Badge variant={specVariant} className="py-0.5 px-2.5">
-              {spec.icon}
-              <span>{spec.name}</span>
-            </Badge>
+            <div className="flex justify-center">
+              <Badge variant={specVariant} className="py-0.5 px-2.5 whitespace-nowrap">
+                {spec.icon}
+                <span>{spec.name}</span>
+              </Badge>
+            </div>
           );
         },
       },
@@ -1419,13 +1217,13 @@ export const SpecializationLeaderboardView: React.FC<
         title: "Số Job hoàn thành",
         dataIndex: "completedJobs",
         key: "completedJobs",
-        width: 160,
+        width: isEmployee ? "14%" : "11%",
         align: "center" as const,
         sorter: (a: SpecLeaderboardRow, b: SpecLeaderboardRow) =>
           a.completedJobs - b.completedJobs,
         render: (val: number, record: SpecLeaderboardRow) => (
           <div className="flex flex-col items-center">
-            <span className="inline-flex items-center gap-1 text-base font-black text-emerald-600">
+            <span className="inline-flex items-center gap-1 text-base font-black text-emerald-600 whitespace-nowrap">
               <CheckCircle2 className="size-3.5 text-emerald-500" />
               {val}{" "}
               <span className="text-xs font-normal text-slate-500">
@@ -1442,7 +1240,7 @@ export const SpecializationLeaderboardView: React.FC<
         title: "Tỷ lệ hoàn thành",
         dataIndex: "completionRate",
         key: "completionRate",
-        width: 150,
+        width: isEmployee ? "14%" : "11%",
         align: "center" as const,
         sorter: (a: SpecLeaderboardRow, b: SpecLeaderboardRow) =>
           a.completionRate - b.completionRate,
@@ -1452,7 +1250,7 @@ export const SpecializationLeaderboardView: React.FC<
           if (rate < 40) indicatorColor = "bg-rose-500";
 
           return (
-            <div className="w-28 mx-auto flex items-center gap-2">
+            <div className={`${isEmployee ? "w-32" : "w-28"} mx-auto flex items-center gap-2`}>
               <Progress
                 value={rate}
                 indicatorClassName={indicatorColor}
@@ -1465,81 +1263,86 @@ export const SpecializationLeaderboardView: React.FC<
           );
         },
       },
-      {
-        title: "Thiết bị cá nhân (+15%)",
-        dataIndex: "personalDeviceCount",
-        key: "personalDeviceCount",
-        width: 155,
-        align: "center" as const,
-        render: (count: number) => {
-          if (!count || count <= 0) {
-            return <span className="text-xs text-slate-400">-</span>;
-          }
-          return (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <span className="inline-flex">
-                    <Badge variant="cyan" className="font-semibold">
-                      <Laptop className="size-3" />
-                      <span>{count} Job (+15%)</span>
-                    </Badge>
-                  </span>
-                }
-              />
-              <TooltipContent>
-                Đã sử dụng thiết bị cá nhân trong {count} Job
-              </TooltipContent>
-            </Tooltip>
-          );
-        },
-      },
     ];
 
     if (!isEmployee) {
-      baseCols.push({
-        title: "Tổng thù lao chuyên môn",
-        dataIndex: "totalEarnings",
-        key: "totalEarnings",
-        width: 175,
-        align: "right" as const,
-        sorter: (a: SpecLeaderboardRow, b: SpecLeaderboardRow) =>
-          a.totalEarnings - b.totalEarnings,
-        render: (val: number) => (
-          <div className="text-right">
-            <span className="font-bold text-slate-900 text-sm">
-              {Number(val || 0).toLocaleString("vi-VN")}
-            </span>
-            <span className="text-xs text-slate-500 ml-1">₫</span>
-          </div>
-        ),
-      });
+      baseCols.push(
+        {
+          title: "Thiết bị cá nhân (+15%)",
+          dataIndex: "personalDeviceCount",
+          key: "personalDeviceCount",
+          width: "10%",
+          align: "center" as const,
+          render: (count: number) => {
+            if (!count || count <= 0) {
+              return <span className="text-xs text-slate-400">-</span>;
+            }
+            return (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <span className="inline-flex">
+                      <Badge variant="cyan" className="font-semibold whitespace-nowrap">
+                        <Laptop className="size-3" />
+                        <span>{count} Job (+15%)</span>
+                      </Badge>
+                    </span>
+                  }
+                />
+                <TooltipContent>
+                  Đã sử dụng thiết bị cá nhân trong {count} Job
+                </TooltipContent>
+              </Tooltip>
+            );
+          },
+        },
+        {
+          title: "Tổng thù lao chuyên môn",
+          dataIndex: "totalEarnings",
+          key: "totalEarnings",
+          width: "10%",
+          align: "right" as const,
+          sorter: (a: SpecLeaderboardRow, b: SpecLeaderboardRow) =>
+            a.totalEarnings - b.totalEarnings,
+          render: (val: number) => (
+            <div className="text-right whitespace-nowrap">
+              <span className="font-bold text-slate-900 text-sm tabular-nums">
+                {Number(val || 0).toLocaleString("vi-VN")}
+              </span>
+              <span className="text-xs text-slate-500 ml-1">₫</span>
+            </div>
+          ),
+        },
+      );
     }
 
     baseCols.push(
       {
         title: "Danh hiệu vinh danh",
         key: "honorTitle",
-        width: 180,
+        width: isEmployee ? "14%" : "12%",
+        align: "center" as const,
         render: (_: any, record: SpecLeaderboardRow) => (
-          <Badge
-            variant={mapColorToBadgeVariant(record.honorBadgeColor)}
-            className="font-semibold"
-          >
-            {record.honorTitle.includes("Vàng") ||
-            record.honorTitle.includes("Quán Quân") ? (
-              <Crown className="size-3" />
-            ) : (
-              <Flame className="size-3" />
-            )}
-            <span>{record.honorTitle}</span>
-          </Badge>
+          <div className="flex justify-center">
+            <Badge
+              variant={mapColorToBadgeVariant(record.honorBadgeColor)}
+              className="font-semibold whitespace-nowrap"
+            >
+              {record.honorTitle.includes("Vàng") ||
+              record.honorTitle.includes("Quán Quân") ? (
+                <Crown className="size-3" />
+              ) : (
+                <Flame className="size-3" />
+              )}
+              <span>{record.honorTitle}</span>
+            </Badge>
+          </div>
         ),
       },
       {
         title: "Thao tác",
         key: "action",
-        width: 100,
+        width: isEmployee ? "8%" : "6%",
         align: "center" as const,
         render: (_: any, record: SpecLeaderboardRow) => (
           <Button
@@ -1549,7 +1352,7 @@ export const SpecializationLeaderboardView: React.FC<
               setSelectedDetail(record);
               setDetailModalOpen(true);
             }}
-            className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 font-medium"
+            className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 font-medium whitespace-nowrap"
           >
             <Eye data-icon="inline-start" />
             Chi tiết
@@ -1725,7 +1528,7 @@ export const SpecializationLeaderboardView: React.FC<
                     : "bg-transparent text-slate-600 hover:text-slate-900"
                 }`}
               >
-                {b.shortLabel.replace("Khối ", "")}
+                {b.shortLabel.replace(/^(Khối|Ban)\s+/i, "")}
               </button>
             );
           })}
@@ -1815,10 +1618,12 @@ export const SpecializationLeaderboardView: React.FC<
                         </CardTitle>
                         <CardDescription className="text-[11px] sm:text-xs truncate">
                           {currentPeriodLabel} so với {prevPeriodLabel}
-                          <span className="hidden sm:inline">
-                            {" "}
-                            · {slide.subtitle}
-                          </span>
+                          {slide.subtitle && (
+                            <span className="hidden sm:inline">
+                              {" "}
+                              · {slide.subtitle}
+                            </span>
+                          )}
                         </CardDescription>
                       </div>
 
@@ -1858,7 +1663,7 @@ export const SpecializationLeaderboardView: React.FC<
                               <Trophy />
                             </EmptyMedia>
                             <EmptyTitle>
-                              Chưa có dữ liệu nhân sự trong khối này
+                              Chưa có dữ liệu nhân sự trong ban này
                             </EmptyTitle>
                             <EmptyDescription>
                               Khi có thành viên thuộc{" "}
@@ -2410,7 +2215,7 @@ export const SpecializationLeaderboardView: React.FC<
                     SPEC_CONFIG[record.specCode]?.name || record.specName
                   )
                     .split("(")[0]
-                    .replace("Khối ", "")
+                    .replace(/^(Khối|Ban)\s+/i, "")
                     .trim();
 
                   return (
@@ -2571,6 +2376,8 @@ export const SpecializationLeaderboardView: React.FC<
               columns={columns as any}
               rowKey={(r) => `${r.userId}__${r.specCode}`}
               loading={loading}
+              scroll={{ x: isEmployee ? 880 : 1140 }}
+              className="[&>div:first-child]:rounded-none [&>div:first-child]:border-0 [&>div:last-child]:px-4 [&>div:last-child]:pb-3"
               pagination={{
                 pageSize: 7,
                 showSizeChanger: true,
@@ -2597,7 +2404,6 @@ export const SpecializationLeaderboardView: React.FC<
                   </Empty>
                 ),
               }}
-              className="overflow-x-auto"
             />
           </Card>
         </>
@@ -2642,7 +2448,7 @@ export const SpecializationLeaderboardView: React.FC<
                       {podiumTop3[1].name}
                     </div>
                     <div className="text-[11px] text-slate-500 mb-2">
-                      {podiumTop3[1].department || "UTH Media"}
+                      {SPEC_CONFIG[podiumTop3[1].specCode]?.name.split("(")[0].trim() || "UTH Media"}
                     </div>
 
                     <div className="bg-white p-2.5 rounded-xl border border-solid border-slate-200 flex flex-col gap-0.5 mb-2">
@@ -2689,7 +2495,7 @@ export const SpecializationLeaderboardView: React.FC<
                       {podiumTop3[0].name}
                     </div>
                     <div className="text-[11px] text-slate-600 mb-2">
-                      {podiumTop3[0].department || "UTH Media"}
+                      {SPEC_CONFIG[podiumTop3[0].specCode]?.name.split("(")[0].trim() || "UTH Media"}
                     </div>
 
                     <div className="bg-white p-3 rounded-xl border border-solid border-amber-200 shadow-xs flex flex-col gap-0.5 mb-2">
@@ -2739,7 +2545,7 @@ export const SpecializationLeaderboardView: React.FC<
                       {podiumTop3[2].name}
                     </div>
                     <div className="text-[11px] text-slate-500 mb-2">
-                      {podiumTop3[2].department || "UTH Media"}
+                      {SPEC_CONFIG[podiumTop3[2].specCode]?.name.split("(")[0].trim() || "UTH Media"}
                     </div>
 
                     <div className="bg-white p-2.5 rounded-xl border border-solid border-slate-200 flex flex-col gap-0.5 mb-2">
@@ -2812,7 +2618,7 @@ export const SpecializationLeaderboardView: React.FC<
                                   {mvp.name}
                                 </div>
                                 <div className="text-[10px] text-slate-500 truncate">
-                                  {mvp.department || "UTH Media"}
+                                  {mvp.email || "UTH Media"}
                                 </div>
                               </div>
                               <div className="text-right shrink-0">
@@ -2858,7 +2664,7 @@ export const SpecializationLeaderboardView: React.FC<
 
       {/* Dialog Chi Tiết Lịch Sử Tác Nghiệp */}
       <Dialog open={detailModalOpen} onOpenChange={setDetailModalOpen}>
-        <DialogContent className="sm:max-w-[780px] max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+        <DialogContent className="sm:max-w-[780px] max-h-[90vh] overflow-y-auto no-scrollbar p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-slate-900 font-bold">
               <Trophy className="size-4 text-amber-500" />
@@ -2888,8 +2694,7 @@ export const SpecializationLeaderboardView: React.FC<
                       </Badge>
                     </h3>
                     <div className="text-xs text-slate-500 mt-0.5">
-                      {selectedDetail.email} •{" "}
-                      {selectedDetail.department || "UTH Media"}
+                      {selectedDetail.email}
                     </div>
                   </div>
                 </div>
@@ -2954,7 +2759,7 @@ export const SpecializationLeaderboardView: React.FC<
                   </span>
                 </div>
 
-                <div className="max-h-72 overflow-y-auto flex flex-col gap-2 pr-1">
+                <div className="max-h-72 overflow-y-auto no-scrollbar flex flex-col gap-2">
                   {selectedDetail.jobsList.map((j, idx) => (
                     <div
                       key={`${j.jobId}_${idx}`}

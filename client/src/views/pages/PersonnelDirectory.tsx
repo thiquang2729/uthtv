@@ -2203,17 +2203,17 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
               <Form.Item
                 name="department"
-                label="Khối / Bộ Phận Làm Việc (Có thể chọn nhiều khối)"
+                label="Ban / Bộ Phận Làm Việc (Có thể chọn nhiều ban)"
                 initialValue={['TECHNICAL']}
                 rules={[{ required: true, message: 'Vui lòng chọn ít nhất một bộ phận làm việc!' }]}
               >
                 <SelectField
                   mode="multiple"
-                  placeholder="Chọn các khối / bộ phận làm việc"
+                  placeholder="Chọn các ban / bộ phận làm việc"
                   options={[
-                    { value: 'TECHNICAL', label: 'Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
-                    { value: 'CONTENT', label: 'Khối Biên Tập (Content, Kịch bản, MC)' },
-                    { value: 'LOGISTICS', label: 'Khối Hậu Cần (Sản xuất, Đạo cụ)' },
+                    { value: 'TECHNICAL', label: 'Ban Kỹ Thuật (Quay, Dựng, Thiết kế)' },
+                    { value: 'CONTENT', label: 'Ban Biên Tập (Content, Kịch bản, MC)' },
+                    { value: 'LOGISTICS', label: 'Ban Hậu Cần (Sản xuất, Đạo cụ)' },
                   ]}
                 />
               </Form.Item>
@@ -2381,16 +2381,16 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
               <Form.Item
                 name="department"
-                label="Khối / Bộ Phận Làm Việc (Có thể chọn nhiều khối)"
+                label="Ban / Bộ Phận Làm Việc (Có thể chọn nhiều ban)"
                 rules={[{ required: true, message: 'Vui lòng chọn ít nhất một bộ phận làm việc!' }]}
               >
                 <SelectField
                   mode="multiple"
-                  placeholder="Chọn các khối / bộ phận làm việc"
+                  placeholder="Chọn các ban / bộ phận làm việc"
                   options={[
-                    { value: 'TECHNICAL', label: 'Khối Kỹ Thuật (Quay, Dựng, Thiết kế)' },
-                    { value: 'CONTENT', label: 'Khối Biên Tập (Content, Kịch bản, MC)' },
-                    { value: 'LOGISTICS', label: 'Khối Hậu Cần (Sản xuất, Đạo cụ)' },
+                    { value: 'TECHNICAL', label: 'Ban Kỹ Thuật (Quay, Dựng, Thiết kế)' },
+                    { value: 'CONTENT', label: 'Ban Biên Tập (Content, Kịch bản, MC)' },
+                    { value: 'LOGISTICS', label: 'Ban Hậu Cần (Sản xuất, Đạo cụ)' },
                   ]}
                 />
               </Form.Item>

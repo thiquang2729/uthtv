@@ -16,7 +16,7 @@ describe('SpecializationLeaderboardView', () => {
       expect(normalizeSpecCode('Ky thuat am thanh')).toBe('TECHNICAL');
     });
 
-    it('normalizes content, scriptwriting, and MC/hosting roles to CONTENT (Khối Biên Tập)', () => {
+    it('normalizes content, scriptwriting, and MC/hosting roles to CONTENT (Ban Biên Tập)', () => {
       expect(normalizeSpecCode('CONTENT')).toBe('CONTENT');
       expect(normalizeSpecCode('Biên tập kịch bản')).toBe('CONTENT');
       expect(normalizeSpecCode('Nội dung truyền thông')).toBe('CONTENT');
@@ -29,7 +29,7 @@ describe('SpecializationLeaderboardView', () => {
       expect(normalizeSpecCode('Host talkshow')).toBe('CONTENT');
     });
 
-    it('normalizes technical, cameraman/editor, and graphic design roles to TECHNICAL (Khối Kỹ Thuật)', () => {
+    it('normalizes technical, cameraman/editor, and graphic design roles to TECHNICAL (Ban Kỹ Thuật)', () => {
       expect(normalizeSpecCode('TECHNICAL')).toBe('TECHNICAL');
       expect(normalizeSpecCode('technical')).toBe('TECHNICAL');
       expect(normalizeSpecCode('Quay phim sự kiện')).toBe('TECHNICAL');

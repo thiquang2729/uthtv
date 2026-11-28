@@ -199,9 +199,6 @@ function BrandButton({
             <span className="font-editorial-title text-base text-[#0f172a] tracking-tight truncate">
               UTH-TV
             </span>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[#007a73] truncate">
-              Media Hub v2.1
-            </span>
           </div>
         </SidebarMenuButton>
       </SidebarMenuItem>

@@ -381,7 +381,7 @@ export const auditRepository = {
 
         if (action.startsWith('INSERT') || action === 'CREATE_USER') {
           mapped.actionLabel = 'Thêm nhân sự mới';
-          const dept = parsed?.department ? ` · Khối: ${parsed.department}` : '';
+          const dept = parsed?.department ? ` · Ban: ${parsed.department}` : '';
           const sal = Number(parsed?.base_salary || 0) > 0 ? ` · Lương cứng: ${formatVND(parsed.base_salary)}` : '';
           mapped.summary = `Tạo tài khoản nhân sự mới: ${targetName} (${parsed?.email || ''}${dept}${sal})`;
         } else if (parsed?.base_salary && typeof parsed.base_salary === 'object' && 'new' in parsed.base_salary) {
@@ -405,7 +405,7 @@ export const auditRepository = {
           const fields: string[] = [];
           if (parsed?.bank_number || parsed?.bank_name) fields.push('thông tin ngân hàng');
           if (parsed?.phone) fields.push('số điện thoại');
-          if (parsed?.department) fields.push('khối chuyên môn');
+          if (parsed?.department) fields.push('ban chuyên môn');
           if (parsed?.name) fields.push('họ tên');
           mapped.summary = `Cập nhật ${fields.length > 0 ? fields.join(', ') : 'hồ sơ cá nhân'} của ${targetName}`;
         }

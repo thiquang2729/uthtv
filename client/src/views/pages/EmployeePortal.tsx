@@ -392,10 +392,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     if (jobDept !== 'ALL' && !userHasDepartment(currentUser.department, jobDept)) {
       const deptName =
         jobDept === 'LOGISTICS'
-          ? 'Khối Hậu Cần'
+          ? 'Ban Hậu Cần'
           : jobDept === 'CONTENT'
-          ? 'Khối Biên Tập'
-          : 'Khối Kỹ Thuật';
+          ? 'Ban Biên Tập'
+          : 'Ban Kỹ Thuật';
       toast.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn đang thuộc ${formatUserDepartmentsLabel(currentUser.department)}.`);
       return;
     }
@@ -2262,7 +2262,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           if (!open) setIsBankEditModalVisible(false);
         }}
       >
-        <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto no-scrollbar">
           <DialogHeader>
             <DialogTitle>Cập Nhật Hồ Sơ & Tài Khoản Ngân Hàng</DialogTitle>
           </DialogHeader>
@@ -2614,7 +2614,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   return (
                     <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-2 shadow-xs">
                       <span>
-                        <strong>Khối Hậu cần / Sản xuất:</strong> Không cần chọn thiết bị máy móc.
+                        <strong>Ban Hậu cần / Sản xuất:</strong> Không cần chọn thiết bị máy móc.
                       </span>
                     </div>
                   );

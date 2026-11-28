@@ -159,7 +159,7 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
           </DialogTitle>
 
           <DialogDescription className="text-xs sm:text-sm text-slate-600 text-center max-w-xl">
-            Ghi nhận thành tích xuất sắc của những thành viên dẫn đầu số lượng Job hoàn thành ở từng khối chuyên môn trong {periodText}.
+            Ghi nhận thành tích xuất sắc của những thành viên dẫn đầu số lượng Job hoàn thành ở từng ban chuyên môn trong {periodText}.
           </DialogDescription>
         </DialogHeader>
 

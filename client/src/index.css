@@ -91,6 +91,17 @@ body,
   background: #64748b;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .atrium-card {
   background: #ffffff;
   border: 1px solid #cbd5e1;
