@@ -246,6 +246,37 @@ export const deviceController = {
     });
   },
 
+  clearDeviceAssignmentProof: async (
+    assignmentId: string,
+    type: 'CHECKIN' | 'CHECKOUT'
+  ): Promise<DeviceAssignment> => {
+    if (!assignmentId) {
+      throw new AppError('Thiếu mã phân công thiết bị!', 'MISSING_ASSIGNMENT_ID', 400);
+    }
+    if (type === 'CHECKIN') {
+      return deviceRepository.updateAssignmentById(assignmentId, {
+        check_in_at: null,
+        check_in_location: null,
+        check_in_proof_url: null,
+      });
+    }
+    if (type === 'CHECKOUT') {
+      const updated = await deviceRepository.updateAssignmentById(assignmentId, {
+        status: 'BORROWED',
+        return_date: null,
+        return_note: null,
+        check_out_at: null,
+        check_out_location: null,
+        check_out_proof_url: null,
+      });
+      if (updated.deviceId) {
+        await deviceRepository.updateDeviceById(updated.deviceId, { status: 'IN_USE' }).catch(() => {});
+      }
+      return updated;
+    }
+    throw new AppError('Loại minh chứng không hợp lệ!', 'INVALID_PROOF_TYPE', 400);
+  },
+
   returnDevice: async (
     assignmentId: string,
     returnData: {

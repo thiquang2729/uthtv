@@ -394,4 +394,51 @@ describe('deviceController', () => {
       expect(deviceRepository.deleteMaintenanceLogById).toHaveBeenCalledWith('m1');
     });
   });
+
+  describe('clearDeviceAssignmentProof', () => {
+    it('clears check-in proof and resets check_in fields to null', async () => {
+      vi.mocked(deviceRepository.updateAssignmentById).mockResolvedValue({ id: 'da-1' } as any);
+
+      await deviceController.clearDeviceAssignmentProof('da-1', 'CHECKIN');
+
+      expect(deviceRepository.updateAssignmentById).toHaveBeenCalledWith('da-1', {
+        check_in_at: null,
+        check_in_location: null,
+        check_in_proof_url: null,
+      });
+    });
+
+    it('clears check-out proof, reverts status to BORROWED and restores device to IN_USE', async () => {
+      vi.mocked(deviceRepository.updateAssignmentById).mockResolvedValue({
+        id: 'da-1',
+        deviceId: 'dev-1',
+        status: 'BORROWED',
+      } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      await deviceController.clearDeviceAssignmentProof('da-1', 'CHECKOUT');
+
+      expect(deviceRepository.updateAssignmentById).toHaveBeenCalledWith('da-1', {
+        status: 'BORROWED',
+        return_date: null,
+        return_note: null,
+        check_out_at: null,
+        check_out_location: null,
+        check_out_proof_url: null,
+      });
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('dev-1', { status: 'IN_USE' });
+    });
+
+    it('throws error when assignmentId is missing', async () => {
+      await expect(deviceController.clearDeviceAssignmentProof('', 'CHECKIN')).rejects.toThrow(
+        'Thiếu mã phân công thiết bị!'
+      );
+    });
+
+    it('throws error when type is invalid', async () => {
+      await expect(
+        deviceController.clearDeviceAssignmentProof('da-1', 'OTHER' as any)
+      ).rejects.toThrow('Loại minh chứng không hợp lệ!');
+    });
+  });
 });

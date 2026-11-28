@@ -11,9 +11,12 @@ import {
   User as UserIcon,
   Video,
   FolderOpen,
+  RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { parseProofUrl } from '@/utils/proofStorage';
 import dayjs from 'dayjs';
 
@@ -27,6 +30,9 @@ export interface ProofPreviewModalProps {
   timestamp?: string | null;
   location?: string | null;
   type?: 'EVENT_CHECKIN' | 'EVENT_CHECKOUT' | 'DEVICE_CHECKIN' | 'DEVICE_CHECKOUT' | string;
+  canManageProof?: boolean;
+  onEditProof?: () => void;
+  onDeleteProof?: () => Promise<void> | void;
 }
 
 export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
@@ -39,6 +45,9 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
   timestamp,
   location,
   type,
+  canManageProof = false,
+  onEditProof,
+  onDeleteProof,
 }) => {
   const [scale, setScale] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
@@ -75,9 +84,9 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
     >
       <DialogContent className="sm:max-w-4xl max-h-[95vh] flex flex-col p-4 gap-3 bg-white">
         <DialogHeader className="border-b border-slate-100 pb-3">
-          <div className="flex items-center justify-between gap-2 pr-6">
-            <div>
-              <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-6">
+            <div className="min-w-0">
+              <DialogTitle className="text-base font-bold text-slate-900 flex items-center gap-2 flex-wrap">
                 <span>📸 {title || typeLabel}</span>
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 text-[#007a73]">
                   {typeLabel}
@@ -112,6 +121,49 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
                 )}
               </div>
             </div>
+
+            {/* Thao tác Đổi ảnh khác hoặc Xóa ảnh khi người thực hiện gửi sai ảnh */}
+            {canManageProof && (onEditProof || onDeleteProof) && (
+              <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
+                {onEditProof && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="border-sky-300 text-sky-700 bg-sky-50 hover:bg-sky-100 hover:text-sky-800 text-xs font-semibold h-8"
+                    onClick={() => {
+                      onOpenChange(false);
+                      onEditProof();
+                    }}
+                    title="Gửi lại ảnh khác nếu đã gửi nhầm ảnh"
+                  >
+                    <RefreshCw className="size-3.5 mr-1 text-sky-600" /> Đổi ảnh khác
+                  </Button>
+                )}
+
+                {onDeleteProof && (
+                  <ConfirmDialog
+                    title="Xác nhận xóa ảnh minh chứng?"
+                    description="Nếu bạn gửi sai ảnh, thao tác này sẽ xóa ảnh hiện tại để bạn có thể thực hiện Check-in / Check-out lại từ đầu."
+                    okText="Xác nhận xóa ảnh"
+                    cancelText="Giữ lại"
+                    danger
+                    onConfirm={async () => {
+                      await onDeleteProof();
+                      onOpenChange(false);
+                    }}
+                  >
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="border-red-200 text-red-600 bg-red-50 hover:bg-red-100 hover:text-red-700 text-xs font-semibold h-8"
+                      title="Xóa ảnh minh chứng này"
+                    >
+                      <Trash2 className="size-3.5 mr-1 text-red-500" /> Xóa ảnh
+                    </Button>
+                  </ConfirmDialog>
+                )}
+              </div>
+            )}
           </div>
         </DialogHeader>
 

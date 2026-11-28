@@ -227,6 +227,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     timestamp?: string | null;
     location?: string | null;
     type?: string;
+    canManageProof?: boolean;
+    onEditProof?: () => void;
+    onDeleteProof?: () => Promise<void> | void;
   }>({ open: false });
 
   const openProofPreviewModal = (params: {
@@ -237,6 +240,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     timestamp?: string | null;
     location?: string | null;
     type?: string;
+    canManageProof?: boolean;
+    onEditProof?: () => void;
+    onDeleteProof?: () => Promise<void> | void;
   }) => {
     setProofPreviewState({
       open: true,
@@ -804,6 +810,31 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     }
   };
 
+  const handlePortalDeleteProof = async (
+    type: 'EVENT_CHECKIN' | 'EVENT_CHECKOUT' | 'DEVICE_CHECKIN' | 'DEVICE_CHECKOUT',
+    target: { assignment?: JobAssignment; deviceAssignment?: DeviceAssignment }
+  ) => {
+    try {
+      if (type === 'EVENT_CHECKIN' && target.assignment) {
+        await jobsApi.clearAssignmentProof(target.assignment.id, 'CHECKIN');
+        toast.success('Đã xóa ảnh Check-in sự kiện! Bạn có thể thực hiện Check-in lại với ảnh mới.');
+      } else if (type === 'EVENT_CHECKOUT' && target.assignment) {
+        await jobsApi.clearAssignmentProof(target.assignment.id, 'CHECKOUT');
+        toast.success('Đã xóa ảnh Check-out sự kiện! Bạn có thể thực hiện Check-out lại với ảnh mới.');
+      } else if (type === 'DEVICE_CHECKIN' && target.deviceAssignment) {
+        await devicesApi.clearDeviceAssignmentProof(target.deviceAssignment.id, 'CHECKIN');
+        toast.success('Đã xóa ảnh Check-in nhận thiết bị! Bạn có thể nhận máy lại với ảnh mới.');
+      } else if (type === 'DEVICE_CHECKOUT' && target.deviceAssignment) {
+        await devicesApi.clearDeviceAssignmentProof(target.deviceAssignment.id, 'CHECKOUT');
+        toast.success('Đã xóa ảnh Check-out trả máy! Thiết bị đã được mở lại để hoàn trả với ảnh mới.');
+      }
+      onRefresh();
+      loadPersonalData(selectedMonth, selectedYear);
+    } catch (err: any) {
+      toast.error(err?.message || 'Xóa ảnh minh chứng thất bại!');
+    }
+  };
+
   const handlePortalCheckInOut = async () => {
     if (!checkInOutModal.open || isSubmittingCheckInOut) return;
     try {
@@ -823,22 +854,37 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           setIsSubmittingCheckInOut(false);
           return;
         }
+        const isUpdate = Boolean(assignment.checkInProofUrl);
         await jobsApi.checkInAssignment(assignment.id, {
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        toast.success('Đã Check-in có mặt tại sự kiện!');
+        toast.success(
+          isUpdate
+            ? 'Đã cập nhật ảnh Check-in sự kiện mới!'
+            : 'Đã Check-in có mặt tại sự kiện!'
+        );
       } else if (mode === 'EVENT_CHECKOUT' && assignment) {
+        const isUpdate = Boolean(assignment.checkOutProofUrl);
         await jobsApi.checkOutAssignment(assignment.id, {
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        toast.success('Đã Check-out kết thúc sự kiện!');
+        toast.success(
+          isUpdate
+            ? 'Đã cập nhật ảnh Check-out sự kiện mới!'
+            : 'Đã Check-out kết thúc sự kiện!'
+        );
       } else if (mode === 'DEVICE_CHECKIN' && deviceAssignment) {
+        const isUpdate = Boolean(deviceAssignment.checkInProofUrl);
         await devicesApi.checkInDevice(deviceAssignment.id, {
           proofUrl: values.proofUrl,
         });
-        toast.success(`Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}"!`);
+        toast.success(
+          isUpdate
+            ? `Đã cập nhật ảnh nhận thiết bị "${deviceAssignment.device?.name}"!`
+            : `Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}"!`
+        );
       }
 
       setCheckInOutModal((prev) => ({ ...prev, open: false }));
@@ -883,13 +929,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     if (!selectedDeviceAssignment) return;
     try {
       const values = await formReturn.validateFields();
+      const isUpdate = Boolean(selectedDeviceAssignment.checkOutProofUrl);
       await devicesApi.returnDevice(selectedDeviceAssignment.id, {
         deviceCondition: values.deviceCondition,
         returnNote: values.returnNote,
         checkOutProofUrl: values.checkOutProofUrl,
         checkInProofUrl: !selectedDeviceAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
       });
-      toast.success('Đã Check-out & trả thiết bị thành công!');
+      toast.success(
+        isUpdate
+          ? 'Đã cập nhật ảnh trả thiết bị mới thành công!'
+          : 'Đã Check-out & trả thiết bị thành công!'
+      );
       setIsReturnModalVisible(false);
       formReturn.resetFields();
       onRefresh();
@@ -2045,14 +2096,34 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 </span>
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   {da.checkInProofUrl ? (
-                                    <a
-                                      href={da.checkInProofUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200"
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openProofPreviewModal({
+                                          url: da.checkInProofUrl,
+                                          title: `Nhận thiết bị: ${da.device?.name || 'Thiết bị'}`,
+                                          deviceName: da.device?.name,
+                                          operatorName: currentUser?.name,
+                                          timestamp: da.checkInAt,
+                                          type: 'DEVICE_CHECKIN',
+                                          canManageProof: !periodLocked,
+                                          onEditProof: () =>
+                                            openPortalCheckInOutModal('DEVICE_CHECKIN', {
+                                              jobTitle: job.title,
+                                              location: job.location,
+                                              driveFolderUrl: job.driveFolderUrl,
+                                              deviceAssignment: da,
+                                            }),
+                                          onDeleteProof: () =>
+                                            handlePortalDeleteProof('DEVICE_CHECKIN', {
+                                              deviceAssignment: da,
+                                            }),
+                                        })
+                                      }
+                                      className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
                                     >
                                       ✓ Đã Check-in máy
-                                    </a>
+                                    </button>
                                   ) : !periodLocked ? (
                                     <Button
                                       variant="outline"
@@ -2073,14 +2144,38 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   ) : null}
 
                                   {da.status === 'RETURNED' && da.checkOutProofUrl ? (
-                                    <a
-                                      href={da.checkOutProofUrl}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openProofPreviewModal({
+                                          url: da.checkOutProofUrl,
+                                          title: `Trả thiết bị: ${da.device?.name || 'Thiết bị'}`,
+                                          deviceName: da.device?.name,
+                                          operatorName: currentUser?.name,
+                                          timestamp: da.checkOutAt || da.returnDate,
+                                          type: 'DEVICE_CHECKOUT',
+                                          canManageProof: !periodLocked,
+                                          onEditProof: () => {
+                                            setSelectedDeviceAssignment(da);
+                                            formReturn.resetFields();
+                                            formReturn.setFieldsValue({
+                                              deviceCondition: 'AVAILABLE',
+                                              checkInProofUrl: da.checkInProofUrl || '',
+                                              checkOutProofUrl: da.checkOutProofUrl || '',
+                                              returnNote: da.returnNote || '',
+                                            });
+                                            setIsReturnModalVisible(true);
+                                          },
+                                          onDeleteProof: () =>
+                                            handlePortalDeleteProof('DEVICE_CHECKOUT', {
+                                              deviceAssignment: da,
+                                            }),
+                                        })
+                                      }
+                                      className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
                                     >
                                       ✓ Đã trả máy
-                                    </a>
+                                    </button>
                                   ) : !periodLocked ? (
                                     <Button
                                       size="sm"
@@ -2124,6 +2219,20 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                       location: job.assignment.checkInLocation || job.location,
                                       timestamp: job.assignment.checkInAt,
                                       type: 'EVENT_CHECKIN',
+                                      canManageProof: !periodLocked && job.assignment.status !== 'APPROVED',
+                                      onEditProof: () =>
+                                        openPortalCheckInOutModal('EVENT_CHECKIN', {
+                                          jobTitle: job.title,
+                                          location: job.location,
+                                          driveFolderUrl: job.driveFolderUrl,
+                                          assignment: job.assignment,
+                                          date: job.date,
+                                          shiftTime: job.shiftTime,
+                                        }),
+                                      onDeleteProof: () =>
+                                        handlePortalDeleteProof('EVENT_CHECKIN', {
+                                          assignment: job.assignment,
+                                        }),
                                     })
                                   }
                                   className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
@@ -2178,14 +2287,36 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                               {/* Bước 2: Check-out sự kiện */}
                               {readiness.hasEventCheckOut ? (
-                                <a
-                                  href={job.assignment.checkOutProofUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openProofPreviewModal({
+                                      url: job.assignment.checkOutProofUrl,
+                                      title: `Minh chứng Check-out: ${job.title}`,
+                                      operatorName: currentUser?.name,
+                                      location: job.assignment.checkOutLocation || job.location,
+                                      timestamp: job.assignment.checkOutAt,
+                                      type: 'EVENT_CHECKOUT',
+                                      canManageProof: !periodLocked && job.assignment.status !== 'APPROVED',
+                                      onEditProof: () =>
+                                        openPortalCheckInOutModal('EVENT_CHECKOUT', {
+                                          jobTitle: job.title,
+                                          location: job.location,
+                                          driveFolderUrl: job.driveFolderUrl,
+                                          assignment: job.assignment,
+                                          date: job.date,
+                                          shiftTime: job.shiftTime,
+                                        }),
+                                      onDeleteProof: () =>
+                                        handlePortalDeleteProof('EVENT_CHECKOUT', {
+                                          assignment: job.assignment,
+                                        }),
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
                                 >
-                                  ✓ ② Đã Check-out xong việc
-                                </a>
+                                  ✓ ② Đã Check-out xong việc (Xem ảnh)
+                                </button>
                               ) : (
                                 <Button
                                   variant="outline"
@@ -2622,7 +2753,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>
-              Check-out & Trả Thiết Bị: {selectedDeviceAssignment?.device?.name}
+              {selectedDeviceAssignment?.checkOutProofUrl
+                ? `Đổi / Gửi Lại Ảnh Trả Thiết Bị: ${selectedDeviceAssignment?.device?.name || ''}`
+                : `Check-out & Trả Thiết Bị: ${selectedDeviceAssignment?.device?.name || ''}`}
             </DialogTitle>
           </DialogHeader>
 
@@ -2688,7 +2821,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               Đóng
             </Button>
             <Button variant="default" onClick={handleReturnDevice}>
-              Xác Nhận Trả Máy
+              {selectedDeviceAssignment?.checkOutProofUrl ? 'Lưu Ảnh Minh Chứng Mới' : 'Xác Nhận Trả Máy'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3114,6 +3247,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         <DialogContent className="sm:max-w-[520px]">
           <DialogHeader>
             <DialogTitle>
+              {Boolean(
+                (checkInOutModal.mode === 'EVENT_CHECKIN' &&
+                  checkInOutModal.assignment?.checkInProofUrl) ||
+                  (checkInOutModal.mode === 'EVENT_CHECKOUT' &&
+                    checkInOutModal.assignment?.checkOutProofUrl) ||
+                  (checkInOutModal.mode === 'DEVICE_CHECKIN' &&
+                    checkInOutModal.deviceAssignment?.checkInProofUrl)
+              )
+                ? 'Đổi / Gửi Lại Ảnh Minh Chứng: '
+                : ''}
               {checkInOutModal.mode === 'EVENT_CHECKIN'
                 ? `Check-in Đến Sự Kiện: ${checkInOutModal.jobTitle || ''}`
                 : checkInOutModal.mode === 'EVENT_CHECKOUT'
@@ -3205,7 +3348,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               loading={isSubmittingCheckInOut}
               onClick={handlePortalCheckInOut}
             >
-              Xác Nhận
+              {Boolean(
+                (checkInOutModal.mode === 'EVENT_CHECKIN' &&
+                  checkInOutModal.assignment?.checkInProofUrl) ||
+                  (checkInOutModal.mode === 'EVENT_CHECKOUT' &&
+                    checkInOutModal.assignment?.checkOutProofUrl) ||
+                  (checkInOutModal.mode === 'DEVICE_CHECKIN' &&
+                    checkInOutModal.deviceAssignment?.checkInProofUrl)
+              )
+                ? 'Lưu Ảnh Minh Chứng Mới'
+                : 'Xác Nhận'}
             </Button>
           </DialogFooter>
         </DialogContent>

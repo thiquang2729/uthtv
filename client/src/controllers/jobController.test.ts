@@ -483,4 +483,42 @@ describe('jobController', () => {
       expect(jobRepository.deleteJobById).toHaveBeenCalledWith('job-pending');
     });
   });
+
+  describe('clearAssignmentProof', () => {
+    it('clears check-in proof and resets check_in fields to null', async () => {
+      vi.mocked(jobRepository.updateAssignmentById).mockResolvedValue({ id: 'a-1' } as any);
+
+      await jobController.clearAssignmentProof('a-1', 'CHECKIN');
+
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith('a-1', {
+        check_in_at: null,
+        check_in_location: null,
+        check_in_proof_url: null,
+      });
+    });
+
+    it('clears check-out proof and resets check_out fields to null', async () => {
+      vi.mocked(jobRepository.updateAssignmentById).mockResolvedValue({ id: 'a-1' } as any);
+
+      await jobController.clearAssignmentProof('a-1', 'CHECKOUT');
+
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith('a-1', {
+        check_out_at: null,
+        check_out_location: null,
+        check_out_proof_url: null,
+      });
+    });
+
+    it('throws error when assignmentId is missing', async () => {
+      await expect(jobController.clearAssignmentProof('', 'CHECKIN')).rejects.toThrow(
+        'Thiếu mã phân công công việc!'
+      );
+    });
+
+    it('throws error when type is invalid', async () => {
+      await expect(jobController.clearAssignmentProof('a-1', 'OTHER' as any)).rejects.toThrow(
+        'Loại minh chứng không hợp lệ!'
+      );
+    });
+  });
 });

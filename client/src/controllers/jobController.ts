@@ -294,6 +294,30 @@ export const jobController = {
     });
   },
 
+  clearAssignmentProof: async (
+    assignmentId: string,
+    type: 'CHECKIN' | 'CHECKOUT'
+  ): Promise<JobAssignment> => {
+    if (!assignmentId) {
+      throw new AppError('Thiếu mã phân công công việc!', 'MISSING_ASSIGNMENT_ID', 400);
+    }
+    if (type === 'CHECKIN') {
+      return jobRepository.updateAssignmentById(assignmentId, {
+        check_in_at: null,
+        check_in_location: null,
+        check_in_proof_url: null,
+      });
+    }
+    if (type === 'CHECKOUT') {
+      return jobRepository.updateAssignmentById(assignmentId, {
+        check_out_at: null,
+        check_out_location: null,
+        check_out_proof_url: null,
+      });
+    }
+    throw new AppError('Loại minh chứng không hợp lệ!', 'INVALID_PROOF_TYPE', 400);
+  },
+
   completeAssignment: async (
     assignment: JobAssignment,
     jobDeviceAssignments: DeviceAssignment[] = [],

@@ -191,7 +191,7 @@ export const deviceRepository = {
     assignmentId: string,
     payload: {
       status?: 'BORROWED' | 'RETURNED' | 'ISSUE';
-      return_date?: string;
+      return_date?: string | null;
       return_note?: string | null;
       check_in_at?: string | null;
       check_in_location?: string | null;

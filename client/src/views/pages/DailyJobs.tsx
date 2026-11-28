@@ -205,6 +205,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     timestamp?: string | null;
     location?: string | null;
     type?: string;
+    canManageProof?: boolean;
+    onEditProof?: () => void;
+    onDeleteProof?: () => Promise<void> | void;
   }>({ open: false });
 
   const openProofPreviewModal = (params: {
@@ -215,6 +218,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     timestamp?: string | null;
     location?: string | null;
     type?: string;
+    canManageProof?: boolean;
+    onEditProof?: () => void;
+    onDeleteProof?: () => Promise<void> | void;
   }) => {
     setProofPreviewState({
       open: true,
@@ -1075,6 +1081,31 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     }
   };
 
+  const handleDeleteProof = async (
+    type: "EVENT_CHECKIN" | "EVENT_CHECKOUT" | "DEVICE_CHECKIN" | "DEVICE_CHECKOUT",
+    target: { assignment?: JobAssignment; deviceAssignment?: DeviceAssignment }
+  ) => {
+    try {
+      if (type === "EVENT_CHECKIN" && target.assignment) {
+        await jobsApi.clearAssignmentProof(target.assignment.id, "CHECKIN");
+        toast.success("Đã xóa ảnh Check-in sự kiện! Bạn có thể thực hiện Check-in lại với ảnh mới.");
+      } else if (type === "EVENT_CHECKOUT" && target.assignment) {
+        await jobsApi.clearAssignmentProof(target.assignment.id, "CHECKOUT");
+        toast.success("Đã xóa ảnh Check-out sự kiện! Bạn có thể thực hiện Check-out lại với ảnh mới.");
+      } else if (type === "DEVICE_CHECKIN" && target.deviceAssignment) {
+        await devicesApi.clearDeviceAssignmentProof(target.deviceAssignment.id, "CHECKIN");
+        toast.success("Đã xóa ảnh Check-in nhận thiết bị! Bạn có thể nhận máy lại với ảnh mới.");
+      } else if (type === "DEVICE_CHECKOUT" && target.deviceAssignment) {
+        await devicesApi.clearDeviceAssignmentProof(target.deviceAssignment.id, "CHECKOUT");
+        toast.success("Đã xóa ảnh Check-out trả thiết bị! Máy đã được mở lại để hoàn trả với ảnh mới.");
+      }
+      loadData();
+      onDataChanged();
+    } catch (err: any) {
+      toast.error(err?.message || "Xóa ảnh minh chứng thất bại!");
+    }
+  };
+
   const handleSubmitCheckInOut = async () => {
     if (!checkInOutModalState.open || isSubmittingCheckInOut) return;
     try {
@@ -1083,27 +1114,39 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const { mode, assignment, deviceAssignment } = checkInOutModalState;
 
       if (mode === "EVENT_CHECKIN" && assignment) {
+        const isUpdate = Boolean(assignment.checkInProofUrl);
         await jobsApi.checkInAssignment(assignment.id, {
           proofUrl: values.proofUrl,
           location: values.location,
         });
         toast.success(
-          "Đã Check-in có mặt tại sự kiện kèm minh chứng Timemark!",
+          isUpdate
+            ? "Đã cập nhật ảnh Check-in sự kiện mới!"
+            : "Đã Check-in có mặt tại sự kiện kèm minh chứng Timemark!",
         );
       } else if (mode === "EVENT_CHECKOUT" && assignment) {
+        const isUpdate = Boolean(assignment.checkOutProofUrl);
         await jobsApi.checkOutAssignment(assignment.id, {
           proofUrl: values.proofUrl,
           location: values.location,
         });
-        toast.success("Đã Check-out kết thúc sự kiện kèm minh chứng Timemark!");
+        toast.success(
+          isUpdate
+            ? "Đã cập nhật ảnh Check-out sự kiện mới!"
+            : "Đã Check-out kết thúc sự kiện kèm minh chứng Timemark!",
+        );
       } else if (mode === "DEVICE_CHECKIN" && deviceAssignment) {
+        const isUpdate = Boolean(deviceAssignment.checkInProofUrl);
         await devicesApi.checkInDevice(deviceAssignment.id, {
           proofUrl: values.proofUrl,
         });
         toast.success(
-          `Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}" (Timemark)!`,
+          isUpdate
+            ? `Đã cập nhật ảnh nhận thiết bị "${deviceAssignment.device?.name}"!`
+            : `Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}" (Timemark)!`,
         );
       } else if (mode === "DEVICE_CHECKOUT" && deviceAssignment) {
+        const isUpdate = Boolean(deviceAssignment.checkOutProofUrl);
         await devicesApi.returnDevice(deviceAssignment.id, {
           checkOutProofUrl: values.proofUrl,
           checkInProofUrl: !deviceAssignment.checkInProofUrl
@@ -1113,7 +1156,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           returnNote: values.returnNote,
         });
         toast.success(
-          `Đã Check-out & hoàn trả thiết bị "${deviceAssignment.device?.name}" (Timemark)!`,
+          isUpdate
+            ? `Đã cập nhật ảnh trả thiết bị "${deviceAssignment.device?.name}"!`
+            : `Đã Check-out & hoàn trả thiết bị "${deviceAssignment.device?.name}" (Timemark)!`,
         );
       }
 
@@ -1959,6 +2004,21 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         location: a.checkInLocation,
                                         timestamp: a.checkInAt,
                                         type: "EVENT_CHECKIN",
+                                        canManageProof:
+                                          canActOnCheckInOut &&
+                                          a.status !== "APPROVED",
+                                        onEditProof: () =>
+                                          openCheckInOutModal(
+                                            "EVENT_CHECKIN",
+                                            record,
+                                            {
+                                              assignment: a,
+                                            },
+                                          ),
+                                        onDeleteProof: () =>
+                                          handleDeleteProof("EVENT_CHECKIN", {
+                                            assignment: a,
+                                          }),
                                       })
                                     }
                                     className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
@@ -1982,7 +2042,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   </div>
                                 )}
                                 <div className="text-emerald-300 font-semibold">
-                                  Bấm để xem ảnh Timemark phóng to
+                                  Bấm để xem ảnh, đổi ảnh khác hoặc xóa nếu gửi sai
                                 </div>
                               </TooltipContent>
                             </Tooltip>
@@ -2057,6 +2117,21 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         location: a.checkOutLocation,
                                         timestamp: a.checkOutAt,
                                         type: "EVENT_CHECKOUT",
+                                        canManageProof:
+                                          canActOnCheckInOut &&
+                                          a.status !== "APPROVED",
+                                        onEditProof: () =>
+                                          openCheckInOutModal(
+                                            "EVENT_CHECKOUT",
+                                            record,
+                                            {
+                                              assignment: a,
+                                            },
+                                          ),
+                                        onDeleteProof: () =>
+                                          handleDeleteProof("EVENT_CHECKOUT", {
+                                            assignment: a,
+                                          }),
                                       })
                                     }
                                     className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
@@ -2081,7 +2156,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   </div>
                                 )}
                                 <div className="text-emerald-300 font-semibold">
-                                  Bấm để xem ảnh Timemark phóng to
+                                  Bấm để xem ảnh, đổi ảnh khác hoặc xóa nếu gửi sai
                                 </div>
                               </TooltipContent>
                             </Tooltip>
@@ -2402,6 +2477,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                       operatorName: da.operator?.name,
                                       timestamp: da.checkInAt,
                                       type: "DEVICE_CHECKIN",
+                                      canManageProof:
+                                        canActDevice && !isMonthLocked,
+                                      onEditProof: () =>
+                                        openCheckInOutModal(
+                                          "DEVICE_CHECKIN",
+                                          record,
+                                          {
+                                            deviceAssignment: da,
+                                          },
+                                        ),
+                                      onDeleteProof: () =>
+                                        handleDeleteProof("DEVICE_CHECKIN", {
+                                          deviceAssignment: da,
+                                        }),
                                     })
                                   }
                                   className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
@@ -2415,7 +2504,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               {da.checkInAt
                                 ? dayjs(da.checkInAt).format("HH:mm DD/MM")
                                 : ""}{" "}
-                              · Bấm xem ảnh phóng to
+                              · Bấm xem ảnh, đổi ảnh khác hoặc xóa nếu gửi sai
                             </TooltipContent>
                           </Tooltip>
                         ) : canActDevice ? (
@@ -2450,6 +2539,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                       operatorName: da.operator?.name,
                                       timestamp: da.checkOutAt || da.returnDate,
                                       type: "DEVICE_CHECKOUT",
+                                      canManageProof:
+                                        canActDevice && !isMonthLocked,
+                                      onEditProof: () =>
+                                        openCheckInOutModal(
+                                          "DEVICE_CHECKOUT",
+                                          record,
+                                          {
+                                            deviceAssignment: da,
+                                          },
+                                        ),
+                                      onDeleteProof: () =>
+                                        handleDeleteProof("DEVICE_CHECKOUT", {
+                                          deviceAssignment: da,
+                                        }),
                                     })
                                   }
                                   className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
@@ -2465,7 +2568,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     "HH:mm DD/MM",
                                   )
                                 : ""}{" "}
-                              · Bấm xem ảnh phóng to
+                              · Bấm xem ảnh, đổi ảnh khác hoặc xóa nếu gửi sai
                             </TooltipContent>
                           </Tooltip>
                         ) : canActDevice ? (
@@ -5231,6 +5334,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         <DialogContent className="sm:max-w-[560px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
+              {Boolean(
+                (checkInOutModalState.mode === "EVENT_CHECKIN" &&
+                  checkInOutModalState.assignment?.checkInProofUrl) ||
+                  (checkInOutModalState.mode === "EVENT_CHECKOUT" &&
+                    checkInOutModalState.assignment?.checkOutProofUrl) ||
+                  (checkInOutModalState.mode === "DEVICE_CHECKIN" &&
+                    checkInOutModalState.deviceAssignment?.checkInProofUrl) ||
+                  (checkInOutModalState.mode === "DEVICE_CHECKOUT" &&
+                    checkInOutModalState.deviceAssignment?.checkOutProofUrl),
+              )
+                ? "Đổi / Gửi Lại Ảnh Minh Chứng: "
+                : ""}
               {checkInOutModalState.mode === "EVENT_CHECKIN"
                 ? `Check-in Có Mặt Tại Sự Kiện: ${checkInOutModalState.job?.title || ""}`
                 : checkInOutModalState.mode === "EVENT_CHECKOUT"
@@ -5405,13 +5520,24 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               disabled={isSubmittingCheckInOut}
               onClick={handleSubmitCheckInOut}
             >
-              {checkInOutModalState.mode === "EVENT_CHECKIN"
-                ? "Xác Nhận Check-in Sự Kiện"
-                : checkInOutModalState.mode === "EVENT_CHECKOUT"
-                  ? "Xác Nhận Check-out Sự Kiện"
-                  : checkInOutModalState.mode === "DEVICE_CHECKIN"
-                    ? "Xác Nhận Check-in Nhận Máy"
-                    : "Xác Nhận Check-out & Trả Máy"}
+              {Boolean(
+                (checkInOutModalState.mode === "EVENT_CHECKIN" &&
+                  checkInOutModalState.assignment?.checkInProofUrl) ||
+                  (checkInOutModalState.mode === "EVENT_CHECKOUT" &&
+                    checkInOutModalState.assignment?.checkOutProofUrl) ||
+                  (checkInOutModalState.mode === "DEVICE_CHECKIN" &&
+                    checkInOutModalState.deviceAssignment?.checkInProofUrl) ||
+                  (checkInOutModalState.mode === "DEVICE_CHECKOUT" &&
+                    checkInOutModalState.deviceAssignment?.checkOutProofUrl),
+              )
+                ? "Lưu Ảnh Minh Chứng Mới"
+                : checkInOutModalState.mode === "EVENT_CHECKIN"
+                  ? "Xác Nhận Check-in Sự Kiện"
+                  : checkInOutModalState.mode === "EVENT_CHECKOUT"
+                    ? "Xác Nhận Check-out Sự Kiện"
+                    : checkInOutModalState.mode === "DEVICE_CHECKIN"
+                      ? "Xác Nhận Check-in Nhận Máy"
+                      : "Xác Nhận Check-out & Trả Máy"}
             </Button>
           </DialogFooter>
         </DialogContent>
