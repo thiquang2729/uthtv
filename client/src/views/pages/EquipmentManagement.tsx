@@ -57,7 +57,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
   const [isMaintenanceModalVisible, setIsMaintenanceModalVisible] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState<any | null>(null);
   const [activeSubTab, setActiveSubTab] = useState<string>('list');
-  const [filterOwnership, setFilterOwnership] = useState<string>('ALL');
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
   const [form] = Form.useForm();
   const [formReturn] = Form.useForm();
@@ -234,11 +233,17 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     }
   };
 
-  const filteredDevices = devices.filter((d) => {
-    const matchesOwner = filterOwnership === 'ALL' || d.ownership === filterOwnership;
-    const matchesCat = filterCategory === 'ALL' || d.category === filterCategory;
-    return matchesOwner && matchesCat;
-  });
+  const mediaDevices = useMemo(
+    () => devices.filter((d) => d.ownership !== 'PERSONAL'),
+    [devices]
+  );
+
+  const filteredDevices = useMemo(() => {
+    return mediaDevices.filter((d) => {
+      const matchesCat = filterCategory === 'ALL' || d.category === filterCategory;
+      return matchesCat;
+    });
+  }, [mediaDevices, filterCategory]);
 
   const categoryOptions =
     deviceCategories.length > 0
@@ -341,25 +346,11 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       title: 'Nguồn Gốc Sở Hữu',
       dataIndex: 'ownership',
       key: 'ownership',
-      width: 190,
-      render: (own: string, record: Device) => (
+      width: 180,
+      render: () => (
         <div>
-          {own === 'PERSONAL' ? (
-            <div>
-              <Badge variant="purple">Cá nhân</Badge>
-              <div className="text-[11px] text-slate-600 mt-1">
-                Chủ máy:{' '}
-                <strong className="text-slate-800">
-                  {record.ownerName || record.owner?.name || 'Thành viên'}
-                </strong>
-              </div>
-            </div>
-          ) : (
-            <div>
-              <Badge variant="teal">CÔNG TY / MEDIA UTH</Badge>
-              <div className="text-[11px] text-slate-500 mt-1">Tài sản CLB / Studio</div>
-            </div>
-          )}
+          <Badge variant="teal">TÀI SẢN MEDIA UTH</Badge>
+          <div className="text-[11px] text-slate-500 mt-1">Kho Studio UTH-TV</div>
         </div>
       ),
     },
@@ -700,7 +691,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 Quản Lý Thiết Bị Sản Xuất Media
               </h2>
               <p className="hidden sm:block text-xs text-slate-600 m-0 mt-1">
-                Phân loại Nguồn gốc (Cá nhân vs Media UTH), Bàn giao theo Job & Tự động kiểm soát 1 thiết bị / 1 người phụ trách.
+                Kho thiết bị Media UTH, Bàn giao theo Job & Tự động kiểm soát 1 thiết bị / 1 người phụ trách.
               </p>
             </div>
           </div>
@@ -732,7 +723,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               Tổng Thiết Bị
             </div>
             <div className="text-base sm:text-xl font-extrabold text-slate-900 mt-0.5 tabular-nums">
-              {devices.length} máy
+              {mediaDevices.length} máy
             </div>
           </div>
           <div className="rounded-lg p-2.5 sm:p-3 bg-[#ecfdf5] border border-solid border-[#6ee7b7] min-w-0">
@@ -740,7 +731,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               Sẵn Sàng
             </div>
             <div className="text-base sm:text-xl font-extrabold text-emerald-900 mt-0.5 tabular-nums">
-              {devices.filter((d) => d.status === 'AVAILABLE').length} máy
+              {mediaDevices.filter((d) => d.status === 'AVAILABLE').length} máy
             </div>
           </div>
           <div className="rounded-lg p-2.5 sm:p-3 bg-[#f0f9ff] border border-solid border-[#7dd3fc] min-w-0">
@@ -748,15 +739,15 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               Đang Đi Job
             </div>
             <div className="text-base sm:text-xl font-extrabold text-sky-900 mt-0.5 tabular-nums">
-              {devices.filter((d) => d.status === 'IN_USE').length} máy
+              {mediaDevices.filter((d) => d.status === 'IN_USE').length} máy
             </div>
           </div>
           <div className="rounded-lg p-2.5 sm:p-3 bg-[#fffbeb] border border-solid border-[#fcd34d] min-w-0">
             <div className="text-[10px] sm:text-[11px] text-amber-800 font-bold uppercase tracking-wide truncate">
-              Máy Cá Nhân
+              Bảo Trì / Sửa Chữa
             </div>
             <div className="text-base sm:text-xl font-extrabold text-amber-900 mt-0.5 tabular-nums">
-              {devices.filter((d) => d.ownership === 'PERSONAL').length} máy
+              {mediaDevices.filter((d) => d.status === 'MAINTENANCE').length} máy
             </div>
           </div>
         </div>
@@ -770,8 +761,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         >
           <TabsList className="grid w-full grid-cols-3 sm:w-fit sm:inline-flex h-auto p-1 bg-slate-100 rounded-xl">
             <TabsTrigger value="list" className="text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5">
-              <span className="sm:hidden">Danh Mục ({devices.length})</span>
-              <span className="hidden sm:inline">Danh Mục Máy Móc & Nguồn Gốc</span>
+              <span className="sm:hidden">Kho Media ({mediaDevices.length})</span>
+              <span className="hidden sm:inline">Danh Mục Thiết Bị Media UTH</span>
             </TabsTrigger>
             <TabsTrigger value="assignments" className="text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5 gap-1">
               <span className="sm:hidden">Mượn - Trả</span>
@@ -796,40 +787,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           {/* ==================== TAB 1: DANH MỤC THIẾT BỊ ==================== */}
           <TabsContent value="list">
             <div className="flex flex-col gap-3">
-              {/* Bộ lọc Mobile: Segmented Pills nguồn gốc + Select chủng loại */}
-              <div className="md:hidden space-y-2">
-                <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
-                  {(
-                    [
-                      { key: 'ALL', label: `Tất cả (${devices.length})` },
-                      {
-                        key: 'UTH_MEDIA',
-                        label: `Media UTH (${devices.filter((d) => d.ownership !== 'PERSONAL').length})`,
-                      },
-                      {
-                        key: 'PERSONAL',
-                        label: `Cá nhân (${devices.filter((d) => d.ownership === 'PERSONAL').length})`,
-                      },
-                    ] as const
-                  ).map((pill) => {
-                    const active = filterOwnership === pill.key;
-                    return (
-                      <button
-                        key={pill.key}
-                        type="button"
-                        onClick={() => setFilterOwnership(pill.key)}
-                        className={`h-7 rounded-lg text-[11px] font-bold transition-all cursor-pointer border-0 truncate px-1.5 ${
-                          active
-                            ? 'bg-white text-[#007a73] shadow-xs'
-                            : 'bg-transparent text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {pill.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
+              {/* Bộ lọc Mobile: Select chủng loại */}
+              <div className="md:hidden">
                 <SelectField
                   value={filterCategory}
                   onChange={setFilterCategory}
@@ -841,23 +800,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 />
               </div>
 
-              {/* Bộ lọc Desktop */}
+              {/* Bộ lọc Desktop: Lọc theo chủng loại thiết bị */}
               <div className="hidden md:flex flex-row flex-wrap items-center gap-3">
-                <SelectField
-                  value={filterOwnership}
-                  onChange={setFilterOwnership}
-                  className="w-52"
-                  options={[
-                    { value: 'ALL', label: 'Tất cả nguồn gốc sở hữu' },
-                    { value: 'UTH_MEDIA', label: 'Media UTH' },
-                    { value: 'PERSONAL', label: 'Cá nhân' },
-                  ]}
-                />
-
                 <SelectField
                   value={filterCategory}
                   onChange={setFilterCategory}
-                  className="w-56"
+                  className="w-72"
                   options={[
                     { value: 'ALL', label: 'Tất cả chủng loại thiết bị' },
                     ...categoryOptions,
@@ -876,7 +824,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                   <div className="py-10 px-4 flex flex-col items-center justify-center text-center gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
                     <Video className="size-8 text-slate-300" />
                     <div className="text-sm font-bold text-slate-700">Không có thiết bị phù hợp</div>
-                    <p className="text-xs text-slate-500 m-0">Thử thay đổi bộ lọc nguồn gốc hoặc chủng loại.</p>
+                    <p className="text-xs text-slate-500 m-0">Thử thay đổi bộ lọc chủng loại thiết bị.</p>
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -903,15 +851,9 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                                 <Badge variant="secondary" className="text-[10px] px-2 py-0 font-semibold">
                                   {getCategoryLabel(record.category)}
                                 </Badge>
-                                {record.ownership === 'PERSONAL' ? (
-                                  <Badge variant="purple" className="text-[10px] px-2 py-0 font-semibold">
-                                    Cá nhân
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="teal" className="text-[10px] px-2 py-0 font-semibold">
-                                    Media UTH
-                                  </Badge>
-                                )}
+                                <Badge variant="teal" className="text-[10px] px-2 py-0 font-semibold">
+                                  Media UTH
+                                </Badge>
                               </div>
 
                               <div className="text-sm font-extrabold text-slate-900 leading-snug">
@@ -954,14 +896,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                             </span>
                           </div>
 
-                          {record.ownership === 'PERSONAL' && (
-                            <div className="text-[11px] text-slate-600">
-                              Chủ máy:{' '}
-                              <strong className="text-slate-800">
-                                {record.ownerName || record.owner?.name || 'Thành viên'}
-                              </strong>
-                            </div>
-                          )}
 
                           {activeAssign && (
                             <div className="rounded-lg bg-slate-50 border border-solid border-slate-200 px-2.5 py-2 text-xs space-y-0.5">
