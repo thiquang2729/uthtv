@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import dayjs from 'dayjs';
 import { deviceController, generateAutoDeviceCode } from './deviceController';
 import { deviceRepository } from '../models/repositories/deviceRepository';
 
@@ -392,6 +393,40 @@ describe('deviceController', () => {
       vi.mocked(deviceRepository.deleteMaintenanceLogById).mockResolvedValue(undefined);
       await deviceController.deleteMaintenanceLog('m1');
       expect(deviceRepository.deleteMaintenanceLogById).toHaveBeenCalledWith('m1');
+    });
+  });
+
+  describe('returnDevice', () => {
+    it('blocks returnDevice when jobDate is in the future', async () => {
+      const tomorrowStr = dayjs().add(1, 'day').format('YYYY-MM-DD');
+
+      await expect(
+        deviceController.returnDevice('da-1', {
+          jobDate: tomorrowStr,
+          checkOutProofUrl: 'https://drive.google.com/proof',
+        })
+      ).rejects.toThrow('Chưa đến ngày diễn ra sự kiện');
+
+      expect(deviceRepository.updateAssignmentById).not.toHaveBeenCalled();
+    });
+
+    it('allows returnDevice when jobDate is today', async () => {
+      const todayStr = dayjs().format('YYYY-MM-DD');
+      vi.mocked(deviceRepository.updateAssignmentById).mockResolvedValue({
+        id: 'da-1',
+        deviceId: 'dev-1',
+        status: 'RETURNED',
+      } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      await expect(
+        deviceController.returnDevice('da-1', {
+          jobDate: todayStr,
+          checkOutProofUrl: 'https://drive.google.com/proof',
+        })
+      ).resolves.not.toThrow();
+
+      expect(deviceRepository.updateAssignmentById).toHaveBeenCalled();
     });
   });
 

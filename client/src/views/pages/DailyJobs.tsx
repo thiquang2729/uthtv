@@ -1,6 +1,6 @@
 import { ProofUploadField } from "../components/proof/ProofUploadField";
 import { ProofPreviewModal } from "../components/proof/ProofPreviewModal";
-import { validateEventCheckInTime } from "@/utils/checkInValidation";
+import { validateEventCheckInTime, validateDeviceCheckOutDate } from "@/utils/checkInValidation";
 import { GoogleMapLocationField } from "../components/GoogleMapLocationField";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -1079,6 +1079,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     if (mode === "EVENT_CHECKIN" || mode === "EVENT_CHECKOUT") {
       fetchCurrentGpsLocation(job.location);
     }
+
+    if (mode === "DEVICE_CHECKOUT") {
+      const dateCheck = validateDeviceCheckOutDate(job.date);
+      if (!dateCheck.arrived) {
+        toast.warning(
+          dateCheck.errorMessage || "Chưa đến ngày diễn ra sự kiện để trả máy!",
+        );
+        return;
+      }
+    }
   };
 
   const handleDeleteProof = async (
@@ -1146,8 +1156,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             : `Đã Check-in nhận thiết bị "${deviceAssignment.device?.name}" (Timemark)!`,
         );
       } else if (mode === "DEVICE_CHECKOUT" && deviceAssignment) {
+        const dateCheck = validateDeviceCheckOutDate(checkInOutModalState.job?.date);
+        if (!dateCheck.arrived) {
+          toast.warning(
+            dateCheck.errorMessage || "Chưa đến ngày diễn ra sự kiện để trả máy!",
+          );
+          setIsSubmittingCheckInOut(false);
+          return;
+        }
         const isUpdate = Boolean(deviceAssignment.checkOutProofUrl);
         await devicesApi.returnDevice(deviceAssignment.id, {
+          jobDate: checkInOutModalState.job?.date,
           checkOutProofUrl: values.proofUrl,
           checkInProofUrl: !deviceAssignment.checkInProofUrl
             ? values.checkInProofUrl
@@ -2572,18 +2591,53 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             </TooltipContent>
                           </Tooltip>
                         ) : canActDevice ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openCheckInOutModal("DEVICE_CHECKOUT", record, {
-                                deviceAssignment: da,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 cursor-pointer"
-                          >
-                            <CheckCircle2 className="size-3" /> Check-out trả
-                            máy
-                          </button>
+                          (() => {
+                            const dateCheck = validateDeviceCheckOutDate(record.date);
+                            return (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (!dateCheck.arrived) {
+                                          toast.warning(
+                                            dateCheck.errorMessage ||
+                                              "Chưa đến ngày diễn ra sự kiện để trả máy!",
+                                          );
+                                          return;
+                                        }
+                                        openCheckInOutModal(
+                                          "DEVICE_CHECKOUT",
+                                          record,
+                                          {
+                                            deviceAssignment: da,
+                                          },
+                                        );
+                                      }}
+                                      className={`inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded border cursor-pointer transition-colors ${
+                                        dateCheck.arrived
+                                          ? "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100"
+                                          : "bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200"
+                                      }`}
+                                    />
+                                  }
+                                >
+                                  <CheckCircle2 className="size-3" />
+                                  <span>
+                                    {dateCheck.arrived
+                                      ? "Check-out trả máy"
+                                      : "Chưa tới ngày"}
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  {dateCheck.arrived
+                                    ? "Bấm để Check-out & hoàn trả thiết bị (Timemark)"
+                                    : `Sự kiện diễn ra vào ngày ${dateCheck.formattedDate}. Chỉ được Check-out trả máy từ ngày sự kiện!`}
+                                </TooltipContent>
+                              </Tooltip>
+                            );
+                          })()
                         ) : (
                           <span className="text-[10px] text-slate-400 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
                             Chưa trả máy

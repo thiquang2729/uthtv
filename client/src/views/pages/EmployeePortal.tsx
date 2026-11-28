@@ -1,7 +1,7 @@
 import { ProofUploadField } from '../components/proof/ProofUploadField';
 import { ProofPreviewModal } from '../components/proof/ProofPreviewModal';
 import React, { useState, useEffect, useRef } from 'react';
-import { validateEventCheckInTime } from '../../utils/checkInValidation';
+import { validateEventCheckInTime, validateDeviceCheckOutDate } from '../../utils/checkInValidation';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -200,6 +200,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [selectedJobForJoin, setSelectedJobForJoin] = useState<Job | null>(null);
   const [selectedJobForBorrow, setSelectedJobForBorrow] = useState<any | null>(null);
   const [selectedDeviceAssignment, setSelectedDeviceAssignment] = useState<any | null>(null);
+  const [selectedJobForReturn, setSelectedJobForReturn] = useState<any | null>(null);
 
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
   const [avatarUrl, setAvatarUrl] = useState<string>('');
@@ -928,9 +929,23 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const handleReturnDevice = async () => {
     if (!selectedDeviceAssignment) return;
     try {
+      const targetJobDate =
+        selectedJobForReturn?.date ||
+        selectedDeviceAssignment.job?.date;
+      if (targetJobDate) {
+        const dateCheck = validateDeviceCheckOutDate(targetJobDate);
+        if (!dateCheck.arrived) {
+          toast.warning(
+            dateCheck.errorMessage || 'Chưa đến ngày diễn ra sự kiện để trả máy!'
+          );
+          return;
+        }
+      }
+
       const values = await formReturn.validateFields();
       const isUpdate = Boolean(selectedDeviceAssignment.checkOutProofUrl);
       await devicesApi.returnDevice(selectedDeviceAssignment.id, {
+        jobDate: targetJobDate,
         deviceCondition: values.deviceCondition,
         returnNote: values.returnNote,
         checkOutProofUrl: values.checkOutProofUrl,
@@ -1450,25 +1465,51 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                         </Button>
                       )}
 
-                      <Button
-                        variant="default"
-                        size="sm"
-                        icon={<Undo2 />}
-                        onClick={() => {
-                          setSelectedDeviceAssignment(da);
-                          formReturn.resetFields();
-                          formReturn.setFieldsValue({
-                            deviceCondition: 'AVAILABLE',
-                            checkInProofUrl: da.checkInProofUrl || '',
-                            checkOutProofUrl: da.checkOutProofUrl || '',
-                          });
-                          setIsReturnModalVisible(true);
-                        }}
-                        style={{ backgroundColor: '#059669', borderColor: '#047857' }}
-                        className="text-xs font-semibold"
-                      >
-                        2. Check-out & Trả Máy
-                      </Button>
+                      {(() => {
+                        const dateCheck = validateDeviceCheckOutDate(da.job?.date);
+                        return (
+                          <Button
+                            variant={dateCheck.arrived ? "default" : "outline"}
+                            size="sm"
+                            icon={<Undo2 />}
+                            onClick={() => {
+                              if (!dateCheck.arrived) {
+                                toast.warning(
+                                  dateCheck.errorMessage ||
+                                    'Chưa đến ngày diễn ra sự kiện để trả máy!'
+                                );
+                                return;
+                              }
+                              setSelectedDeviceAssignment(da);
+                              setSelectedJobForReturn(da.job || null);
+                              formReturn.resetFields();
+                              formReturn.setFieldsValue({
+                                deviceCondition: 'AVAILABLE',
+                                checkInProofUrl: da.checkInProofUrl || '',
+                                checkOutProofUrl: da.checkOutProofUrl || '',
+                              });
+                              setIsReturnModalVisible(true);
+                            }}
+                            style={
+                              dateCheck.arrived
+                                ? { backgroundColor: '#059669', borderColor: '#047857' }
+                                : undefined
+                            }
+                            className={
+                              dateCheck.arrived
+                                ? "text-xs font-semibold"
+                                : "text-xs font-semibold !bg-slate-100 !text-slate-500 !border-slate-300"
+                            }
+                            title={
+                              dateCheck.arrived
+                                ? "Bấm để Check-out & Trả Máy"
+                                : `Sự kiện diễn ra vào ngày ${dateCheck.formattedDate}. Chỉ được Check-out trả máy từ ngày sự kiện!`
+                            }
+                          >
+                            {dateCheck.arrived ? "2. Check-out & Trả Máy" : "2. Chưa tới ngày trả"}
+                          </Button>
+                        );
+                      })()}
                     </div>
                   </div>
                 ))
@@ -2157,6 +2198,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                           canManageProof: !periodLocked,
                                           onEditProof: () => {
                                             setSelectedDeviceAssignment(da);
+                                            setSelectedJobForReturn(job);
                                             formReturn.resetFields();
                                             formReturn.setFieldsValue({
                                               deviceCondition: 'AVAILABLE',
@@ -2177,25 +2219,52 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                       ✓ Đã trả máy
                                     </button>
                                   ) : !periodLocked ? (
-                                    <Button
-                                      size="sm"
-                                      variant="default"
-                                      icon={<Undo2 />}
-                                      onClick={() => {
-                                        setSelectedDeviceAssignment(da);
-                                        formReturn.resetFields();
-                                        formReturn.setFieldsValue({
-                                          deviceCondition: 'AVAILABLE',
-                                          checkInProofUrl: da.checkInProofUrl || '',
-                                          checkOutProofUrl: da.checkOutProofUrl || '',
-                                        });
-                                        setIsReturnModalVisible(true);
-                                      }}
-                                      style={{ backgroundColor: '#059669', borderColor: '#047857' }}
-                                      className="!text-[11px] !h-6 font-semibold"
-                                    >
-                                      Check-out & Trả Máy
-                                    </Button>
+                                    (() => {
+                                      const dateCheck = validateDeviceCheckOutDate(job.date);
+                                      return (
+                                        <Button
+                                          size="sm"
+                                          variant={dateCheck.arrived ? "default" : "outline"}
+                                          icon={<Undo2 />}
+                                          onClick={() => {
+                                            if (!dateCheck.arrived) {
+                                              toast.warning(
+                                                dateCheck.errorMessage ||
+                                                  'Chưa đến ngày diễn ra sự kiện để trả máy!'
+                                              );
+                                              return;
+                                            }
+                                            setSelectedDeviceAssignment(da);
+                                            setSelectedJobForReturn(job);
+                                            formReturn.resetFields();
+                                            formReturn.setFieldsValue({
+                                              deviceCondition: 'AVAILABLE',
+                                              checkInProofUrl: da.checkInProofUrl || '',
+                                              checkOutProofUrl: da.checkOutProofUrl || '',
+                                              returnNote: da.returnNote || '',
+                                            });
+                                            setIsReturnModalVisible(true);
+                                          }}
+                                          style={
+                                            dateCheck.arrived
+                                              ? { backgroundColor: '#059669', borderColor: '#047857' }
+                                              : undefined
+                                          }
+                                          className={
+                                            dateCheck.arrived
+                                              ? "!text-[11px] !h-6 font-semibold"
+                                              : "!text-[11px] !h-6 font-semibold !bg-slate-100 !text-slate-500 !border-slate-300"
+                                          }
+                                          title={
+                                            dateCheck.arrived
+                                              ? "Bấm để Check-out & Trả Máy"
+                                              : `Sự kiện diễn ra vào ngày ${dateCheck.formattedDate}. Chỉ được Check-out trả máy từ ngày sự kiện!`
+                                          }
+                                        >
+                                          {dateCheck.arrived ? "Check-out & Trả Máy" : "Chưa tới ngày trả máy"}
+                                        </Button>
+                                      );
+                                    })()
                                   ) : null}
                                 </div>
                               </div>

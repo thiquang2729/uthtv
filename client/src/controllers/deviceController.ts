@@ -1,6 +1,7 @@
 import { AppError, normalizeErrorMessage } from '../core/errors';
 import { deviceRepository } from '../models/repositories/deviceRepository';
 import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../models/entities';
+import { validateDeviceCheckOutDate } from '../utils/checkInValidation';
 
 const CATEGORY_PREFIX_MAP: Record<string, string> = {
   CAMERA: 'CAM',
@@ -280,6 +281,7 @@ export const deviceController = {
   returnDevice: async (
     assignmentId: string,
     returnData: {
+      jobDate?: string;
       returnNote?: string;
       deviceCondition?: string;
       checkOutProofUrl?: string;
@@ -288,6 +290,17 @@ export const deviceController = {
       checkInLocation?: string;
     }
   ): Promise<DeviceAssignment> => {
+    if (returnData.jobDate) {
+      const dateCheck = validateDeviceCheckOutDate(returnData.jobDate);
+      if (!dateCheck.arrived) {
+        throw new AppError(
+          dateCheck.errorMessage || 'Chưa đến ngày diễn ra sự kiện để trả máy!',
+          'PREMATURE_DEVICE_CHECKOUT',
+          400
+        );
+      }
+    }
+
     const isIssue = returnData.deviceCondition === 'MAINTENANCE';
     const assignmentStatus: 'RETURNED' | 'ISSUE' = isIssue ? 'ISSUE' : 'RETURNED';
     const nowIso = new Date().toISOString();
