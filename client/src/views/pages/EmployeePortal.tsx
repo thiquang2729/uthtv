@@ -1125,6 +1125,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   );
 
   const isEmployee = currentUser?.role === 'EMPLOYEE';
+  const isLeadOrAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN';
   const fixedSalary = isEmployee ? 0 : (userRow ? userRow.fixedSalary : currentUser?.baseSalary || 0);
   const variablePay = userRow
     ? userRow.totalVariablePay
@@ -2183,6 +2184,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                               driveFolderUrl: job.driveFolderUrl,
                                               deviceAssignment: da,
                                             }),
+                                          onDeleteProof: isLeadOrAdmin
+                                            ? () =>
+                                                handlePortalDeleteProof('DEVICE_CHECKIN', {
+                                                  deviceAssignment: da,
+                                                })
+                                            : undefined,
                                         })
                                       }
                                       className="text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
@@ -2190,22 +2197,42 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                       ✓ Đã Check-in máy
                                     </button>
                                   ) : !periodLocked ? (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      icon={<Camera />}
-                                      onClick={() =>
-                                        openPortalCheckInOutModal('DEVICE_CHECKIN', {
-                                          jobTitle: job.title,
-                                          location: job.location,
-                                          driveFolderUrl: job.driveFolderUrl,
-                                          deviceAssignment: da,
-                                        })
-                                      }
-                                      className="!text-[11px] !h-6 !border-sky-300 !text-sky-700 !bg-sky-50 font-semibold"
-                                    >
-                                      Check-in Nhận Máy
-                                    </Button>
+                                    <div className="flex items-center gap-1">
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        icon={<Camera />}
+                                        onClick={() =>
+                                          openPortalCheckInOutModal('DEVICE_CHECKIN', {
+                                            jobTitle: job.title,
+                                            location: job.location,
+                                            driveFolderUrl: job.driveFolderUrl,
+                                            deviceAssignment: da,
+                                          })
+                                        }
+                                        className="!text-[11px] !h-6 !border-sky-300 !text-sky-700 !bg-sky-50 font-semibold"
+                                      >
+                                        Check-in Nhận Máy
+                                      </Button>
+
+                                      <ConfirmDialog
+                                        title="Gỡ thiết bị này khỏi Job?"
+                                        description="Thiết bị sẽ được đưa lại về kho Media UTH (hoặc hủy máy cá nhân) để bạn có thể chọn lại máy khác."
+                                        danger
+                                        onConfirm={() => handlePortalUnassignDevice(job, da)}
+                                        okText="Gỡ thiết bị"
+                                        cancelText="Hủy"
+                                      >
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          danger
+                                          icon={<Trash2 />}
+                                          title="Gỡ thiết bị do chọn nhầm"
+                                          className="!text-[11px] !h-6 !p-1 text-slate-400 hover:text-rose-600"
+                                        />
+                                      </ConfirmDialog>
+                                    </div>
                                   ) : null}
 
                                   {da.status === 'RETURNED' && da.checkOutProofUrl ? (
@@ -2318,6 +2345,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                           date: job.date,
                                           shiftTime: job.shiftTime,
                                         }),
+                                      onDeleteProof: () =>
+                                        handlePortalDeleteProof('EVENT_CHECKIN', {
+                                          assignment: job.assignment,
+                                        }),
                                     })
                                   }
                                   className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
@@ -2391,6 +2422,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                           assignment: job.assignment,
                                           date: job.date,
                                           shiftTime: job.shiftTime,
+                                        }),
+                                      onDeleteProof: () =>
+                                        handlePortalDeleteProof('EVENT_CHECKOUT', {
+                                          assignment: job.assignment,
                                         }),
                                     })
                                   }

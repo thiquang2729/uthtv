@@ -10,6 +10,8 @@ vi.mock('../models/repositories/deviceRepository', () => ({
     updateDeviceById: vi.fn(),
     deleteDeviceById: vi.fn(),
     findAllAssignments: vi.fn(),
+    findAssignmentById: vi.fn(),
+    deleteAssignmentById: vi.fn(),
     findActiveBorrowedByDeviceId: vi.fn(),
     findActiveBorrowedByOperatorId: vi.fn(),
     insertAssignment: vi.fn(),
@@ -474,6 +476,42 @@ describe('deviceController', () => {
       await expect(
         deviceController.clearDeviceAssignmentProof('da-1', 'OTHER' as any)
       ).rejects.toThrow('Loại minh chứng không hợp lệ!');
+    });
+  });
+
+  describe('unassignDevice', () => {
+    it('frees media device back to AVAILABLE and deletes assignment', async () => {
+      vi.mocked(deviceRepository.findAssignmentById).mockResolvedValue({
+        id: 'da-1',
+        deviceId: 'dev-1',
+      } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+      vi.mocked(deviceRepository.deleteAssignmentById).mockResolvedValue(undefined);
+
+      await deviceController.unassignDevice('da-1');
+
+      expect(deviceRepository.findAssignmentById).toHaveBeenCalledWith('da-1');
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('dev-1', { status: 'AVAILABLE' });
+      expect(deviceRepository.deleteAssignmentById).toHaveBeenCalledWith('da-1');
+    });
+
+    it('deletes assignment even if deviceId is not present (personal device)', async () => {
+      vi.mocked(deviceRepository.findAssignmentById).mockResolvedValue({
+        id: 'da-2',
+        deviceId: undefined,
+      } as any);
+      vi.mocked(deviceRepository.deleteAssignmentById).mockResolvedValue(undefined);
+
+      await deviceController.unassignDevice('da-2');
+
+      expect(deviceRepository.updateDeviceById).not.toHaveBeenCalled();
+      expect(deviceRepository.deleteAssignmentById).toHaveBeenCalledWith('da-2');
+    });
+
+    it('throws error when assignmentId is missing', async () => {
+      await expect(deviceController.unassignDevice('')).rejects.toThrow(
+        'Thiếu mã phân công thiết bị!'
+      );
     });
   });
 });
