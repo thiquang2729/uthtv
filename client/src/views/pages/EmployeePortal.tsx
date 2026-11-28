@@ -620,10 +620,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         }
       }
 
-      const boostedRate = calculateJobPayWithDeviceAllowance(basePay, true);
       toast.success(
         isPersonal
-          ? `Đã chọn sử dụng thiết bị cá nhân! Thù lao của bạn cho Job này đã được tự động tăng thêm 15% (thực nhận: ${boostedRate.toLocaleString('vi-VN')} ₫).`
+          ? 'Đã chọn sử dụng thiết bị cá nhân cho Job thành công!'
           : 'Đã chọn mượn thiết bị từ kho Media UTH thành công! Hãy nhớ Check-in Timemark khi nhận máy.'
       );
       setIsBorrowDeviceModalVisible(false);
@@ -1829,7 +1828,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                                 {checkUserUsesPersonalDevice(currentUser?.id || '', job.deviceAssignments || []) && (
                                   <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-300 shadow-xs">
-                                    Máy cá nhân (+15%)
+                                    Máy cá nhân
                                   </span>
                                 )}
                               </div>
@@ -2319,7 +2318,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     )}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                    Mượn máy từ kho Media UTH · Hưởng 100% lương Job chuẩn
+                    Mượn máy từ kho Media UTH
                   </div>
                 </button>
 
@@ -2336,66 +2335,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     <span className="font-bold text-amber-950 text-sm flex items-center gap-1.5">
                       💼 Máy Cá Nhân
                     </span>
-                    <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-white shadow-xs">
-                      +15% LƯƠNG
-                    </span>
+                    {formBorrowDevice.getFieldValue('ownershipType') === 'PERSONAL' && (
+                      <span className="size-2 rounded-full bg-amber-600" />
+                    )}
                   </div>
                   <div className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
-                    Tự mang máy tác nghiệp · Tự động cộng +15% lương Job
+                    Nhân sự tự mang máy tác nghiệp
                   </div>
                 </button>
               </div>
-            </Form.Item>
-
-            <Form.Item
-              noStyle
-              shouldUpdate={(prev, cur) => prev.ownershipType !== cur.ownershipType}
-            >
-              {({ getFieldValue }) => {
-                const isPers = getFieldValue('ownershipType') === 'PERSONAL';
-                const basePay = selectedJobForBorrow
-                  ? jobLevelsApi.getRateForLevelSync(selectedJobForBorrow.level) || 300000
-                  : 300000;
-                const bonus15 = Math.round(basePay * 0.15);
-                const totalPay = basePay + bonus15;
-
-                if (isPers) {
-                  return (
-                    <div className="p-3.5 rounded-xl bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/60 border border-amber-300 text-amber-950 text-xs shadow-xs space-y-2 mb-3">
-                      <div className="flex items-center justify-between border-b border-amber-200 pb-1.5">
-                        <span className="font-bold text-amber-900 flex items-center gap-1.5 text-sm">
-                          🎉 Quyền lợi Thiết bị Cá nhân: Tăng +15% Thù Lao Job
-                        </span>
-                        <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-600 text-white">
-                          +15% LƯƠNG
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2 text-center pt-0.5">
-                        <div className="p-2 rounded-lg bg-white/90 border border-amber-200">
-                          <div className="text-[10px] text-slate-500 uppercase font-semibold">Lương chuẩn</div>
-                          <div className="font-bold text-slate-800 text-xs mt-0.5">{basePay.toLocaleString('vi-VN')} ₫</div>
-                        </div>
-                        <div className="p-2 rounded-lg bg-amber-100 border border-amber-300">
-                          <div className="text-[10px] text-amber-800 uppercase font-bold">Thêm 15% máy</div>
-                          <div className="font-bold text-amber-700 text-xs mt-0.5">+{bonus15.toLocaleString('vi-VN')} ₫</div>
-                        </div>
-                        <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-300">
-                          <div className="text-[10px] text-emerald-800 uppercase font-bold">Thực nhận Job</div>
-                          <div className="font-black text-emerald-700 text-sm mt-0.5">{totalPay.toLocaleString('vi-VN')} ₫</div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 flex items-center justify-between mb-3">
-                    <span>
-                      🏢 <strong>Thiết bị Media UTH:</strong> Mượn máy từ kho chung. Thù lao Job áp dụng mức chuẩn: <strong>{basePay.toLocaleString('vi-VN')} ₫</strong>.
-                    </span>
-                  </div>
-                );
-              }}
             </Form.Item>
 
             <Form.Item
@@ -2486,10 +2434,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   </Form.Item>
                 );
               }}
-            </Form.Item>
-
-            <Form.Item name="handoverNote" label="Ghi chú khi nhận máy (Tùy chọn)">
-              <Input placeholder="VD: Đủ 2 pin, 1 thẻ nhớ 64GB..." />
             </Form.Item>
           </Form>
 

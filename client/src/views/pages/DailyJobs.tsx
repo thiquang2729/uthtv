@@ -1258,12 +1258,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       if (!hasAnyConflict) {
         const opUser = users.find((u) => u.id === targetOperatorId);
         const opName = isEmployee ? "bạn" : opUser?.name || "nhân sự";
-        const boostedRate = calculateJobPayWithDeviceAllowance(baseLevelRate, true);
         toast.success(
           isPersonal
             ? isEmployee
-              ? `Đã chọn sử dụng thiết bị cá nhân! Thù lao của bạn cho Job này đã được tự động tăng thêm 15% (thực nhận: ${boostedRate.toLocaleString("vi-VN")} ₫).`
-              : `Đã bàn giao thiết bị cá nhân! Thù lao của ${opName} trong Job này đã được tự động tăng thêm 15% (thực nhận: ${boostedRate.toLocaleString("vi-VN")} ₫).`
+              ? "Đã xác nhận sử dụng thiết bị cá nhân cho Job thành công!"
+              : `Đã bàn giao thiết bị cá nhân cho ${opName} thành công!`
             : isEmployee
               ? "Đã chọn mượn thiết bị từ kho Media UTH thành công! Hãy nhớ Check-in Timemark khi nhận máy."
               : "Đã bàn giao thiết bị từ kho Media UTH cho nhân sự trong Ekip phụ trách!",
@@ -4508,7 +4507,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     )}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                    Mượn máy từ kho thiết bị chung của UTH-TV · Hưởng thù lao chuẩn của Job (100%)
+                    Mượn máy từ kho thiết bị chung của UTH-TV
                   </div>
                 </button>
 
@@ -4525,71 +4524,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     <span className="font-bold text-amber-950 text-sm flex items-center gap-1.5">
                       💼 Máy Cá Nhân
                     </span>
-                    <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-white shadow-xs">
-                      +15% LƯƠNG
-                    </span>
+                    {formDevice.getFieldValue("ownershipType") === "PERSONAL" && (
+                      <span className="size-2 rounded-full bg-amber-600" />
+                    )}
                   </div>
                   <div className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
-                    Nhân sự tự mang máy tác nghiệp · Tự động cộng thêm +15% lương cho Job
+                    Nhân sự tự mang máy tác nghiệp
                   </div>
                 </button>
               </div>
-            </Form.Item>
-
-            <Form.Item
-              noStyle
-              shouldUpdate={(prev, cur) =>
-                prev.ownershipType !== cur.ownershipType
-              }
-            >
-              {({ getFieldValue }) => {
-                const isPers = getFieldValue("ownershipType") === "PERSONAL";
-                const baseLevelRate = selectedJob
-                  ? jobLevelsApi.getRateForLevelSync(selectedJob.level) || 300000
-                  : 300000;
-                const bonus15 = Math.round(baseLevelRate * 0.15);
-                const totalPay = baseLevelRate + bonus15;
-
-                if (isPers) {
-                  return (
-                    <div className="p-3.5 rounded-xl bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/60 border border-amber-300 text-amber-950 text-xs shadow-xs space-y-2.5">
-                      <div className="flex items-center justify-between border-b border-amber-200 pb-2">
-                        <span className="font-bold text-amber-900 flex items-center gap-1.5 text-sm">
-                          🎉 Quyền lợi Thiết bị Cá nhân: Tăng +15% Thù Lao Job
-                        </span>
-                        <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-600 text-white shadow-xs">
-                          +15% LƯƠNG
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2 text-center pt-0.5">
-                        <div className="p-2 rounded-lg bg-white/90 border border-amber-200">
-                          <div className="text-[10px] text-slate-500 uppercase font-semibold">Lương chuẩn Job</div>
-                          <div className="font-bold text-slate-800 text-xs mt-0.5">{baseLevelRate.toLocaleString("vi-VN")} ₫</div>
-                        </div>
-                        <div className="p-2 rounded-lg bg-amber-100 border border-amber-300">
-                          <div className="text-[10px] text-amber-800 uppercase font-bold">Thêm 15% máy</div>
-                          <div className="font-bold text-amber-700 text-xs mt-0.5">+{bonus15.toLocaleString("vi-VN")} ₫</div>
-                        </div>
-                        <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-300">
-                          <div className="text-[10px] text-emerald-800 uppercase font-bold">Thực nhận Job</div>
-                          <div className="font-black text-emerald-700 text-sm mt-0.5">{totalPay.toLocaleString("vi-VN")} ₫</div>
-                        </div>
-                      </div>
-                      <div className="text-[11px] text-amber-800/90 italic">
-                        * Khoản thù lao của nhân sự trong Job này sẽ được tự động cập nhật tăng thêm 15% ngay khi bạn bấm xác nhận.
-                      </div>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 flex items-center justify-between">
-                    <span>
-                      🏢 <strong>Thiết bị UTH Media:</strong> Sử dụng thiết bị thuộc kho Media chung. Thù lao Job áp dụng mức chuẩn (100%): <strong>{baseLevelRate.toLocaleString("vi-VN")} ₫</strong>.
-                    </span>
-                  </div>
-                );
-              }}
             </Form.Item>
 
             <Form.Item
@@ -4778,17 +4721,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 />
               </Form.Item>
             )}
-
-            <Form.Item name="shiftTime" label="Khung giờ sử dụng">
-              <Input placeholder={selectedJob?.shiftTime || "08:00 - 12:00"} />
-            </Form.Item>
-
-            <Form.Item
-              name="handoverNote"
-              label="Tình trạng máy khi nhận / bàn giao"
-            >
-              <Input placeholder="Pin, thẻ nhớ, tình trạng thân máy trước khi nhận..." />
-            </Form.Item>
           </Form>
 
           <DialogFooter>
