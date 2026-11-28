@@ -981,6 +981,47 @@ create table if not exists public.audit_logs (
 create index if not exists idx_audit_logs_created on public.audit_logs (created_at desc);
 
 -- ------------------------------------------------------------------------------
+-- 8.3. Bảng Lưu Câu Nói Top 1 Tháng Trước Của Các Ban/Khối (Monthly Top Quotes)
+-- ------------------------------------------------------------------------------
+create table if not exists public.monthly_top_quotes (
+  id uuid not null default extensions.uuid_generate_v4(),
+  year integer not null,
+  month integer not null check (month between 1 and 12),
+  spec_code text not null check (spec_code in ('TECHNICAL', 'CONTENT', 'LOGISTICS')),
+  user_id uuid not null references public.users (id) on delete cascade,
+  quote text not null check (length(trim(quote)) > 0 and length(quote) <= 200),
+  created_at timestamptz not null default now(),
+  constraint monthly_top_quotes_pkey primary key (id),
+  constraint monthly_top_quotes_period_spec_unique unique (year, month, spec_code)
+);
+create index if not exists idx_monthly_top_quotes_period on public.monthly_top_quotes (year, month);
+
+-- ------------------------------------------------------------------------------
+-- 8.4. Bảng Phản Hồi & Báo Lỗi Người Dùng (User Feedbacks)
+-- ------------------------------------------------------------------------------
+create table if not exists public.user_feedbacks (
+  id uuid not null default extensions.uuid_generate_v4(),
+  user_id uuid not null references public.users (id) on delete cascade,
+  category text not null check (category in ('BUG', 'SUGGESTION', 'FEATURE')),
+  title text not null check (length(trim(title)) > 0 and length(title) <= 200),
+  content text not null check (length(trim(content)) > 0 and length(content) <= 3000),
+  image_urls text[] not null default '{}'::text[] check (coalesce(array_length(image_urls, 1), 0) <= 3),
+  status text not null default 'RECEIVED' check (status in ('RECEIVED', 'RESOLVED')),
+  resolved_by uuid references public.users (id) on delete set null,
+  resolved_at timestamptz null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint user_feedbacks_pkey primary key (id),
+  constraint user_feedbacks_user_id_fkey foreign key (user_id) references public.users (id) on delete cascade,
+  constraint user_feedbacks_resolved_by_fkey foreign key (resolved_by) references public.users (id) on delete set null
+);
+create index if not exists idx_user_feedbacks_user_created on public.user_feedbacks (user_id, created_at desc);
+create index if not exists idx_user_feedbacks_status_created on public.user_feedbacks (status, created_at desc);
+create index if not exists idx_user_feedbacks_category_created on public.user_feedbacks (category, created_at desc);
+create trigger trg_update_user_feedbacks_updated_at before update on public.user_feedbacks
+  for each row execute function public.update_updated_at_column();
+
+-- ------------------------------------------------------------------------------
 -- 9. RPC FUNCTION: ADMIN TẠO TÀI KHOẢN NHÂN SỰ
 -- ------------------------------------------------------------------------------
 drop function if exists public.admin_create_user cascade;
@@ -1206,6 +1247,96 @@ create policy "allow_read_audit_logs" on public.audit_logs for select to authent
   using (public.is_admin());
 create policy "allow_insert_audit_logs" on public.audit_logs for insert to authenticated
   with check (public.is_member());
+
+-- Policies: Monthly Top Quotes (Vinh danh Top 1)
+drop policy if exists "allow_read_monthly_top_quotes" on public.monthly_top_quotes;
+create policy "allow_read_monthly_top_quotes"
+  on public.monthly_top_quotes
+  for select
+  to authenticated
+  using (true);
+
+drop policy if exists "allow_insert_own_monthly_top_quote_once" on public.monthly_top_quotes;
+create policy "allow_insert_own_monthly_top_quote_once"
+  on public.monthly_top_quotes
+  for insert
+  to authenticated
+  with check (user_id = auth.uid());
+
+-- Policies: User Feedbacks (Ý kiến đóng góp & Báo lỗi)
+drop policy if exists "allow_select_own_or_super_admin_feedbacks" on public.user_feedbacks;
+create policy "allow_select_own_or_super_admin_feedbacks"
+  on public.user_feedbacks
+  for select
+  to authenticated
+  using (user_id = auth.uid() or public.is_super_admin());
+
+drop policy if exists "allow_insert_own_feedback" on public.user_feedbacks;
+create policy "allow_insert_own_feedback"
+  on public.user_feedbacks
+  for insert
+  to authenticated
+  with check (
+    user_id = auth.uid()
+    and status = 'RECEIVED'
+    and resolved_by is null
+    and resolved_at is null
+  );
+
+drop policy if exists "allow_super_admin_update_feedback" on public.user_feedbacks;
+create policy "allow_super_admin_update_feedback"
+  on public.user_feedbacks
+  for update
+  to authenticated
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
+
+-- ------------------------------------------------------------------------------
+-- 10.5. STORAGE BUCKET CHO FEEDBACK IMAGES
+-- ------------------------------------------------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'feedback-images',
+  'feedback-images',
+  true,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+)
+on conflict (id) do update
+set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "allow_read_feedback_images" on storage.objects;
+create policy "allow_read_feedback_images"
+  on storage.objects
+  for select
+  to public
+  using (bucket_id = 'feedback-images');
+
+drop policy if exists "allow_authenticated_upload_own_feedback_images" on storage.objects;
+create policy "allow_authenticated_upload_own_feedback_images"
+  on storage.objects
+  for insert
+  to authenticated
+  with check (
+    bucket_id = 'feedback-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "allow_delete_own_or_super_admin_feedback_images" on storage.objects;
+create policy "allow_delete_own_or_super_admin_feedback_images"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'feedback-images'
+    and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or public.is_super_admin()
+    )
+  );
 
 -- BẢO MẬT LƯƠNG: Chỉ Ban Quản Lý (Admin) và Thống Trị mới có quyền truy cập vào các bảng tiền lương
 create policy "admin_only_salary_periods" on public.salary_periods for all to authenticated
