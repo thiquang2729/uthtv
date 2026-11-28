@@ -108,11 +108,14 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       const matchedCat = deviceCategories.find((c) => c.code === categoryCode);
       await devicesApi.create({
         ...values,
+        ownership: 'UTH_MEDIA',
+        ownerName: undefined,
+        ownerId: undefined,
         code: autoCode,
         category: categoryCode,
         categoryId: matchedCat?.id || null,
       });
-      toast.success(`Đã thêm thiết bị mới (${autoCode}) vào danh mục!`);
+      toast.success(`Đã thêm thiết bị mới (${autoCode}) vào kho Media UTH!`);
       setIsModalVisible(false);
       form.resetFields();
       loadData();
@@ -1380,36 +1383,13 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               />
             </Form.Item>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Form.Item
-                name="ownership"
-                label="Phân loại Nguồn gốc"
-                rules={[{ required: true }]}
-                initialValue="UTH_MEDIA"
-              >
-                <SelectField
-                  options={[
-                    { value: 'UTH_MEDIA', label: 'Media UTH' },
-                    { value: 'PERSONAL', label: 'Cá nhân' },
-                  ]}
-                />
-              </Form.Item>
-
-              <Form.Item
-                noStyle
-                shouldUpdate={(prev, curr) => prev.ownership !== curr.ownership}
-              >
-                {({ getFieldValue }) =>
-                  getFieldValue('ownership') === 'PERSONAL' && (
-                    <Form.Item name="ownerName" label="Tên người sở hữu">
-                      <Input
-                        className="h-8 text-xs"
-                        placeholder="Tên thành viên mang máy đến hỗ trợ..."
-                      />
-                    </Form.Item>
-                  )
-                }
-              </Form.Item>
+            <div className="p-3 rounded-xl bg-teal-50/80 border border-teal-200 text-teal-900 text-xs flex items-center justify-between mb-3 shadow-xs">
+              <span className="flex items-center gap-1.5 font-medium">
+                🏢 Nguồn gốc thiết bị: <strong className="text-[#007a73] font-bold">Media UTH (Kho tài sản chung)</strong>
+              </span>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#007a73] text-white shadow-xs">
+                100% MEDIA UTH
+              </span>
             </div>
 
             <Form.Item name="specs" label="Thông số kỹ thuật / Lens đi kèm">

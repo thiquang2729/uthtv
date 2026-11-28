@@ -514,6 +514,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
       if (isPersonal && values.customPersonalDevice?.trim()) {
         const customName = values.customPersonalDevice.trim();
+        const personalCategory = values.personalDeviceCategory || 'CAMERA';
+        const personalAccessories = values.personalDeviceAccessories?.trim() || '';
         let existingPersonalDev = allDevices.find(
           (d) =>
             d.ownership === 'PERSONAL' &&
@@ -523,12 +525,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         if (!existingPersonalDev) {
           existingPersonalDev = await devicesApi.create({
             name: customName,
-            category: 'CAMERA',
+            category: personalCategory,
+            specs: personalAccessories || undefined,
             ownership: 'PERSONAL',
             ownerId: currentUser.id,
             ownerName: currentUser.name || 'Cá nhân',
             status: 'IN_USE',
-            notes: 'Thiết bị cá nhân do thành viên tự mang tác nghiệp',
+            notes: `Thiết bị cá nhân do thành viên tự mang tác nghiệp${personalAccessories ? ` (Phụ kiện: ${personalAccessories})` : ''}`,
           });
         }
         if (existingPersonalDev && !deviceIds.includes(existingPersonalDev.id)) {
@@ -547,6 +550,20 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         return;
       }
 
+      const categoryLabels: Record<string, string> = {
+        CAMERA: 'Máy ảnh / Camera',
+        LENS: 'Ống kính / Lens',
+        GIMBAL: 'Gimbal / Chống rung',
+        AUDIO: 'Micro / Thu âm',
+        LIGHT: 'Đèn quay phim',
+        DRONE: 'Flycam / Drone',
+        ACCESSORY: 'Phụ kiện',
+      };
+      const catLabel = categoryLabels[values.personalDeviceCategory] || 'Thiết bị cá nhân';
+      const personalDetailNote = isPersonal && values.customPersonalDevice
+        ? `Thiết bị cá nhân: ${values.customPersonalDevice.trim()} [${catLabel}]${values.personalDeviceAccessories?.trim() ? ` · Phụ kiện: ${values.personalDeviceAccessories.trim()}` : ''}`
+        : undefined;
+
       for (const devId of deviceIds) {
         const devItem = allDevices.find((d) => d.id === devId);
         const itemOwnership = isPersonal || devItem?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA';
@@ -556,7 +573,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           operatorId: currentUser.id,
           borrowDate: selectedJobForBorrow.date,
           shiftTime: selectedJobForBorrow.shiftTime,
-          handoverNote: values.handoverNote || (isPersonal && values.customPersonalDevice ? `Thiết bị cá nhân: ${values.customPersonalDevice}` : undefined),
+          handoverNote: values.handoverNote || personalDetailNote,
           ownershipType: itemOwnership,
         });
       }
@@ -2303,12 +2320,41 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 if (isPers) {
                   return (
                     <div className="space-y-3 mb-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <Form.Item
+                          name="personalDeviceCategory"
+                          label="Phân loại / Loại máy cá nhân"
+                          initialValue="CAMERA"
+                          rules={[{ required: true, message: 'Vui lòng chọn loại máy cá nhân!' }]}
+                        >
+                          <SelectField
+                            options={[
+                              { value: 'CAMERA', label: 'Máy ảnh / Camera' },
+                              { value: 'LENS', label: 'Ống kính / Lens' },
+                              { value: 'GIMBAL', label: 'Gimbal / Chống rung' },
+                              { value: 'AUDIO', label: 'Micro / Thiết bị thu âm' },
+                              { value: 'LIGHT', label: 'Đèn quay phim / Flash' },
+                              { value: 'DRONE', label: 'Flycam / Drone' },
+                              { value: 'ACCESSORY', label: 'Phụ kiện khác' },
+                            ]}
+                          />
+                        </Form.Item>
+
+                        <Form.Item
+                          name="customPersonalDevice"
+                          label="Tên model máy cá nhân"
+                          rules={[{ required: true, message: 'Vui lòng nhập tên model máy cá nhân!' }]}
+                        >
+                          <Input placeholder="VD: Sony FX3, Sony A7 IV, Canon R6..." />
+                        </Form.Item>
+                      </div>
+
                       <Form.Item
-                        name="customPersonalDevice"
-                        label="Tên máy / thiết bị cá nhân mang theo tác nghiệp"
-                        extra="Nhập tên máy ảnh, lens hoặc thiết bị cá nhân bạn mang theo để ghi nhận +15% thù lao Job"
+                        name="personalDeviceAccessories"
+                        label="Phân loại phụ kiện / Phụ kiện mang kèm"
+                        extra="Liệt kê phụ kiện mang theo hỗ trợ tác nghiệp (VD: Lens 24-70 f/2.8, 2 Pin, Thẻ 128GB, Chân máy Tripod...)"
                       >
-                        <Input placeholder="VD: Sony A7 IV + Lens 24-70 GM, Canon R6, Gimbal cá nhân..." />
+                        <Input placeholder="VD: Lens 24-70 GM, 2 Pin dự phòng, Thẻ nhớ 128GB, Chân máy..." />
                       </Form.Item>
 
                       {allDevices.some((d) => d.ownership === 'PERSONAL') && (
