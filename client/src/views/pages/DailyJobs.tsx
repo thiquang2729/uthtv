@@ -1904,22 +1904,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                             ? "bg-sky-50 text-sky-700 border-sky-300 hover:bg-sky-100"
                                             : "bg-slate-100 text-slate-500 border-slate-300 hover:bg-slate-200"
                                         }`}
-                                      >
-                                        <Crosshair className="size-3" />
-                                        <span>
-                                          {timeCheck.arrived
-                                            ? "Check-in Sự Kiện"
-                                            : "Chưa tới giờ"}
-                                        </span>
-                                      </button>
+                                      />
                                     }
-                                  />
-                                  <TooltipContent>
+                                  >
+                                    <Crosshair className="size-3" />
+                                    <span>
                                       {timeCheck.arrived
-                                        ? "Bấm để Check-in có mặt tại sự kiện (Timemark)"
-                                        : `Sự kiện bắt đầu lúc ${timeCheck.formattedStart}. Chỉ được Check-in khi tới ngày và giờ sự kiện.`}
-                                    </TooltipContent>
-                                  </Tooltip>
+                                        ? "Check-in Sự Kiện"
+                                        : "Chưa tới giờ"}
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    {timeCheck.arrived
+                                      ? "Bấm để Check-in có mặt tại sự kiện (Timemark)"
+                                      : `Sự kiện bắt đầu lúc ${timeCheck.formattedStart}. Chỉ được Check-in khi tới ngày và giờ sự kiện.`}
+                                  </TooltipContent>
+                                </Tooltip>
                                 );
                             })()
                           ) : (
