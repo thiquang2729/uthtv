@@ -68,8 +68,8 @@ export const NAV_ITEMS: NavItemConfig[] = [
   {
     key: "leaderboard",
     section: "OPERATIONS",
-    label: "Bảng Xếp Hạng Chuyên Môn",
-    shortLabel: "Bảng Xếp Hạng",
+    label: "Bảng Leo Rank",
+    shortLabel: "Bảng Leo Rank",
     subtitle:
       "Vinh danh thành viên tác nghiệp xuất sắc & dẫn đầu số lượng Job theo chuyên môn",
     icon: Trophy,
