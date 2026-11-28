@@ -1109,12 +1109,51 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         return;
       }
 
-      const rawDeviceIds = Array.isArray(values.deviceId)
-        ? values.deviceId
-        : [values.deviceId];
-      const deviceIds = rawDeviceIds.filter(Boolean);
-      let hasAnyConflict = false;
       const isPersonal = values.ownershipType === "PERSONAL";
+      let deviceIds: string[] = Array.isArray(values.deviceId)
+        ? values.deviceId.filter(Boolean)
+        : values.deviceId
+          ? [values.deviceId]
+          : [];
+
+      // Nếu là thiết bị cá nhân và có tự nhập tên máy cá nhân
+      if (isPersonal && values.customPersonalDevice?.trim()) {
+        const customName = values.customPersonalDevice.trim();
+        let existingPersonalDev = devices.find(
+          (d) =>
+            d.ownership === "PERSONAL" &&
+            d.name.toLowerCase() === customName.toLowerCase() &&
+            (!d.ownerId || d.ownerId === targetOperatorId),
+        );
+        if (!existingPersonalDev) {
+          const opUser = users.find((u) => u.id === targetOperatorId);
+          existingPersonalDev = await devicesApi.create({
+            name: customName,
+            category: "CAMERA",
+            ownership: "PERSONAL",
+            ownerId: targetOperatorId,
+            ownerName: opUser?.name || "Cá nhân",
+            status: "IN_USE",
+            notes: "Thiết bị cá nhân do thành viên tự mang tác nghiệp",
+          });
+        }
+        if (existingPersonalDev && !deviceIds.includes(existingPersonalDev.id)) {
+          deviceIds.push(existingPersonalDev.id);
+        }
+      }
+
+      if (deviceIds.length === 0) {
+        toast.warning(
+          isPersonal
+            ? "Vui lòng nhập tên thiết bị cá nhân mang theo hoặc chọn thiết bị cá nhân có sẵn!"
+            : "Vui lòng chọn ít nhất 1 thiết bị từ kho Media UTH!",
+        );
+        isSubmittingDeviceRef.current = false;
+        setIsSubmittingDevice(false);
+        return;
+      }
+
+      let hasAnyConflict = false;
 
       for (const devId of deviceIds) {
         const devItem = devices.find((d) => d.id === devId);
@@ -1129,7 +1168,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           operatorId: targetOperatorId,
           borrowDate: selectedJob.date,
           shiftTime: values.shiftTime || selectedJob.shiftTime,
-          handoverNote: values.handoverNote,
+          handoverNote:
+            values.handoverNote ||
+            (isPersonal && values.customPersonalDevice
+              ? `Thiết bị cá nhân: ${values.customPersonalDevice}`
+              : undefined),
           ownershipType: itemOwnership,
         });
         if (res?.hasConflict) {
@@ -1139,20 +1182,30 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         }
       }
 
-      // Tự động tăng 15% thù lao nếu nhân sự sử dụng thiết bị cá nhân
-      if (isPersonal) {
-        const targetAssignment = (selectedJob.assignments || []).find(
-          (a) => a.userId === targetOperatorId && a.status !== "REJECTED",
-        );
-        if (targetAssignment) {
-          const baseRate =
-            targetAssignment.dailyPay > 0
-              ? targetAssignment.dailyPay
-              : jobLevelsApi.getRateForLevelSync(selectedJob.level);
-          const boostedPay = calculateJobPayWithDeviceAllowance(baseRate, true);
-          if (boostedPay > (targetAssignment.dailyPay || 0)) {
+      // Tự động tăng 15% thù lao nếu nhân sự sử dụng thiết bị cá nhân (hoặc phục hồi mức chuẩn nếu dùng máy Media)
+      const targetAssignment = (selectedJob.assignments || []).find(
+        (a) => a.userId === targetOperatorId && a.status !== "REJECTED",
+      );
+      const baseLevelRate = jobLevelsApi.getRateForLevelSync(selectedJob.level) || 300000;
+      if (targetAssignment) {
+        if (isPersonal) {
+          const boostedPay = calculateJobPayWithDeviceAllowance(baseLevelRate, true);
+          await jobsApi.updateAssignment(targetAssignment.id, {
+            dailyPay: boostedPay,
+          });
+        } else {
+          // Khi chọn máy Media, kiểm tra xem nhân sự này còn máy cá nhân nào khác trong Job không
+          const jobDevs = selectedJob.deviceAssignments || [];
+          const hasOtherPers = jobDevs.some(
+            (da) =>
+              da.operatorId === targetOperatorId &&
+              da.isActive !== false &&
+              da.ownershipType === "PERSONAL" &&
+              !deviceIds.includes(da.deviceId),
+          );
+          if (!hasOtherPers) {
             await jobsApi.updateAssignment(targetAssignment.id, {
-              dailyPay: boostedPay,
+              dailyPay: baseLevelRate,
             });
           }
         }
@@ -1161,14 +1214,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       if (!hasAnyConflict) {
         const opUser = users.find((u) => u.id === targetOperatorId);
         const opName = isEmployee ? "bạn" : opUser?.name || "nhân sự";
+        const boostedRate = calculateJobPayWithDeviceAllowance(baseLevelRate, true);
         toast.success(
           isPersonal
             ? isEmployee
-              ? "Đã ghi nhận bàn giao thiết bị cá nhân thành công cho bạn!"
-              : `Đã bàn giao thiết bị cá nhân! Lương của ${opName} trong Job này đã được tự động tăng thêm 15%.`
+              ? `Đã chọn sử dụng thiết bị cá nhân! Thù lao của bạn cho Job này đã được tự động tăng thêm 15% (thực nhận: ${boostedRate.toLocaleString("vi-VN")} ₫).`
+              : `Đã bàn giao thiết bị cá nhân! Thù lao của ${opName} trong Job này đã được tự động tăng thêm 15% (thực nhận: ${boostedRate.toLocaleString("vi-VN")} ₫).`
             : isEmployee
-              ? "Đã chọn mượn thiết bị thành công! Hãy nhớ Check-in Timemark khi nhận máy."
-              : "Đã bàn giao thiết bị cho nhân sự trong Ekip phụ trách!",
+              ? "Đã chọn mượn thiết bị từ kho Media UTH thành công! Hãy nhớ Check-in Timemark khi nhận máy."
+              : "Đã bàn giao thiết bị từ kho Media UTH cho nhân sự trong Ekip phụ trách!",
         );
         setIsDeviceModalVisible(false);
         formDevice.resetFields();
@@ -4311,29 +4365,60 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           <Form form={formDevice} layout="vertical">
             <Form.Item
               name="ownershipType"
-              label="Nguồn gốc thiết bị bàn giao"
+              label="Chọn nguồn thiết bị sử dụng cho Job"
               initialValue="UTH_MEDIA"
               rules={[
                 {
                   required: true,
-                  message: "Vui lòng chọn nguồn gốc thiết bị!",
+                  message: "Vui lòng chọn nguồn thiết bị!",
                 },
               ]}
             >
-              <SelectField
-                options={[
-                  {
-                    value: "UTH_MEDIA",
-                    label: "Thiết bị UTH Media (Kho thiết bị chung)",
-                  },
-                  {
-                    value: "PERSONAL",
-                    label: !isEmployee
-                      ? "Thiết bị Cá nhân (Nhân sự tự mang máy — Tăng +15% thù lao Job)"
-                      : "Thiết bị Cá nhân (Nhân sự tự mang máy)",
-                  },
-                ]}
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => formDevice.setFieldValue("ownershipType", "UTH_MEDIA")}
+                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    formDevice.getFieldValue("ownershipType") !== "PERSONAL"
+                      ? "bg-teal-50/80 border-[#007a73] ring-2 ring-[#007a73]/20 shadow-xs"
+                      : "bg-white border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                      🏢 Của Media UTH
+                    </span>
+                    {formDevice.getFieldValue("ownershipType") !== "PERSONAL" && (
+                      <span className="size-2 rounded-full bg-[#007a73]" />
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                    Mượn máy từ kho thiết bị chung của UTH-TV · Hưởng thù lao chuẩn của Job (100%)
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => formDevice.setFieldValue("ownershipType", "PERSONAL")}
+                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    formDevice.getFieldValue("ownershipType") === "PERSONAL"
+                      ? "bg-amber-50/90 border-amber-500 ring-2 ring-amber-500/20 shadow-xs"
+                      : "bg-white border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-amber-950 text-sm flex items-center gap-1.5">
+                      💼 Máy Cá Nhân
+                    </span>
+                    <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-white shadow-xs">
+                      +15% LƯƠNG
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
+                    Nhân sự tự mang máy tác nghiệp · Tự động cộng thêm +15% lương cho Job
+                  </div>
+                </button>
+              </div>
             </Form.Item>
 
             <Form.Item
@@ -4342,41 +4427,122 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 prev.ownershipType !== cur.ownershipType
               }
             >
-              {({ getFieldValue }) =>
-                getFieldValue("ownershipType") === "PERSONAL" && (
-                  <div className="p-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5 shadow-xs">
-                    <div className="leading-relaxed">
-                      <strong className="font-bold text-amber-800">
-                        Chính sách ưu đãi thiết bị cá nhân:
-                      </strong>{" "}
-                      {!isEmployee
-                        ? "Nhân sự phụ trách thiết bị cá nhân này sẽ được tự động cộng thêm +15% thù lao cho Job này (Ví dụ: Level 1 nhận 345.000 ₫, Level 2 nhận 230.000 ₫)."
-                        : "Nhân sự tự mang thiết bị cá nhân tác nghiệp sẽ được ghi nhận quyền lợi ưu đãi thiết bị theo quy định của UTH Media."}
+              {({ getFieldValue }) => {
+                const isPers = getFieldValue("ownershipType") === "PERSONAL";
+                const baseLevelRate = selectedJob
+                  ? jobLevelsApi.getRateForLevelSync(selectedJob.level) || 300000
+                  : 300000;
+                const bonus15 = Math.round(baseLevelRate * 0.15);
+                const totalPay = baseLevelRate + bonus15;
+
+                if (isPers) {
+                  return (
+                    <div className="p-3.5 rounded-xl bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/60 border border-amber-300 text-amber-950 text-xs shadow-xs space-y-2.5">
+                      <div className="flex items-center justify-between border-b border-amber-200 pb-2">
+                        <span className="font-bold text-amber-900 flex items-center gap-1.5 text-sm">
+                          🎉 Quyền lợi Thiết bị Cá nhân: Tăng +15% Thù Lao Job
+                        </span>
+                        <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-600 text-white shadow-xs">
+                          +15% LƯƠNG
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 text-center pt-0.5">
+                        <div className="p-2 rounded-lg bg-white/90 border border-amber-200">
+                          <div className="text-[10px] text-slate-500 uppercase font-semibold">Lương chuẩn Job</div>
+                          <div className="font-bold text-slate-800 text-xs mt-0.5">{baseLevelRate.toLocaleString("vi-VN")} ₫</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-amber-100 border border-amber-300">
+                          <div className="text-[10px] text-amber-800 uppercase font-bold">Thêm 15% máy</div>
+                          <div className="font-bold text-amber-700 text-xs mt-0.5">+{bonus15.toLocaleString("vi-VN")} ₫</div>
+                        </div>
+                        <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-300">
+                          <div className="text-[10px] text-emerald-800 uppercase font-bold">Thực nhận Job</div>
+                          <div className="font-black text-emerald-700 text-sm mt-0.5">{totalPay.toLocaleString("vi-VN")} ₫</div>
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-amber-800/90 italic">
+                        * Khoản thù lao của nhân sự trong Job này sẽ được tự động cập nhật tăng thêm 15% ngay khi bạn bấm xác nhận.
+                      </div>
                     </div>
+                  );
+                }
+
+                return (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 flex items-center justify-between">
+                    <span>
+                      🏢 <strong>Thiết bị UTH Media:</strong> Sử dụng thiết bị thuộc kho Media chung. Thù lao Job áp dụng mức chuẩn (100%): <strong>{baseLevelRate.toLocaleString("vi-VN")} ₫</strong>.
+                    </span>
                   </div>
-                )
-              }
+                );
+              }}
             </Form.Item>
 
             <Form.Item
-              name="deviceId"
-              label="Thiết bị cần bàn giao / sử dụng (Có thể chọn nhiều máy)"
-              rules={[
-                {
-                  required: true,
-                  message: "Vui lòng chọn ít nhất 1 thiết bị!",
-                },
-              ]}
+              noStyle
+              shouldUpdate={(prev, cur) =>
+                prev.ownershipType !== cur.ownershipType
+              }
             >
-              <SelectField
-                mode="multiple"
-                allowClear
-                showSearch
-                placeholder="Chọn thiết bị sẵn sàng trong kho"
-                options={devices.map((d) =>
-                  getDeviceOptionForJobDate(d, selectedJob?.date),
-                )}
-              />
+              {({ getFieldValue }) => {
+                const isPers = getFieldValue("ownershipType") === "PERSONAL";
+                if (isPers) {
+                  return (
+                    <div className="space-y-3">
+                      <Form.Item
+                        name="customPersonalDevice"
+                        label="Tên máy / thiết bị cá nhân mang theo tác nghiệp"
+                        extra="Nhập tên máy ảnh, ống kính hoặc thiết bị cá nhân mang theo để được hưởng phụ cấp +15% lương Job"
+                      >
+                        <Input placeholder="VD: Sony A7 IV + Lens 24-70 GM, Canon R6, Gimbal cá nhân..." />
+                      </Form.Item>
+
+                      {devices.some((d) => d.ownership === "PERSONAL") && (
+                        <Form.Item
+                          name="deviceId"
+                          label="Hoặc chọn thiết bị cá nhân đã đăng ký trên hệ thống (Tùy chọn)"
+                        >
+                          <SelectField
+                            mode="multiple"
+                            allowClear
+                            showSearch
+                            placeholder="Chọn thiết bị cá nhân có sẵn..."
+                            options={devices
+                              .filter((d) => d.ownership === "PERSONAL")
+                              .map((d) =>
+                                getDeviceOptionForJobDate(d, selectedJob?.date),
+                              )}
+                          />
+                        </Form.Item>
+                      )}
+                    </div>
+                  );
+                }
+
+                return (
+                  <Form.Item
+                    name="deviceId"
+                    label="Thiết bị mượn từ kho Media UTH (Có thể chọn nhiều máy)"
+                    rules={[
+                      {
+                        required: true,
+                        message: "Vui lòng chọn ít nhất 1 thiết bị từ kho Media!",
+                      },
+                    ]}
+                  >
+                    <SelectField
+                      mode="multiple"
+                      allowClear
+                      showSearch
+                      placeholder="Chọn máy ảnh, ống kính, mic, gimbal sẵn sàng trong kho..."
+                      options={devices
+                        .filter((d) => d.ownership !== "PERSONAL")
+                        .map((d) =>
+                          getDeviceOptionForJobDate(d, selectedJob?.date),
+                        )}
+                    />
+                  </Form.Item>
+                );
+              }}
             </Form.Item>
 
             {isEmployee ? (
