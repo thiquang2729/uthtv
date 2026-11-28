@@ -30,7 +30,6 @@ import {
   Trash2,
   RefreshCw,
   CheckCircle2,
-  Calculator,
 } from 'lucide-react';
 import { JobLevelSetting, User } from '../../models/entities';
 import { jobLevelsApi } from '../../controllers';
@@ -46,10 +45,6 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
   const [editingLevel, setEditingLevel] = useState<JobLevelSetting | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form] = Form.useForm();
-
-  // State cho công cụ mô phỏng / dự toán ngân sách
-  const [simLevelCode, setSimLevelCode] = useState<string>('LEVEL_1');
-  const [simCrewCount, setSimCrewCount] = useState<number>(3);
 
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
   const isAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
@@ -160,13 +155,6 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       toast.error(err?.message || 'Không thể cập nhật trạng thái!');
     }
   };
-
-  // Tính toán mô phỏng dự toán
-  const selectedSimLevel = levels.find((l) => l.code === simLevelCode) || levels[0];
-  const simIndividualPay = selectedSimLevel ? selectedSimLevel.defaultPay : 0;
-  const simTotalCost = simIndividualPay * (simCrewCount || 0);
-
-  const activeCount = levels.filter((l) => l.isActive !== false).length;
 
   const columns = [
     {
@@ -313,67 +301,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Hàng 1: Thẻ thống kê + công cụ dự toán nhanh */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-        <Card className="lg:col-span-4 rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
-          <CardContent className="p-4 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                Cấp Độ Khả Dụng
-              </div>
-              <div className="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">
-                {activeCount}/{levels.length}
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                Đang áp dụng tự động
-              </div>
-            </div>
-            <div className="size-10 rounded-xl bg-emerald-50 border border-solid border-emerald-200/80 text-emerald-600 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="size-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="lg:col-span-8 rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
-          <CardContent className="p-4 flex flex-col justify-between gap-2.5 h-full">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                <Calculator className="size-3.5 text-amber-600" />
-                Dự Toán Nhanh Theo Ca
-              </span>
-              <span className="text-sm font-extrabold text-amber-800 bg-amber-50 border border-solid border-amber-200 px-2.5 py-0.5 rounded-lg tabular-nums">
-                {simTotalCost.toLocaleString('vi-VN')} ₫
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <SelectField
-                size="sm"
-                className="w-40 h-8 border border-solid border-slate-200"
-                value={simLevelCode}
-                onChange={setSimLevelCode}
-                options={levels.map((lvl) => ({
-                  value: lvl.code,
-                  label: lvl.name.replace(/^[\s]+/, '').split('(')[0].trim(),
-                }))}
-              />
-              <span className="text-slate-400 font-semibold">×</span>
-              <NumberInput
-                min={1}
-                max={50}
-                value={simCrewCount}
-                onChange={(val) => setSimCrewCount(val || 1)}
-                className="w-28 h-8"
-                addonAfter="người"
-              />
-              <span className="text-xs text-slate-500 tabular-nums">
-                ({simIndividualPay.toLocaleString('vi-VN')} ₫ / người)
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Hàng 2: Thanh thao tác */}
+      {/* Thanh thao tác */}
       <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
         <CardContent className="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs text-slate-600 leading-relaxed">
