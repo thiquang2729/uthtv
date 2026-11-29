@@ -21,6 +21,7 @@ vi.mock('../models/repositories/jobRepository', () => ({
     updateJobById: vi.fn(),
     deleteJobById: vi.fn(),
     insertAssignment: vi.fn(),
+    findAssignmentById: vi.fn(),
     updateAssignmentById: vi.fn(),
     deleteAssignmentById: vi.fn(),
     findDeliverablesByJob: vi.fn(),

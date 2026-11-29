@@ -204,6 +204,26 @@ export const deviceRepository = {
     return mapDeviceAssignment(data);
   },
 
+  /** Lấy các phân công công việc (job_assignments) của 1 nhân sự trong 1 Job để kiểm tra khóa "Đã hoàn thành Job". */
+  findJobAssignmentsForOperator: async (
+    jobId: string,
+    userId: string
+  ): Promise<Array<{ userId: string; status: string; completedAt?: string | null; isActive: boolean }>> => {
+    const { data, error } = await supabase
+      .from('job_assignments')
+      .select('id, user_id, status, completed_at, is_active')
+      .eq('job_id', jobId)
+      .eq('user_id', userId);
+
+    if (error) throw error;
+    return (data || []).map((r: any) => ({
+      userId: r.user_id,
+      status: r.status,
+      completedAt: r.completed_at ?? null,
+      isActive: r.is_active !== false,
+    }));
+  },
+
   deleteAssignmentById: async (assignmentId: string): Promise<void> => {
     const { error } = await supabase.from('device_assignments').delete().eq('id', assignmentId);
     if (error) throw error;

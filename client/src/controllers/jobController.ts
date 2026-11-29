@@ -2,6 +2,18 @@ import { jobRepository } from '../models/repositories/jobRepository';
 import type { Job, JobAssignment, JobMediaDeliverable, DeviceAssignment } from '../models/entities';
 import { AppError } from '../core/errors';
 import { jobLevelController } from './jobLevelController';
+import { isAssignmentCompleted, throwAssignmentCompletedLock } from '../core/assignmentLock';
+
+export { isAssignmentCompleted, isUserLockedInJob } from '../core/assignmentLock';
+
+/** Chặn mọi thao tác trên phân công đã ấn "Hoàn thành Job". */
+const ensureAssignmentNotCompleted = async (assignmentId: string): Promise<void> => {
+  if (!assignmentId) return;
+  const current = await jobRepository.findAssignmentById(assignmentId);
+  if (isAssignmentCompleted(current)) {
+    throwAssignmentCompletedLock();
+  }
+};
 
 export interface AssignmentCompletionReadiness {
   hasEventCheckIn: boolean;
@@ -272,6 +284,7 @@ export const jobController = {
     if (!cleanUrl) {
       throw new AppError('Vui lòng nhập link ảnh / thư mục Timemark Check-in trên Google Drive!', 'MISSING_PROOF_URL', 400);
     }
+    await ensureAssignmentNotCompleted(assignmentId);
     return jobRepository.updateAssignmentById(assignmentId, {
       check_in_at: data.checkInAt || new Date().toISOString(),
       check_in_location: data.location?.trim() || null,
@@ -287,6 +300,7 @@ export const jobController = {
     if (!cleanUrl) {
       throw new AppError('Vui lòng nhập link ảnh / thư mục Timemark Check-out trên Google Drive!', 'MISSING_PROOF_URL', 400);
     }
+    await ensureAssignmentNotCompleted(assignmentId);
     return jobRepository.updateAssignmentById(assignmentId, {
       check_out_at: data.checkOutAt || new Date().toISOString(),
       check_out_location: data.location?.trim() || null,
@@ -301,6 +315,7 @@ export const jobController = {
     if (!assignmentId) {
       throw new AppError('Thiếu mã phân công công việc!', 'MISSING_ASSIGNMENT_ID', 400);
     }
+    await ensureAssignmentNotCompleted(assignmentId);
     if (type === 'CHECKIN') {
       return jobRepository.updateAssignmentById(assignmentId, {
         check_in_at: null,
@@ -323,6 +338,9 @@ export const jobController = {
     jobDeviceAssignments: DeviceAssignment[] = [],
     options?: { isSuperAdminOverride?: boolean; jobLevel?: string; hasPersonalDevice?: boolean }
   ): Promise<JobAssignment> => {
+    if (isAssignmentCompleted(assignment)) {
+      throwAssignmentCompletedLock();
+    }
     const readiness = evaluateAssignmentCompletionReadiness(assignment, jobDeviceAssignments);
     if (!readiness.canComplete && !options?.isSuperAdminOverride) {
       throw new AppError(
@@ -360,7 +378,11 @@ export const jobController = {
     return jobRepository.updateAssignmentById(assignment.id, payload);
   },
 
-  removeAssignment: async (id: string): Promise<void> => {
+  removeAssignment: async (id: string, options?: { selfLeave?: boolean }): Promise<void> => {
+    // Nhân sự tự rời Job: không cho phép nếu đã ấn Hoàn thành Job
+    if (options?.selfLeave) {
+      await ensureAssignmentNotCompleted(id);
+    }
     return jobRepository.deleteAssignmentById(id);
   },
 

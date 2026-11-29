@@ -278,6 +278,17 @@ export const jobRepository = {
     return mapJobAssignment(data);
   },
 
+  findAssignmentById: async (id: string): Promise<JobAssignment | null> => {
+    const { data, error } = await supabase
+      .from('job_assignments')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) throw error;
+    return data ? mapJobAssignment(data) : null;
+  },
+
   updateAssignmentById: async (id: string, payload: Record<string, any>): Promise<JobAssignment> => {
     const { data, error } = await supabase
       .from('job_assignments')

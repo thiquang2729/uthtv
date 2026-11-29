@@ -2,6 +2,29 @@ import { AppError, normalizeErrorMessage } from '../core/errors';
 import { deviceRepository } from '../models/repositories/deviceRepository';
 import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../models/entities';
 import { validateDeviceCheckOutDate } from '../utils/checkInValidation';
+import { isUserLockedInJob, throwAssignmentCompletedLock } from '../core/assignmentLock';
+
+/** Chặn thao tác thiết bị nếu nhân sự đã ấn "Hoàn thành Job" ở Job đó. */
+const ensureOperatorNotLockedInJob = async (
+  jobId?: string | null,
+  operatorId?: string | null
+): Promise<void> => {
+  if (!jobId || !operatorId) return;
+  const assignments = (await deviceRepository.findJobAssignmentsForOperator(jobId, operatorId)) || [];
+  if (isUserLockedInJob(assignments, operatorId)) {
+    throwAssignmentCompletedLock();
+  }
+};
+
+const loadEditableDeviceAssignment = async (
+  assignmentId: string
+): Promise<DeviceAssignment | null> => {
+  const target = await deviceRepository.findAssignmentById(assignmentId);
+  if (target) {
+    await ensureOperatorNotLockedInJob(target.jobId, target.operatorId);
+  }
+  return target || null;
+};
 
 const CATEGORY_PREFIX_MAP: Record<string, string> = {
   CAMERA: 'CAM',
@@ -119,6 +142,8 @@ export const deviceController = {
   },
 
   assignDevice: async (assignmentData: any): Promise<any> => {
+    await ensureOperatorNotLockedInJob(assignmentData.jobId, assignmentData.operatorId);
+
     const targetBorrowDate = assignmentData.borrowDate
       ? String(assignmentData.borrowDate).slice(0, 10)
       : undefined;
@@ -232,7 +257,7 @@ export const deviceController = {
     if (!assignmentId) {
       throw new AppError('Thiếu mã phân công thiết bị!', 'MISSING_ASSIGNMENT_ID', 400);
     }
-    const target = await deviceRepository.findAssignmentById(assignmentId);
+    const target = await loadEditableDeviceAssignment(assignmentId);
     if (target?.deviceId) {
       await deviceRepository.updateDeviceById(target.deviceId, { status: 'AVAILABLE' }).catch(() => {});
     }
@@ -251,6 +276,7 @@ export const deviceController = {
         400
       );
     }
+    await loadEditableDeviceAssignment(assignmentId);
     return deviceRepository.updateAssignmentById(assignmentId, {
       check_in_at: data.checkInAt || new Date().toISOString(),
       check_in_location: data.location?.trim() || null,
@@ -265,6 +291,7 @@ export const deviceController = {
     if (!assignmentId) {
       throw new AppError('Thiếu mã phân công thiết bị!', 'MISSING_ASSIGNMENT_ID', 400);
     }
+    await loadEditableDeviceAssignment(assignmentId);
     if (type === 'CHECKIN') {
       return deviceRepository.updateAssignmentById(assignmentId, {
         check_in_at: null,
@@ -310,6 +337,13 @@ export const deviceController = {
           400
         );
       }
+    }
+
+    // Đã ấn Hoàn thành Job: không được đổi ảnh trả máy nữa.
+    // Ngoại lệ duy nhất: máy CHƯA được trả (trường hợp Thống Trị duyệt đặc cách) vẫn được hoàn trả lần đầu để không kẹt thiết bị.
+    const currentDa = await deviceRepository.findAssignmentById(assignmentId);
+    if (currentDa && (currentDa.status === 'RETURNED' || currentDa.status === 'ISSUE')) {
+      await ensureOperatorNotLockedInJob(currentDa.jobId, currentDa.operatorId);
     }
 
     const isIssue = returnData.deviceCondition === 'MAINTENANCE';

@@ -2468,10 +2468,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           );
         const isPastJob = (record.endDate || record.date) < todayStr;
         const isJobCompleted = record.status === "COMPLETED";
+        const isMyCrewDone =
+          isEmployee &&
+          myAssignments.length > 0 &&
+          myAssignments.every(
+            (a) => a.status === "APPROVED" || Boolean(a.completedAt),
+          );
         const canSelectOrAssignDevice =
           !isMonthLocked &&
           !isPastJob &&
           !isJobCompleted &&
+          !isMyCrewDone &&
           (isLeadOrAdmin || (isMyJoinedJob && !isMyOnlyLogistics));
 
         return (
@@ -2488,6 +2495,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               {devList.length > 0 ? (
                 devList.map((da) => {
                   const isMyDevice = da.operatorId === currentUser?.id;
+                  const isOperatorAssignmentDone = (record.assignments || []).some(
+                    (a) =>
+                      a.userId === da.operatorId &&
+                      a.isActive !== false &&
+                      (a.status === "APPROVED" || Boolean(a.completedAt)),
+                  );
+                  const isDeviceLockedForOperator =
+                    !isLeadOrAdmin && isOperatorAssignmentDone;
                   const canActDevice =
                     !isMonthLocked && (isMyDevice || isLeadOrAdmin);
                   const hasDeviceCheckIn = Boolean(
@@ -2521,7 +2536,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           </span>
 
                           {/* Nút Gỡ / Hủy thiết bị đã chọn */}
-                          {canActDevice && da.status !== "RETURNED" && (
+                          {canActDevice && da.status !== "RETURNED" && !isDeviceLockedForOperator && (
                             !hasDeviceCheckIn ? (
                               <ConfirmDialog
                                 title="Gỡ thiết bị này khỏi Job?"
@@ -2597,7 +2612,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                       timestamp: da.checkInAt,
                                       type: "DEVICE_CHECKIN",
                                       canManageProof:
-                                        canActDevice && !isMonthLocked,
+                                        canActDevice && !isMonthLocked && !isDeviceLockedForOperator,
                                       onEditProof: () =>
                                         openCheckInOutModal(
                                           "DEVICE_CHECKIN",
@@ -2631,7 +2646,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               · Bấm xem ảnh hoặc đổi sang ảnh mới nếu gửi sai
                             </TooltipContent>
                           </Tooltip>
-                        ) : canActDevice ? (
+                        ) : canActDevice && !isDeviceLockedForOperator ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -2664,7 +2679,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                       timestamp: da.checkOutAt || da.returnDate,
                                       type: "DEVICE_CHECKOUT",
                                       canManageProof:
-                                        canActDevice && !isMonthLocked,
+                                        canActDevice && !isMonthLocked && !isDeviceLockedForOperator,
                                       onEditProof: () =>
                                         openCheckInOutModal(
                                           "DEVICE_CHECKOUT",
@@ -2698,7 +2713,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               · Bấm xem ảnh hoặc đổi sang ảnh mới nếu gửi sai
                             </TooltipContent>
                           </Tooltip>
-                        ) : canActDevice ? (
+                        ) : canActDevice && !isDeviceLockedForOperator ? (
                           (() => {
                             const dateCheck = validateDeviceCheckOutDate(record.date);
                             return (
@@ -2829,7 +2844,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         const isMyAssignedJob = record.assignments.some(
           (a) => a.userId === currentUser?.id,
         );
-        const canSubmit = isLeadOrAdmin || isMyAssignedJob;
+        const isMyCrewDoneForSubmit =
+          isEmployee &&
+          record.assignments
+            .filter((a) => a.userId === currentUser?.id && a.status !== "REJECTED")
+            .every((a) => a.status === "APPROVED" || Boolean(a.completedAt));
+        const canSubmit = isLeadOrAdmin || (isMyAssignedJob && !isMyCrewDoneForSubmit);
 
         return (
           <div className="dj-col-panel">

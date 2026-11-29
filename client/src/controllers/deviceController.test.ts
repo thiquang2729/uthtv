@@ -11,6 +11,7 @@ vi.mock('../models/repositories/deviceRepository', () => ({
     deleteDeviceById: vi.fn(),
     findAllAssignments: vi.fn(),
     findAssignmentById: vi.fn(),
+    findJobAssignmentsForOperator: vi.fn(),
     deleteAssignmentById: vi.fn(),
     findActiveBorrowedByDeviceId: vi.fn(),
     findActiveBorrowedByOperatorId: vi.fn(),

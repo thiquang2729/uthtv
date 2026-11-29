@@ -2103,27 +2103,29 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               return null;
                             })()}
 
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              icon={<CloudUpload />}
-                              onClick={() => {
-                                setSelectedJobForDeliverable(job);
-                                formDeliverable.resetFields();
-                                const jobDriveUrl =
-                                  job.driveFolderUrl ||
-                                  job.deliverables?.find((d: any) => d.driveUrl)?.driveUrl ||
-                                  '';
-                                formDeliverable.setFieldsValue({
-                                  status: 'RAW',
-                                  driveUrl: jobDriveUrl,
-                                });
-                                setIsDeliverableModalVisible(true);
-                              }}
-                              className="text-xs font-semibold"
-                            >
-                              Nộp sản phẩm
-                            </Button>
+                            {!isApproved && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                icon={<CloudUpload />}
+                                onClick={() => {
+                                  setSelectedJobForDeliverable(job);
+                                  formDeliverable.resetFields();
+                                  const jobDriveUrl =
+                                    job.driveFolderUrl ||
+                                    job.deliverables?.find((d: any) => d.driveUrl)?.driveUrl ||
+                                    '';
+                                  formDeliverable.setFieldsValue({
+                                    status: 'RAW',
+                                    driveUrl: jobDriveUrl,
+                                  });
+                                  setIsDeliverableModalVisible(true);
+                                }}
+                                className="text-xs font-semibold"
+                              >
+                                Nộp sản phẩm
+                              </Button>
+                            )}
 
                             {!isApproved && !isPastJob && !periodLocked && job.assignmentId && (
                               <ConfirmDialog
@@ -2176,7 +2178,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                           operatorName: currentUser?.name,
                                           timestamp: da.checkInAt,
                                           type: 'DEVICE_CHECKIN',
-                                          canManageProof: !periodLocked,
+                                          canManageProof: !periodLocked && !isApproved,
                                           onEditProof: () =>
                                             openPortalCheckInOutModal('DEVICE_CHECKIN', {
                                               jobTitle: job.title,
@@ -2196,7 +2198,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     >
                                       ✓ Đã Check-in máy
                                     </button>
-                                  ) : !periodLocked ? (
+                                  ) : !periodLocked && !isApproved ? (
                                     <div className="flex items-center gap-1">
                                       <Button
                                         variant="outline"
@@ -2246,7 +2248,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                           operatorName: currentUser?.name,
                                           timestamp: da.checkOutAt || da.returnDate,
                                           type: 'DEVICE_CHECKOUT',
-                                          canManageProof: !periodLocked,
+                                          canManageProof: !periodLocked && !isApproved,
                                           onEditProof: () => {
                                             setSelectedDeviceAssignment(da);
                                             setSelectedJobForReturn(job);
@@ -2265,7 +2267,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     >
                                       ✓ Đã trả máy
                                     </button>
-                                  ) : !periodLocked ? (
+                                  ) : !periodLocked && !isApproved ? (
                                     (() => {
                                       const dateCheck = validateDeviceCheckOutDate(job.date);
                                       return (
@@ -2319,160 +2321,211 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           </div>
                         )}
 
-                        {/* DÒNG 3: THANH THAO TÁC 3 BƯỚC HOÀN THÀNH JOB (CHỈ HIỆN KHI CHƯA DUYỆT) */}
-                        {!isApproved && !periodLocked && job.assignment && readiness && (
-                          <div className="mt-3 pt-2.5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {/* Bước 1: Check-in sự kiện */}
-                              {readiness.hasEventCheckIn ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openProofPreviewModal({
-                                      url: job.assignment.checkInProofUrl,
-                                      title: `Minh chứng Check-in: ${job.title}`,
-                                      operatorName: currentUser?.name,
-                                      location: job.assignment.checkInLocation || job.location,
-                                      timestamp: job.assignment.checkInAt,
-                                      type: 'EVENT_CHECKIN',
-                                      canManageProof: !periodLocked && job.assignment.status !== 'APPROVED',
-                                      onEditProof: () =>
-                                        openPortalCheckInOutModal('EVENT_CHECKIN', {
-                                          jobTitle: job.title,
-                                          location: job.location,
-                                          driveFolderUrl: job.driveFolderUrl,
-                                          assignment: job.assignment,
-                                          date: job.date,
-                                          shiftTime: job.shiftTime,
-                                        }),
-                                      onDeleteProof: () =>
-                                        handlePortalDeleteProof('EVENT_CHECKIN', {
-                                          assignment: job.assignment,
-                                        }),
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
-                                >
-                                  ✓ ① Đã Check-in đến nơi (Xem ảnh)
-                                </button>
-                              ) : (
-                                (() => {
-                                  const timeCheck = validateEventCheckInTime(job.date, job.shiftTime);
-                                  return (
-                                    <Button
-                                      size="sm"
-                                      variant={timeCheck.arrived ? "default" : "outline"}
-                                      icon={<Crosshair />}
-                                      onClick={() => {
-                                        if (!timeCheck.arrived) {
-                                          toast.warning(
-                                            timeCheck.errorMessage ||
-                                              'Chưa đến thời gian diễn ra sự kiện!'
-                                          );
-                                          return;
-                                        }
-                                        openPortalCheckInOutModal('EVENT_CHECKIN', {
-                                          jobTitle: job.title,
-                                          location: job.location,
-                                          driveFolderUrl: job.driveFolderUrl,
-                                          assignment: job.assignment,
-                                          date: job.date,
-                                          shiftTime: job.shiftTime,
-                                        });
-                                      }}
-                                      className={
-                                        timeCheck.arrived
-                                          ? "text-xs font-bold !bg-sky-600 hover:!bg-sky-700 !border-sky-600 cursor-pointer"
-                                          : "text-xs font-semibold !bg-slate-100 !text-slate-500 !border-slate-300 cursor-pointer"
-                                      }
-                                      title={
-                                        timeCheck.arrived
-                                          ? "Bấm Check-in Đến Sự Kiện"
-                                          : `Sự kiện bắt đầu lúc ${timeCheck.formattedStart}. Chỉ được Check-in khi tới ngày và giờ sự kiện.`
-                                      }
-                                    >
-                                      {timeCheck.arrived
-                                        ? "① Bấm Check-in Đến Sự Kiện"
-                                        : "① Chưa Đến Giờ Check-in"}
-                                    </Button>
-                                  );
-                                })()
-                              )}
+                        {/* DÒNG 3: THANH THAO TÁC HOẶC MINH CHỨNG HOÀN THÀNH JOB */}
+                        {job.assignment && (
+                          isApproved ? (
+                            <div className="mt-3 pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {job.assignment.checkInProofUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openProofPreviewModal({
+                                        url: job.assignment.checkInProofUrl,
+                                        title: `Minh chứng Check-in: ${job.title}`,
+                                        operatorName: currentUser?.name,
+                                        location: job.assignment.checkInLocation || job.location,
+                                        timestamp: job.assignment.checkInAt,
+                                        type: 'EVENT_CHECKIN',
+                                        canManageProof: false,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
+                                  >
+                                    ✓ ① Đã Check-in (Xem ảnh)
+                                  </button>
+                                )}
+                                {job.assignment.checkOutProofUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openProofPreviewModal({
+                                        url: job.assignment.checkOutProofUrl,
+                                        title: `Minh chứng Check-out: ${job.title}`,
+                                        operatorName: currentUser?.name,
+                                        location: job.assignment.checkOutLocation || job.location,
+                                        timestamp: job.assignment.checkOutAt,
+                                        type: 'EVENT_CHECKOUT',
+                                        canManageProof: false,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
+                                  >
+                                    ✓ ② Đã Check-out (Xem ảnh)
+                                  </button>
+                                )}
+                              </div>
 
-                              <span>→</span>
-
-                              {/* Bước 2: Check-out sự kiện */}
-                              {readiness.hasEventCheckOut ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openProofPreviewModal({
-                                      url: job.assignment.checkOutProofUrl,
-                                      title: `Minh chứng Check-out: ${job.title}`,
-                                      operatorName: currentUser?.name,
-                                      location: job.assignment.checkOutLocation || job.location,
-                                      timestamp: job.assignment.checkOutAt,
-                                      type: 'EVENT_CHECKOUT',
-                                      canManageProof: !periodLocked && job.assignment.status !== 'APPROVED',
-                                      onEditProof: () =>
-                                        openPortalCheckInOutModal('EVENT_CHECKOUT', {
-                                          jobTitle: job.title,
-                                          location: job.location,
-                                          driveFolderUrl: job.driveFolderUrl,
-                                          assignment: job.assignment,
-                                          date: job.date,
-                                          shiftTime: job.shiftTime,
-                                        }),
-                                      onDeleteProof: () =>
-                                        handlePortalDeleteProof('EVENT_CHECKOUT', {
-                                          assignment: job.assignment,
-                                        }),
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
-                                >
-                                  ✓ ② Đã Check-out xong việc (Xem ảnh)
-                                </button>
-                              ) : (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  disabled={!readiness.hasEventCheckIn}
-                                  icon={<Flag />}
-                                  onClick={() =>
-                                    openPortalCheckInOutModal('EVENT_CHECKOUT', {
-                                      jobTitle: job.title,
-                                      location: job.location,
-                                      driveFolderUrl: job.driveFolderUrl,
-                                      assignment: job.assignment,
-                                    })
-                                  }
-                                  className="text-xs font-bold"
-                                >
-                                  ② Bấm Check-out Xong Sự Kiện
-                                </Button>
-                              )}
-                            </div>
-
-                            {/* Bước 3: Ấn Hoàn Thành Job */}
-                            <div className="flex items-center gap-2">
-                              {readiness.canComplete ? (
-                                <Button
-                                  size="sm"
-                                  variant="default"
-                                  icon={<CheckCircle2 />}
-                                  onClick={() => handlePortalCompleteJob(job)}
-                                  className="text-xs font-bold !bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600"
-                                >
-                                  ③ Ấn Hoàn Thành Job
-                                </Button>
-                              ) : (
-                                <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded">
-                                  Cần làm tiếp: {readiness.missingReasons[0]}
+                              <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded">
+                                  <CheckCircle2 className="size-3.5 text-emerald-600" /> Đã hoàn thành Job (Đã khóa mọi thao tác)
                                 </span>
-                              )}
+                              </div>
                             </div>
-                          </div>
+                          ) : !periodLocked && readiness ? (
+                            <div className="mt-3 pt-2.5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                {/* Bước 1: Check-in sự kiện */}
+                                {readiness.hasEventCheckIn ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openProofPreviewModal({
+                                        url: job.assignment.checkInProofUrl,
+                                        title: `Minh chứng Check-in: ${job.title}`,
+                                        operatorName: currentUser?.name,
+                                        location: job.assignment.checkInLocation || job.location,
+                                        timestamp: job.assignment.checkInAt,
+                                        type: 'EVENT_CHECKIN',
+                                        canManageProof: !periodLocked && job.assignment.status !== 'APPROVED',
+                                        onEditProof: () =>
+                                          openPortalCheckInOutModal('EVENT_CHECKIN', {
+                                            jobTitle: job.title,
+                                            location: job.location,
+                                            driveFolderUrl: job.driveFolderUrl,
+                                            assignment: job.assignment,
+                                            date: job.date,
+                                            shiftTime: job.shiftTime,
+                                          }),
+                                        onDeleteProof: () =>
+                                          handlePortalDeleteProof('EVENT_CHECKIN', {
+                                            assignment: job.assignment,
+                                          }),
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:bg-teal-100 cursor-pointer"
+                                  >
+                                    ✓ ① Đã Check-in đến nơi (Xem ảnh)
+                                  </button>
+                                ) : (
+                                  (() => {
+                                    const timeCheck = validateEventCheckInTime(job.date, job.shiftTime);
+                                    return (
+                                      <Button
+                                        size="sm"
+                                        variant={timeCheck.arrived ? "default" : "outline"}
+                                        icon={<Crosshair />}
+                                        onClick={() => {
+                                          if (!timeCheck.arrived) {
+                                            toast.warning(
+                                              timeCheck.errorMessage ||
+                                                'Chưa đến thời gian diễn ra sự kiện!'
+                                            );
+                                            return;
+                                          }
+                                          openPortalCheckInOutModal('EVENT_CHECKIN', {
+                                            jobTitle: job.title,
+                                            location: job.location,
+                                            driveFolderUrl: job.driveFolderUrl,
+                                            assignment: job.assignment,
+                                            date: job.date,
+                                            shiftTime: job.shiftTime,
+                                          });
+                                        }}
+                                        className={
+                                          timeCheck.arrived
+                                            ? "text-xs font-bold !bg-sky-600 hover:!bg-sky-700 !border-sky-600 cursor-pointer"
+                                            : "text-xs font-semibold !bg-slate-100 !text-slate-500 !border-slate-300 cursor-pointer"
+                                        }
+                                        title={
+                                          timeCheck.arrived
+                                            ? "Bấm Check-in Đến Sự Kiện"
+                                            : `Sự kiện bắt đầu lúc ${timeCheck.formattedStart}. Chỉ được Check-in khi tới ngày và giờ sự kiện.`
+                                        }
+                                      >
+                                        {timeCheck.arrived
+                                          ? "① Bấm Check-in Đến Sự Kiện"
+                                          : "① Chưa Đến Giờ Check-in"}
+                                      </Button>
+                                    );
+                                  })()
+                                )}
+
+                                <span>→</span>
+
+                                {/* Bước 2: Check-out sự kiện */}
+                                {readiness.hasEventCheckOut ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openProofPreviewModal({
+                                        url: job.assignment.checkOutProofUrl,
+                                        title: `Minh chứng Check-out: ${job.title}`,
+                                        operatorName: currentUser?.name,
+                                        location: job.assignment.checkOutLocation || job.location,
+                                        timestamp: job.assignment.checkOutAt,
+                                        type: 'EVENT_CHECKOUT',
+                                        canManageProof: !periodLocked && job.assignment.status !== 'APPROVED',
+                                        onEditProof: () =>
+                                          openPortalCheckInOutModal('EVENT_CHECKOUT', {
+                                            jobTitle: job.title,
+                                            location: job.location,
+                                            driveFolderUrl: job.driveFolderUrl,
+                                            assignment: job.assignment,
+                                            date: job.date,
+                                            shiftTime: job.shiftTime,
+                                          }),
+                                        onDeleteProof: () =>
+                                          handlePortalDeleteProof('EVENT_CHECKOUT', {
+                                            assignment: job.assignment,
+                                          }),
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
+                                  >
+                                    ✓ ② Đã Check-out xong việc (Xem ảnh)
+                                  </button>
+                                ) : (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={!readiness.hasEventCheckIn}
+                                    icon={<Flag />}
+                                    onClick={() =>
+                                      openPortalCheckInOutModal('EVENT_CHECKOUT', {
+                                        jobTitle: job.title,
+                                        location: job.location,
+                                        driveFolderUrl: job.driveFolderUrl,
+                                        assignment: job.assignment,
+                                      })
+                                    }
+                                    className="text-xs font-bold"
+                                  >
+                                    ② Bấm Check-out Xong Sự Kiện
+                                  </Button>
+                                )}
+                              </div>
+
+                              {/* Bước 3: Ấn Hoàn Thành Job */}
+                              <div className="flex items-center gap-2">
+                                {readiness.canComplete ? (
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    icon={<CheckCircle2 />}
+                                    onClick={() => handlePortalCompleteJob(job)}
+                                    className="text-xs font-bold !bg-emerald-600 hover:!bg-emerald-700 !border-emerald-600"
+                                  >
+                                    ③ Ấn Hoàn Thành Job
+                                  </Button>
+                                ) : (
+                                  <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded">
+                                    Cần làm tiếp: {readiness.missingReasons[0]}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ) : null
                         )}
 
                         {/* DÒNG 4: SẢN PHẨM ĐÃ NỘP (NẾU CÓ) */}
