@@ -326,6 +326,7 @@ export const deviceController = {
       checkOutLocation?: string;
       checkInProofUrl?: string;
       checkInLocation?: string;
+      bypassLock?: boolean;
     }
   ): Promise<DeviceAssignment> => {
     if (returnData.jobDate) {
@@ -339,10 +340,10 @@ export const deviceController = {
       }
     }
 
-    // Đã ấn Hoàn thành Job: không được đổi ảnh trả máy nữa.
+    // Đã ấn Hoàn thành Job: không được đổi ảnh trả máy nữa (trừ khi bypassLock của Admin/Thống Trị).
     // Ngoại lệ duy nhất: máy CHƯA được trả (trường hợp Thống Trị duyệt đặc cách) vẫn được hoàn trả lần đầu để không kẹt thiết bị.
     const currentDa = await deviceRepository.findAssignmentById(assignmentId);
-    if (currentDa && (currentDa.status === 'RETURNED' || currentDa.status === 'ISSUE')) {
+    if (!returnData.bypassLock && currentDa && (currentDa.status === 'RETURNED' || currentDa.status === 'ISSUE')) {
       await ensureOperatorNotLockedInJob(currentDa.jobId, currentDa.operatorId);
     }
 
@@ -363,7 +364,7 @@ export const deviceController = {
     }
 
     if (returnData.checkInProofUrl?.trim()) {
-      updatePayload.check_in_at = nowIso;
+      updatePayload.check_in_at = currentDa?.checkInAt || nowIso;
       updatePayload.check_in_proof_url = returnData.checkInProofUrl.trim();
       updatePayload.check_in_location = returnData.checkInLocation?.trim() || null;
     }

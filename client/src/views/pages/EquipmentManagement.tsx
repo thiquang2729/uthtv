@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import dayjs from 'dayjs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,11 +31,15 @@ import {
   AlertTriangle,
   Undo2,
   Trash2,
+  Camera,
 } from 'lucide-react';
-import { Device, User, DeviceMaintenanceLog } from '../../models/entities';
+import { Device, User, DeviceAssignment, DeviceMaintenanceLog } from '../../models/entities';
 import { devicesApi } from '../../controllers';
 import { generateAutoDeviceCode } from '../../controllers/deviceController';
 import { useCatalogs } from '../../hooks';
+import { ProofUploadField } from '../components/proof/ProofUploadField';
+import { ProofPreviewModal } from '../components/proof/ProofPreviewModal';
+import { validateDeviceCheckOutDate } from '../../utils/checkInValidation';
 import './EquipmentManagement.css';
 
 interface EquipmentManagementProps {
@@ -54,8 +58,24 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
   const [loading, setLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isReturnModalVisible, setIsReturnModalVisible] = useState(false);
+  const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
+  const isSubmittingReturnRef = useRef(false);
   const [isMaintenanceModalVisible, setIsMaintenanceModalVisible] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState<any | null>(null);
+  const [previewModalState, setPreviewModalState] = useState<{
+    open: boolean;
+    url?: string | null;
+    title?: string;
+    operatorName?: string;
+    deviceName?: string;
+    timestamp?: string | null;
+    location?: string | null;
+    type?: string;
+    canManageProof?: boolean;
+    onEditProof?: () => void;
+  }>({
+    open: false,
+  });
   const [activeSubTab, setActiveSubTab] = useState<string>('list');
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
   const [form] = Form.useForm();
@@ -176,25 +196,68 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     }
   };
 
+  const openReturnModal = (record: any) => {
+    const targetJobDate = record.job?.date || record.borrowDate;
+    if (record.status === 'BORROWED' && targetJobDate) {
+      const dateCheck = validateDeviceCheckOutDate(targetJobDate);
+      if (!dateCheck.arrived) {
+        toast.warning(dateCheck.errorMessage || 'Chưa đến ngày diễn ra sự kiện để trả máy!');
+        return;
+      }
+    }
+    setSelectedAssignment(record);
+    formReturn.resetFields();
+    formReturn.setFieldsValue({
+      deviceCondition: record.status === 'ISSUE' ? 'MAINTENANCE' : 'AVAILABLE',
+      returnNote: record.returnNote || '',
+      checkInProofUrl: record.checkInProofUrl || '',
+      checkOutProofUrl: record.checkOutProofUrl || '',
+      location: record.checkOutLocation || record.job?.location || '',
+    });
+    setIsReturnModalVisible(true);
+  };
+
   const handleReturnDevice = async () => {
-    if (!selectedAssignment) return;
+    if (!selectedAssignment || isSubmittingReturnRef.current) return;
     try {
+      const targetJobDate = selectedAssignment.job?.date || selectedAssignment.borrowDate;
+      if (selectedAssignment.status === 'BORROWED' && targetJobDate) {
+        const dateCheck = validateDeviceCheckOutDate(targetJobDate);
+        if (!dateCheck.arrived) {
+          toast.warning(dateCheck.errorMessage || 'Chưa đến ngày diễn ra sự kiện để trả máy!');
+          return;
+        }
+      }
+
       const values = await formReturn.validateFields();
+      isSubmittingReturnRef.current = true;
+      setIsSubmittingReturn(true);
+
+      const isUpdate = Boolean(selectedAssignment.checkOutProofUrl);
       await devicesApi.returnDevice(selectedAssignment.id, {
+        jobDate: targetJobDate,
         deviceCondition: values.deviceCondition,
         returnNote: values.returnNote,
         checkOutProofUrl: values.checkOutProofUrl,
         checkOutLocation: values.location,
-        checkInProofUrl: !selectedAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
-        checkInLocation: !selectedAssignment.checkInProofUrl ? values.location : undefined,
+        checkInProofUrl: values.checkInProofUrl || selectedAssignment.checkInProofUrl || undefined,
+        checkInLocation: values.location || selectedAssignment.checkInLocation || undefined,
+        bypassLock: isLeadOrAdmin,
       });
-      toast.success('Đã hoàn trả thiết bị kèm minh chứng Timemark thành công!');
+      toast.success(
+        isUpdate
+          ? 'Đã cập nhật ảnh minh chứng trả thiết bị thành công!'
+          : 'Đã hoàn trả thiết bị kèm minh chứng Timemark thành công!'
+      );
       setIsReturnModalVisible(false);
       formReturn.resetFields();
       loadData();
     } catch (err: any) {
       if (err?.errorFields) return;
       toast.error(err?.message || 'Hoàn trả thiết bị thất bại!');
+    } finally {
+      isSubmittingReturnRef.current = false;
+      setIsSubmittingReturn(false);
     }
   };
 
@@ -502,20 +565,78 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Tình Trạng Mượn / Trả',
       key: 'status',
-      width: 165,
+      width: 205,
       render: (_: any, record: any) => (
-        <div>
-          {record.status === 'BORROWED' ? (
-            <Badge variant="info">
-              <RefreshCw className="size-3 animate-spin" /> Đang giữ máy
-            </Badge>
-          ) : (
-            <Badge variant="success">
-              <CheckCircle2 className="size-3" /> Đã hoàn trả
-            </Badge>
-          )}
+        <div className="space-y-1">
+          <div>
+            {record.status === 'BORROWED' ? (
+              <Badge variant="info">
+                <RefreshCw className="size-3 animate-spin" /> Đang giữ máy
+              </Badge>
+            ) : record.status === 'ISSUE' ? (
+              <Badge variant="warning">
+                <Wrench className="size-3" /> Báo sự cố
+              </Badge>
+            ) : (
+              <Badge variant="success">
+                <CheckCircle2 className="size-3" /> Đã hoàn trả
+              </Badge>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 mt-1">
+            {record.checkInProofUrl ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setPreviewModalState({
+                    open: true,
+                    url: record.checkInProofUrl,
+                    title: `Nhận thiết bị: ${record.device?.name || 'Thiết bị'}`,
+                    deviceName: record.device?.name,
+                    operatorName: record.operator?.name,
+                    timestamp: record.checkInAt || record.borrowDate,
+                    type: 'DEVICE_CHECKIN',
+                    location: record.checkInLocation,
+                    canManageProof: false,
+                  })
+                }
+                className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-300 hover:bg-sky-100 cursor-pointer"
+                title="Bấm để xem ảnh Timemark lúc nhận máy"
+              >
+                <CheckCircle2 className="size-3" /> In: Timemark
+              </button>
+            ) : (
+              <span className="text-[10px] text-slate-400 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
+                Chưa có ảnh nhận
+              </span>
+            )}
+
+            {record.checkOutProofUrl ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setPreviewModalState({
+                    open: true,
+                    url: record.checkOutProofUrl,
+                    title: `Trả thiết bị: ${record.device?.name || 'Thiết bị'}`,
+                    deviceName: record.device?.name,
+                    operatorName: record.operator?.name,
+                    timestamp: record.checkOutAt || record.returnDate,
+                    type: 'DEVICE_CHECKOUT',
+                    location: record.checkOutLocation,
+                    canManageProof: true,
+                    onEditProof: () => openReturnModal(record),
+                  })
+                }
+                className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
+                title="Bấm để xem ảnh Timemark lúc trả máy hoặc đổi ảnh mới"
+              >
+                <CheckCircle2 className="size-3" /> Out: Timemark
+              </button>
+            ) : null}
+          </div>
           {record.returnNote && (
-            <div className="text-[11px] text-slate-500 mt-1">
+            <div className="text-[11px] text-slate-500 mt-0.5">
               Nhận lại: {record.returnNote}
             </div>
           )}
@@ -525,35 +646,48 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Hoàn Trả',
       key: 'action',
-      width: 135,
+      width: 145,
       align: 'center' as const,
-      render: (_: any, record: any) => (
-        <div>
-          {record.status === 'BORROWED' || !record.checkOutProofUrl ? (
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => {
-                setSelectedAssignment(record);
-                formReturn.setFieldsValue({
-                  deviceCondition: record.status === 'ISSUE' ? 'MAINTENANCE' : 'AVAILABLE',
-                  returnNote: record.returnNote || '',
-                  checkInProofUrl: record.checkInProofUrl || '',
-                  checkOutProofUrl: record.checkOutProofUrl || '',
-                  location: record.checkOutLocation || record.job?.location || '',
-                });
-                setIsReturnModalVisible(true);
-              }}
-              className="text-xs"
-            >
-              <Undo2 data-icon="inline-start" />
-              {record.status === 'BORROWED' ? 'Hoàn trả' : 'Bổ sung Timemark'}
-            </Button>
-          ) : (
-            <span className="text-[11px] text-slate-400 font-medium">Đã xong</span>
-          )}
-        </div>
-      ),
+      render: (_: any, record: any) => {
+        const isBorrowed = record.status === 'BORROWED';
+        const hasOutProof = Boolean(record.checkOutProofUrl);
+        return (
+          <div className="flex items-center justify-center gap-1">
+            {isBorrowed ? (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => openReturnModal(record)}
+                className="text-xs font-semibold"
+              >
+                <Undo2 data-icon="inline-start" />
+                Hoàn trả
+              </Button>
+            ) : hasOutProof ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openReturnModal(record)}
+                className="text-xs"
+                title="Đổi sang ảnh mới nếu người thực hiện gửi sai ảnh"
+              >
+                <RefreshCw data-icon="inline-start" className="size-3" />
+                Đổi ảnh trả máy
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openReturnModal(record)}
+                className="text-xs"
+              >
+                <Undo2 data-icon="inline-start" />
+                Bổ sung ảnh
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -1069,32 +1203,95 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                                       Nhận lại: {record.returnNote}
                                     </div>
                                   )}
+                                  {/* Minh chứng Timemark (In / Out) */}
+                                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                    {record.checkInProofUrl ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setPreviewModalState({
+                                            open: true,
+                                            url: record.checkInProofUrl,
+                                            title: `Nhận thiết bị: ${record.device?.name || 'Thiết bị'}`,
+                                            deviceName: record.device?.name,
+                                            operatorName: record.operator?.name,
+                                            timestamp: record.checkInAt || record.borrowDate,
+                                            type: 'DEVICE_CHECKIN',
+                                            location: record.checkInLocation,
+                                            canManageProof: false,
+                                          })
+                                        }
+                                        className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-300 hover:bg-sky-100 cursor-pointer"
+                                        title="Bấm để xem ảnh Timemark lúc nhận máy"
+                                      >
+                                        <CheckCircle2 className="size-3" /> In: Timemark
+                                      </button>
+                                    ) : (
+                                      <span className="text-[10px] text-slate-400 px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200">
+                                        Chưa có ảnh nhận
+                                      </span>
+                                    )}
+
+                                    {record.checkOutProofUrl ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setPreviewModalState({
+                                            open: true,
+                                            url: record.checkOutProofUrl,
+                                            title: `Trả thiết bị: ${record.device?.name || 'Thiết bị'}`,
+                                            deviceName: record.device?.name,
+                                            operatorName: record.operator?.name,
+                                            timestamp: record.checkOutAt || record.returnDate,
+                                            type: 'DEVICE_CHECKOUT',
+                                            location: record.checkOutLocation,
+                                            canManageProof: true,
+                                            onEditProof: () => openReturnModal(record),
+                                          })
+                                        }
+                                        className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
+                                        title="Bấm để xem ảnh Timemark lúc trả máy hoặc đổi ảnh mới"
+                                      >
+                                        <CheckCircle2 className="size-3" /> Out: Timemark
+                                      </button>
+                                    ) : null}
+                                  </div>
                                 </div>
 
-                                {needsAction && (
-                                  <div className="pt-1 flex justify-end">
+                                <div className="pt-1 flex justify-end">
+                                  {isBorrowed ? (
                                     <Button
                                       variant="default"
                                       size="sm"
-                                      onClick={() => {
-                                        setSelectedAssignment(record);
-                                        formReturn.setFieldsValue({
-                                          deviceCondition:
-                                            record.status === 'ISSUE' ? 'MAINTENANCE' : 'AVAILABLE',
-                                          returnNote: record.returnNote || '',
-                                          checkInProofUrl: record.checkInProofUrl || '',
-                                          checkOutProofUrl: record.checkOutProofUrl || '',
-                                          location: record.checkOutLocation || record.job?.location || '',
-                                        });
-                                        setIsReturnModalVisible(true);
-                                      }}
+                                      onClick={() => openReturnModal(record)}
                                       className="h-8 w-full sm:w-auto text-xs font-semibold"
                                     >
                                       <Undo2 data-icon="inline-start" />
-                                      {isBorrowed ? 'Hoàn trả thiết bị' : 'Bổ sung Timemark'}
+                                      Hoàn trả thiết bị
                                     </Button>
-                                  </div>
-                                )}
+                                  ) : record.checkOutProofUrl ? (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => openReturnModal(record)}
+                                      className="h-8 w-full sm:w-auto text-xs font-semibold"
+                                      title="Đổi sang ảnh mới nếu người thực hiện gửi sai ảnh"
+                                    >
+                                      <RefreshCw data-icon="inline-start" className="size-3" />
+                                      Đổi ảnh trả máy
+                                    </Button>
+                                  ) : (
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => openReturnModal(record)}
+                                      className="h-8 w-full sm:w-auto text-xs font-semibold"
+                                    >
+                                      <Undo2 data-icon="inline-start" />
+                                      Bổ sung Timemark
+                                    </Button>
+                                  )}
+                                </div>
                               </div>
                             );
                           })}
@@ -1357,37 +1554,98 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         <DialogContent className="sm:max-w-[540px]">
           <DialogHeader>
             <DialogTitle>
-              Xác Nhận Hoàn Trả: {selectedAssignment?.device?.name}
+              {selectedAssignment?.checkOutProofUrl
+                ? `Đổi / Cập Nhật Ảnh Trả Máy: ${selectedAssignment?.device?.name || 'Thiết bị'}`
+                : `Xác Nhận Hoàn Trả: ${selectedAssignment?.device?.name || 'Thiết bị'}`}
             </DialogTitle>
           </DialogHeader>
+
+          {/* Hộp tóm tắt thông tin thiết bị & Job */}
+          {selectedAssignment && (
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-800 text-sm">
+                  [{selectedAssignment.device?.code || 'TB'}] {selectedAssignment.device?.name}
+                </span>
+                <Badge
+                  variant={selectedAssignment.status === 'BORROWED' ? 'info' : 'success'}
+                  className="text-[10px]"
+                >
+                  {selectedAssignment.status === 'BORROWED' ? 'Đang giữ máy' : 'Đã hoàn trả'}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-slate-600">
+                <div>
+                  <span className="text-slate-400">Job:</span>{' '}
+                  <strong className="text-slate-700">
+                    {selectedAssignment.job?.title || 'Job sản xuất'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400">Ngày mượn:</span>{' '}
+                  <strong className="text-slate-700">
+                    {selectedAssignment.job?.date
+                      ? dayjs(selectedAssignment.job.date).format('DD/MM/YYYY')
+                      : selectedAssignment.borrowDate
+                      ? dayjs(selectedAssignment.borrowDate).format('DD/MM/YYYY')
+                      : 'Hôm nay'}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-400">Người mượn:</span>{' '}
+                  <strong className="text-[#007a73]">
+                    {selectedAssignment.operator?.name || 'Thành viên'}
+                  </strong>
+                  {selectedAssignment.operator?.phone && (
+                    <span className="text-[11px] text-slate-400 ml-1">
+                      ({selectedAssignment.operator.phone})
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <span className="text-slate-400">Minh chứng In:</span>{' '}
+                  {selectedAssignment.checkInProofUrl ? (
+                    <span className="text-sky-700 font-semibold">✓ Đã có ảnh nhận máy</span>
+                  ) : (
+                    <span className="text-slate-400">Chưa có</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           <Form form={formReturn} layout="vertical">
             {!selectedAssignment?.checkInProofUrl && (
               <Form.Item
                 name="checkInProofUrl"
-                label="Link ảnh Timemark lúc NHẬN thiết bị (Google Drive)"
-                rules={[
-                  {
-                    required: true,
-                    message: 'Vui lòng dán link ảnh/thư mục Timemark lúc nhận thiết bị trên Google Drive!',
-                  },
-                ]}
+                label="Ảnh minh chứng Timemark lúc NHẬN thiết bị (bổ sung nếu có)"
               >
-                <Input className="h-8 text-xs" placeholder="https://drive.google.com/..." />
+                <ProofUploadField
+                  userId={selectedAssignment?.operatorId || selectedAssignment?.userId || currentUser?.id}
+                  subfolder="device_checkin"
+                  driveFolderUrl={selectedAssignment?.job?.driveFolderUrl}
+                  placeholder="Dán link Drive hoặc tải ảnh minh chứng nhận máy..."
+                />
               </Form.Item>
             )}
 
             <Form.Item
               name="checkOutProofUrl"
-              label="Link ảnh Timemark lúc TRẢ thiết bị trên Google Drive"
+              label="Ảnh minh chứng Timemark lúc TRẢ thiết bị"
               rules={[
                 {
                   required: true,
-                  message: 'Bắt buộc phải dán link ảnh/thư mục Timemark lúc trả thiết bị trên Google Drive!',
+                  message: 'Vui lòng chụp ảnh hoặc tải ảnh minh chứng Timemark lúc trả thiết bị!',
                 },
               ]}
             >
-              <Input className="h-8 text-xs" placeholder="https://drive.google.com/..." />
+              <ProofUploadField
+                userId={selectedAssignment?.operatorId || selectedAssignment?.userId || currentUser?.id}
+                subfolder="checkins"
+                driveFolderUrl={selectedAssignment?.job?.driveFolderUrl}
+                placeholder="Dán link Drive hoặc tải ảnh minh chứng trả máy..."
+              />
             </Form.Item>
 
             <Form.Item name="location" label="Vị trí bàn giao trả máy">
@@ -1413,11 +1671,20 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           </Form>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsReturnModalVisible(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsReturnModalVisible(false)}
+              disabled={isSubmittingReturn}
+            >
               Hủy
             </Button>
-            <Button variant="default" onClick={handleReturnDevice}>
-              Xác Nhận Hoàn Trả
+            <Button
+              variant="default"
+              onClick={handleReturnDevice}
+              loading={isSubmittingReturn}
+              disabled={isSubmittingReturn}
+            >
+              {selectedAssignment?.checkOutProofUrl ? 'Cập Nhật Ảnh Mới' : 'Xác Nhận Hoàn Trả'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1509,6 +1776,14 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Modal xem trước & kiểm tra ảnh minh chứng Timemark */}
+      <ProofPreviewModal
+        {...previewModalState}
+        onOpenChange={(open) =>
+          setPreviewModalState((prev) => ({ ...prev, open }))
+        }
+      />
     </div>
   );
 };

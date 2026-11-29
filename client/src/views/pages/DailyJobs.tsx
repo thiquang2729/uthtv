@@ -1210,11 +1210,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         await devicesApi.returnDevice(deviceAssignment.id, {
           jobDate: checkInOutModalState.job?.date,
           checkOutProofUrl: values.proofUrl,
-          checkInProofUrl: !deviceAssignment.checkInProofUrl
-            ? values.checkInProofUrl
-            : undefined,
+          checkInProofUrl: values.checkInProofUrl || deviceAssignment.checkInProofUrl || undefined,
           deviceCondition: values.deviceCondition || "AVAILABLE",
           returnNote: values.returnNote,
+          bypassLock: isLeadOrAdmin,
         });
         toast.success(
           isUpdate

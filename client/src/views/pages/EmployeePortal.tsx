@@ -202,6 +202,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   const isChangingPasswordRef = useRef(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const isSubmittingReturnRef = useRef(false);
+  const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
 
   const [selectedJobForDeliverable, setSelectedJobForDeliverable] = useState<any | null>(null);
   const [selectedJobForJoin, setSelectedJobForJoin] = useState<Job | null>(null);
@@ -993,7 +995,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   };
 
   const handleReturnDevice = async () => {
-    if (!selectedDeviceAssignment) return;
+    if (!selectedDeviceAssignment || isSubmittingReturnRef.current) return;
     try {
       const targetJobDate =
         selectedJobForReturn?.date ||
@@ -1009,13 +1011,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       }
 
       const values = await formReturn.validateFields();
+      isSubmittingReturnRef.current = true;
+      setIsSubmittingReturn(true);
+
       const isUpdate = Boolean(selectedDeviceAssignment.checkOutProofUrl);
       await devicesApi.returnDevice(selectedDeviceAssignment.id, {
         jobDate: targetJobDate,
         deviceCondition: values.deviceCondition,
         returnNote: values.returnNote,
         checkOutProofUrl: values.checkOutProofUrl,
-        checkInProofUrl: !selectedDeviceAssignment.checkInProofUrl ? values.checkInProofUrl : undefined,
+        checkInProofUrl: values.checkInProofUrl || selectedDeviceAssignment.checkInProofUrl || undefined,
       });
       toast.success(
         isUpdate
@@ -1029,6 +1034,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     } catch (err: any) {
       if (err?.errorFields) return;
       toast.error(err?.message || 'Hoàn trả thất bại!');
+    } finally {
+      isSubmittingReturnRef.current = false;
+      setIsSubmittingReturn(false);
     }
   };
 
@@ -3048,41 +3056,39 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </DialogHeader>
 
           <div className="p-3 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-900">
-            Chụp ảnh thiết bị khi trả bằng ứng dụng <strong>Timemark</strong>, tải lên Google Drive và dán link vào bên dưới.
+            Chụp ảnh thiết bị khi trả bằng ứng dụng <strong>Timemark</strong> và tải ảnh lên trực tiếp (hoặc dán link Google Drive).
           </div>
 
           <Form form={formReturn} layout="vertical">
             {!selectedDeviceAssignment?.checkInProofUrl && (
               <Form.Item
                 name="checkInProofUrl"
-                label="Link ảnh Timemark lúc NHẬN thiết bị (Google Drive)"
-                rules={[
-                  {
-                    required: true,
-                    message: 'Vui lòng dán link ảnh Timemark lúc nhận thiết bị!',
-                  },
-                ]}
+                label="Ảnh minh chứng Timemark lúc NHẬN thiết bị (bổ sung nếu có)"
               >
-                <PortalPrefixInput
-                  prefixIcon={<Link2 className="size-4 text-slate-400" />}
-                  placeholder="https://drive.google.com/..."
+                <ProofUploadField
+                  userId={currentUser?.id}
+                  subfolder="device_checkin"
+                  driveFolderUrl={selectedJobForReturn?.driveFolderUrl}
+                  placeholder="Dán link Drive hoặc tải ảnh minh chứng nhận máy..."
                 />
               </Form.Item>
             )}
 
             <Form.Item
               name="checkOutProofUrl"
-              label="Link ảnh Timemark lúc TRẢ thiết bị (Google Drive)"
+              label="Ảnh minh chứng Timemark lúc TRẢ thiết bị"
               rules={[
                 {
                   required: true,
-                  message: 'Vui lòng dán link ảnh Timemark lúc trả thiết bị!',
+                  message: 'Vui lòng tải ảnh hoặc chụp ảnh minh chứng Timemark lúc trả thiết bị!',
                 },
               ]}
             >
-              <PortalPrefixInput
-                prefixIcon={<Link2 className="size-4 text-slate-400" />}
-                placeholder="https://drive.google.com/..."
+              <ProofUploadField
+                userId={currentUser?.id}
+                subfolder="checkins"
+                driveFolderUrl={selectedJobForReturn?.driveFolderUrl}
+                placeholder="Dán link Drive hoặc tải ảnh minh chứng trả máy..."
               />
             </Form.Item>
 
@@ -3105,10 +3111,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </Form>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsReturnModalVisible(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsReturnModalVisible(false)}
+              disabled={isSubmittingReturn}
+            >
               Đóng
             </Button>
-            <Button variant="default" onClick={handleReturnDevice}>
+            <Button
+              variant="default"
+              onClick={handleReturnDevice}
+              loading={isSubmittingReturn}
+              disabled={isSubmittingReturn}
+            >
               {selectedDeviceAssignment?.checkOutProofUrl ? 'Lưu Ảnh Minh Chứng Mới' : 'Xác Nhận Trả Máy'}
             </Button>
           </DialogFooter>
