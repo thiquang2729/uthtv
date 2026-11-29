@@ -99,6 +99,7 @@ export const FirstLoginOnboardingDialog: React.FC<FirstLoginOnboardingDialogProp
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg(null);
 
     const cleanPhone = phone.trim();

@@ -195,6 +195,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [isSubmittingJoin, setIsSubmittingJoin] = useState(false);
   const isSubmittingBorrowRef = useRef(false);
   const [isSubmittingBorrow, setIsSubmittingBorrow] = useState(false);
+  const isSubmittingProfileRef = useRef(false);
+  const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
+  const isChangingPasswordRef = useRef(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   const [selectedJobForDeliverable, setSelectedJobForDeliverable] = useState<any | null>(null);
   const [selectedJobForJoin, setSelectedJobForJoin] = useState<Job | null>(null);
@@ -995,9 +999,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   };
 
   const handleChangePassword = async () => {
-    if (!currentUser) return;
+    if (!currentUser || isChangingPasswordRef.current) return;
     try {
       const values = await formPassword.validateFields();
+      isChangingPasswordRef.current = true;
+      setIsChangingPassword(true);
       await authApi.changePassword(values.currentPassword, values.newPassword);
       toast.success('Đổi mật khẩu thành công!');
       setIsPasswordModalVisible(false);
@@ -1005,13 +1011,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     } catch (error: any) {
       if (error?.errorFields) return;
       toast.error(error.message || 'Đổi mật khẩu thất bại!');
+    } finally {
+      isChangingPasswordRef.current = false;
+      setIsChangingPassword(false);
     }
   };
 
   const handleUpdateBankInfo = async () => {
-    if (!currentUser) return;
+    if (!currentUser || isSubmittingProfileRef.current) return;
     try {
       const values = await formBank.validateFields();
+      isSubmittingProfileRef.current = true;
+      setIsSubmittingProfile(true);
 
       const compressImage = (file: File, maxWidth = 800, quality = 0.6): Promise<string> => {
         return new Promise((resolve, reject) => {
@@ -1101,6 +1112,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       toast.error(
         'Cập nhật thất bại! ' + (error?.response?.data?.message || error?.message || 'Lỗi không xác định')
       );
+    } finally {
+      isSubmittingProfileRef.current = false;
+      setIsSubmittingProfile(false);
     }
   };
 
@@ -2581,7 +2595,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       <Dialog
         open={isPasswordModalVisible}
         onOpenChange={(open) => {
-          if (!open) {
+          if (!open && !isChangingPassword) {
             setIsPasswordModalVisible(false);
             formPassword.resetFields();
           }
@@ -2635,6 +2649,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           <DialogFooter>
             <Button
               variant="outline"
+              disabled={isChangingPassword}
               onClick={() => {
                 setIsPasswordModalVisible(false);
                 formPassword.resetFields();
@@ -2642,8 +2657,13 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             >
               Hủy
             </Button>
-            <Button variant="default" onClick={handleChangePassword}>
-              Lưu Mật Khẩu Mới
+            <Button
+              variant="default"
+              loading={isChangingPassword}
+              disabled={isChangingPassword}
+              onClick={handleChangePassword}
+            >
+              {isChangingPassword ? 'Đang lưu...' : 'Lưu Mật Khẩu Mới'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -3000,7 +3020,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       <Dialog
         open={isBankEditModalVisible}
         onOpenChange={(open) => {
-          if (!open) setIsBankEditModalVisible(false);
+          if (!open && !isSubmittingProfile) setIsBankEditModalVisible(false);
         }}
       >
         <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto no-scrollbar">
@@ -3216,11 +3236,20 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsBankEditModalVisible(false)}>
+            <Button
+              variant="outline"
+              disabled={isSubmittingProfile}
+              onClick={() => setIsBankEditModalVisible(false)}
+            >
               Hủy
             </Button>
-            <Button variant="default" onClick={handleUpdateBankInfo}>
-              Lưu Thay Đổi
+            <Button
+              variant="default"
+              loading={isSubmittingProfile}
+              disabled={isSubmittingProfile}
+              onClick={handleUpdateBankInfo}
+            >
+              {isSubmittingProfile ? 'Đang lưu...' : 'Lưu Thay Đổi'}
             </Button>
           </DialogFooter>
         </DialogContent>

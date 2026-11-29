@@ -373,7 +373,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   };
 
   const handleEditUser = async () => {
-    if (!selectedUser) return;
+    if (!selectedUser || isEditingUser) return;
     try {
       const values = await formEditUser.validateFields();
       setIsEditingUser(true);
@@ -2325,7 +2325,12 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       </Dialog>
 
       {/* Dialog Chỉnh Sửa Hồ Sơ */}
-      <Dialog open={isEditUserModalVisible} onOpenChange={setIsEditUserModalVisible}>
+      <Dialog
+        open={isEditUserModalVisible}
+        onOpenChange={(open) => {
+          if (!open && !isEditingUser) setIsEditUserModalVisible(false);
+        }}
+      >
         <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -2471,8 +2476,13 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             >
               Hủy
             </Button>
-            <Button variant="default" loading={isEditingUser} onClick={handleEditUser}>
-              Lưu Thay Đổi
+            <Button
+              variant="default"
+              loading={isEditingUser}
+              disabled={isEditingUser}
+              onClick={handleEditUser}
+            >
+              {isEditingUser ? 'Đang lưu...' : 'Lưu Thay Đổi'}
             </Button>
           </DialogFooter>
         </DialogContent>
