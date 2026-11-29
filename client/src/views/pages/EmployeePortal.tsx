@@ -428,6 +428,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const openJoinModal = (job: Job) => {
     if (!currentUser) return;
+    if (job.status === 'COMPLETED') {
+      toast.warning('Dự án này đã được xác nhận Xong Job, không thể đăng ký tham gia nữa!');
+      return;
+    }
+    const effectiveEndDate = job.endDate || job.date;
+    if (effectiveEndDate < todayStr) {
+      toast.warning('Dự án này đã qua ngày thực hiện, không thể đăng ký tham gia nữa!');
+      return;
+    }
     if ((job.assignments || []).some((a) => a.userId === currentUser.id)) {
       toast.warning('Bạn đã tham gia dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
       return;
@@ -458,6 +467,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const handleSelfJoinJob = async () => {
     if (!selectedJobForJoin || !currentUser || isSubmittingJoinRef.current) return;
+    if (selectedJobForJoin.status === 'COMPLETED') {
+      toast.warning('Dự án này đã được xác nhận Xong Job, không thể đăng ký tham gia nữa!');
+      return;
+    }
+    const effectiveEndDate = selectedJobForJoin.endDate || selectedJobForJoin.date;
+    if (effectiveEndDate < todayStr) {
+      toast.warning('Dự án này đã qua ngày thực hiện, không thể đăng ký tham gia nữa!');
+      return;
+    }
     try {
       const values = await formJoin.validateFields();
       isSubmittingJoinRef.current = true;
@@ -1912,13 +1930,28 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               <Button
                                 size="sm"
                                 variant={hasJoined ? 'outline' : 'default'}
-                                disabled={hasJoined}
+                                disabled={hasJoined || proj.status === 'COMPLETED' || (proj.endDate || proj.date) < todayStr}
                                 icon={hasJoined ? <CheckCircle2 /> : <Plus />}
-                                onClick={() => !hasJoined && openJoinModal(proj)}
-                                style={hasJoined ? undefined : { backgroundColor: '#007a73', borderColor: '#005f5a' }}
+                                onClick={() =>
+                                  !hasJoined &&
+                                  proj.status !== 'COMPLETED' &&
+                                  (proj.endDate || proj.date) >= todayStr &&
+                                  openJoinModal(proj)
+                                }
+                                style={
+                                  hasJoined || proj.status === 'COMPLETED' || (proj.endDate || proj.date) < todayStr
+                                    ? undefined
+                                    : { backgroundColor: '#007a73', borderColor: '#005f5a' }
+                                }
                                 className="text-xs font-semibold flex-shrink-0"
                               >
-                                {hasJoined ? 'Đã tham gia' : 'Tham gia ngay'}
+                                {hasJoined
+                                  ? 'Đã tham gia'
+                                  : proj.status === 'COMPLETED'
+                                  ? 'Đã xong Job'
+                                  : (proj.endDate || proj.date) < todayStr
+                                  ? 'Đã qua ngày'
+                                  : 'Tham gia ngay'}
                               </Button>
                             )}
                           </div>

@@ -820,8 +820,37 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     }
   };
 
+  const handleToggleCompleteJob = async (job: Job, targetCompleted: boolean) => {
+    try {
+      const nextStatus = targetCompleted ? "COMPLETED" : "PUBLISHED";
+      await jobsApi.updateJob(job.id, { status: nextStatus });
+      toast.success(
+        targetCompleted
+          ? `Đã xác nhận Xong Job "${job.title}"! Dự án này hiện đã đóng tham gia.`
+          : `Đã mở lại Job "${job.title}"!`,
+      );
+      loadData();
+      onDataChanged();
+    } catch (err: any) {
+      toast.error(err?.message || "Cập nhật trạng thái Job thất bại!");
+    }
+  };
+
   const openEmployeeJoinModal = (job: Job) => {
     if (!currentUser) return;
+    if (job.status === "COMPLETED") {
+      toast.warning(
+        "Job này đã được xác nhận Xong Job (hoàn thành), không thể tham gia nữa!",
+      );
+      return;
+    }
+    const effectiveEndDate = job.endDate || job.date;
+    if (effectiveEndDate < todayStr) {
+      toast.warning(
+        "Job này đã qua ngày thực hiện, không thể đăng ký tham gia nữa!",
+      );
+      return;
+    }
     if ((job.assignments || []).some((a) => a.userId === currentUser.id)) {
       toast.warning(
         "Bạn đã tham gia dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.",
@@ -862,6 +891,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   const handleAddAssignment = async () => {
     if (!selectedJob || isSubmittingAssignRef.current) return;
+    if (selectedJob.status === "COMPLETED") {
+      toast.warning(
+        "Job này đã được xác nhận Xong Job (hoàn thành), không thể nhận thêm nhân sự tham gia!",
+      );
+      return;
+    }
+    const effectiveEndDate = selectedJob.endDate || selectedJob.date;
+    if (effectiveEndDate < todayStr) {
+      toast.warning(
+        "Job này đã qua ngày thực hiện, không thể nhận thêm nhân sự tham gia!",
+      );
+      return;
+    }
     try {
       const values = await formAssign.validateFields();
       isSubmittingAssignRef.current = true;
@@ -1853,11 +1895,50 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 className="text-[10px] py-0 px-2 font-bold"
               >
                 {isCompleted
-                  ? "Đã nghiệm thu"
+                  ? "Đã xong Job"
                   : isPastDate
                     ? "Đã qua ngày"
                     : "Đang triển khai"}
               </Badge>
+
+              {/* Nút Xong Job dành riêng cho Thống Trị và Admin */}
+              {isLeadOrAdmin && !isMonthLocked && (
+                !isCompleted ? (
+                  <ConfirmDialog
+                    title="Xác nhận Xong Job?"
+                    description={`Bạn có chắc chắn muốn xác nhận Xong Job "${record.title}"? Sau khi ấn xong, Job sẽ hoàn tất và không ai có thể tham gia vào Job này nữa.`}
+                    onConfirm={() => handleToggleCompleteJob(record, true)}
+                    okText="Xong Job"
+                    cancelText="Hủy"
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors cursor-pointer border-0"
+                      title="Ấn để đánh dấu Xong Job (không ai được tham gia nữa)"
+                    >
+                      <CheckCircle2 className="size-3" />
+                      <span>Xong Job</span>
+                    </button>
+                  </ConfirmDialog>
+                ) : (
+                  <ConfirmDialog
+                    title="Mở lại Job?"
+                    description={`Job "${record.title}" hiện đang ở trạng thái Xong Job. Bạn có muốn mở lại trạng thái Đang triển khai?`}
+                    onConfirm={() => handleToggleCompleteJob(record, false)}
+                    okText="Mở lại Job"
+                    cancelText="Đóng"
+                  >
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition-colors cursor-pointer"
+                      title="Nhấn để mở lại Job nếu cần"
+                    >
+                      <CheckCircle2 className="size-3 text-emerald-600" />
+                      <span>Đã xong Job (Mở lại)</span>
+                    </button>
+                  </ConfirmDialog>
+                )
+              )}
             </div>
 
             <div className="dj-meta-list">
@@ -2382,29 +2463,39 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </div>
 
             {canEditPayrollJobs && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedJob(record);
-                  formAssign.setFieldsValue({
-                    role: "TECHNICAL",
-                    maxParticipants:
-                      record.maxParticipants ||
-                      Math.max(1, (record.assignments || []).length + 1),
-                  });
-                  setIsAssignModalVisible(true);
-                }}
-                className={`dj-panel-btn crew ${isFull ? "opacity-90" : ""}`}
-              >
-                <Plus className="size-3" />
-                <span>
-                  {!maxCrew
-                    ? "Nhập số lượng & Phân công Ekip"
-                    : isFull
-                      ? `Đã đủ người (${totalCrew}/${maxCrew}) · Điều chỉnh`
-                      : `Phân công Ekip (${totalCrew}/${maxCrew})`}
-                </span>
-              </button>
+              isJobCompleted ? (
+                <div className="text-[11px] font-bold text-center py-1.5 px-2 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  🔒 Đã xong Job · Đóng phân công
+                </div>
+              ) : isPastJob ? (
+                <div className="text-[11px] font-bold text-center py-1.5 px-2 rounded-lg bg-slate-100 text-slate-500 border border-slate-200">
+                  ⌛ Đã qua ngày · Đóng phân công
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedJob(record);
+                    formAssign.setFieldsValue({
+                      role: "TECHNICAL",
+                      maxParticipants:
+                        record.maxParticipants ||
+                        Math.max(1, (record.assignments || []).length + 1),
+                    });
+                    setIsAssignModalVisible(true);
+                  }}
+                  className={`dj-panel-btn crew ${isFull ? "opacity-90" : ""}`}
+                >
+                  <Plus className="size-3" />
+                  <span>
+                    {!maxCrew
+                      ? "Nhập số lượng & Phân công Ekip"
+                      : isFull
+                        ? `Đã đủ người (${totalCrew}/${maxCrew}) · Điều chỉnh`
+                        : `Phân công Ekip (${totalCrew}/${maxCrew})`}
+                  </span>
+                </button>
+              )
             )}
 
             {isEmployee &&
@@ -2413,20 +2504,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 <button
                   type="button"
                   disabled
-                  className="dj-panel-btn crew opacity-60 !cursor-not-allowed"
+                  className="dj-panel-btn crew opacity-60 !cursor-not-allowed bg-slate-100 text-slate-500 border-slate-200"
                 >
-                  <span>Dự án đã nghiệm thu</span>
+                  <span>🔒 Đã xong Job (Đóng tham gia)</span>
                 </button>
               ) : isPastJob ? (
                 <button
                   type="button"
                   disabled
-                  className="dj-panel-btn crew opacity-60 !cursor-not-allowed"
+                  className="dj-panel-btn crew opacity-60 !cursor-not-allowed bg-slate-100 text-slate-500 border-slate-200"
                 >
                   <span>
                     {isMyJoined
                       ? "✓ Bạn đã tham gia · Đã qua ngày"
-                      : "Đã qua ngày thực hiện"}
+                      : "⌛ Đã qua ngày thực hiện (Đóng tham gia)"}
                   </span>
                 </button>
               ) : isFull ? (

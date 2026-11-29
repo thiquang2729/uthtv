@@ -14,6 +14,7 @@ import { AppError } from '../core/errors';
 vi.mock('../models/repositories/jobRepository', () => ({
   jobRepository: {
     findJobs: vi.fn(),
+    findJobById: vi.fn(),
     findCampaigns: vi.fn(),
     insertCampaign: vi.fn(),
     deleteCampaignById: vi.fn(),
@@ -520,6 +521,71 @@ describe('jobController', () => {
       await expect(jobController.clearAssignmentProof('a-1', 'OTHER' as any)).rejects.toThrow(
         'Loại minh chứng không hợp lệ!'
       );
+    });
+  });
+
+  describe('completeJob & assignUser validation', () => {
+    it('completeJob marks job as COMPLETED or PUBLISHED', async () => {
+      vi.mocked(jobRepository.updateJobById).mockResolvedValue({ id: 'job-1', status: 'COMPLETED' } as any);
+      const res = await jobController.completeJob('job-1', true);
+      expect(jobRepository.updateJobById).toHaveBeenCalledWith('job-1', { status: 'COMPLETED' });
+
+      await jobController.completeJob('job-1', false);
+      expect(jobRepository.updateJobById).toHaveBeenCalledWith('job-1', { status: 'PUBLISHED' });
+    });
+
+    it('assignUser throws when Job has status COMPLETED', async () => {
+      vi.mocked(jobRepository.findJobById).mockResolvedValue({
+        id: 'job-done',
+        title: 'Sự kiện bế mạc',
+        status: 'COMPLETED',
+        date: '2026-12-01',
+      } as any);
+
+      await expect(
+        jobController.assignUser('job-done', { userId: 'u-1', role: 'TECHNICAL' })
+      ).rejects.toThrow('Job này đã hoàn thành (Xong Job), không thể nhận thêm nhân sự tham gia!');
+    });
+
+    it('assignUser throws when Job date has passed', async () => {
+      vi.mocked(jobRepository.findJobById).mockResolvedValue({
+        id: 'job-past',
+        title: 'Sự kiện hôm qua',
+        status: 'PUBLISHED',
+        date: '2020-01-01',
+        endDate: '2020-01-01',
+      } as any);
+
+      await expect(
+        jobController.assignUser('job-past', { userId: 'u-1', role: 'TECHNICAL' })
+      ).rejects.toThrow('Job này đã qua ngày thực hiện, không thể nhận thêm nhân sự tham gia!');
+    });
+
+    it('assignUser succeeds when Job is active and not expired', async () => {
+      vi.mocked(jobRepository.findJobById).mockResolvedValue({
+        id: 'job-active',
+        title: 'Sự kiện ngày mai',
+        status: 'PUBLISHED',
+        date: '2099-12-31',
+        endDate: '2099-12-31',
+      } as any);
+      vi.mocked(jobRepository.insertAssignment).mockResolvedValue({ id: 'a-new', role: 'TECHNICAL' } as any);
+
+      const res = await jobController.assignUser('job-active', {
+        userId: 'u-1',
+        role: 'TECHNICAL',
+        dailyPay: 150000,
+      });
+
+      expect(jobRepository.insertAssignment).toHaveBeenCalledWith({
+        job_id: 'job-active',
+        user_id: 'u-1',
+        role: 'TECHNICAL',
+        role_title: null,
+        daily_pay: 150000,
+        status: 'APPROVED',
+      });
+      expect(res.id).toBe('a-new');
     });
   });
 });

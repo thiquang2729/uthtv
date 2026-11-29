@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { jobRepository } from '../models/repositories/jobRepository';
 import type { Job, JobAssignment, JobMediaDeliverable, DeviceAssignment } from '../models/entities';
 import { AppError } from '../core/errors';
@@ -231,6 +232,13 @@ export const jobController = {
             : null
           : undefined,
       department: jobData.department,
+      status: jobData.status,
+    });
+  },
+
+  completeJob: async (id: string, isCompleted: boolean = true): Promise<Job> => {
+    return jobRepository.updateJobById(id, {
+      status: isCompleted ? 'COMPLETED' : 'PUBLISHED',
     });
   },
 
@@ -246,6 +254,26 @@ export const jobController = {
   },
 
   assignUser: async (jobId: string, assignmentData: any): Promise<JobAssignment> => {
+    const targetJob = await jobRepository.findJobById(jobId).catch(() => null);
+    if (targetJob) {
+      if (targetJob.status === 'COMPLETED') {
+        throw new AppError(
+          'Job này đã hoàn thành (Xong Job), không thể nhận thêm nhân sự tham gia!',
+          'JOB_ALREADY_COMPLETED',
+          400
+        );
+      }
+      const todayStr = dayjs().format('YYYY-MM-DD');
+      const effectiveEndDate = targetJob.endDate || targetJob.date;
+      if (effectiveEndDate && effectiveEndDate < todayStr) {
+        throw new AppError(
+          'Job này đã qua ngày thực hiện, không thể nhận thêm nhân sự tham gia!',
+          'JOB_EXPIRED_DATE',
+          400
+        );
+      }
+    }
+
     return jobRepository.insertAssignment({
       job_id: jobId,
       user_id: assignmentData.userId,

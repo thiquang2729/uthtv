@@ -203,6 +203,33 @@ export const jobRepository = {
     return mapJob(data);
   },
 
+  findJobById: async (id: string): Promise<Job | null> => {
+    const { data, error } = await supabase
+      .from('jobs')
+      .select(`
+        *,
+        campaign:campaigns(*),
+        assignments:job_assignments(
+          *,
+          user:users(*)
+        ),
+        device_assignments(
+          *,
+          device:devices(*),
+          operator:users(*)
+        ),
+        deliverables:job_media_deliverables(
+          *,
+          editor:users(*)
+        )
+      `)
+      .eq('id', id)
+      .single();
+
+    if (error || !data) return null;
+    return mapJob(data);
+  },
+
   updateJobById: async (
     id: string,
     payload: {
@@ -214,6 +241,7 @@ export const jobRepository = {
       level?: string | null;
       max_participants?: number | null;
       department?: string | null;
+      status?: string | null;
       is_active?: boolean;
     }
   ): Promise<Job> => {
