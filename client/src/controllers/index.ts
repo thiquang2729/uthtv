@@ -35,6 +35,13 @@ import {
   FEEDBACK_MAX_IMAGE_SIZE_BYTES,
 } from './feedbackController';
 
+import {
+  isAssignmentCompleted,
+  isUserLockedInJob,
+  isOperatorDoneInJob,
+  ASSIGNMENT_COMPLETED_LOCK_MESSAGE,
+} from '../core/assignmentLock';
+
 export {
   authController,
   userController,
@@ -61,6 +68,10 @@ export {
   FEEDBACK_STATUS_META,
   FEEDBACK_MAX_IMAGES,
   FEEDBACK_MAX_IMAGE_SIZE_BYTES,
+  isAssignmentCompleted,
+  isUserLockedInJob,
+  isOperatorDoneInJob,
+  ASSIGNMENT_COMPLETED_LOCK_MESSAGE,
 };
 
 export type { MonthlyTopHonorItem, MonthlyTopHonorsPayload, HonorSpecCode };

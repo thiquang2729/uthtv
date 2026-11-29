@@ -85,6 +85,9 @@ import {
   calculateJobPayWithDeviceAllowance,
   isLogisticsRole,
   hasJobCompletedCrew,
+  isAssignmentCompleted,
+  isUserLockedInJob,
+  isOperatorDoneInJob,
 } from "../../controllers";
 import { useCatalogs } from "../../hooks";
 import {
@@ -1367,6 +1370,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       const targetOperatorId =
         isEmployee && currentUser ? currentUser.id : values.operatorId;
+
+      if (selectedJob.status === "COMPLETED") {
+        toast.warning(
+          "Job này đã được xác nhận hoàn tất (Xong Job), không thể chọn hoặc gán thêm thiết bị!",
+        );
+        isSubmittingDeviceRef.current = false;
+        setIsSubmittingDevice(false);
+        return;
+      }
+
       const isOperatorInJob = (selectedJob.assignments || []).some(
         (a) => a.userId === targetOperatorId && a.status !== "REJECTED",
       );
@@ -1374,12 +1387,36 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         toast.warning(
           "Chỉ nhân sự đã tham gia trong Ekip của Job này mới được chọn / nhận thiết bị!",
         );
+        isSubmittingDeviceRef.current = false;
+        setIsSubmittingDevice(false);
         return;
       }
 
       const operatorAssignments = (selectedJob.assignments || []).filter(
         (a) => a.userId === targetOperatorId && a.status !== "REJECTED",
       );
+
+      const isOperatorDone =
+        operatorAssignments.length > 0 &&
+        (operatorAssignments.some(
+          (a) =>
+            a.status === "APPROVED" ||
+            Boolean(a.completedAt) ||
+            isAssignmentCompleted(a),
+        ) ||
+          isOperatorDoneInJob(selectedJob.assignments, targetOperatorId) ||
+          isUserLockedInJob(selectedJob.assignments, targetOperatorId));
+
+      if (isOperatorDone) {
+        toast.warning(
+          targetOperatorId === currentUser?.id
+            ? "Bạn đã hoàn thành công việc trong Job này nên không thể chọn / mượn thiết bị!"
+            : "Nhân sự này đã hoàn thành công việc trong Job nên không thể gán thêm thiết bị!",
+        );
+        isSubmittingDeviceRef.current = false;
+        setIsSubmittingDevice(false);
+        return;
+      }
       const isOnlyLogistics =
         operatorAssignments.length > 0 &&
         operatorAssignments.every(
@@ -2582,17 +2619,33 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         const isPastJob = (record.endDate || record.date) < todayStr;
         const isJobCompleted = record.status === "COMPLETED";
         const isMyCrewDone =
-          isEmployee &&
           myAssignments.length > 0 &&
-          myAssignments.every(
-            (a) => a.status === "APPROVED" || Boolean(a.completedAt),
-          );
+          (myAssignments.some(
+            (a) =>
+              a.status === "APPROVED" ||
+              Boolean(a.completedAt) ||
+              isAssignmentCompleted(a),
+          ) ||
+            isOperatorDoneInJob(record.assignments, currentUser?.id) ||
+            isUserLockedInJob(record.assignments, currentUser?.id));
+
+        const hasEligibleCrewForDevice = (record.assignments || []).some(
+          (a) =>
+            a.status !== "REJECTED" &&
+            a.status !== "APPROVED" &&
+            !a.completedAt &&
+            !isAssignmentCompleted(a) &&
+            !isLogisticsRole(a.role) &&
+            !isLogisticsRole(a.roleTitle),
+        );
+
         const canSelectOrAssignDevice =
           !isMonthLocked &&
           !isPastJob &&
           !isJobCompleted &&
-          !isMyCrewDone &&
-          (isLeadOrAdmin || (isMyJoinedJob && !isMyOnlyLogistics));
+          (isLeadOrAdmin
+            ? hasEligibleCrewForDevice
+            : isMyJoinedJob && !isMyOnlyLogistics && !isMyCrewDone);
 
         return (
           <div className="dj-col-panel">
@@ -2921,18 +2974,28 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   setSelectedJob(record);
                   setConflictAlert(null);
                   formDevice.resetFields();
-                  if (isMyJoinedJob && currentUser) {
+                  if (isMyJoinedJob && currentUser && !isMyCrewDone) {
                     formDevice.setFieldsValue({
                       operatorId: currentUser.id,
                       ownershipType: "UTH_MEDIA",
                     });
-                  } else if (activeCrew.length === 1) {
-                    formDevice.setFieldsValue({
-                      operatorId: activeCrew[0].userId,
-                      ownershipType: "UTH_MEDIA",
-                    });
                   } else {
-                    formDevice.setFieldsValue({ ownershipType: "UTH_MEDIA" });
+                    const firstEligible = activeCrew.find(
+                      (a) =>
+                        a.status !== "APPROVED" &&
+                        !a.completedAt &&
+                        !isAssignmentCompleted(a) &&
+                        !isLogisticsRole(a.role) &&
+                        !isLogisticsRole(a.roleTitle),
+                    );
+                    if (firstEligible) {
+                      formDevice.setFieldsValue({
+                        operatorId: firstEligible.userId,
+                        ownershipType: "UTH_MEDIA",
+                      });
+                    } else {
+                      formDevice.setFieldsValue({ ownershipType: "UTH_MEDIA" });
+                    }
                   }
                   setIsDeviceModalVisible(true);
                 }}
@@ -5502,11 +5565,24 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               da.isActive !== false &&
                               da.status !== "RETURNED",
                           );
+                          const isOperatorDone =
+                            memberAssignments.length > 0 &&
+                            (memberAssignments.some(
+                              (oa) =>
+                                oa.status === "APPROVED" ||
+                                Boolean(oa.completedAt) ||
+                                isAssignmentCompleted(oa),
+                            ) ||
+                              isOperatorDoneInJob(selectedJob?.assignments, a.userId) ||
+                              isUserLockedInJob(selectedJob?.assignments, a.userId));
+
                           const isDisabled =
-                            isAllLogistics || Boolean(existingOpDev);
+                            isAllLogistics || Boolean(existingOpDev) || isOperatorDone;
                           const opDevText = existingOpDev
                             ? ` — [Đã nhận ${existingOpDev.ownershipType === "PERSONAL" ? "máy cá nhân" : "máy Media"}: ${existingOpDev.device?.name || "1 máy"}]`
-                            : "";
+                            : isOperatorDone
+                              ? " — [Đã hoàn thành Job: Không thể gán thiết bị]"
+                              : "";
                           return [
                             a.userId,
                             {

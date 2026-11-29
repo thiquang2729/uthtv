@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { isAssignmentCompleted, isUserLockedInJob } from '../core/assignmentLock';
+import { isAssignmentCompleted, isUserLockedInJob, isOperatorDoneInJob } from '../core/assignmentLock';
 import { jobController } from './jobController';
 import { deviceController } from './deviceController';
 import { jobRepository } from '../models/repositories/jobRepository';
@@ -35,8 +35,9 @@ describe('Khóa thao tác sau khi ấn Hoàn thành Job', () => {
   });
 
   describe('isAssignmentCompleted / isUserLockedInJob', () => {
-    it('APPROVED hoặc có completedAt được coi là đã hoàn thành', () => {
+    it('APPROVED hoặc COMPLETED hoặc có completedAt được coi là đã hoàn thành', () => {
       expect(isAssignmentCompleted({ status: 'APPROVED' })).toBe(true);
+      expect(isAssignmentCompleted({ status: 'COMPLETED' })).toBe(true);
       expect(isAssignmentCompleted({ status: 'PENDING', completedAt: '2026-11-29T10:00:00Z' })).toBe(true);
       expect(isAssignmentCompleted({ status: 'PENDING' })).toBe(false);
       expect(isAssignmentCompleted({ status: 'REJECTED', completedAt: '2026-11-29T10:00:00Z' })).toBe(false);
@@ -56,6 +57,21 @@ describe('Khóa thao tác sau khi ấn Hoàn thành Job', () => {
       ).toBe(false);
       expect(isUserLockedInJob([{ userId: 'u2', status: 'APPROVED' }], 'u1')).toBe(false);
       expect(isUserLockedInJob([], 'u1')).toBe(false);
+    });
+
+    it('isOperatorDoneInJob phát hiện bất kỳ phân công nào của nhân sự trong Job đã hoàn thành', () => {
+      expect(isOperatorDoneInJob([{ userId: 'u1', status: 'APPROVED' }], 'u1')).toBe(true);
+      expect(
+        isOperatorDoneInJob(
+          [
+            { userId: 'u1', status: 'APPROVED' },
+            { userId: 'u1', status: 'PENDING' },
+          ],
+          'u1'
+        )
+      ).toBe(true);
+      expect(isOperatorDoneInJob([{ userId: 'u1', status: 'PENDING' }], 'u1')).toBe(false);
+      expect(isOperatorDoneInJob([], 'u1')).toBe(false);
     });
   });
 
@@ -101,6 +117,18 @@ describe('Khóa thao tác sau khi ấn Hoàn thành Job', () => {
     });
 
     it('chặn chọn thêm thiết bị trong Job đã hoàn thành', async () => {
+      await expect(
+        deviceController.assignDevice({ jobId: 'j1', operatorId: 'u1', deviceId: 'd1' })
+      ).rejects.toThrow(LOCK_MSG);
+      expect(deviceRepository.insertAssignment).not.toHaveBeenCalled();
+    });
+
+    it('chặn mượn thiết bị khi nhân sự có completedAt hoặc có vai trò đã hoàn thành trong Job', async () => {
+      vi.mocked(deviceRepository.findJobAssignmentsForOperator).mockResolvedValue([
+        { userId: 'u1', status: 'PENDING', completedAt: '2026-11-29T10:00:00Z', isActive: true },
+        { userId: 'u1', status: 'PENDING', isActive: true },
+      ]);
+
       await expect(
         deviceController.assignDevice({ jobId: 'j1', operatorId: 'u1', deviceId: 'd1' })
       ).rejects.toThrow(LOCK_MSG);

@@ -69,6 +69,8 @@ import {
   checkUserUsesPersonalDevice,
   calculateJobPayWithDeviceAllowance,
   isLogisticsRole,
+  isAssignmentCompleted,
+  isUserLockedInJob,
 } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import { parseUserDepartments, userHasDepartment, formatUserDepartmentsLabel } from '../../controllers';
@@ -566,6 +568,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const handleBorrowDevicesForJob = async () => {
     if (!selectedJobForBorrow || !currentUser || isSubmittingBorrowRef.current) return;
+    const isCompleted =
+      selectedJobForBorrow.jobStatus === 'COMPLETED' ||
+      selectedJobForBorrow.status === 'APPROVED' ||
+      selectedJobForBorrow.status === 'COMPLETED' ||
+      isAssignmentCompleted(selectedJobForBorrow.assignment) ||
+      Boolean(selectedJobForBorrow.assignment?.completedAt) ||
+      isUserLockedInJob(selectedJobForBorrow.allAssignments, currentUser.id);
+
+    if (isCompleted) {
+      toast.warning('Bạn đã hoàn thành công việc trong Job này nên không thể mượn thêm thiết bị!');
+      return;
+    }
+
     if (isLogisticsRole(selectedJobForBorrow.roleCode || selectedJobForBorrow.role)) {
       toast.warning('Bạn đang tham gia vai trò Hậu cần nên không cần mượn thiết bị máy móc!');
       return;
@@ -1972,7 +1987,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               ) : filteredPersonalJobs.length > 0 ? (
                 <div className="space-y-3">
                   {filteredPersonalJobs.map((job) => {
-                    const isApproved = job.status === 'APPROVED';
+                    const isApproved =
+                      job.status === 'APPROVED' ||
+                      job.status === 'COMPLETED' ||
+                      isAssignmentCompleted(job.assignment) ||
+                      Boolean(job.assignment?.completedAt);
+                    const isJobCompleted = job.jobStatus === 'COMPLETED';
                     const effectiveEndDate = job.endDate || job.date;
                     const isPastJob = effectiveEndDate < todayStr;
                     const isToday = job.date <= todayStr && effectiveEndDate >= todayStr;
@@ -2165,7 +2185,17 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   </span>
                                 );
                               }
-                              if (!isApproved && !isPastJob && !periodLocked && !isLogisticsRole(job.roleCode || job.role)) {
+                              const isAssignmentDone =
+                                isApproved ||
+                                isJobCompleted ||
+                                isAssignmentCompleted(job.assignment) ||
+                                Boolean(job.assignment?.completedAt);
+                              if (
+                                !isAssignmentDone &&
+                                !isPastJob &&
+                                !periodLocked &&
+                                !isLogisticsRole(job.roleCode || job.role)
+                              ) {
                                 return (
                                   <Button
                                     variant="outline"

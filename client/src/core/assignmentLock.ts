@@ -16,7 +16,7 @@ export const isAssignmentCompleted = (
   if (!assignment) return false;
   const status = String(assignment.status || '').toUpperCase();
   if (status === 'REJECTED') return false;
-  return status === 'APPROVED' || Boolean(assignment.completedAt);
+  return status === 'APPROVED' || status === 'COMPLETED' || Boolean(assignment.completedAt);
 };
 
 /**
@@ -40,6 +40,29 @@ export const isUserLockedInJob = (
       String(a.status || '').toUpperCase() !== 'REJECTED'
   );
   return mine.length > 0 && mine.every((a) => isAssignmentCompleted(a));
+};
+
+/**
+ * Kiểm tra xem nhân sự có bất kỳ phân công nào trong Job đã hoàn thành chưa.
+ * Dùng để chặn mượn / gán thiết bị khi nhân sự đã hoàn thành nhiệm vụ của mình trong Job.
+ */
+export const isOperatorDoneInJob = (
+  assignments: Array<{
+    userId?: string;
+    status?: string | null;
+    completedAt?: string | null;
+    isActive?: boolean;
+  }> = [],
+  userId?: string | null
+): boolean => {
+  if (!userId) return false;
+  const mine = (assignments || []).filter(
+    (a) =>
+      a.userId === userId &&
+      a.isActive !== false &&
+      String(a.status || '').toUpperCase() !== 'REJECTED'
+  );
+  return mine.length > 0 && mine.some((a) => isAssignmentCompleted(a));
 };
 
 export const throwAssignmentCompletedLock = (): never => {

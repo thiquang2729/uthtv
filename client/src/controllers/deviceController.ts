@@ -2,7 +2,7 @@ import { AppError, normalizeErrorMessage } from '../core/errors';
 import { deviceRepository } from '../models/repositories/deviceRepository';
 import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../models/entities';
 import { validateDeviceCheckOutDate } from '../utils/checkInValidation';
-import { isUserLockedInJob, throwAssignmentCompletedLock } from '../core/assignmentLock';
+import { isUserLockedInJob, isOperatorDoneInJob, throwAssignmentCompletedLock } from '../core/assignmentLock';
 
 /** Chặn thao tác thiết bị nếu nhân sự đã ấn "Hoàn thành Job" ở Job đó. */
 const ensureOperatorNotLockedInJob = async (
@@ -11,7 +11,7 @@ const ensureOperatorNotLockedInJob = async (
 ): Promise<void> => {
   if (!jobId || !operatorId) return;
   const assignments = (await deviceRepository.findJobAssignmentsForOperator(jobId, operatorId)) || [];
-  if (isUserLockedInJob(assignments, operatorId)) {
+  if (isUserLockedInJob(assignments, operatorId) || isOperatorDoneInJob(assignments, operatorId)) {
     throwAssignmentCompletedLock();
   }
 };
