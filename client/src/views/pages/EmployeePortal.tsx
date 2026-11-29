@@ -181,6 +181,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [personalDevices, setPersonalDevices] = useState<any[]>([]);
   const [jobFilter, setJobFilter] = useState<'ALL' | 'OPEN_PROJECTS' | 'APPROVED'>('ALL');
   const [jobSearch, setJobSearch] = useState<string>('');
+  const [portalDeptFilter, setPortalDeptFilter] = useState<string>('ALL');
 
   const [isReturnModalVisible, setIsReturnModalVisible] = useState(false);
   const [isBankEditModalVisible, setIsBankEditModalVisible] = useState(false);
@@ -1160,10 +1161,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       (j.endDate || j.date) >= todayStr &&
       j.status !== 'COMPLETED' &&
       (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants) &&
-      (!j.department || j.department === 'ALL' || userHasDepartment(currentUser?.department, j.department))
+      (!j.department || j.department === 'ALL' || isLeadOrAdmin || userHasDepartment(currentUser?.department, j.department))
   );
 
   const filteredOpenProjects = openProjects.filter((j) => {
+    if (portalDeptFilter !== 'ALL') {
+      const d = j.department || 'TECHNICAL';
+      if (portalDeptFilter === 'SHARED') {
+        if (d !== 'ALL') return false;
+      } else {
+        if (d !== portalDeptFilter && d !== 'ALL') return false;
+      }
+    }
     if (jobSearch.trim()) {
       const term = jobSearch.toLowerCase();
       return (
@@ -1765,6 +1774,33 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   </TabsTrigger>
                 </TabsList>
               </Tabs>
+
+              {jobFilter === 'OPEN_PROJECTS' && isLeadOrAdmin && (
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-0.5">
+                    Chuyên môn:
+                  </span>
+                  {[
+                    { key: 'ALL', label: 'Tất cả' },
+                    { key: 'TECHNICAL', label: 'Kỹ Thuật' },
+                    { key: 'CONTENT', label: 'Biên Tập' },
+                    { key: 'LOGISTICS', label: 'Hậu Cần' },
+                  ].map((dept) => (
+                    <button
+                      key={dept.key}
+                      type="button"
+                      onClick={() => setPortalDeptFilter(dept.key)}
+                      className={`px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer border transition-colors ${
+                        portalDeptFilter === dept.key
+                          ? 'bg-[#007a73] text-white border-[#007a73] shadow-xs'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {dept.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <Separator />

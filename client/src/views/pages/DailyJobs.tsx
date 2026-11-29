@@ -62,6 +62,7 @@ import {
   Zap,
   Crosshair,
   Camera,
+  Briefcase,
 } from "lucide-react";
 import dayjs from "dayjs";
 import {
@@ -370,9 +371,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [isSubmittingDevice, setIsSubmittingDevice] = useState(false);
 
   const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
-  const isLeadOrAdmin = isSuperAdmin;
-  const isEmployee = !isSuperAdmin;
-  const canEditPayrollJobs = isSuperAdmin && !isMonthLocked;
+  const isLeadOrAdmin =
+    currentUser?.role === "ADMIN" || currentUser?.role === "SUPER_ADMIN";
+  const isEmployee = !isLeadOrAdmin;
+  const canEditPayrollJobs = isLeadOrAdmin && !isMonthLocked;
   const todayStr = dayjs().format("YYYY-MM-DD");
 
   const myJobsCount = useMemo(() => {
@@ -394,6 +396,24 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           (j.assignments?.length || 0) < j.maxParticipants),
     ).length;
   }, [jobs, todayStr]);
+
+  const deptCounts = useMemo(() => {
+    const counts = {
+      ALL: jobs.length,
+      TECHNICAL: 0,
+      CONTENT: 0,
+      LOGISTICS: 0,
+      SHARED: 0,
+    };
+    jobs.forEach((j) => {
+      const d = j.department || "TECHNICAL";
+      if (d === "LOGISTICS") counts.LOGISTICS++;
+      else if (d === "CONTENT") counts.CONTENT++;
+      else if (d === "ALL") counts.SHARED++;
+      else counts.TECHNICAL++;
+    });
+    return counts;
+  }, [jobs]);
 
   const filteredJobs = useMemo(() => {
     let list = jobs;
@@ -422,9 +442,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         userHasDepartment(currentUser?.department, j.department || "TECHNICAL"),
       );
     } else if (selectedDeptFilter !== "ALL") {
-      list = list.filter(
-        (j) => (j.department || "TECHNICAL") === selectedDeptFilter,
-      );
+      list = list.filter((j) => {
+        const d = j.department || "TECHNICAL";
+        if (selectedDeptFilter === "SHARED") return d === "ALL";
+        return d === selectedDeptFilter || d === "ALL";
+      });
     }
     return list;
   }, [
@@ -3281,6 +3303,69 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             })}
           </div>
 
+          {/* Chip chuyên môn cho Admin & Quản lý */}
+          {!isEmployee && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5 pb-0.5">
+              <button
+                type="button"
+                onClick={() => setSelectedDeptFilter("ALL")}
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                  selectedDeptFilter === "ALL"
+                    ? "bg-[#007a73] text-white border-[#007a73] shadow-xs"
+                    : "bg-white text-slate-700 border-slate-200"
+                }`}
+              >
+                Tất cả ({deptCounts.ALL})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDeptFilter("TECHNICAL")}
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                  selectedDeptFilter === "TECHNICAL"
+                    ? "bg-teal-700 text-white border-teal-700 shadow-xs"
+                    : "bg-white text-teal-800 border-teal-200"
+                }`}
+              >
+                Kỹ Thuật ({deptCounts.TECHNICAL})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDeptFilter("CONTENT")}
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                  selectedDeptFilter === "CONTENT"
+                    ? "bg-violet-600 text-white border-violet-600 shadow-xs"
+                    : "bg-white text-violet-800 border-violet-200"
+                }`}
+              >
+                Biên Tập ({deptCounts.CONTENT})
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDeptFilter("LOGISTICS")}
+                className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                  selectedDeptFilter === "LOGISTICS"
+                    ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                    : "bg-white text-amber-800 border-amber-200"
+                }`}
+              >
+                Hậu Cần ({deptCounts.LOGISTICS})
+              </button>
+              {deptCounts.SHARED > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDeptFilter("SHARED")}
+                  className={`h-7 px-2.5 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                    selectedDeptFilter === "SHARED"
+                      ? "bg-sky-600 text-white border-sky-600 shadow-xs"
+                      : "bg-white text-sky-800 border-sky-200"
+                  }`}
+                >
+                  Toàn Đội ({deptCounts.SHARED})
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Bộ lọc mở rộng (Chiến dịch, Ngày cụ thể, Khối, Level) */}
           {(mobileShowFilters || mobileAdvancedFilterCount > 0) && (
             <div className="pt-2 border-0 border-t border-solid border-slate-200 space-y-2">
@@ -3314,10 +3399,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       onChange={setSelectedDeptFilter}
                       className="w-full"
                       options={[
-                        { value: "ALL", label: "Tất cả các ban" },
-                        { value: "TECHNICAL", label: "Ban Kỹ Thuật" },
-                        { value: "CONTENT", label: "Ban Biên Tập" },
-                        { value: "LOGISTICS", label: "Ban Hậu Cần" },
+                        { value: "ALL", label: `Tất cả các ban (${deptCounts.ALL})` },
+                        { value: "TECHNICAL", label: `Ban Kỹ Thuật (${deptCounts.TECHNICAL})` },
+                        { value: "CONTENT", label: `Ban Biên Tập (${deptCounts.CONTENT})` },
+                        { value: "LOGISTICS", label: `Ban Hậu Cần (${deptCounts.LOGISTICS})` },
+                        ...(deptCounts.SHARED > 0
+                          ? [{ value: "SHARED", label: `Toàn Đội (${deptCounts.SHARED})` }]
+                          : []),
                       ]}
                     />
                     <SelectField
@@ -3547,6 +3635,119 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       {/* ==================== GIAO DIỆN BẢNG ĐẦY ĐỦ CHO DESKTOP (>= md) ==================== */}
       <div className="hidden md:block daily-jobs-card daily-jobs-table overflow-hidden">
+        {/* Thanh phân loại chuyên môn cho Quản trị viên / Admin */}
+        {!isEmployee && (
+          <div className="px-4 py-2.5 bg-slate-50/90 border-0 border-b border-solid border-slate-200 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1 flex items-center gap-1">
+                <Briefcase className="size-3.5 text-slate-600" />
+                Phân loại theo chuyên môn:
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedDeptFilter("ALL")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  selectedDeptFilter === "ALL"
+                    ? "bg-[#007a73] text-white border-[#007a73] shadow-xs"
+                    : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                <span>Tất cả chuyên môn</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    selectedDeptFilter === "ALL"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {deptCounts.ALL}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDeptFilter("TECHNICAL")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  selectedDeptFilter === "TECHNICAL"
+                    ? "bg-teal-700 text-white border-teal-700 shadow-xs"
+                    : "bg-white text-teal-800 border-teal-200 hover:bg-teal-50"
+                }`}
+              >
+                <span>Ban Kỹ Thuật</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    selectedDeptFilter === "TECHNICAL"
+                      ? "bg-white/20 text-white"
+                      : "bg-teal-100 text-teal-800"
+                  }`}
+                >
+                  {deptCounts.TECHNICAL}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDeptFilter("CONTENT")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  selectedDeptFilter === "CONTENT"
+                    ? "bg-violet-600 text-white border-violet-600 shadow-xs"
+                    : "bg-white text-violet-800 border-violet-200 hover:bg-violet-50"
+                }`}
+              >
+                <span>Ban Biên Tập</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    selectedDeptFilter === "CONTENT"
+                      ? "bg-white/20 text-white"
+                      : "bg-violet-100 text-violet-800"
+                  }`}
+                >
+                  {deptCounts.CONTENT}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDeptFilter("LOGISTICS")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                  selectedDeptFilter === "LOGISTICS"
+                    ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                    : "bg-white text-amber-800 border-amber-200 hover:bg-amber-50"
+                }`}
+              >
+                <span>Ban Hậu Cần</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    selectedDeptFilter === "LOGISTICS"
+                      ? "bg-white/20 text-white"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {deptCounts.LOGISTICS}
+                </span>
+              </button>
+              {deptCounts.SHARED > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDeptFilter("SHARED")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer border ${
+                    selectedDeptFilter === "SHARED"
+                      ? "bg-sky-600 text-white border-sky-600 shadow-xs"
+                      : "bg-white text-sky-800 border-sky-200 hover:bg-sky-50"
+                  }`}
+                >
+                  <span>Toàn Đội</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                      selectedDeptFilter === "SHARED"
+                        ? "bg-white/20 text-white"
+                        : "bg-sky-100 text-sky-800"
+                    }`}
+                  >
+                    {deptCounts.SHARED}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-white border-0 border-b border-solid border-slate-200 flex flex-col sm:flex-row flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="grid grid-cols-2 sm:flex sm:flex-row sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
             <SelectField
@@ -3590,12 +3791,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 <SelectField
                   value={selectedDeptFilter}
                   onChange={setSelectedDeptFilter}
-                  className="w-full sm:w-44"
+                  className="w-full sm:w-48"
                   options={[
-                    { value: "ALL", label: "Tất cả các ban" },
-                    { value: "TECHNICAL", label: "Ban Kỹ Thuật" },
-                    { value: "CONTENT", label: "Ban Biên Tập" },
-                    { value: "LOGISTICS", label: "Ban Hậu Cần" },
+                    { value: "ALL", label: `Tất cả các ban (${deptCounts.ALL})` },
+                    { value: "TECHNICAL", label: `Ban Kỹ Thuật (${deptCounts.TECHNICAL})` },
+                    { value: "CONTENT", label: `Ban Biên Tập (${deptCounts.CONTENT})` },
+                    { value: "LOGISTICS", label: `Ban Hậu Cần (${deptCounts.LOGISTICS})` },
+                    ...(deptCounts.SHARED > 0
+                      ? [{ value: "SHARED", label: `Toàn Đội (${deptCounts.SHARED})` }]
+                      : []),
                   ]}
                 />
                 <SelectField
