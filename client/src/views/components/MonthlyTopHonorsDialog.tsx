@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  ArrowRight,
   Award,
   CheckCircle2,
   Crown,
@@ -13,15 +15,6 @@ import {
   X,
 } from 'lucide-react';
 
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,56 +38,52 @@ interface MonthlyTopHonorsDialogProps {
   onQuoteSaved: (specCode: HonorSpecCode, quote: string, createdAt: string) => void;
 }
 
-const SPEC_CARD_THEME: Record<
+const SPEC_STAGE_THEME: Record<
   HonorSpecCode,
   {
     icon: React.ReactNode;
-    topBarClass: string;
-    cardBgClass: string;
-    cardBorderClass: string;
-    badgeClass: string;
-    avatarRingClass: string;
-    titleClass: string;
+    pillClass: string;
+    ringClass: string;
+    haloBgClass: string;
+    accentTextClass: string;
     statPillClass: string;
-    quoteBorderClass: string;
-    fallbackBgClass: string;
+    quoteBarClass: string;
+    fallbackClass: string;
+    orderNumber: string;
   }
 > = {
   TECHNICAL: {
     icon: <Video className="size-3.5" />,
-    topBarClass: 'bg-gradient-to-r from-[#007a73] to-emerald-400',
-    cardBgClass: 'bg-gradient-to-b from-teal-50/75 via-white to-white',
-    cardBorderClass: 'border-teal-200/80',
-    badgeClass: 'bg-teal-50 text-[#007a73] border-teal-200',
-    avatarRingClass: 'ring-teal-100',
-    titleClass: 'text-[#007a73]',
-    statPillClass: 'bg-teal-50 text-[#00695c] border-teal-200/90',
-    quoteBorderClass: 'border-l-[#007a73]',
-    fallbackBgClass: 'bg-teal-100 text-[#00695c]',
+    pillClass: 'bg-[#007a73] text-white shadow-[0_8px_20px_-6px_rgba(0,122,115,0.55)]',
+    ringClass: 'border-[#007a73]',
+    haloBgClass: 'bg-teal-400/20',
+    accentTextClass: 'text-[#007a73]',
+    statPillClass: 'bg-teal-50/90 text-[#00695c] border-teal-200',
+    quoteBarClass: 'border-l-[#007a73]',
+    fallbackClass: 'bg-teal-100 text-[#00695c]',
+    orderNumber: '01',
   },
   CONTENT: {
     icon: <PenLine className="size-3.5" />,
-    topBarClass: 'bg-gradient-to-r from-violet-600 to-fuchsia-400',
-    cardBgClass: 'bg-gradient-to-b from-violet-50/75 via-white to-white',
-    cardBorderClass: 'border-violet-200/80',
-    badgeClass: 'bg-violet-50 text-violet-700 border-violet-200',
-    avatarRingClass: 'ring-violet-100',
-    titleClass: 'text-violet-700',
-    statPillClass: 'bg-violet-50 text-violet-700 border-violet-200/90',
-    quoteBorderClass: 'border-l-violet-500',
-    fallbackBgClass: 'bg-violet-100 text-violet-700',
+    pillClass: 'bg-[#7c3aed] text-white shadow-[0_8px_20px_-6px_rgba(124,58,237,0.5)]',
+    ringClass: 'border-violet-500',
+    haloBgClass: 'bg-violet-400/20',
+    accentTextClass: 'text-violet-700',
+    statPillClass: 'bg-violet-50/90 text-violet-700 border-violet-200',
+    quoteBarClass: 'border-l-violet-500',
+    fallbackClass: 'bg-violet-100 text-violet-700',
+    orderNumber: '02',
   },
   LOGISTICS: {
     icon: <Wrench className="size-3.5" />,
-    topBarClass: 'bg-gradient-to-r from-amber-500 to-orange-400',
-    cardBgClass: 'bg-gradient-to-b from-amber-50/75 via-white to-white',
-    cardBorderClass: 'border-amber-200/80',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
-    avatarRingClass: 'ring-amber-100',
-    titleClass: 'text-amber-700',
-    statPillClass: 'bg-amber-50 text-amber-800 border-amber-200/90',
-    quoteBorderClass: 'border-l-amber-500',
-    fallbackBgClass: 'bg-amber-100 text-amber-800',
+    pillClass: 'bg-[#ea580c] text-white shadow-[0_8px_20px_-6px_rgba(234,88,12,0.5)]',
+    ringClass: 'border-amber-500',
+    haloBgClass: 'bg-amber-400/25',
+    accentTextClass: 'text-amber-700',
+    statPillClass: 'bg-amber-50/90 text-amber-800 border-amber-200',
+    quoteBarClass: 'border-l-amber-500',
+    fallbackClass: 'bg-amber-100 text-amber-800',
+    orderNumber: '03',
   },
 };
 
@@ -109,7 +98,7 @@ function getInitials(name?: string): string {
     .toUpperCase();
 }
 
-interface PaperPiece {
+interface ConfettiRibbon {
   x: number;
   y: number;
   vx: number;
@@ -120,11 +109,12 @@ interface PaperPiece {
   angle: number;
   spin: number;
   phase: number;
+  phaseSpeed: number;
   life: number;
   maxLife: number;
 }
 
-const BannerConfetti: React.FC<{ active: boolean }> = ({ active }) => {
+const FullscreenConfetti: React.FC<{ active: boolean }> = ({ active }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -142,74 +132,93 @@ const BannerConfetti: React.FC<{ active: boolean }> = ({ active }) => {
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = canvas.offsetWidth || 560;
-    const height = canvas.offsetHeight || 170;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
     canvas.width = Math.max(1, Math.floor(width * dpr));
     canvas.height = Math.max(1, Math.floor(height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const colors = ['#fde68a', '#fbbf24', '#ffffff', '#99f6e4', '#fda4af', '#bae6fd'];
-    const pieces: PaperPiece[] = [];
+    const palette = [
+      '#007a73',
+      '#14b8a6',
+      '#f59e0b',
+      '#fbbf24',
+      '#eb4d38',
+      '#7c3aed',
+      '#38bdf8',
+    ];
 
-    for (let i = 0; i < 42; i++) {
-      const fromLeft = i % 2 === 0;
-      pieces.push({
-        x: fromLeft ? width * (0.08 + Math.random() * 0.25) : width * (0.67 + Math.random() * 0.25),
-        y: height * (0.15 + Math.random() * 0.4),
-        vx: (fromLeft ? 1 : -1) * (0.8 + Math.random() * 2.2),
-        vy: -(1.4 + Math.random() * 2.6),
-        w: 5 + Math.random() * 4,
-        h: 3 + Math.random() * 2.5,
-        color: colors[i % colors.length],
-        angle: Math.random() * Math.PI * 2,
-        spin: (Math.random() - 0.5) * 0.14,
-        phase: Math.random() * Math.PI * 2,
-        life: 0,
-        maxLife: 110 + Math.random() * 65,
-      });
-    }
+    const ribbons: ConfettiRibbon[] = [];
+
+    const fireCannon = (originX: number, originY: number, dirX: number, count: number) => {
+      for (let i = 0; i < count; i++) {
+        const speed = 7 + Math.random() * 9;
+        const spread = (Math.random() - 0.5) * 0.7;
+        const baseAngle = dirX > 0 ? -Math.PI * 0.34 : -Math.PI * 0.66;
+        const a = baseAngle + spread;
+        ribbons.push({
+          x: originX,
+          y: originY,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed - Math.random() * 3,
+          w: 7 + Math.random() * 6,
+          h: 4 + Math.random() * 3.5,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          angle: Math.random() * Math.PI * 2,
+          spin: (Math.random() - 0.5) * 0.18,
+          phase: Math.random() * Math.PI * 2,
+          phaseSpeed: 0.08 + Math.random() * 0.08,
+          life: 0,
+          maxLife: 150 + Math.random() * 90,
+        });
+      }
+    };
+
+    // Hai pháo giấy bắn chéo từ góc dưới trái & dưới phải lên khắp màn hình
+    fireCannon(width * 0.04, height * 0.92, 1, 48);
+    fireCannon(width * 0.96, height * 0.92, -1, 48);
 
     let rafId = 0;
-    const tick = () => {
+    const render = () => {
       ctx.clearRect(0, 0, width, height);
-      let remaining = 0;
+      let alive = 0;
 
-      for (const p of pieces) {
-        p.life += 1;
-        if (p.life >= p.maxLife) continue;
-        remaining += 1;
+      for (const r of ribbons) {
+        r.life += 1;
+        if (r.life >= r.maxLife) continue;
+        alive += 1;
 
-        p.vx *= 0.985;
-        p.vy = p.vy * 0.985 + 0.06;
-        p.x += p.vx + Math.sin(p.phase) * 0.3;
-        p.y += p.vy;
-        p.angle += p.spin;
-        p.phase += 0.08;
+        r.vx *= 0.985;
+        r.vy = r.vy * 0.985 + 0.14;
+        r.x += r.vx + Math.sin(r.phase) * 0.55;
+        r.y += r.vy;
+        r.angle += r.spin;
+        r.phase += r.phaseSpeed;
 
-        const fadeAt = p.maxLife * 0.6;
+        const fadeStart = r.maxLife * 0.65;
         const alpha =
-          p.life > fadeAt
-            ? Math.max(0, 1 - (p.life - fadeAt) / (p.maxLife - fadeAt))
-            : 0.9;
+          r.life > fadeStart
+            ? Math.max(0, 1 - (r.life - fadeStart) / (r.maxLife - fadeStart))
+            : 0.92;
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.angle);
-        ctx.scale(1, Math.max(0.25, Math.abs(Math.cos(p.phase))));
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.translate(r.x, r.y);
+        ctx.rotate(r.angle);
+        ctx.scale(1, Math.max(0.2, Math.abs(Math.cos(r.phase))));
+        ctx.fillStyle = r.color;
+        ctx.fillRect(-r.w / 2, -r.h / 2, r.w, r.h);
         ctx.restore();
       }
 
-      if (remaining > 0) {
-        rafId = window.requestAnimationFrame(tick);
+      if (alive > 0) {
+        rafId = window.requestAnimationFrame(render);
       } else {
         ctx.clearRect(0, 0, width, height);
       }
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    rafId = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(rafId);
   }, [active]);
 
@@ -217,7 +226,7 @@ const BannerConfetti: React.FC<{ active: boolean }> = ({ active }) => {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 h-full w-full"
+      className="pointer-events-none fixed inset-0 z-20 h-full w-full"
     />
   );
 };
@@ -238,12 +247,29 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
     if (!open) {
       setDraftQuotes({});
       setSubmittingSpec(null);
+      return;
     }
-  }, [open]);
 
-  if (honors.length === 0) return null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
-  const periodText = `Tháng ${String(month).padStart(2, '0')}/${year}`;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onOpenChange(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, onOpenChange]);
+
+  if (!open || honors.length === 0) return null;
+
+  const monthPadded = String(month).padStart(2, '0');
+  const periodText = `Tháng ${monthPadded}/${year}`;
   const currentUserWins = honors.filter((h) => h.userId === currentUser?.id);
   const hasPendingOwnQuote = currentUserWins.some((h) => !h.quote);
   const isSingleWinner = honors.length === 1;
@@ -276,271 +302,289 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
     }
   };
 
-  const dialogWidthClass =
-    honors.length === 1
-      ? 'sm:max-w-[480px]'
-      : honors.length === 2
-      ? 'sm:max-w-[740px]'
-      : 'sm:max-w-[940px]';
-
-  const gridClass =
-    honors.length === 1
-      ? 'grid-cols-1 max-w-[380px] mx-auto w-full'
-      : honors.length === 2
-      ? 'grid-cols-1 sm:grid-cols-2 w-full'
-      : 'grid-cols-1 md:grid-cols-3 w-full';
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        showCloseButton={false}
-        className={`${dialogWidthClass} block gap-0 overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-0 text-slate-900 shadow-[0_24px_64px_-16px_rgba(15,23,42,0.22)]`}
+  const content = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chúc mừng gương mặt tiêu biểu ${periodText}`}
+      data-uth-dialog="true"
+      className="honors-fs-overlay fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col overflow-y-auto text-slate-900"
+    >
+      {/* Chữ nền siêu lớn kiểu đồ họa truyền hình (không gây rối mắt) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 flex items-center justify-center overflow-hidden select-none"
       >
-        {/* Header Banner màu xanh teal UTH tươi sáng + pháo giấy nhẹ */}
-        <DialogHeader className="relative items-center overflow-hidden bg-gradient-to-br from-[#008c84] via-[#007a73] to-[#005853] px-6 pt-6 pb-7 text-center text-white sm:px-8">
-          {/* Vòng sáng hình học nhẹ làm nền banner */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -left-16 size-48 rounded-full bg-white/10"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-12 -bottom-20 size-52 rounded-full bg-teal-300/15"
-          />
+        <span className="honors-fs-watermark whitespace-nowrap text-[24vw] font-black leading-none tracking-tighter">
+          TOP 01
+        </span>
+      </div>
 
-          {/* Pháo giấy nhẹ chúc mừng trong khu vực banner */}
-          <BannerConfetti active={open} />
+      {/* Hai pháo giấy chúc mừng bắn từ 2 góc dưới toàn màn hình */}
+      <FullscreenConfetti active={open} />
 
-          {/* Nút đóng */}
-          <DialogClose
-            data-slot="dialog-close"
-            render={
-              <button
-                type="button"
-                aria-label="Đóng"
-                className="absolute top-3.5 right-3.5 z-20 inline-flex size-8 items-center justify-center rounded-full bg-white/15 text-white/90 transition-colors hover:bg-white/25 hover:text-white"
-              />
-            }
-          >
-            <X className="size-4" />
-          </DialogClose>
-
-          <div className="relative z-10 flex flex-col items-center gap-2">
-            {/* Huy hiệu Cúp tròn sáng nổi bật */}
-            <div className="flex size-12 items-center justify-center rounded-2xl border border-white/25 bg-white/15 shadow-sm backdrop-blur-sm">
-              <Trophy className="size-6 text-amber-300" />
-            </div>
-
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wider text-amber-200 uppercase backdrop-blur-sm">
-              <Crown className="size-3.5 text-amber-300" />
-              <span>VINH DANH TIÊU BIỂU • {periodText.toUpperCase()}</span>
-            </div>
-
-            <DialogTitle
-              className="!text-white mt-0.5 text-center text-xl sm:text-2xl font-extrabold leading-tight tracking-tight"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              {isSingleWinner
-                ? `Chúc Mừng Quán Quân ${periodText}`
-                : `Chúc Mừng Các Quán Quân ${periodText}`}
-            </DialogTitle>
-
-            <DialogDescription className="!text-teal-50/90 max-w-lg text-center text-xs sm:text-[13px] leading-relaxed">
-              Ghi nhận thành tích nổi bật của những thành viên dẫn đầu số lượng Job hoàn thành ở mỗi bộ phận trong {periodText}.
-            </DialogDescription>
-          </div>
-        </DialogHeader>
-
-        {/* Nội dung chính trên nền trắng sạch */}
-        <div className="max-h-[70vh] overflow-y-auto px-5 py-5 sm:px-7 sm:py-6">
-          {/* Thông báo riêng khi người đang đăng nhập là Quán quân */}
-          {currentUserWins.length > 0 && (
-            <div className="mb-4 flex items-center gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs text-amber-950">
-              <Award className="size-5 shrink-0 text-amber-600" />
-              <div className="leading-relaxed">
-                <strong className="font-bold">Chúc mừng {currentUser?.name}!</strong>{' '}
-                {hasPendingOwnQuote
-                  ? `Bạn là thành viên tiêu biểu ${periodText}. Hãy nhập 1 câu nói dấu ấn bên dưới nhé (chỉ nhập 1 lần duy nhất).`
-                  : `Bạn là thành viên tiêu biểu ${periodText} và đã lưu câu nói vinh danh của mình.`}
-              </div>
-            </div>
-          )}
-
-          {/* Danh sách thẻ Quán quân theo màu riêng từng bộ phận */}
-          <div className={`grid ${gridClass} gap-4`}>
-            {honors.map((item, idx) => {
-              const theme = SPEC_CARD_THEME[item.specCode];
-              const isOwnCard = currentUser?.id === item.userId;
-              const canSubmitQuote = isOwnCard && !item.quote;
-              const draftVal = draftQuotes[item.specCode] ?? '';
-              const isSaving = submittingSpec === item.specCode;
-
-              return (
-                <div
-                  key={item.specCode}
-                  style={{ animationDelay: `${idx * 80}ms` }}
-                  className={`honors-card-in flex flex-col justify-between overflow-hidden rounded-2xl border ${theme.cardBorderClass} ${theme.cardBgClass} shadow-[0_6px_24px_-12px_rgba(15,23,42,0.14)] transition-transform duration-200 hover:-translate-y-0.5`}
-                >
-                  <div>
-                    {/* Dải màu nhận diện riêng của từng ban */}
-                    <div className={`h-1.5 w-full ${theme.topBarClass}`} />
-
-                    <div className="flex flex-col items-center px-5 pt-4 pb-4 text-center">
-                      {/* Hàng Badge Bộ phận + Huy hiệu TOP 1 */}
-                      <div className="mb-4 flex w-full items-center justify-between gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${theme.badgeClass}`}
-                        >
-                          {theme.icon}
-                          <span>{item.specLabel}</span>
-                        </span>
-
-                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-800 uppercase">
-                          <Award className="size-3 text-amber-500" />
-                          <span>TOP 1</span>
-                        </span>
-                      </div>
-
-                      {/* Avatar tròn sắc nét + Huy chương vàng #1 */}
-                      <div className="relative mb-3">
-                        <Avatar
-                          className={`${
-                            isSingleWinner ? 'size-24' : 'size-20'
-                          } border-[3px] border-amber-400 ring-4 ${theme.avatarRingClass} shadow-md`}
-                        >
-                          <AvatarImage
-                            src={item.avatarUrl || undefined}
-                            alt={item.name}
-                            className="object-cover"
-                          />
-                          <AvatarFallback
-                            className={`text-lg font-extrabold ${theme.fallbackBgClass}`}
-                          >
-                            {getInitials(item.name)}
-                          </AvatarFallback>
-                        </Avatar>
-
-                        {/* Huy chương vàng #1 gắn gọn góc dưới phải */}
-                        <span className="absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border-[2.5px] border-white bg-gradient-to-br from-amber-400 to-amber-500 text-white shadow-md">
-                          <Crown className="size-4" />
-                        </span>
-                      </div>
-
-                      {/* Tên & Danh hiệu */}
-                      <h3
-                        className="m-0 text-lg font-extrabold tracking-tight text-slate-900 leading-snug"
-                        style={{ fontFamily: 'var(--font-display)' }}
-                      >
-                        {item.name}
-                      </h3>
-
-                      {item.honorTitle && (
-                        <p className={`mt-0.5 text-xs font-semibold ${theme.titleClass}`}>
-                          {item.honorTitle}
-                        </p>
-                      )}
-
-                      {/* Thống kê thành tích */}
-                      <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold ${theme.statPillClass}`}
-                        >
-                          <CheckCircle2 className="size-3.5" />
-                          <span>{item.completedJobs} Job hoàn thành</span>
-                        </span>
-
-                        {item.completionRate > 0 && (
-                          <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
-                            {item.completionRate}%
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Phần câu nói dấu ấn */}
-                  <div className="border-t border-slate-100 bg-white/80 px-4 py-3.5">
-                    {item.quote ? (
-                      <div
-                        className={`rounded-r-xl border border-slate-200/80 border-l-[3px] ${theme.quoteBorderClass} bg-slate-50/80 px-3 py-2.5 text-left`}
-                      >
-                        <div className="flex items-start gap-2">
-                          <Quote className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
-                          <p className="m-0 break-words text-xs italic leading-relaxed text-slate-700">
-                            “{item.quote}”
-                          </p>
-                        </div>
-                        {isOwnCard && (
-                          <div className="mt-1.5 flex items-center justify-end gap-1 text-[10px] font-medium text-slate-400">
-                            <Lock className="size-2.5" />
-                            <span>Đã lưu (1 lần duy nhất)</span>
-                          </div>
-                        )}
-                      </div>
-                    ) : canSubmitQuote ? (
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void handleSaveQuote(item);
-                        }}
-                        className="flex flex-col gap-2 text-left"
-                      >
-                        <Input
-                          value={draftVal}
-                          maxLength={200}
-                          disabled={isSaving}
-                          onChange={(e) =>
-                            setDraftQuotes((prev) => ({
-                              ...prev,
-                              [item.specCode]: e.target.value,
-                            }))
-                          }
-                          placeholder="Nhập câu nói dấu ấn của bạn..."
-                          className="h-8 rounded-lg border-slate-300 bg-white text-xs text-slate-900"
-                        />
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-1 text-[10px] font-medium text-amber-700">
-                            <Lock className="size-2.5" />
-                            <span>Chỉ nhập 1 lần ({draftVal.length}/200)</span>
-                          </span>
-                          <Button
-                            type="submit"
-                            size="xs"
-                            loading={isSaving}
-                            disabled={isSaving || !draftVal.trim()}
-                            className="h-7 rounded-lg bg-[#007a73] px-3 text-[11px] font-semibold text-white hover:bg-[#005f5a]"
-                          >
-                            <Send className="size-3" />
-                            <span>Lưu</span>
-                          </Button>
-                        </div>
-                      </form>
-                    ) : (
-                      <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2.5 text-center text-xs italic text-slate-400">
-                        Chưa có chia sẻ từ Quán quân...
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {/* Thanh đỉnh tối giản kiểu sóng truyền hình */}
+      <header className="relative z-30 flex w-full items-center justify-between px-5 py-4 sm:px-10 sm:py-6">
+        <div className="inline-flex items-center gap-2.5 rounded-full border border-slate-200/80 bg-white/80 px-3.5 py-1.5 backdrop-blur-md">
+          <span className="inline-block size-2 rounded-full bg-[#007a73]" />
+          <span className="text-[11px] font-extrabold tracking-[0.16em] text-slate-800 uppercase">
+            UTH-TV MEDIA
+          </span>
+          <span className="text-slate-300">•</span>
+          <span className="text-[11px] font-semibold tracking-wider text-[#007a73] uppercase">
+            {periodText}
+          </span>
         </div>
 
-        {/* Footer gọn gàng */}
-        <DialogFooter className="flex-col items-center gap-1.5 border-t border-slate-100 bg-slate-50/70 px-6 py-4 sm:flex-col sm:justify-center">
-          <Button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="h-10 min-w-[180px] rounded-full bg-[#007a73] px-6 text-xs font-bold text-white shadow-sm transition-colors hover:bg-[#005f5a]"
+        <button
+          type="button"
+          onClick={() => onOpenChange(false)}
+          aria-label="Đóng màn hình chúc mừng"
+          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/85 px-3.5 py-1.5 text-xs font-semibold text-slate-600 shadow-sm backdrop-blur-md transition-all hover:border-slate-300 hover:bg-white hover:text-slate-900"
+        >
+          <span className="hidden sm:inline">Đóng</span>
+          <X className="size-4" />
+        </button>
+      </header>
+
+      {/* Sân khấu mở toàn màn hình (không đóng hộp modal) */}
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-5 py-4 sm:px-10">
+        {/* Khối tiêu đề lớn nổi bật */}
+        <div className="honors-fs-rise flex flex-col items-center text-center">
+          <div className="inline-flex items-center gap-2 rounded-full bg-amber-100/90 px-4 py-1.5 text-xs font-extrabold tracking-wider text-amber-800 uppercase">
+            <Trophy className="size-3.5 text-amber-600" />
+            <span>VINH DANH TIÊU BIỂU {periodText.toUpperCase()}</span>
+          </div>
+
+          <h1
+            className="m-0 mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-5xl leading-[1.12]"
+            style={{ fontFamily: 'var(--font-display)' }}
           >
-            Chúc Mừng & Tiếp Tục
-          </Button>
-          <span className="text-[11px] text-slate-400">
-            Bảng vinh danh {periodText} chỉ hiển thị 1 lần cho tài khoản của bạn.
-          </span>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            Chúc Mừng{' '}
+            <span className="text-[#007a73]">
+              {isSingleWinner ? 'Quán Quân' : 'Các Quán Quân'}
+            </span>{' '}
+            {periodText}
+          </h1>
+
+          <p className="m-0 mt-2.5 max-w-xl text-sm text-slate-500 sm:text-base">
+            Tôn vinh những gương mặt dẫn đầu số lượng Job hoàn thành xuất sắc nhất tại mỗi bộ phận chuyên môn.
+          </p>
+        </div>
+
+        {/* Dải chúc mừng riêng nếu chính tài khoản đang đăng nhập đạt giải */}
+        {currentUserWins.length > 0 && (
+          <div
+            style={{ animationDelay: '90ms' }}
+            className="honors-fs-rise mt-5 inline-flex max-w-2xl items-center gap-2.5 rounded-full border border-teal-200 bg-white/90 px-5 py-2 text-xs text-slate-800 shadow-sm backdrop-blur-md sm:text-sm"
+          >
+            <Award className="size-4 shrink-0 text-[#007a73]" />
+            <span>
+              <strong className="font-bold text-[#007a73]">
+                Xin chúc mừng {currentUser?.name}!
+              </strong>{' '}
+              {hasPendingOwnQuote
+                ? 'Hãy viết 1 câu nói dấu ấn của riêng bạn bên dưới (chỉ lưu 1 lần duy nhất).'
+                : 'Bạn đã lưu câu nói dấu ấn vinh danh cho kỳ này.'}
+            </span>
+          </div>
+        )}
+
+        {/* Trình diễn các Quán quân tự do trên không gian mở (KHÔNG đóng khung card) */}
+        <div
+          className={`mt-10 grid w-full items-start justify-items-center gap-10 sm:mt-12 ${
+            honors.length === 1
+              ? 'grid-cols-1 max-w-lg'
+              : honors.length === 2
+              ? 'grid-cols-1 sm:grid-cols-2 max-w-4xl'
+              : 'grid-cols-1 md:grid-cols-3'
+          }`}
+        >
+          {honors.map((item, idx) => {
+            const theme = SPEC_STAGE_THEME[item.specCode];
+            const isOwnCard = currentUser?.id === item.userId;
+            const canSubmitQuote = isOwnCard && !item.quote;
+            const draftVal = draftQuotes[item.specCode] ?? '';
+            const isSaving = submittingSpec === item.specCode;
+
+            return (
+              <section
+                key={item.specCode}
+                style={{ animationDelay: `${140 + idx * 120}ms` }}
+                className="honors-fs-pop flex w-full max-w-[360px] flex-col items-center text-center"
+              >
+                {/* Cụm chân dung lớn nổi bật giữa không gian mở */}
+                <div className="relative flex flex-col items-center">
+                  {/* Vầng sáng pastel dịu theo màu bộ phận */}
+                  <div
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -inset-4 rounded-full blur-2xl ${theme.haloBgClass}`}
+                  />
+
+                  {/* Tag bộ phận nổi phía trên đầu */}
+                  <span
+                    className={`relative z-20 -mb-3.5 inline-flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-extrabold tracking-wide uppercase ${theme.pillClass}`}
+                  >
+                    {theme.icon}
+                    <span>{item.specLabel}</span>
+                  </span>
+
+                  {/* Avatar lớn viền đôi + Huy chương vàng #1 */}
+                  <div className="relative z-10">
+                    <div
+                      className={`rounded-full border-[4px] bg-white p-1.5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.22)] ${theme.ringClass}`}
+                    >
+                      <Avatar
+                        className={
+                          isSingleWinner
+                            ? 'size-36 sm:size-44'
+                            : 'size-28 sm:size-36'
+                        }
+                      >
+                        <AvatarImage
+                          src={item.avatarUrl || undefined}
+                          alt={item.name}
+                          className="object-cover"
+                        />
+                        <AvatarFallback
+                          className={`text-3xl font-black ${theme.fallbackClass}`}
+                        >
+                          {getInitials(item.name)}
+                        </AvatarFallback>
+                      </Avatar>
+                    </div>
+
+                    {/* Huy chương vàng #1 đính lệch duyên dáng */}
+                    <div className="honors-fs-medal absolute -right-1 bottom-2 z-20 flex size-11 items-center justify-center rounded-full border-[3px] border-white bg-gradient-to-br from-amber-300 via-amber-400 to-amber-500 text-white shadow-lg">
+                      <Crown className="size-5 stroke-[2.4]" />
+                    </div>
+
+                    {/* Nhãn TOP 1 đặt gọn chân avatar */}
+                    <span className="absolute -bottom-2.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-900 px-3 py-0.5 text-[10px] font-black tracking-[0.16em] text-amber-300 uppercase shadow">
+                      TOP 1
+                    </span>
+                  </div>
+                </div>
+
+                {/* Tên & Danh hiệu cỡ lớn */}
+                <h2
+                  className={`m-0 mt-6 font-black tracking-tight text-slate-900 leading-tight ${
+                    isSingleWinner ? 'text-2xl sm:text-4xl' : 'text-xl sm:text-2xl'
+                  }`}
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  {item.name}
+                </h2>
+
+                {item.honorTitle && (
+                  <p className={`m-0 mt-1 text-sm font-bold ${theme.accentTextClass}`}>
+                    {item.honorTitle}
+                  </p>
+                )}
+
+                {/* Chỉ số hoàn thành dạng pill thoáng */}
+                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-extrabold ${theme.statPillClass}`}
+                  >
+                    <CheckCircle2 className="size-3.5" />
+                    <span>{item.completedJobs} Job hoàn thành</span>
+                  </span>
+                  {item.completionRate > 0 && (
+                    <span className="inline-flex items-center rounded-full border border-slate-200 bg-white/85 px-3 py-1 text-xs font-bold text-slate-600">
+                      Tỷ lệ {item.completionRate}%
+                    </span>
+                  )}
+                </div>
+
+                {/* Câu nói dấu ấn nổi tự do kiểu trích dẫn */}
+                <div className="mt-5 w-full">
+                  {item.quote ? (
+                    <div
+                      className={`rounded-2xl border border-slate-200/70 border-l-4 ${theme.quoteBarClass} bg-white/85 px-4 py-3 text-left shadow-[0_8px_28px_-14px_rgba(15,23,42,0.12)] backdrop-blur-sm`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <Quote className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                        <p className="m-0 break-words text-sm italic leading-relaxed text-slate-700">
+                          “{item.quote}”
+                        </p>
+                      </div>
+                      {isOwnCard && (
+                        <div className="mt-2 flex items-center justify-end gap-1 text-[10px] font-medium text-slate-400">
+                          <Lock className="size-2.5" />
+                          <span>Đã lưu dấu ấn (1 lần duy nhất)</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : canSubmitQuote ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleSaveQuote(item);
+                      }}
+                      className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white/90 p-3.5 text-left shadow-sm backdrop-blur-sm"
+                    >
+                      <Input
+                        value={draftVal}
+                        maxLength={200}
+                        disabled={isSaving}
+                        onChange={(e) =>
+                          setDraftQuotes((prev) => ({
+                            ...prev,
+                            [item.specCode]: e.target.value,
+                          }))
+                        }
+                        placeholder="Nhập câu nói dấu ấn của bạn..."
+                        className="h-9 rounded-xl border-slate-300 bg-white text-xs text-slate-900"
+                      />
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1 text-[10px] font-medium text-amber-700">
+                          <Lock className="size-2.5" />
+                          <span>Chỉ nhập 1 lần ({draftVal.length}/200)</span>
+                        </span>
+                        <Button
+                          type="submit"
+                          size="xs"
+                          loading={isSaving}
+                          disabled={isSaving || !draftVal.trim()}
+                          className="h-8 rounded-full bg-[#007a73] px-4 text-xs font-bold text-white hover:bg-[#005f5a]"
+                        >
+                          <Send className="size-3" />
+                          <span>Lưu dấu ấn</span>
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <p className="m-0 text-xs italic text-slate-400">
+                      Chưa có chia sẻ từ Quán quân.
+                    </p>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </main>
+
+      {/* Cụm nút tiếp tục nổi nhẹ ở chân màn hình */}
+      <footer
+        style={{ animationDelay: '320ms' }}
+        className="honors-fs-rise relative z-30 flex flex-col items-center gap-2 px-5 pt-4 pb-7 sm:pb-9"
+      >
+        <Button
+          type="button"
+          onClick={() => onOpenChange(false)}
+          className="h-11 rounded-full bg-[#007a73] px-8 text-sm font-extrabold text-white shadow-[0_12px_28px_-8px_rgba(0,122,115,0.55)] transition-all hover:-translate-y-0.5 hover:bg-[#005f5a]"
+        >
+          <span>Vào làm việc ngay</span>
+          <ArrowRight className="size-4" />
+        </Button>
+        <span className="text-[11px] text-slate-400">
+          Màn hình vinh danh {periodText} chỉ xuất hiện 1 lần duy nhất.
+        </span>
+      </footer>
+    </div>
   );
+
+  return createPortal(content, document.body);
 };

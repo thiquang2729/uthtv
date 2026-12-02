@@ -1,22 +1,82 @@
-/* UTH-TV Media — Bright Youthful Monthly Honors Dialog */
+/* UTH-TV Media — Full-Screen Broadcast Award Celebration */
 
-@keyframes honors-pop-in {
+@keyframes honors-fs-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes honors-fs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes honors-fs-pop {
   0% {
     opacity: 0;
-    transform: translateY(12px) scale(0.97);
+    transform: scale(0.84) translateY(16px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03) translateY(-2px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: scale(1) translateY(0);
   }
 }
 
-.honors-card-in {
-  animation: honors-pop-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+@keyframes honors-fs-badge-swing {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+.honors-fs-overlay {
+  animation: honors-fs-fade-in 0.35s ease-out both;
+  background:
+    radial-gradient(circle at 14% 18%, rgba(0, 162, 153, 0.16) 0%, transparent 42%),
+    radial-gradient(circle at 86% 20%, rgba(251, 191, 36, 0.2) 0%, transparent 40%),
+    radial-gradient(circle at 50% 92%, rgba(235, 77, 56, 0.1) 0%, transparent 44%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbfa 52%, #fdfcf8 100%);
+}
+
+.honors-fs-rise {
+  animation: honors-fs-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.honors-fs-pop {
+  animation: honors-fs-pop 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.honors-fs-medal {
+  animation: honors-fs-badge-swing 4s ease-in-out infinite;
+}
+
+.honors-fs-watermark {
+  font-family: var(--font-display);
+  -webkit-text-stroke: 1.5px rgba(0, 122, 115, 0.09);
+  color: transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .honors-card-in {
+  .honors-fs-overlay,
+  .honors-fs-rise,
+  .honors-fs-pop,
+  .honors-fs-medal {
     animation: none !important;
   }
 }
