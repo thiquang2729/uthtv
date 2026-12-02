@@ -23,10 +23,37 @@ import {
   authApi,
   payrollApi,
   honorQuotesApi,
+  getPreviousMonthPeriod,
   type MonthlyTopHonorsPayload,
   type HonorSpecCode,
 } from './controllers';
 import { supabase, getStoredSessionToken, setStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
+
+const seenTopHonorsMemory = new Set<string>();
+
+function getTopHonorsSeenKey(userId: string, month: number, year: number): string {
+  return `uth_top_honors_seen_v1_${userId}_${year}_${String(month).padStart(2, '0')}`;
+}
+
+function hasSeenTopHonors(userId: string, month: number, year: number): boolean {
+  const key = getTopHonorsSeenKey(userId, month, year);
+  if (seenTopHonorsMemory.has(key)) return true;
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markTopHonorsSeen(userId: string, month: number, year: number): void {
+  const key = getTopHonorsSeenKey(userId, month, year);
+  seenTopHonorsMemory.add(key);
+  try {
+    localStorage.setItem(key, '1');
+  } catch {
+    // Bỏ qua nếu trình duyệt chặn localStorage
+  }
+}
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('jobs');
@@ -421,16 +448,25 @@ export const App: React.FC = () => {
     }
   }, [isAuthenticated]);
 
-  // Tự động tải và bật bảng chúc mừng Top 1 tháng trước mỗi khi đăng nhập
+  // Tự động tải và bật bảng chúc mừng Top 1 tháng trước (chỉ hiển thị duy nhất 1 lần cho mỗi tài khoản / kỳ)
   useEffect(() => {
     if (!isAuthenticated || !currentUser?.id) return;
+
+    const { month: prevMonth, year: prevYear } = getPreviousMonthPeriod();
+    if (hasSeenTopHonors(currentUser.id, prevMonth, prevYear)) {
+      return;
+    }
 
     let cancelled = false;
     const loadTopHonors = async () => {
       try {
         const fetchedUsers = await authApi.getUsers().catch(() => []);
         const payload = await honorQuotesApi.getPreviousMonthTopHonors(fetchedUsers);
-        if (!cancelled && payload.honors.length > 0) {
+        if (
+          !cancelled &&
+          payload.honors.length > 0 &&
+          !hasSeenTopHonors(currentUser.id, payload.month, payload.year)
+        ) {
           setMonthlyHonors(payload);
           setTopHonorsModalOpen(true);
         }
@@ -444,6 +480,13 @@ export const App: React.FC = () => {
       cancelled = true;
     };
   }, [isAuthenticated, currentUser?.id]);
+
+  const handleTopHonorsOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && currentUser?.id && monthlyHonors) {
+      markTopHonorsSeen(currentUser.id, monthlyHonors.month, monthlyHonors.year);
+    }
+    setTopHonorsModalOpen(nextOpen);
+  };
 
   const handleHonorQuoteSaved = (
     specCode: HonorSpecCode,
@@ -475,6 +518,22 @@ export const App: React.FC = () => {
       currentUser?.mustCompleteOnboarding &&
       !supersededSessionInfo?.open
   );
+
+  const isTopHonorsDialogVisible = Boolean(
+    isAuthenticated &&
+      currentUser?.id &&
+      monthlyHonors &&
+      monthlyHonors.honors.length > 0 &&
+      topHonorsModalOpen &&
+      !mustShowOnboarding
+  );
+
+  // Ghi nhận ngay khi bảng vinh danh thực sự xuất hiện để đảm bảo chỉ hiển thị 1 lần duy nhất
+  useEffect(() => {
+    if (isTopHonorsDialogVisible && currentUser?.id && monthlyHonors) {
+      markTopHonorsSeen(currentUser.id, monthlyHonors.month, monthlyHonors.year);
+    }
+  }, [isTopHonorsDialogVisible, currentUser?.id, monthlyHonors]);
 
   return (
     <>
@@ -620,8 +679,8 @@ export const App: React.FC = () => {
 
       {isAuthenticated && monthlyHonors && monthlyHonors.honors.length > 0 && (
         <MonthlyTopHonorsDialog
-          open={topHonorsModalOpen && !mustShowOnboarding}
-          onOpenChange={setTopHonorsModalOpen}
+          open={isTopHonorsDialogVisible}
+          onOpenChange={handleTopHonorsOpenChange}
           month={monthlyHonors.month}
           year={monthlyHonors.year}
           honors={monthlyHonors.honors}
