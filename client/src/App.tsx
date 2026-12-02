@@ -32,7 +32,7 @@ import { supabase, getStoredSessionToken, setStoredSessionToken, isSupabaseConfi
 const seenTopHonorsMemory = new Set<string>();
 
 function getTopHonorsSeenKey(userId: string, month: number, year: number): string {
-  return `uth_top_honors_seen_v1_${userId}_${year}_${String(month).padStart(2, '0')}`;
+  return `uth_top_honors_seen_v2_${userId}_${year}_${String(month).padStart(2, '0')}`;
 }
 
 function hasSeenTopHonors(userId: string, month: number, year: number): boolean {
