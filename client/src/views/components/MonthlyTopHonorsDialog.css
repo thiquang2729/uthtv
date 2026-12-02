@@ -1,22 +1,22 @@
-/* UTH-TV Media — Editorial Honors Feature */
+/* UTH-TV Media — Bright Youthful Monthly Honors Dialog */
 
-@keyframes honors-editorial-in {
-  from {
+@keyframes honors-pop-in {
+  0% {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px) scale(0.97);
   }
-  to {
+  100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-.honors-editorial-card {
-  animation: honors-editorial-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+.honors-card-in {
+  animation: honors-pop-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .honors-editorial-card {
+  .honors-card-in {
     animation: none !important;
   }
 }
