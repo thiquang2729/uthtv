@@ -33,7 +33,10 @@ export const authController = {
     try {
       const user = await userRepository.findById(userId);
       if (!user || !user.isActive) return true;
-      if (user.sessionToken && user.sessionToken !== currentSessionToken) {
+      if (user.sessionExpiresAt && new Date(user.sessionExpiresAt).getTime() <= Date.now()) {
+        return true;
+      }
+      if (!user.sessionToken || user.sessionToken !== currentSessionToken) {
         return true;
       }
       return false;
@@ -45,7 +48,7 @@ export const authController = {
   createSession: async (userId: string, sessionToken: string): Promise<string> => {
     const deviceInfo = authController.getDeviceInfo();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    await userRepository.updateSessionFields(userId, {
+    await userRepository.initMySession(userId, {
       session_token: sessionToken,
       device_info: deviceInfo,
       user_agent: navigator.userAgent,
@@ -55,38 +58,55 @@ export const authController = {
     return deviceInfo;
   },
 
-  broadcastSessionSuperseded: async (userId: string, newSessionToken: string, newDevice: string) => {
-    try {
-      const channelName = `uth_session_${userId}`;
-      const existing = supabase.getChannels().find(
-        (ch) => ch.topic === `realtime:${channelName}` || ch.topic === channelName
-      );
-      if (existing) {
-        supabase.removeChannel(existing);
-      }
-
-      const channel = supabase.channel(channelName);
-      channel.subscribe((status) => {
-        if (status === 'SUBSCRIBED') {
-          channel.send({
-            type: 'broadcast',
-            event: 'CONCURRENT_LOGIN_KICK',
-            payload: {
-              newSessionToken,
-              deviceInfo: newDevice,
-              loginTime:
-                new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
-                ' ' +
-                new Date().toLocaleDateString('vi-VN'),
-            },
-          }).finally(() => {
-            supabase.removeChannel(channel);
-          });
+  broadcastSessionSuperseded: async (userId: string, newSessionToken: string, newDevice: string): Promise<void> => {
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const done = (channel?: any) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        if (channel) {
+          supabase.removeChannel(channel);
         }
-      });
-    } catch {
+        resolve();
+      };
 
-    }
+      const timeoutId = window.setTimeout(() => done(channel), 1800);
+      let channel: any;
+      try {
+        const channelName = `uth_session_${userId}`;
+        const existing = supabase.getChannels().find(
+          (ch) => ch.topic === `realtime:${channelName}` || ch.topic === channelName
+        );
+        if (existing) {
+          supabase.removeChannel(existing);
+        }
+
+        channel = supabase.channel(channelName);
+        channel.subscribe((status: string) => {
+          if (status === 'SUBSCRIBED') {
+            channel
+              .send({
+                type: 'broadcast',
+                event: 'CONCURRENT_LOGIN_KICK',
+                payload: {
+                  newSessionToken,
+                  deviceInfo: newDevice,
+                  loginTime:
+                    new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) +
+                    ' ' +
+                    new Date().toLocaleDateString('vi-VN'),
+                },
+              })
+              .finally(() => done(channel));
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            done(channel);
+          }
+        });
+      } catch {
+        done(channel);
+      }
+    });
   },
 
   updateSessionActivity: async (sessionToken: string): Promise<void> => {
@@ -129,7 +149,10 @@ export const authController = {
         }
 
         const storedToken = getStoredSessionToken();
-        if (profile.sessionToken && (!storedToken || profile.sessionToken !== storedToken)) {
+        const isExpired = Boolean(
+          profile.sessionExpiresAt && new Date(profile.sessionExpiresAt).getTime() <= Date.now()
+        );
+        if (isExpired || (profile.sessionToken && (!storedToken || profile.sessionToken !== storedToken))) {
           await supabase.auth.signOut().catch(() => {});
           setStoredSessionToken(null);
           return null;
@@ -305,28 +328,35 @@ export const authController = {
       throw new AppError('Mật khẩu mới phải có tối thiểu 6 ký tự!');
     }
 
-    // 1. Đổi mật khẩu bắt buộc trên Supabase Auth
-    const { error: pwError } = await supabase.auth.updateUser({
-      password: newPassword,
-    });
-
-    if (pwError) {
-      throw new AppError(normalizeErrorMessage(pwError, 'Không thể cập nhật mật khẩu mới!'));
-    }
-
-    // 2. Lưu thông tin hồ sơ & tắt cờ bắt buộc onboarding
-    const payload: Record<string, any> = {
+    // 1. Lưu thông tin hồ sơ trước (giữ must_complete_onboarding = true cho đến khi đổi mật khẩu xong)
+    const profilePayload: Record<string, any> = {
       phone: cleanPhone,
       bank_name: cleanBankName,
       bank_number: cleanBankNumber,
       bank_holder: cleanBankHolder,
       zalo_url: cleanZaloUrl,
-      must_complete_onboarding: false,
     };
     if (params.bankId) {
-      payload.bank_id = params.bankId;
+      profilePayload.bank_id = params.bankId;
+    }
+    await userRepository.updateProfile(params.userId, profilePayload);
+
+    // 2. Đổi mật khẩu bắt buộc trên Supabase Auth (cho phép retry nếu lần trước đã đổi thành công cùng mật khẩu)
+    const { error: pwError } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (pwError) {
+      const pwMsg = String(pwError.message || '').toLowerCase();
+      if (!pwMsg.includes('different from the old password') && !pwMsg.includes('same_password')) {
+        throw new AppError(normalizeErrorMessage(pwError, 'Không thể cập nhật mật khẩu mới!'));
+      }
     }
 
-    return userRepository.updateProfile(params.userId, payload);
+    // 3. Tắt cờ bắt buộc onboarding
+    return userRepository.updateProfile(params.userId, {
+      ...profilePayload,
+      must_complete_onboarding: false,
+    });
   },
 };

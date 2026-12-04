@@ -96,13 +96,24 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
   const handleSave = async () => {
     try {
       const values = await form.validateFields();
+      const normalizedCode = String(editingLevel ? editingLevel.code : values.code || '')
+        .trim()
+        .toUpperCase();
+
+      if (!editingLevel && levels.some((l) => l.code.toUpperCase() === normalizedCode)) {
+        toast.warning(`Mã cấp độ "${normalizedCode}" đã tồn tại! Vui lòng chọn mã khác hoặc sửa cấp độ hiện có.`);
+        return;
+      }
+
       setIsSubmitting(true);
 
       const payload: Partial<JobLevelSetting> = {
-        code: editingLevel ? editingLevel.code : values.code,
+        code: normalizedCode,
         name: values.name.trim(),
         defaultPay: values.defaultPay,
         description: values.description ? values.description.trim() : null,
+        color: editingLevel?.color,
+        icon: editingLevel?.icon,
         isActive: values.isActive,
         sortOrder: values.sortOrder,
       };
@@ -378,8 +389,8 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
                 rules={[
                   { required: true, message: 'Vui lòng nhập mã cấp độ!' },
                   {
-                    pattern: /^[A-Z0-9_]+$/,
-                    message: 'Chỉ chấp nhận chữ hoa, số và dấu gạch dưới (VD: LEVEL_3, VIP)!',
+                    pattern: /^[A-Za-z0-9_]+$/,
+                    message: 'Chỉ chấp nhận chữ cái không dấu, số và dấu gạch dưới (VD: LEVEL_3, VIP)!',
                   },
                 ]}
                 extra={editingLevel ? 'Mã cấp độ không thể thay đổi sau khi tạo.' : 'Viết hoa không dấu, VD: LEVEL_3'}
@@ -387,6 +398,9 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
                 <Input
                   placeholder="VD: LEVEL_3"
                   disabled={Boolean(editingLevel)}
+                  onChange={(e) => {
+                    form.setFieldsValue({ code: e.target.value.toUpperCase() });
+                  }}
                   className="h-8 text-xs uppercase font-semibold"
                 />
               </Form.Item>

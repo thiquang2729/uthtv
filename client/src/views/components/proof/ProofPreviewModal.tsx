@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   ExternalLink,
@@ -57,6 +57,37 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
   const handleReset = () => {
     setScale(1);
     setRotation(0);
+  };
+
+  useEffect(() => {
+    if (!open) {
+      handleReset();
+    } else {
+      handleReset();
+    }
+  }, [open, url]);
+
+  const openProofInNewTab = (targetUrl: string) => {
+    if (!targetUrl) return;
+    if (targetUrl.startsWith('data:')) {
+      try {
+        const [meta, base64Data] = targetUrl.split(',');
+        const mimeMatch = meta.match(/^data:([^;]+);base64$/i);
+        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        const binary = atob(base64Data || '');
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+        window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+        return;
+      } catch {
+        // fallback below
+      }
+    }
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleZoomIn = () => setScale((prev) => Math.min(prev + 0.25, 3));
@@ -129,8 +160,9 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="border-sky-400 text-sky-800 bg-sky-50 hover:bg-sky-100 hover:text-sky-900 text-xs font-semibold h-8 shadow-xs"
+                    className="border-sky-400 text-sky-800 bg-sky-50 hover:bg-sky-100 hover:text-sky-900 text-xs font-semibold h-8 shadow-sm"
                     onClick={() => {
+                      handleReset();
                       onOpenChange(false);
                       onEditProof();
                     }}
@@ -145,6 +177,7 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
                     description="Sau khi xóa ảnh, bạn có thể gửi lại ảnh mới bất cứ lúc nào. Bạn có chắc muốn xóa không?"
                     danger
                     onConfirm={() => {
+                      handleReset();
                       onOpenChange(false);
                       onDeleteProof();
                     }}
@@ -154,7 +187,7 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="border-rose-300 text-rose-700 bg-rose-50 hover:bg-rose-100 hover:text-rose-800 text-xs font-semibold h-8 shadow-xs"
+                      className="border-rose-300 text-rose-700 bg-rose-50 hover:bg-rose-100 hover:text-rose-800 text-xs font-semibold h-8 shadow-sm"
                       title="Xóa minh chứng này"
                     >
                       <Trash2 className="size-3.5 mr-1 text-rose-600" /> Xóa ảnh
@@ -265,7 +298,7 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
               <Button
                 size="xs"
                 variant="outline"
-                onClick={() => window.open(urlInfo.originalUrl, '_blank')}
+                onClick={() => openProofInNewTab(urlInfo.originalUrl)}
               >
                 <ExternalLink className="size-3.5 mr-1" /> Tab mới
               </Button>

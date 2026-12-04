@@ -244,7 +244,7 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
   const [submittingSpec, setSubmittingSpec] = useState<HonorSpecCode | null>(null);
 
   useEffect(() => {
-    if (!open) {
+    if (!open || honors.length === 0) {
       setDraftQuotes({});
       setSubmittingSpec(null);
       return;
@@ -264,7 +264,7 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, onOpenChange]);
+  }, [open, honors.length, onOpenChange]);
 
   if (!open || honors.length === 0) return null;
 

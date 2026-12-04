@@ -78,9 +78,13 @@ export function formatLocationDisplay(location?: string | null): string {
   if (!raw) return 'Khuôn viên UTH';
 
   // Dạng chuỗi chỉ có "Vị trí GPS (lat, lng)" -> đổi thành "Tọa độ: lat, lng"
-  const pureGpsMatch = raw.match(/^Vị trí GPS \(([-?\d.]+,?\s*[-?\d.]+)\)$/i);
+  const pureGpsMatch = raw.match(/^Vị trí GPS \(\s*(-?\d+\.\d+)\s*,?\s*(-?\d+\.\d+)\s*\)$/i);
   if (pureGpsMatch) {
-    return `Tọa độ: ${pureGpsMatch[1]}`;
+    const lat = parseFloat(pureGpsMatch[1]);
+    const lng = parseFloat(pureGpsMatch[2]);
+    if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return `Tọa độ: ${pureGpsMatch[1]}, ${pureGpsMatch[2]}`;
+    }
   }
 
   if (raw.toLowerCase().startsWith('vị trí gps')) {
@@ -90,10 +94,14 @@ export function formatLocationDisplay(location?: string | null): string {
     }
   }
 
-  // Dạng có tên kèm (GPS: lat, lng) -> chỉ hiển thị tên địa điểm cho gọn gàng
-  const namedWithGps = raw.match(/^(.+?)\s*\((?:GPS:)?\s*[-?\d.]+[,\s]+[-?\d.]+\)$/i);
+  // Dạng có tên kèm (GPS: lat, lng) hoặc (lat, lng) -> chỉ hiển thị tên địa điểm cho gọn gàng
+  const namedWithGps = raw.match(/^(.+?)\s*\((?:GPS:)?\s*(-?\d+\.\d+)[,\s]+(-?\d+\.\d+)\)$/i);
   if (namedWithGps && namedWithGps[1].trim()) {
-    return namedWithGps[1].trim();
+    const lat = parseFloat(namedWithGps[2]);
+    const lng = parseFloat(namedWithGps[3]);
+    if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      return namedWithGps[1].trim();
+    }
   }
 
   return raw;

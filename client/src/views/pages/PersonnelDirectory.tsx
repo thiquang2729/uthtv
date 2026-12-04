@@ -69,7 +69,7 @@ import {
 } from 'lucide-react';
 import dayjs from 'dayjs';
 import { User, Job, MatrixResponse } from '../../models/entities';
-import { jobsApi, authApi, parseUserDepartments, userHasDepartment } from '../../controllers';
+import { jobsApi, authApi, payrollApi, parseUserDepartments, userHasDepartment } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import { VIETNAM_BANKS } from '../../constants/banks';
 import { getZaloOpenUrl, isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
@@ -179,6 +179,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   const [isJobModalVisible, setIsJobModalVisible] = useState<boolean>(false);
 
   const [monthJobs, setMonthJobs] = useState<Job[]>([]);
+  const [localMatrixData, setLocalMatrixData] = useState<MatrixResponse | null>(null);
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
 
   const [isAddUserModalVisible, setIsAddUserModalVisible] = useState<boolean>(false);
   const [isAddingUser, setIsAddingUser] = useState<boolean>(false);
@@ -196,22 +198,53 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   );
 
   useEffect(() => {
-    jobsApi.getJobs({ month: selectedMonth, year: selectedYear }).then((jobs) => {
-      setMonthJobs(jobs);
-    });
-  }, [selectedMonth, selectedYear]);
+    let cancelled = false;
+    jobsApi
+      .getJobs({ month: selectedMonth, year: selectedYear })
+      .then((jobs) => {
+        if (!cancelled) setMonthJobs(jobs);
+      })
+      .catch(() => {
+        if (!cancelled) setMonthJobs([]);
+      });
+
+    if (!isEmployee) {
+      payrollApi
+        .getMatrix(selectedMonth, selectedYear)
+        .then((res) => {
+          if (!cancelled) setLocalMatrixData(res);
+        })
+        .catch(() => {
+          if (!cancelled) setLocalMatrixData(null);
+        });
+    } else {
+      setLocalMatrixData(null);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedMonth, selectedYear, isEmployee]);
 
   useEffect(() => {
-    if (selectedUser) {
-      setLoadingUserJobs(true);
-      jobsApi
-        .getJobs({ month: selectedMonth, year: selectedYear, userId: selectedUser.id })
-        .then((jobs) => setUserJobs(jobs))
-        .finally(() => setLoadingUserJobs(false));
-    }
+    if (!selectedUser) return;
+    let cancelled = false;
+    setLoadingUserJobs(true);
+    jobsApi
+      .getJobs({ month: selectedMonth, year: selectedYear, userId: selectedUser.id })
+      .then((jobs) => {
+        if (!cancelled) setUserJobs(jobs);
+      })
+      .catch(() => {
+        if (!cancelled) setUserJobs([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingUserJobs(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedUser, selectedMonth, selectedYear]);
-
-  const isEmployee = currentUser?.role === 'EMPLOYEE';
 
   const formatVND = (num: number = 0) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
@@ -280,9 +313,18 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     return matchesDept && matchesRole && matchesSearch;
   });
 
+  const effectiveMatrix =
+    localMatrixData &&
+    localMatrixData.month === selectedMonth &&
+    localMatrixData.year === selectedYear
+      ? localMatrixData
+      : matrixData && matrixData.month === selectedMonth && matrixData.year === selectedYear
+      ? matrixData
+      : null;
+
   const getUserMonthStats = (userId: string) => {
     const userJobCount = monthJobs.filter((j) =>
-      j.assignments.some((a) => a.userId === userId)
+      j.assignments.some((a) => a.userId === userId && a.status === 'APPROVED')
     ).length;
     let totalVariable = 0;
     monthJobs.forEach((j) => {
@@ -290,8 +332,11 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
         if (a.userId === userId && a.status === 'APPROVED') totalVariable += a.dailyPay;
       });
     });
-    const matrixRow = matrixData?.rows.find((r) => r.userId === userId);
-    const fixedSalary = matrixRow ? matrixRow.fixedSalary : 0;
+    const matrixRow = effectiveMatrix?.rows.find((r) => r.userId === userId);
+    const matchedUser = users.find((u) => u.id === userId);
+    const fallbackFixed =
+      matchedUser && matchedUser.role !== 'SUPER_ADMIN' ? Number(matchedUser.baseSalary) || 0 : 0;
+    const fixedSalary = matrixRow ? matrixRow.fixedSalary : fallbackFixed;
     const directPayout = matrixRow ? matrixRow.totalDirectPayout : 0;
     const totalMonthIncome = fixedSalary + totalVariable + directPayout;
     return { userJobCount, totalVariable, fixedSalary, directPayout, totalMonthIncome };
@@ -389,14 +434,14 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
       const payload: Partial<User> = {
         name: values.name?.trim(),
-        phone: values.phone?.trim() || undefined,
+        phone: (values.phone?.trim() || null) as any,
         zaloUrl: values.zaloUrl?.trim() ? normalizeZaloUrl(values.zaloUrl) : '',
         department: deptStr,
-        specializationId: matchedSpec?.id,
-        bankId: matchedBank?.id,
-        bankName: values.bankName || undefined,
-        bankNumber: values.bankNumber?.trim() || undefined,
-        bankHolder: values.bankHolder?.trim()?.toUpperCase() || undefined,
+        specializationId: (matchedSpec?.id ?? null) as any,
+        bankId: (matchedBank?.id ?? null) as any,
+        bankName: (values.bankName || null) as any,
+        bankNumber: (values.bankNumber?.trim() || null) as any,
+        bankHolder: (values.bankHolder?.trim()?.toUpperCase() || null) as any,
       };
 
       if (currentUser?.role === 'SUPER_ADMIN') {
@@ -448,8 +493,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
   const totalJobs = monthJobs.length;
   const activeMembers = users.filter((u) => getUserMonthStats(u.id).userJobCount > 0).length;
+  const myDepts = parseUserDepartments(currentUser?.department);
   const topJobPool = isEmployee
-    ? users.filter((u) => userHasDepartment(u.department, currentUser?.department))
+    ? users.filter((u) => myDepts.some((d) => userHasDepartment(u.department, d)))
     : users;
   const topJobMember = topJobPool.reduce(
     (top, u) => {

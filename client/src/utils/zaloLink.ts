@@ -38,7 +38,7 @@ export function normalizeZaloUrl(raw?: string | null): string {
 export function isValidZaloUrl(raw?: string | null): boolean {
   const normalized = normalizeZaloUrl(raw);
   if (!normalized) return false;
-  if (/^zalo:\/\/.+/i.test(normalized)) return true;
+  if (/^zalo:\/\/\S+/i.test(normalized)) return true;
 
   try {
     const url = new URL(normalized);
@@ -57,6 +57,7 @@ export function isValidZaloUrl(raw?: string | null): boolean {
 }
 
 export function getZaloOpenUrl(raw?: string | null): string | null {
+  if (!isValidZaloUrl(raw)) return null;
   const normalized = normalizeZaloUrl(raw);
   return normalized || null;
 }

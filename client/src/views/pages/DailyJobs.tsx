@@ -380,25 +380,38 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const canEditPayrollJobs = isLeadOrAdmin && !isMonthLocked;
   const todayStr = dayjs().format("YYYY-MM-DD");
 
+  const visibleBaseJobs = useMemo(() => {
+    if (!isEmployee) return jobs;
+    return jobs.filter((j) => {
+      const isAssigned =
+        j.assignments?.some(
+          (a) => a.userId === currentUser?.id && a.isActive !== false && a.status !== "REJECTED",
+        ) ||
+        j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id && da.isActive !== false);
+      return isAssigned || userHasDepartment(currentUser?.department, j.department || "TECHNICAL");
+    });
+  }, [jobs, isEmployee, currentUser?.id, currentUser?.department]);
+
   const myJobsCount = useMemo(() => {
-    return jobs.filter(
+    return visibleBaseJobs.filter(
       (j) =>
         j.assignments?.some(
-          (a) => a.userId === currentUser?.id && a.isActive !== false,
+          (a) => a.userId === currentUser?.id && a.isActive !== false && a.status !== "REJECTED",
         ) ||
-        j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id),
+        j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id && da.isActive !== false),
     ).length;
-  }, [jobs, currentUser?.id]);
+  }, [visibleBaseJobs, currentUser?.id]);
 
   const openJobsCount = useMemo(() => {
-    return jobs.filter(
-      (j) =>
+    return visibleBaseJobs.filter((j) => {
+      const activeCrewCount = (j.assignments || []).filter((a) => a.status !== "REJECTED").length;
+      return (
         (j.endDate || j.date) >= todayStr &&
         j.status !== "COMPLETED" &&
-        (!j.maxParticipants ||
-          (j.assignments?.length || 0) < j.maxParticipants),
-    ).length;
-  }, [jobs, todayStr]);
+        (!j.maxParticipants || activeCrewCount < j.maxParticipants)
+      );
+    }).length;
+  }, [visibleBaseJobs, todayStr]);
 
   const deptCounts = useMemo(() => {
     const counts = {
@@ -419,32 +432,29 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   }, [jobs]);
 
   const filteredJobs = useMemo(() => {
-    let list = jobs;
+    let list = visibleBaseJobs;
     if (selectedParticipationFilter === "MINE") {
       list = list.filter(
         (j) =>
           j.assignments?.some(
-            (a) => a.userId === currentUser?.id && a.isActive !== false,
+            (a) => a.userId === currentUser?.id && a.isActive !== false && a.status !== "REJECTED",
           ) ||
-          j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id),
+          j.deviceAssignments?.some((da) => da.operatorId === currentUser?.id && da.isActive !== false),
       );
     } else if (selectedParticipationFilter === "OPEN") {
-      list = list.filter(
-        (j) =>
+      list = list.filter((j) => {
+        const activeCrewCount = (j.assignments || []).filter((a) => a.status !== "REJECTED").length;
+        return (
           (j.endDate || j.date) >= todayStr &&
           j.status !== "COMPLETED" &&
-          (!j.maxParticipants ||
-            (j.assignments?.length || 0) < j.maxParticipants),
-      );
+          (!j.maxParticipants || activeCrewCount < j.maxParticipants)
+        );
+      });
     }
     if (selectedLevelFilter !== "ALL") {
       list = list.filter((j) => (j.level || "OTHER") === selectedLevelFilter);
     }
-    if (isEmployee) {
-      list = list.filter((j) =>
-        userHasDepartment(currentUser?.department, j.department || "TECHNICAL"),
-      );
-    } else if (selectedDeptFilter !== "ALL") {
+    if (!isEmployee && selectedDeptFilter !== "ALL") {
       list = list.filter((j) => {
         const d = j.department || "TECHNICAL";
         if (selectedDeptFilter === "SHARED") return d === "ALL";
@@ -453,10 +463,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     }
     return list;
   }, [
-    jobs,
+    visibleBaseJobs,
     selectedParticipationFilter,
     currentUser?.id,
-    currentUser?.department,
     isEmployee,
     selectedLevelFilter,
     selectedDeptFilter,
@@ -511,14 +520,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     }, 250);
   };
 
+  const loadRequestIdRef = useRef(0);
+  const gpsRequestIdRef = useRef(0);
+
   const loadData = async () => {
+    const reqId = ++loadRequestIdRef.current;
     setLoading(true);
     try {
-      const [jobsData, devicesData, campaignsData, periodsData, levelsData] =
+      const [jobsData, devicesData, campaignsData, lockedFlag, levelsData] =
         await Promise.all([
           jobsApi.getJobs({
-            month: selectedMonth,
-            year: selectedYear,
+            month: selectedDateFilter ? undefined : selectedMonth,
+            year: selectedDateFilter ? undefined : selectedYear,
             date: selectedDateFilter || undefined,
             campaignId:
               selectedCampaignFilter !== "ALL"
@@ -527,27 +540,25 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           }),
           devicesApi.getAll(),
           jobsApi.getCampaigns(),
-          payrollApi.getPeriods().catch(() => []),
+          payrollApi.isPeriodLocked(selectedMonth, selectedYear).catch(() => false),
           jobLevelsApi.getJobLevels().catch(() => []),
         ]);
+      if (reqId !== loadRequestIdRef.current) return;
       setJobs(jobsData);
       setDevices(devicesData);
       setCampaigns(campaignsData);
       if (levelsData && levelsData.length > 0) {
         setJobLevels(levelsData);
       }
-      const matchedPeriod = periodsData.find(
-        (p) => p.month === selectedMonth && p.year === selectedYear,
-      );
-      setIsMonthLocked(
-        Boolean(
-          matchedPeriod?.status === "APPROVED" || matchedPeriod?.isLocked,
-        ),
-      );
+      setIsMonthLocked(Boolean(lockedFlag));
     } catch {
-      toast.error("Không thể tải danh sách công việc theo ngày!");
+      if (reqId === loadRequestIdRef.current) {
+        toast.error("Không thể tải danh sách công việc theo ngày!");
+      }
     } finally {
-      setLoading(false);
+      if (reqId === loadRequestIdRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -619,6 +630,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         return;
       }
 
+      const myPrimaryDept =
+        parseUserDepartments(currentUser?.department)[0] ||
+        specializations[0]?.code ||
+        "TECHNICAL";
+      const resolvedJobDepartment = isEmployee
+        ? values.department &&
+          userHasDepartment(currentUser?.department, values.department)
+          ? values.department
+          : myPrimaryDept
+        : values.department || myPrimaryDept;
+
       // Thu thập danh sách nhân sự được thêm ban đầu
       const initialCrew: Array<{
         userId: string;
@@ -628,7 +650,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       const seenUserIds = new Set<string>();
       if (Array.isArray(values.initialAssignments)) {
         for (const item of values.initialAssignments) {
-          if (item?.userId && item?.role) {
+          if (item?.userId) {
             if (seenUserIds.has(item.userId)) {
               const matchedMember = users.find((u) => u.id === item.userId);
               toast.warning(
@@ -639,9 +661,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               return;
             }
             seenUserIds.add(item.userId);
+            const matchedMember = users.find((u) => u.id === item.userId);
+            const fallbackMemberDept =
+              parseUserDepartments(matchedMember?.department)[0] ||
+              (resolvedJobDepartment !== "ALL" ? resolvedJobDepartment : "TECHNICAL");
             initialCrew.push({
               userId: item.userId,
-              role: item.role,
+              role: item.role || fallbackMemberDept,
               roleTitle: item.roleTitle?.trim() || undefined,
             });
           }
@@ -655,7 +681,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         !initialCrew.some((member) => member.userId === currentUser.id)
       ) {
         const defaultRole =
-          currentUser.department || specializations[0]?.code || "TECHNICAL";
+          resolvedJobDepartment !== "ALL" ? resolvedJobDepartment : myPrimaryDept;
         initialCrew.unshift({
           userId: currentUser.id,
           role: defaultRole,
@@ -756,9 +782,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         driveFolderUrl: values.driveUrl?.trim() || undefined,
         level: jobLevel,
         maxParticipants,
-        department: isEmployee
-          ? currentUser?.department || "TECHNICAL"
-          : values.department || currentUser?.department || "TECHNICAL",
+        department: resolvedJobDepartment,
         createdById: currentUser?.id,
       });
 
@@ -767,13 +791,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       for (const member of initialCrew) {
         try {
           const targetUser = users.find((u) => u.id === member.userId);
+          const targetPrimaryDept =
+            parseUserDepartments(targetUser?.department)[0] || "TECHNICAL";
           const rawRole =
             member.role ||
-            targetUser?.department ||
-            values.department ||
+            targetPrimaryDept ||
+            resolvedJobDepartment ||
             "TECHNICAL";
           const memberRole =
-            rawRole === "ALL" ? targetUser?.department || "TECHNICAL" : rawRole;
+            rawRole === "ALL" ? targetPrimaryDept : parseUserDepartments(rawRole)[0] || rawRole;
           await jobsApi.assignUser(newJob.id, {
             userId: member.userId,
             role: memberRole,
@@ -918,7 +944,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         return;
       }
 
-      const currentCrewCount = (selectedJob.assignments || []).length;
+      const currentCrewCount = (selectedJob.assignments || []).filter(
+        (a) => a.status !== "REJECTED",
+      ).length;
 
       if (isEmployee) {
         if (
@@ -956,16 +984,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       }
 
       const targetMember = users.find((u) => u.id === targetUserId);
+      const targetPrimaryDept =
+        parseUserDepartments(targetMember?.department)[0] || "TECHNICAL";
       const rawRole =
         values.role ||
-        targetMember?.department ||
+        (selectedJob.department &&
+        selectedJob.department !== "ALL" &&
+        userHasDepartment(targetMember?.department, selectedJob.department)
+          ? selectedJob.department
+          : targetPrimaryDept) ||
         selectedJob.department ||
         "TECHNICAL";
       const assignedRole =
-        rawRole === "ALL" ? targetMember?.department || "TECHNICAL" : rawRole;
+        rawRole === "ALL" ? targetPrimaryDept : parseUserDepartments(rawRole)[0] || rawRole;
 
       const alreadyInJob = (selectedJob.assignments || []).some(
-        (a) => a.userId === targetUserId,
+        (a) => a.userId === targetUserId && a.status !== "REJECTED",
       );
       if (alreadyInJob) {
         toast.warning(
@@ -1002,15 +1036,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         hasPersonalDevice,
       );
 
-      await jobsApi.assignUser(selectedJob.id, {
+      const createdAssignment = await jobsApi.assignUser(selectedJob.id, {
         userId: targetUserId,
         role: assignedRole,
         roleTitle: values.roleTitle?.trim() || null,
         dailyPay: assignedRate > 0 ? assignedRate : 0,
         status: "PENDING",
-        notes: values.notes,
       });
 
+      let personalDeviceAssigned = false;
       for (const devId of selectedDeviceIds) {
         try {
           const devItem = devices.find((d) => d.id === devId);
@@ -1023,11 +1057,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             ownershipType:
               devItem?.ownership === "PERSONAL" ? "PERSONAL" : "UTH_MEDIA",
           });
+          if (devItem?.ownership === "PERSONAL") {
+            personalDeviceAssigned = true;
+          }
         } catch (devErr: any) {
           toast.warning(
             devErr?.message || "Không thể mượn một thiết bị đã chọn!",
           );
         }
+      }
+
+      if (hasPersonalDevice && !personalDeviceAssigned && !isEmployee && createdAssignment?.id) {
+        await jobsApi
+          .updateAssignment(createdAssignment.id, { dailyPay: baseRate > 0 ? baseRate : 0 })
+          .catch(() => {});
       }
 
       toast.success(
@@ -1060,7 +1103,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     isSelfLeave = false,
   ) => {
     try {
-      await jobsApi.removeAssignment(assignmentId);
+      await jobsApi.removeAssignment(assignmentId, { selfLeave: isSelfLeave });
       toast.success(
         isSelfLeave
           ? "Đã hủy tham gia vai trò trong dự án!"
@@ -1068,14 +1111,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       );
       loadData();
       onDataChanged();
-    } catch {
+    } catch (err: any) {
       toast.error(
-        isSelfLeave ? "Hủy tham gia thất bại!" : "Xóa phân công thất bại!",
+        err?.message ||
+          (isSelfLeave ? "Hủy tham gia thất bại!" : "Xóa phân công thất bại!"),
       );
     }
   };
 
   const fetchCurrentGpsLocation = (fallbackLocation?: string) => {
+    const reqId = ++gpsRequestIdRef.current;
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       if (fallbackLocation)
         formCheckInOut.setFieldsValue({ location: fallbackLocation });
@@ -1084,6 +1129,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     setIsFetchingGps(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (reqId !== gpsRequestIdRef.current) return;
         const lat = pos.coords.latitude.toFixed(6);
         const lng = pos.coords.longitude.toFixed(6);
         const locPrefix = fallbackLocation ? `${fallbackLocation} ` : "";
@@ -1093,6 +1139,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         setIsFetchingGps(false);
       },
       () => {
+        if (reqId !== gpsRequestIdRef.current) return;
         if (fallbackLocation && !formCheckInOut.getFieldValue("location")) {
           formCheckInOut.setFieldsValue({ location: fallbackLocation });
         }
@@ -1108,28 +1155,39 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     job: Job,
     target: { assignment?: JobAssignment; deviceAssignment?: DeviceAssignment },
   ) => {
-    const defaultDriveUrl =
-      job.driveFolderUrl ||
-      job.deliverables?.find((d) => d.driveUrl)?.driveUrl ||
-      "";
+    if (mode === "DEVICE_CHECKOUT") {
+      const dateCheck = validateDeviceCheckOutDate(job.date);
+      if (!dateCheck.arrived) {
+        toast.warning(
+          dateCheck.errorMessage || "Chưa đến ngày diễn ra sự kiện để trả máy!",
+        );
+        return;
+      }
+    }
+
+    const existingLocation =
+      mode === "EVENT_CHECKIN"
+        ? target.assignment?.checkInLocation
+        : mode === "EVENT_CHECKOUT"
+        ? target.assignment?.checkOutLocation
+        : undefined;
 
     formCheckInOut.resetFields();
     formCheckInOut.setFieldsValue({
       proofUrl:
         mode === "EVENT_CHECKIN"
-          ? target.assignment?.checkInProofUrl || defaultDriveUrl
+          ? target.assignment?.checkInProofUrl || ""
           : mode === "EVENT_CHECKOUT"
-            ? target.assignment?.checkOutProofUrl || defaultDriveUrl
+            ? target.assignment?.checkOutProofUrl || ""
             : mode === "DEVICE_CHECKIN"
-              ? target.deviceAssignment?.checkInProofUrl || defaultDriveUrl
-              : target.deviceAssignment?.checkOutProofUrl || defaultDriveUrl,
-      checkInProofUrl:
-        target.deviceAssignment?.checkInProofUrl || defaultDriveUrl,
+              ? target.deviceAssignment?.checkInProofUrl || ""
+              : target.deviceAssignment?.checkOutProofUrl || "",
+      checkInProofUrl: target.deviceAssignment?.checkInProofUrl || "",
       location:
         mode === "EVENT_CHECKIN"
-          ? target.assignment?.checkInLocation || job.location || ""
+          ? existingLocation || job.location || ""
           : mode === "EVENT_CHECKOUT"
-            ? target.assignment?.checkOutLocation || job.location || ""
+            ? existingLocation || job.location || ""
             : "",
       deviceCondition: "AVAILABLE",
       returnNote: target.deviceAssignment?.returnNote || "",
@@ -1143,18 +1201,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       deviceAssignment: target.deviceAssignment,
     });
 
-    if (mode === "EVENT_CHECKIN" || mode === "EVENT_CHECKOUT") {
+    if (
+      (mode === "EVENT_CHECKIN" || mode === "EVENT_CHECKOUT") &&
+      !existingLocation
+    ) {
       fetchCurrentGpsLocation(job.location);
-    }
-
-    if (mode === "DEVICE_CHECKOUT") {
-      const dateCheck = validateDeviceCheckOutDate(job.date);
-      if (!dateCheck.arrived) {
-        toast.warning(
-          dateCheck.errorMessage || "Chưa đến ngày diễn ra sự kiện để trả máy!",
-        );
-        return;
-      }
     }
   };
 
@@ -1285,7 +1336,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         da.ownershipType === "PERSONAL" ||
         da.device?.ownership === "PERSONAL";
 
-      if (isPersonal && da.operatorId) {
+      if (isPersonal && da.operatorId && !isEmployee) {
         const remainingPersonalDevs = (job.deviceAssignments || []).filter(
           (d) =>
             d.id !== da.id &&
@@ -1299,9 +1350,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           );
           if (targetAssignment) {
             const baseLevelRate = jobLevelsApi.getRateForLevelSync(job.level);
-            await jobsApi.updateAssignment(targetAssignment.id, {
-              dailyPay: baseLevelRate,
-            });
+            await jobsApi
+              .updateAssignment(targetAssignment.id, {
+                dailyPay: baseLevelRate,
+              })
+              .catch(() => {});
           }
         }
       }
@@ -1330,6 +1383,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         {
           isSuperAdminOverride,
           jobLevel: job.level,
+          skipDailyPayUpdate: isEmployee,
         },
       );
       const usesPersonal = checkUserUsesPersonalDevice(
@@ -1434,7 +1488,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         (da) =>
           da.operatorId === targetOperatorId &&
           da.isActive !== false &&
-          da.status !== "RETURNED",
+          da.status === "BORROWED",
       );
       if (alreadyHoldingDev) {
         const isHoldingMedia =
@@ -1563,31 +1617,36 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         }
       }
 
-      // Tự động tăng 15% thù lao nếu nhân sự sử dụng thiết bị cá nhân (hoặc phục hồi mức chuẩn nếu dùng máy Media)
-      const targetAssignment = (selectedJob.assignments || []).find(
-        (a) => a.userId === targetOperatorId && a.status !== "REJECTED",
-      );
-      const baseLevelRate = jobLevelsApi.getRateForLevelSync(selectedJob.level) || 300000;
-      if (targetAssignment) {
-        if (isPersonal) {
-          const boostedPay = calculateJobPayWithDeviceAllowance(baseLevelRate, true);
-          await jobsApi.updateAssignment(targetAssignment.id, {
-            dailyPay: boostedPay,
-          });
-        } else {
-          // Khi chọn máy Media, kiểm tra xem nhân sự này còn máy cá nhân nào khác trong Job không
-          const jobDevs = selectedJob.deviceAssignments || [];
-          const hasOtherPers = jobDevs.some(
-            (da) =>
-              da.operatorId === targetOperatorId &&
-              da.isActive !== false &&
-              da.ownershipType === "PERSONAL" &&
-              !deviceIds.includes(da.deviceId),
-          );
-          if (!hasOtherPers) {
-            await jobsApi.updateAssignment(targetAssignment.id, {
-              dailyPay: baseLevelRate,
-            });
+      // Tự động tăng 15% thù lao nếu nhân sự sử dụng thiết bị cá nhân (chỉ Admin cập nhật trực tiếp; với EMPLOYEE trigger DB tự đồng bộ)
+      if (!isEmployee) {
+        const targetAssignment = (selectedJob.assignments || []).find(
+          (a) => a.userId === targetOperatorId && a.status !== "REJECTED",
+        );
+        const baseLevelRate = jobLevelsApi.getRateForLevelSync(selectedJob.level);
+        if (targetAssignment && baseLevelRate > 0) {
+          if (isPersonal) {
+            const boostedPay = calculateJobPayWithDeviceAllowance(baseLevelRate, true);
+            await jobsApi
+              .updateAssignment(targetAssignment.id, {
+                dailyPay: boostedPay,
+              })
+              .catch(() => {});
+          } else {
+            const jobDevs = selectedJob.deviceAssignments || [];
+            const hasOtherPers = jobDevs.some(
+              (da) =>
+                da.operatorId === targetOperatorId &&
+                da.isActive !== false &&
+                da.ownershipType === "PERSONAL" &&
+                !deviceIds.includes(da.deviceId),
+            );
+            if (!hasOtherPers && targetAssignment.dailyPay === calculateJobPayWithDeviceAllowance(baseLevelRate, true)) {
+              await jobsApi
+                .updateAssignment(targetAssignment.id, {
+                  dailyPay: baseLevelRate,
+                })
+                .catch(() => {});
+            }
           }
         }
       }
@@ -2261,7 +2320,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 </div>
                               </TooltipContent>
                             </Tooltip>
-                          ) : canActOnCheckInOut && a.status !== "APPROVED" ? (
+                          ) : canActOnCheckInOut && a.status === "PENDING" ? (
                             (() => {
                               const timeCheck = validateEventCheckInTime(
                                 record.date,
@@ -2274,9 +2333,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => {
-                                          if (!timeCheck.arrived) {
+                                          const liveCheck = validateEventCheckInTime(
+                                            record.date,
+                                            record.shiftTime,
+                                          );
+                                          if (!liveCheck.arrived) {
                                             toast.warning(
-                                              timeCheck.errorMessage ||
+                                              liveCheck.errorMessage ||
                                                 "Chưa đến thời gian diễn ra sự kiện!",
                                             );
                                             return;
@@ -2377,7 +2440,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             </Tooltip>
                           ) : canActOnCheckInOut &&
                             readiness.hasEventCheckIn &&
-                            a.status !== "APPROVED" ? (
+                            a.status === "PENDING" ? (
                             <button
                               type="button"
                               onClick={() =>
@@ -2422,7 +2485,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           )}
                         </div>
 
-                        {a.status !== "APPROVED" && canClickComplete && (
+                        {a.status === "PENDING" && canClickComplete && (
                           <div className="flex items-center gap-1">
                             {readiness.canComplete ? (
                               <Button
@@ -2701,7 +2764,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           </span>
 
                           {/* Nút Gỡ / Hủy thiết bị đã chọn */}
-                          {canActDevice && da.status !== "RETURNED" && !isDeviceLockedForOperator && (
+                          {canActDevice && da.status === "BORROWED" && !isDeviceLockedForOperator && (
                             !hasDeviceCheckIn ? (
                               <ConfirmDialog
                                 title="Gỡ thiết bị này khỏi Job?"
@@ -3285,7 +3348,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     location: "",
                     driveUrl: "",
                     description: "",
-                    department: currentUser?.department || "TECHNICAL",
+                    department:
+                      parseUserDepartments(currentUser?.department)[0] || "TECHNICAL",
                     maxParticipants: undefined,
                     initialAssignments:
                       isEmployee && currentUser
@@ -3293,7 +3357,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             {
                               userId: currentUser.id,
                               role:
-                                currentUser.department ||
+                                parseUserDepartments(currentUser.department)[0] ||
                                 specializations[0]?.code ||
                                 "TECHNICAL",
                               roleTitle: "Người lập Job (CTV)",
@@ -3537,6 +3601,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 />
 
                 <DatePicker
+                  value={selectedDateFilter ? dayjs(selectedDateFilter) : null}
                   placeholder="Chọn ngày quay"
                   onChange={(date) =>
                     setSelectedDateFilter(date ? date.format("YYYY-MM-DD") : "")
@@ -3976,6 +4041,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             )}
 
             <DatePicker
+              value={selectedDateFilter ? dayjs(selectedDateFilter) : null}
               placeholder="Lọc theo ngày"
               onChange={(date) =>
                 setSelectedDateFilter(date ? date.format("YYYY-MM-DD") : "")
@@ -4479,7 +4545,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   <Form.Item
                     name="department"
                     label="Ban / Bên phụ trách Job"
-                    initialValue={currentUser?.department || "TECHNICAL"}
+                    initialValue={
+                      parseUserDepartments(currentUser?.department)[0] || "TECHNICAL"
+                    }
                     rules={[
                       {
                         required: true,
@@ -5430,15 +5498,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
                         <Form.Item
                           name="customPersonalDevice"
-                          label="Tên model máy cá nhân"
-                          rules={[
-                            {
-                              required: true,
-                              message: "Vui lòng nhập tên model máy cá nhân!",
-                            },
-                          ]}
+                          label="Tên model máy cá nhân (bỏ trống nếu chọn máy có sẵn bên dưới)"
                         >
-                          <Input placeholder="VD: Sony FX3, Sony A7 IV, Canon R6..." />
+                          <Input
+                            placeholder="VD: Sony FX3, Sony A7 IV, Canon R6..."
+                            onChange={(e) => {
+                              if (e.target.value.trim()) {
+                                formDevice.setFieldsValue({ deviceId: undefined });
+                              }
+                            }}
+                          />
                         </Form.Item>
                       </div>
 
@@ -5459,6 +5528,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             allowClear
                             showSearch
                             placeholder="Chọn 1 thiết bị cá nhân có sẵn..."
+                            onChange={(val) => {
+                              if (val) {
+                                formDevice.setFieldsValue({ customPersonalDevice: "" });
+                              }
+                            }}
                             options={devices
                               .filter((d) => d.ownership === "PERSONAL")
                               .map((d) =>

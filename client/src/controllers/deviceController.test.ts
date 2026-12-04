@@ -248,30 +248,32 @@ describe('deviceController', () => {
     });
 
     it('throws AppError 400 when operator already holds another device on the same day', async () => {
+      const futureDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
       vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue(null);
       vi.mocked(deviceRepository.findActiveBorrowedByOperatorId).mockResolvedValue({
         id: 'da_op1',
         device_id: 'd_other',
         device: { name: 'Sony FX3' },
-        job: { title: 'Job Live', date: '2026-11-29' },
+        job: { title: 'Job Live', date: futureDate },
       } as any);
 
       await expect(
         deviceController.assignDevice({
           deviceId: 'd1',
           operatorId: 'u1',
-          borrowDate: '2026-11-29',
+          borrowDate: futureDate,
         })
       ).rejects.toThrow(/Mỗi người chỉ được cầm 1 thiết bị/);
     });
 
     it('throws AppError 400 when operator already holds media device and tries to assign personal device', async () => {
+      const futureDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
       vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue(null);
       vi.mocked(deviceRepository.findActiveBorrowedByOperatorId).mockResolvedValue({
         id: 'da_media1',
         device_id: 'd_media',
         device: { name: 'Sony A7 IV' },
-        job: { title: 'Job Event', date: '2026-11-29' },
+        job: { title: 'Job Event', date: futureDate },
         ownership_type: 'UTH_MEDIA',
       } as any);
 
@@ -279,10 +281,54 @@ describe('deviceController', () => {
         deviceController.assignDevice({
           deviceId: 'd_personal',
           operatorId: 'u1',
-          borrowDate: '2026-11-29',
+          borrowDate: futureDate,
           ownershipType: 'PERSONAL',
         })
       ).rejects.toThrow(/Nếu đã chọn máy Media thì không thể chọn thêm máy cá nhân/);
+    });
+
+    it('throws AppError 400 when operator already holds personal device and tries to assign media device', async () => {
+      const futureDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue(null);
+      vi.mocked(deviceRepository.findActiveBorrowedByOperatorId).mockResolvedValue({
+        id: 'da_personal1',
+        device_id: 'd_personal',
+        device: { name: 'Sony A7C Personal' },
+        job: { title: 'Job Event', date: futureDate },
+        ownership_type: 'PERSONAL',
+      } as any);
+
+      await expect(
+        deviceController.assignDevice({
+          deviceId: 'd_media',
+          operatorId: 'u1',
+          borrowDate: futureDate,
+          ownershipType: 'UTH_MEDIA',
+        })
+      ).rejects.toThrow(/Không thể chọn thêm máy Media UTH/);
+    });
+
+    it('auto-closes expired past-date operator assignment and frees old device to AVAILABLE', async () => {
+      vi.mocked(deviceRepository.findActiveBorrowedByDeviceId).mockResolvedValue(null);
+      vi.mocked(deviceRepository.findActiveBorrowedByOperatorId).mockResolvedValue({
+        id: 'da_old_op',
+        device_id: 'd_old',
+        device: { name: 'Sony FX3' },
+        job: { title: 'Old Job', date: '2025-01-10' },
+      } as any);
+      vi.mocked(deviceRepository.updateAssignmentById).mockResolvedValue({} as any);
+      vi.mocked(deviceRepository.insertAssignment).mockResolvedValue({ id: 'da_new_op' } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      const res = await deviceController.assignDevice({
+        deviceId: 'd_new',
+        operatorId: 'u1',
+        jobId: 'j_new',
+      });
+
+      expect(res.id).toBe('da_new_op');
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('d_old', { status: 'AVAILABLE' });
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('d_new', { status: 'IN_USE' });
     });
   });
 
@@ -300,6 +346,31 @@ describe('deviceController', () => {
       });
       expect(res.status).toBe('RETURNED');
       expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('d1', { status: 'AVAILABLE' });
+    });
+
+    it('does not create duplicate maintenance log when updating proof on an already-ISSUE assignment', async () => {
+      vi.mocked(deviceRepository.findAssignmentById).mockResolvedValue({
+        id: 'da_issue',
+        deviceId: 'd1',
+        operatorId: 'u1',
+        jobId: 'j1',
+        status: 'ISSUE',
+      } as any);
+      vi.mocked(deviceRepository.updateAssignmentById).mockResolvedValue({
+        id: 'da_issue',
+        deviceId: 'd1',
+        operatorId: 'u1',
+        status: 'ISSUE',
+      } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      await deviceController.returnDevice('da_issue', {
+        deviceCondition: 'MAINTENANCE',
+        checkOutProofUrl: 'https://example.com/new-proof.jpg',
+        bypassLock: true,
+      });
+
+      expect(deviceRepository.insertMaintenanceLog).not.toHaveBeenCalled();
     });
   });
 

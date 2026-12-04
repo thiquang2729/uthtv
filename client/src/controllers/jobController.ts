@@ -204,6 +204,7 @@ export const jobController = {
     return jobRepository.insertJob({
       date: targetDate,
       title: cleanTitle,
+      description: jobData.description ? String(jobData.description).trim() : null,
       location: jobData.location || null,
       shift_time: finalShiftTime,
       campaign_id: jobData.campaignId || null,
@@ -220,6 +221,12 @@ export const jobController = {
   updateJob: async (id: string, jobData: any): Promise<Job> => {
     return jobRepository.updateJobById(id, {
       title: jobData.title,
+      description:
+        jobData.description !== undefined
+          ? jobData.description
+            ? String(jobData.description).trim()
+            : null
+          : undefined,
       location: jobData.location,
       shift_time: jobData.shiftTime,
       campaign_id: jobData.campaignId,
@@ -364,10 +371,22 @@ export const jobController = {
   completeAssignment: async (
     assignment: JobAssignment,
     jobDeviceAssignments: DeviceAssignment[] = [],
-    options?: { isSuperAdminOverride?: boolean; jobLevel?: string; hasPersonalDevice?: boolean }
+    options?: {
+      isSuperAdminOverride?: boolean;
+      jobLevel?: string;
+      hasPersonalDevice?: boolean;
+      skipDailyPayUpdate?: boolean;
+    }
   ): Promise<JobAssignment> => {
     if (isAssignmentCompleted(assignment)) {
       throwAssignmentCompletedLock();
+    }
+    if (assignment.status === 'REJECTED' && !options?.isSuperAdminOverride) {
+      throw new AppError(
+        'Phân công này đã bị từ chối, không thể tự hoàn thành!',
+        'ASSIGNMENT_REJECTED',
+        400
+      );
     }
     const readiness = evaluateAssignmentCompletionReadiness(assignment, jobDeviceAssignments);
     if (!readiness.canComplete && !options?.isSuperAdminOverride) {
@@ -384,23 +403,25 @@ export const jobController = {
       is_super_admin_override: Boolean(options?.isSuperAdminOverride && !readiness.canComplete),
     };
 
-    const hasPersonalDevice =
-      options?.hasPersonalDevice !== undefined
-        ? Boolean(options.hasPersonalDevice)
-        : checkUserUsesPersonalDevice(assignment.userId, jobDeviceAssignments);
+    if (!options?.skipDailyPayUpdate) {
+      const hasPersonalDevice =
+        options?.hasPersonalDevice !== undefined
+          ? Boolean(options.hasPersonalDevice)
+          : checkUserUsesPersonalDevice(assignment.userId, jobDeviceAssignments);
 
-    // Tự động gán mức thù lao đúng theo Cấp Độ (Level) của Job khi hoàn thành (+15% nếu dùng thiết bị cá nhân)
-    const targetLevel = options?.jobLevel || assignment.job?.level;
-    if (targetLevel) {
-      const levelRate = jobLevelController.getRateForLevelSync(targetLevel);
-      if (levelRate > 0) {
-        const finalRate = calculateJobPayWithDeviceAllowance(levelRate, hasPersonalDevice);
-        if (!assignment.dailyPay || Number(assignment.dailyPay) === 0 || assignment.dailyPay === levelRate) {
-          payload.daily_pay = finalRate;
+      // Tự động gán mức thù lao đúng theo Cấp Độ (Level) của Job khi hoàn thành (+15% nếu dùng thiết bị cá nhân)
+      const targetLevel = options?.jobLevel || assignment.job?.level;
+      if (targetLevel) {
+        const levelRate = jobLevelController.getRateForLevelSync(targetLevel);
+        if (levelRate > 0) {
+          const finalRate = calculateJobPayWithDeviceAllowance(levelRate, hasPersonalDevice);
+          if (!assignment.dailyPay || Number(assignment.dailyPay) === 0 || assignment.dailyPay === levelRate) {
+            payload.daily_pay = finalRate;
+          }
         }
+      } else if (hasPersonalDevice && assignment.dailyPay > 0) {
+        payload.daily_pay = calculateJobPayWithDeviceAllowance(assignment.dailyPay, true);
       }
-    } else if (hasPersonalDevice && assignment.dailyPay > 0) {
-      payload.daily_pay = calculateJobPayWithDeviceAllowance(assignment.dailyPay, true);
     }
 
     return jobRepository.updateAssignmentById(assignment.id, payload);

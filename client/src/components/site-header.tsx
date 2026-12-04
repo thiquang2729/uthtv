@@ -2,7 +2,7 @@ import * as React from "react"
 import dayjs from "dayjs"
 import { Bell, CheckCheck } from "lucide-react"
 
-import { NAV_ITEMS, type NavItemConfig } from "@/components/app-sidebar"
+import { getVisibleNavItems, type NavItemConfig } from "@/components/app-sidebar"
 import { RoleBadge } from "@/components/nav-user"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -16,8 +16,11 @@ import { useNotifications } from "@/hooks"
 import type { NotificationItem, User } from "@/models/entities"
 
 function resolveNotificationTarget(
-  item: NotificationItem
+  item: NotificationItem,
+  role?: string
 ): { tab: string; subTab?: string; label: string } {
+  const visibleItems = getVisibleNavItems(role)
+  const isAdmin = role === "ADMIN" || role === "SUPER_ADMIN"
   const text = `${item.title || ""} ${item.content || ""}`.toLowerCase()
   const url = (item.actionUrl || "").replace(/^\//, "").toLowerCase()
 
@@ -57,14 +60,20 @@ function resolveNotificationTarget(
     text.includes("thù lao") ||
     text.includes("thưởng")
   ) {
+    if (!isAdmin) {
+      return {
+        tab: "portal",
+        label: "Cổng Cá Nhân",
+      }
+    }
     return {
       tab: "matrix",
       label: "Bảng Lương Ma Trận",
     }
   }
 
-  if (url && NAV_ITEMS.some((n) => n.key === url)) {
-    const matched = NAV_ITEMS.find((n) => n.key === url)!
+  if (url && visibleItems.some((n) => n.key === url)) {
+    const matched = visibleItems.find((n) => n.key === url)!
     return { tab: matched.key, label: matched.shortLabel }
   }
 
@@ -84,14 +93,14 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const [isNotifOpen, setIsNotifOpen] = React.useState(false)
 
-  const { notifications, unreadCount, markAsRead, markAllAsRead } =
+  const { notifications, unreadCount, markAsRead, markAllAsRead, reload } =
     useNotifications(currentUser?.id)
 
   const handleNotificationClick = (item: NotificationItem) => {
     if (!item.isRead) {
-      markAsRead(item.id)
+      void markAsRead(item.id)
     }
-    const target = resolveNotificationTarget(item)
+    const target = resolveNotificationTarget(item, currentUser?.role)
     setActiveTab(target.tab)
     setIsNotifOpen(false)
 
@@ -144,7 +153,15 @@ export function SiteHeader({
           </div>
         )}
 
-        <Popover open={isNotifOpen} onOpenChange={setIsNotifOpen}>
+        <Popover
+          open={isNotifOpen}
+          onOpenChange={(nextOpen) => {
+            setIsNotifOpen(nextOpen)
+            if (nextOpen) {
+              void reload()
+            }
+          }}
+        >
           <PopoverTrigger
             render={
               <button
@@ -200,7 +217,7 @@ export function SiteHeader({
                 </div>
               ) : (
                 notifications.map((item) => {
-                  const target = resolveNotificationTarget(item)
+                  const target = resolveNotificationTarget(item, currentUser?.role)
                   return (
                     <div
                       key={item.id}

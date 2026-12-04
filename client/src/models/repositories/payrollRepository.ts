@@ -28,6 +28,36 @@ export const payrollRepository = {
     return data ? mapSalaryPeriod(data) : null;
   },
 
+  findPeriodById: async (id: string): Promise<SalaryPeriod | null> => {
+    const { data, error } = await supabase
+      .from('salary_periods')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) throw error;
+    return data ? mapSalaryPeriod(data) : null;
+  },
+
+  isPeriodLockedRpc: async (month: number, year: number): Promise<boolean> => {
+    const { data, error } = await supabase.rpc('is_salary_period_locked', {
+      p_month: month,
+      p_year: year,
+    });
+    if (!error && typeof data === 'boolean') {
+      return data;
+    }
+    try {
+      const period = await payrollRepository.findPeriodByMonthYear(month, year);
+      return Boolean(
+        period &&
+          (period.isLocked || period.status === 'APPROVED' || period.status === 'PAID')
+      );
+    } catch {
+      return false;
+    }
+  },
+
   insertPeriod: async (month: number, year: number, title: string): Promise<SalaryPeriod> => {
     const { data, error } = await supabase
       .from('salary_periods')

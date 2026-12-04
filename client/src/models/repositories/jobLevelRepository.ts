@@ -98,7 +98,7 @@ export const jobLevelRepository = {
 
   resetDefaults: async (): Promise<JobLevelSetting[]> => {
     for (const lvl of DEFAULT_JOB_LEVELS) {
-      await supabase.from('job_levels').upsert(
+      const { error } = await supabase.from('job_levels').upsert(
         {
           code: lvl.code,
           name: lvl.name,
@@ -111,9 +111,9 @@ export const jobLevelRepository = {
         },
         { onConflict: 'code' }
       );
+      if (error) throw error;
     }
-    updateMemoryCache([...DEFAULT_JOB_LEVELS]);
-    return DEFAULT_JOB_LEVELS;
+    return jobLevelRepository.findJobLevels();
   },
 
   getJobLevelsSync: (): JobLevelSetting[] => {
@@ -124,7 +124,8 @@ export const jobLevelRepository = {
     if (!levelCode) return 0;
     const cleanCode = levelCode.trim().toUpperCase();
     const matched = inMemoryLevelMap[cleanCode];
-    if (matched && matched.isActive !== false) {
+    if (matched) {
+      if (matched.isActive === false) return 0;
       return Number(matched.defaultPay) || 0;
     }
 

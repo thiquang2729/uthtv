@@ -2,7 +2,7 @@ import { supabase } from '../core/supabaseClient';
 import { AppError, normalizeErrorMessage } from '../core/errors';
 import { userRepository } from '../models/repositories/userRepository';
 import { authController } from './authController';
-import { normalizeZaloUrl } from '../utils/zaloLink';
+import { isValidZaloUrl, normalizeZaloUrl } from '../utils/zaloLink';
 import type { User } from '../models/entities';
 
 export const userController = {
@@ -42,6 +42,9 @@ export const userController = {
       throw new AppError('Mật khẩu nhân sự phải có ít nhất 6 ký tự!');
     }
 
+    if (userData.zaloUrl && !isValidZaloUrl(userData.zaloUrl)) {
+      throw new AppError('Liên kết Zalo không hợp lệ (chỉ chấp nhận zalo.me / zalo.vn / qr.zalo.me)!', 'INVALID_ZALO_URL', 400);
+    }
     const cleanZalo = userData.zaloUrl ? normalizeZaloUrl(userData.zaloUrl) : null;
     const created = await userRepository.createViaEdgeFunction(
       { ...userData, zaloUrl: cleanZalo },
@@ -74,6 +77,9 @@ export const userController = {
     if (updateData.name !== undefined) payload.name = updateData.name;
     if (updateData.phone !== undefined) payload.phone = updateData.phone;
     if (updateData.zaloUrl !== undefined) {
+      if (updateData.zaloUrl && !isValidZaloUrl(updateData.zaloUrl)) {
+        throw new AppError('Liên kết Zalo không hợp lệ (chỉ chấp nhận zalo.me / zalo.vn / qr.zalo.me)!', 'INVALID_ZALO_URL', 400);
+      }
       payload.zalo_url = updateData.zaloUrl ? normalizeZaloUrl(updateData.zaloUrl) : null;
     }
     if (updateData.mustCompleteOnboarding !== undefined) {

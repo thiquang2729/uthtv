@@ -55,7 +55,14 @@ import {
 } from 'lucide-react';
 import { MatrixResponse, MatrixRow, User } from '../../models/entities';
 import dayjs from 'dayjs';
-import { payrollApi, jobsApi } from '../../controllers';
+import {
+  payrollApi,
+  jobsApi,
+  userHasDepartment,
+  parseUserDepartments,
+  formatUserDepartmentsLabel,
+  calculateJobPayWithDeviceAllowance,
+} from '../../controllers';
 import './MatrixHeader.css';
 import './MatrixTable.css';
 
@@ -68,6 +75,7 @@ interface SelectedJobForPay {
   role: string;
   dailyPay: number;
   status: string;
+  hasPersonalDevice?: boolean;
   checkInAt?: string;
   checkInLocation?: string;
   checkInProofUrl?: string;
@@ -177,14 +185,25 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
   }, [eligibleRows]);
 
+  const [isSubmittingDirectPayout, setIsSubmittingDirectPayout] = useState(false);
+
   const allDirectPayouts = useMemo(() => {
-    const list: { id: string; userId: string; userName: string; amount: number; reason: string; date?: string }[] = [];
+    const list: {
+      id: string;
+      userId: string;
+      userName: string;
+      row: MatrixRow;
+      amount: number;
+      reason: string;
+      date?: string;
+    }[] = [];
     eligibleRows.forEach((r) => {
       (r.directPayouts || []).forEach((dp: any) => {
         list.push({
           id: dp.id,
           userId: r.userId,
           userName: r.name,
+          row: r,
           amount: Number(dp.amount) || 0,
           reason: dp.reason || 'Thưởng / Phụ cấp',
           date: dp.date,
@@ -259,6 +278,10 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
 
   const handleSaveFixedSalary = async () => {
     if (!data || !data.period || !selectedUserForSalary) return;
+    if (Boolean(data.period.isLocked || data.period.status === 'APPROVED')) {
+      toast.warning('Bảng lương kỳ này đã khóa sổ, không thể chỉnh sửa!');
+      return;
+    }
     if (!isSuperAdmin && selectedUserForSalary.role === 'ADMIN') {
       toast.error('Chỉ Thống Trị mới có quyền chỉnh sửa lương của Admin!');
       return;
@@ -282,7 +305,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   };
 
   const handleAddDirectPayout = async () => {
-    if (!data || !data.period) return;
+    if (!data || !data.period || isSubmittingDirectPayout) return;
+    if (Boolean(data.period.isLocked || data.period.status === 'APPROVED')) {
+      toast.warning('Bảng lương kỳ này đã khóa sổ, không thể thêm khoản chi!');
+      return;
+    }
     try {
       const values = await formDirectPayout.validateFields();
       const targetRow = (data.rows || []).find((r) => r.userId === values.userId);
@@ -290,6 +317,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         toast.error('Chỉ Thống Trị mới có quyền thêm thưởng / khoản chi cho Admin!');
         return;
       }
+      setIsSubmittingDirectPayout(true);
       await payrollApi.addDirectPayout(
         data.period.id,
         values.userId,
@@ -304,16 +332,26 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     } catch (err: any) {
       if (err?.errorFields) return;
       toast.error(err?.message || 'Thêm khoản chi thất bại!');
+    } finally {
+      setIsSubmittingDirectPayout(false);
     }
   };
 
-  const handleDeleteDirectPayout = async (id: string) => {
+  const handleDeleteDirectPayout = async (id: string, targetRow?: MatrixRow) => {
+    if (Boolean(data?.period?.isLocked || data?.period?.status === 'APPROVED')) {
+      toast.warning('Bảng lương kỳ này đã khóa sổ, không thể xóa khoản chi!');
+      return;
+    }
+    if (targetRow && !isSuperAdmin && targetRow.role === 'ADMIN') {
+      toast.error('Chỉ Thống Trị mới có quyền xóa thưởng / khoản chi của Admin!');
+      return;
+    }
     try {
       await payrollApi.deleteDirectPayout(id);
       toast.success('Đã xóa khoản chi!');
       onRefresh();
-    } catch {
-      toast.error('Xóa thất bại!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Xóa thất bại!');
     }
   };
 
@@ -327,6 +365,14 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       role: string;
       dailyPay: number;
       status: string;
+      hasPersonalDevice?: boolean;
+      checkInAt?: string;
+      checkInLocation?: string;
+      checkInProofUrl?: string;
+      checkOutAt?: string;
+      checkOutLocation?: string;
+      checkOutProofUrl?: string;
+      isSuperAdminOverride?: boolean;
     }
   ) => {
     if (Boolean(data?.period?.isLocked || data?.period?.status === 'APPROVED')) {
@@ -352,14 +398,22 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       row,
       ...jobItem,
     });
+    const suggestedPay =
+      jobItem.dailyPay > 0
+        ? jobItem.dailyPay
+        : calculateJobPayWithDeviceAllowance(200000, Boolean(jobItem.hasPersonalDevice));
     formJobPay.setFieldsValue({
-      dailyPay: jobItem.dailyPay > 0 ? jobItem.dailyPay : 200000,
+      dailyPay: suggestedPay,
     });
     setIsJobPayModalVisible(true);
   };
 
   const handleSaveJobPay = async () => {
     if (!selectedJobForPay) return;
+    if (Boolean(data?.period?.isLocked || data?.period?.status === 'APPROVED')) {
+      toast.warning('Bảng lương kỳ này đã khóa sổ, không thể chỉnh sửa!');
+      return;
+    }
     if (!isSuperAdmin && selectedJobForPay.row.role === 'ADMIN') {
       toast.error('Chỉ Thống Trị mới có quyền nhập / chỉnh sửa thù lao của Admin!');
       return;
@@ -416,7 +470,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   };
 
   const filteredRows = eligibleRows.filter((row) => {
-    const matchesDept = filterDepartment === 'ALL' || row.department === filterDepartment;
+    const matchesDept =
+      filterDepartment === 'ALL' || userHasDepartment(row.department, filterDepartment);
     const term = searchText.toLowerCase();
     const matchesSearch =
       (row.name || '').toLowerCase().includes(term) ||
@@ -620,7 +675,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       key: 'name',
       width: 250,
       render: (name: string, record: MatrixRow) => {
-        const dept = DEPT_META[record.department] || DEPT_META.ALL;
+        const primaryDeptCode = parseUserDepartments(record.department)[0] || 'ALL';
+        const dept = DEPT_META[primaryDeptCode] || DEPT_META.ALL;
         const initials = (name || 'U')
           .split(' ')
           .slice(-2)
@@ -894,6 +950,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                                   handleOpenJobPayModal(record, {
                                     ...item,
                                     status: 'APPROVED',
+                                    isSuperAdminOverride: true,
                                   });
                                 } catch (err: any) {
                                   toast.error(err?.message || 'Duyệt đặc cách thất bại!');
@@ -971,14 +1028,22 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   <div className="flex items-center gap-1 ml-2 shrink-0">
                     <span className="font-bold text-amber-600">+{formatVND(dp.amount)}</span>
                     {canEditTargetRow(record) && (
-                      <Button
-                        variant="ghost"
+                      <ConfirmDialog
+                        title="Xóa khoản thưởng / chi trực tiếp này?"
+                        description={`Xóa "${dp.reason}" (${formatVND(dp.amount)}) của ${record.name}?`}
+                        onConfirm={() => handleDeleteDirectPayout(dp.id, record)}
+                        okText="Xóa"
+                        cancelText="Hủy"
                         danger
-                        size="icon-xs"
-                        onClick={() => handleDeleteDirectPayout(dp.id)}
                       >
-                        <Trash2 />
-                      </Button>
+                        <Button
+                          variant="ghost"
+                          danger
+                          size="icon-xs"
+                        >
+                          <Trash2 />
+                        </Button>
+                      </ConfirmDialog>
                     )}
                   </div>
                 </div>
@@ -1010,6 +1075,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
+                        formDirectPayout.resetFields();
                         formDirectPayout.setFieldsValue({
                           userId: record.userId,
                           date: dayjs().format('YYYY-MM-DD'),
@@ -1208,6 +1274,14 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                                 role: j.roleTitle || j.role || 'Thành viên',
                                 dailyPay: pay,
                                 status: j.status || 'APPROVED',
+                                hasPersonalDevice: j.hasPersonalDevice,
+                                checkInAt: j.checkInAt,
+                                checkInLocation: j.checkInLocation,
+                                checkInProofUrl: j.checkInProofUrl,
+                                checkOutAt: j.checkOutAt,
+                                checkOutLocation: j.checkOutLocation,
+                                checkOutProofUrl: j.checkOutProofUrl,
+                                isSuperAdminOverride: j.isSuperAdminOverride,
                               })
                             }
                           >
@@ -1229,16 +1303,18 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   gridColumns.push(
     {
       title: '∑ Phát Sinh',
-      dataIndex: 'totalVariablePay',
-      key: 'totalVariablePay',
+      key: 'totalVariableAndDirect',
       width: 115,
       fixed: 'right',
       align: 'right' as const,
-      render: (val: number) => (
-        <span className={`font-bold text-xs ${val > 0 ? 'text-emerald-700' : 'text-slate-300'}`}>
-          {val > 0 ? `+${formatShort(val)}` : '—'}
-        </span>
-      ),
+      render: (_: any, record: MatrixRow) => {
+        const val = (record.totalVariablePay || 0) + (record.totalDirectPayout || 0);
+        return (
+          <span className={`font-bold text-xs ${val > 0 ? 'text-emerald-700' : 'text-slate-300'}`}>
+            {val > 0 ? `+${formatShort(val)}` : '—'}
+          </span>
+        );
+      },
     },
     {
       title: 'Thực Lĩnh',
@@ -1375,6 +1451,14 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       role: assignment.roleTitle || assignment.role || 'Thành viên',
                       dailyPay: pay,
                       status: assignment.status || 'APPROVED',
+                      hasPersonalDevice: (assignment as any).hasPersonalDevice,
+                      checkInAt: assignment.checkInAt,
+                      checkInLocation: assignment.checkInLocation,
+                      checkInProofUrl: assignment.checkInProofUrl,
+                      checkOutAt: assignment.checkOutAt,
+                      checkOutLocation: assignment.checkOutLocation,
+                      checkOutProofUrl: assignment.checkOutProofUrl,
+                      isSuperAdminOverride: assignment.isSuperAdminOverride,
                     });
                   }
                 }}
@@ -1403,16 +1487,18 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     cols.push(
       {
         title: 'PHÁT SINH',
-        dataIndex: 'totalVariablePay',
-        key: 'totalVariablePay',
+        key: 'totalVariableAndDirect',
         width: 125,
         fixed: 'right' as const,
         align: 'right' as const,
-        render: (val: number) => (
-          <span className={`font-bold text-xs ${val > 0 ? 'text-emerald-700' : 'text-slate-300'}`}>
-            {val > 0 ? formatVND(val) : '0'}
-          </span>
-        ),
+        render: (_: any, record: MatrixRow) => {
+          const val = (record.totalVariablePay || 0) + (record.totalDirectPayout || 0);
+          return (
+            <span className={`font-bold text-xs ${val > 0 ? 'text-emerald-700' : 'text-slate-300'}`}>
+              {val > 0 ? formatVND(val) : '0'}
+            </span>
+          );
+        },
       },
       {
         title: 'TỔNG',
@@ -1661,7 +1747,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 const count =
                   key === 'ALL'
                     ? eligibleRows.length
-                    : eligibleRows.filter((r) => r.department === key).length;
+                    : eligibleRows.filter((r) => userHasDepartment(r.department, key)).length;
                 return (
                   <ToggleGroupItem
                     key={key}
@@ -1807,8 +1893,10 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               summary={(pageData) => {
                 const totalFixed = pageData.reduce((s, r) => s + (r.fixedSalary || 0), 0);
                 const totalVar = pageData.reduce((s, r) => s + (r.totalVariablePay || 0), 0);
+                const totalDir = pageData.reduce((s, r) => s + (r.totalDirectPayout || 0), 0);
+                const totalPhatSinh = totalVar + totalDir;
                 const totalGrand = isEmployee
-                  ? totalVar + pageData.reduce((s, r) => s + (r.totalDirectPayout || 0), 0)
+                  ? totalPhatSinh
                   : pageData.reduce((s, r) => s + (r.totalSalary || 0), 0);
 
                 return (
@@ -1846,7 +1934,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         index={(isEmployee ? 2 : 3) + allJobsFlat.length}
                         align="right"
                       >
-                        <span className="font-black text-emerald-700">{formatVND(totalVar)}</span>
+                        <span className="font-black text-emerald-700">{formatVND(totalPhatSinh)}</span>
                       </DataTable.Summary.Cell>
                       <DataTable.Summary.Cell
                         index={(isEmployee ? 3 : 4) + allJobsFlat.length}
@@ -1931,16 +2019,24 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <strong className="text-amber-700 font-bold">+{formatVND(dp.amount)}</strong>
-                          {isAdmin && !isLocked && (
-                            <Button
-                              variant="ghost"
+                          {canEditTargetRow(dp.row) && (
+                            <ConfirmDialog
+                              title="Xóa khoản phát sinh / thưởng này?"
+                              description={`Bạn có chắc muốn xóa "${dp.reason}" (${formatVND(dp.amount)}) của ${dp.userName}?`}
+                              onConfirm={() => handleDeleteDirectPayout(dp.id, dp.row)}
+                              okText="Xóa"
+                              cancelText="Hủy"
                               danger
-                              size="icon-xs"
-                              onClick={() => handleDeleteDirectPayout(dp.id)}
-                              className="no-print"
                             >
-                              <Trash2 />
-                            </Button>
+                              <Button
+                                variant="ghost"
+                                danger
+                                size="icon-xs"
+                                className="no-print"
+                              >
+                                <Trash2 />
+                              </Button>
+                            </ConfirmDialog>
                           )}
                         </div>
                       </div>
@@ -2079,7 +2175,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               </DrawerTitle>
               <DrawerDescription className="text-xs text-slate-500">
                 Kỳ lương Tháng {data.month}/{data.year} · Bộ phận:{' '}
-                {DEPT_META[activePayslipRow.department]?.label || activePayslipRow.department}
+                {formatUserDepartmentsLabel(activePayslipRow.department)}
               </DrawerDescription>
             </DrawerHeader>
           )}
@@ -2284,6 +2380,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     ? 'Đã duyệt đặc cách bởi Thống Trị (Mở khóa nhập thù lao)'
                     : 'Đã hoàn thành Job đủ Check-in / Check-out Timemark'}
                 </div>
+                {selectedJobForPay.hasPersonalDevice && (
+                  <div className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 border border-amber-200 px-2 py-1 text-[11px] font-bold text-amber-800 w-fit mt-0.5">
+                    Sử dụng thiết bị cá nhân (Chính sách +15% thù lao)
+                  </div>
+                )}
                 {(selectedJobForPay.checkInProofUrl || selectedJobForPay.checkOutProofUrl) && (
                   <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200 mt-1.5">
                     {selectedJobForPay.checkInProofUrl && (
@@ -2448,16 +2549,32 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               name="date"
               label="Ngày chi (YYYY-MM-DD)"
               initialValue={dayjs().format('YYYY-MM-DD')}
+              rules={[
+                { required: true, message: 'Vui lòng nhập ngày chi!' },
+                {
+                  pattern: /^\d{4}-\d{2}-\d{2}$/,
+                  message: 'Ngày chi phải đúng định dạng YYYY-MM-DD (VD: 2026-11-12)!',
+                },
+              ]}
             >
-              <Input className="h-8 text-xs" placeholder="2026-11-12" />
+              <Input type="date" className="h-8 text-xs" />
             </Form.Item>
           </Form>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDirectPayoutModalVisible(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsDirectPayoutModalVisible(false)}
+              disabled={isSubmittingDirectPayout}
+            >
               Hủy
             </Button>
-            <Button variant="default" onClick={handleAddDirectPayout}>
+            <Button
+              variant="default"
+              onClick={handleAddDirectPayout}
+              loading={isSubmittingDirectPayout}
+              disabled={isSubmittingDirectPayout}
+            >
               Thêm Khoản Chi
             </Button>
           </DialogFooter>

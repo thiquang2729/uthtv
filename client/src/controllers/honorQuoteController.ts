@@ -52,6 +52,7 @@ function normalizeRoleToHonorSpec(role?: string): HonorSpecCode | 'OTHER' {
   if (
     upper === 'CONTENT' ||
     upper === 'MC' ||
+    upper.includes('MC') ||
     upper.includes('BIÊN TẬP') ||
     upper.includes('BIEN TAP') ||
     upper.includes('NỘI DUNG') ||
@@ -200,7 +201,8 @@ export const honorQuoteController = {
         winner.totalJobs > 0
           ? Math.round((winner.completedJobs / winner.totalJobs) * 100)
           : 0;
-      const savedQuote = quoteBySpec.get(specCode);
+      const rawQuote = quoteBySpec.get(specCode);
+      const savedQuote = rawQuote && rawQuote.userId === winner.userId ? rawQuote : undefined;
 
       honors.push({
         specCode,

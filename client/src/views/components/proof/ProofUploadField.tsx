@@ -43,12 +43,12 @@ export const ProofUploadField: React.FC<ProofUploadFieldProps> = ({
 
   const urlInfo = parseProofUrl(value);
 
-  // Nếu giá trị ban đầu là link folder Drive không phải ảnh, tự động mở chế độ link
+  // Nếu giá trị ban đầu là link không phải ảnh trực tiếp (VD: folder Drive / URL khác), tự động mở chế độ link
   useEffect(() => {
-    if (value && urlInfo.isDriveFolder && !isFallbackLink) {
+    if (value && !urlInfo.isDirectImage && !isFallbackLink) {
       setIsFallbackLink(true);
     }
-  }, [value]);
+  }, [value, urlInfo.isDirectImage, isFallbackLink]);
 
   const handleProcessFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
@@ -108,8 +108,10 @@ export const ProofUploadField: React.FC<ProofUploadFieldProps> = ({
         accept="image/*"
         className="hidden"
         onChange={(e) => {
-          if (e.target.files && e.target.files[0]) {
-            handleProcessFile(e.target.files[0]);
+          const selectedFile = e.target.files?.[0];
+          e.target.value = '';
+          if (selectedFile) {
+            handleProcessFile(selectedFile);
           }
         }}
       />
@@ -120,8 +122,10 @@ export const ProofUploadField: React.FC<ProofUploadFieldProps> = ({
         capture="environment"
         className="hidden"
         onChange={(e) => {
-          if (e.target.files && e.target.files[0]) {
-            handleProcessFile(e.target.files[0]);
+          const selectedFile = e.target.files?.[0];
+          e.target.value = '';
+          if (selectedFile) {
+            handleProcessFile(selectedFile);
           }
         }}
       />
@@ -172,9 +176,9 @@ export const ProofUploadField: React.FC<ProofUploadFieldProps> = ({
       ) : (
         /* Chế độ Upload / Chụp ảnh trực tiếp */
         <div>
-          {value && urlInfo.isDirectImage ? (
+          {value && urlInfo.isDirectImage && !isUploading ? (
             /* Đã có ảnh - Card xem trước */
-            <div className="p-3 rounded-xl border border-teal-200 bg-teal-50/60 flex items-center justify-between gap-3 shadow-xs">
+            <div className="p-3 rounded-xl border border-teal-200 bg-teal-50/60 flex items-center justify-between gap-3 shadow-sm">
               <div className="flex items-center gap-3 min-w-0">
                 <div
                   className="relative size-14 rounded-lg overflow-hidden border border-teal-300 bg-slate-100 flex-shrink-0 cursor-pointer group"

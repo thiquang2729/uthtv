@@ -205,6 +205,11 @@ export const deviceController = {
             return_note: 'Hệ thống tự động đóng phiếu mượn cũ do Job đã qua ngày',
           })
           .catch(() => {});
+        if (existingOperatorActive.device_id) {
+          await deviceRepository
+            .updateDeviceById(existingOperatorActive.device_id, { status: 'AVAILABLE' })
+            .catch(() => {});
+        }
       } else if (!existingOpJobDate || !targetBorrowDate || existingOpJobDate === targetBorrowDate) {
         const curDevName = (existingOperatorActive.device as any)?.name || 'thiết bị khác';
         const curDevOwnership = (existingOperatorActive as any).ownership_type;
@@ -375,7 +380,7 @@ export const deviceController = {
       const nextDeviceStatus = isIssue ? 'MAINTENANCE' : 'AVAILABLE';
       await deviceRepository.updateDeviceById(updated.deviceId, { status: nextDeviceStatus }).catch(() => {});
 
-      if (isIssue) {
+      if (isIssue && currentDa?.status !== 'ISSUE') {
         await deviceRepository
           .insertMaintenanceLog({
             device_id: updated.deviceId,

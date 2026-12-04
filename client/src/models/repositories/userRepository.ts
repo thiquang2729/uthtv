@@ -1,4 +1,4 @@
-import { supabase, supabaseUrl, supabaseAnonKey } from '../../core/supabaseClient';
+import { supabase, supabaseUrl, supabaseAnonKey, getStoredSessionToken } from '../../core/supabaseClient';
 import { mapUser } from '../mappers';
 import type { User } from '../entities';
 
@@ -85,6 +85,37 @@ export const userRepository = {
     return map;
   },
 
+  initMySession: async (
+    userId: string,
+    payload: {
+      session_token: string;
+      device_info?: string | null;
+      user_agent?: string | null;
+      last_activity?: string;
+      session_expires_at: string;
+    }
+  ): Promise<void> => {
+    const { error: rpcError } = await supabase.rpc('init_my_session', {
+      p_session_token: payload.session_token,
+      p_expires_at: payload.session_expires_at,
+    });
+
+    if (!rpcError) {
+      await supabase
+        .from('users')
+        .update({
+          device_info: payload.device_info ?? null,
+          user_agent: payload.user_agent ?? null,
+          last_activity: payload.last_activity ?? new Date().toISOString(),
+        })
+        .eq('id', userId)
+        .then(() => undefined, () => undefined);
+      return;
+    }
+
+    await userRepository.updateSessionFields(userId, payload);
+  },
+
   updateSessionFields: async (
     userId: string,
     payload: {
@@ -124,7 +155,6 @@ export const userRepository = {
   },
 
   createViaEdgeFunction: async (userData: any, callerAccessToken: string): Promise<User> => {
-
     const { data: rpcData, error: rpcError } = await supabase.rpc('admin_create_user', {
       p_email: userData.email,
       p_password: userData.password,
@@ -132,10 +162,11 @@ export const userRepository = {
       p_role: userData.role || 'EMPLOYEE',
       p_department: userData.department || 'TECHNICAL',
       p_phone: userData.phone || null,
-      p_base_salary: Number(userData.baseSalary) || 0,
+      p_base_salary: userData.role === 'SUPER_ADMIN' ? 0 : Number(userData.baseSalary) || 0,
       p_bank_name: userData.bankName || null,
       p_bank_number: userData.bankNumber || null,
       p_bank_holder: userData.bankHolder || null,
+      p_zalo_url: userData.zaloUrl || null,
     });
 
     if (!rpcError && rpcData) {
@@ -150,12 +181,14 @@ export const userRepository = {
       throw new Error(rpcError.message);
     }
 
+    const sessionToken = getStoredSessionToken();
     const response = await fetch(`${supabaseUrl}/functions/v1/create-user`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'apikey': supabaseAnonKey,
         'Authorization': `Bearer ${callerAccessToken}`,
+        ...(sessionToken ? { 'x-uth-session': sessionToken } : {}),
       },
       body: JSON.stringify({
         email: userData.email,
@@ -166,7 +199,7 @@ export const userRepository = {
           department: userData.department,
           phone: userData.phone,
           zaloUrl: userData.zaloUrl,
-          baseSalary: userData.baseSalary || 0,
+          baseSalary: userData.role === 'SUPER_ADMIN' ? 0 : userData.baseSalary || 0,
           bankNumber: userData.bankNumber,
           bankName: userData.bankName,
           bankHolder: userData.bankHolder,
@@ -179,7 +212,7 @@ export const userRepository = {
       const rawErr = String(result?.error || '');
       if (rawErr.includes("'active' column")) {
         throw new Error(
-          'Cần chạy file SQL "supabase/database_complete.sql" trong Supabase SQL Editor để đồng bộ cấu trúc cơ sở dữ liệu mới nhất!'
+          'Cấu trúc bảng users trên Supabase chưa đồng bộ. Vui lòng kiểm tra migration Supabase trước khi tạo tài khoản!'
         );
       }
       throw new Error(rawErr || 'Không thể tạo nhân sự mới');

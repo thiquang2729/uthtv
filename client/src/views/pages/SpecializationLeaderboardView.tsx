@@ -368,7 +368,7 @@ const LeaderboardBarShape: React.FC<LeaderboardBarShapeProps> = ({
 
   const curVal = Number(payload?.currentMonth ?? 0);
   const prevVal = Number(payload?.prevMonth ?? 0);
-  const isLeader = payload?.rank === 1 && (curVal > 0 || prevVal > 0);
+  const isLeader = payload?.rank === 1 && curVal > 0;
 
   // Chỉ vẽ 1 cụm Avatar tròn + Tên nằm chính giữa phía trên cột cao nhất của cặp 2 cột
   const shouldRenderMemberTop =
@@ -938,7 +938,11 @@ export const SpecializationLeaderboardView: React.FC<
         if (!assignment || !assignment.userId || assignment.isActive === false)
           return;
 
-        const specCode = normalizeSpecCode(assignment.role);
+        const primarySpec = normalizeSpecCode(assignment.role);
+        const specCode =
+          primarySpec !== "OTHER"
+            ? primarySpec
+            : normalizeSpecCode(assignment.roleTitle);
         const key = `${assignment.userId}__${specCode}`;
 
         const existing = map.get(key);
@@ -1021,21 +1025,11 @@ export const SpecializationLeaderboardView: React.FC<
     return Array.from(map.values());
   }, [filteredJobs, usersMap]);
 
-  const displayedRows = useMemo(() => {
+  const rankedRows = useMemo(() => {
     let rows = aggregatedStats;
 
     if (selectedSpec !== "ALL") {
       rows = rows.filter((r) => r.specCode === selectedSpec);
-    }
-
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      rows = rows.filter(
-        (r) =>
-          r.name.toLowerCase().includes(q) ||
-          r.email.toLowerCase().includes(q) ||
-          r.department.toLowerCase().includes(q),
-      );
     }
 
     rows = [...rows].sort((a, b) => {
@@ -1073,11 +1067,23 @@ export const SpecializationLeaderboardView: React.FC<
       );
       return {
         ...row,
+        rank,
         honorTitle: honor.title,
         honorBadgeColor: honor.color,
       };
     });
-  }, [aggregatedStats, selectedSpec, searchQuery, sortMetric]);
+  }, [aggregatedStats, selectedSpec, sortMetric]);
+
+  const displayedRows = useMemo(() => {
+    if (!searchQuery.trim()) return rankedRows;
+    const q = searchQuery.toLowerCase().trim();
+    return rankedRows.filter(
+      (r) =>
+        r.name.toLowerCase().includes(q) ||
+        r.email.toLowerCase().includes(q) ||
+        r.department.toLowerCase().includes(q),
+    );
+  }, [rankedRows, searchQuery]);
 
   const departmentMvps = useMemo(() => {
     const specs = ["TECHNICAL", "CONTENT", "LOGISTICS"];
@@ -1108,8 +1114,8 @@ export const SpecializationLeaderboardView: React.FC<
   }, [aggregatedStats]);
 
   const podiumTop3 = useMemo(() => {
-    return displayedRows.slice(0, 3);
-  }, [displayedRows]);
+    return rankedRows.slice(0, 3);
+  }, [rankedRows]);
 
   const columns = useMemo(() => {
     const baseCols: any[] = [
@@ -1118,8 +1124,8 @@ export const SpecializationLeaderboardView: React.FC<
         key: "rank",
         width: isEmployee ? "6%" : "5%",
         align: "center" as const,
-        render: (_: any, __: any, index: number) => {
-          const rank = index + 1;
+        render: (_: any, record: SpecLeaderboardRow & { rank?: number }, index: number) => {
+          const rank = record.rank ?? index + 1;
           if (rank === 1) {
             return (
               <div className="flex items-center justify-center">
@@ -1602,8 +1608,7 @@ export const SpecializationLeaderboardView: React.FC<
             {slidesData.map((slide) => {
               const chartRows = isMobile ? slide.data.slice(0, 5) : slide.data;
               const leader =
-                slide.data[0] &&
-                (slide.data[0].currentMonth > 0 || slide.data[0].prevMonth > 0)
+                slide.data[0] && slide.data[0].currentMonth > 0
                   ? slide.data[0]
                   : null;
 

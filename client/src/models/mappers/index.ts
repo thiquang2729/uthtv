@@ -119,47 +119,90 @@ export const mapDevice = (d: any): Device => {
     specs: d.specs ?? undefined,
     notes: d.notes ?? undefined,
     isActive: d.is_active ?? true,
-    assignments: Array.isArray(d.assignments) ? d.assignments.map(mapDeviceAssignment) : undefined,
+    assignments: Array.isArray(d.assignments)
+      ? d.assignments
+          .filter((da: any) => da.is_active !== false && da.isActive !== false)
+          .map(mapDeviceAssignment)
+      : undefined,
   };
 };
 
-export const mapDeviceAssignment = (da: any): DeviceAssignment => ({
-  id: da.id,
-  jobId: da.job_id ?? da.jobId,
-  deviceId: da.device_id ?? da.deviceId,
-  operatorId: da.operator_id ?? da.operatorId,
-  borrowDate: da.borrow_date ?? da.borrowDate,
-  returnDate: da.return_date ?? da.returnDate ?? undefined,
-  shiftTime: da.shift_time ?? da.shiftTime ?? undefined,
-  status: da.status || 'BORROWED',
-  ownershipType:
-    da.ownership_type ??
-    da.ownershipType ??
-    (da.device?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA'),
-  handoverNote: da.handover_note ?? da.handoverNote ?? undefined,
-  returnNote: da.return_note ?? da.returnNote ?? undefined,
-  checkInAt: da.check_in_at ?? da.checkInAt ?? undefined,
-  checkInLocation: da.check_in_location ?? da.checkInLocation ?? undefined,
-  checkInProofUrl: da.check_in_proof_url ?? da.checkInProofUrl ?? undefined,
-  checkOutAt: da.check_out_at ?? da.checkOutAt ?? undefined,
-  checkOutLocation: da.check_out_location ?? da.checkOutLocation ?? undefined,
-  checkOutProofUrl: da.check_out_proof_url ?? da.checkOutProofUrl ?? undefined,
-  isActive: da.is_active ?? true,
-  device: da.device ? mapDevice(da.device) : null,
-  operator: da.operator ? mapUser(da.operator) : undefined,
-  job: da.job
-    ? {
-        id: da.job.id,
-        date: da.job.date,
-        title: da.job.title,
-        location: da.job.location ?? undefined,
-        shiftTime: da.job.shift_time ?? undefined,
-        status: 'ACTIVE',
-        assignments: [],
-        deviceAssignments: [],
+const parseJobShiftAndEndDate = (
+  shiftTimeInput?: string | null,
+  endDateInput?: string | null
+): { shiftTime?: string; endDate?: string } => {
+  let rawShiftTime: string | undefined = shiftTimeInput ?? undefined;
+  let parsedEndDate: string | undefined = endDateInput ?? undefined;
+
+  if (rawShiftTime) {
+    const endMatch = /\s*·\s*Đến\s+(\d{2})\/(\d{2})\/(\d{4})/i.exec(rawShiftTime);
+    if (endMatch) {
+      if (!parsedEndDate) {
+        parsedEndDate = `${endMatch[3]}-${endMatch[2]}-${endMatch[1]}`;
       }
-    : undefined,
-});
+      rawShiftTime = rawShiftTime.replace(endMatch[0], '').trim() || undefined;
+    }
+  }
+
+  return { shiftTime: rawShiftTime, endDate: parsedEndDate };
+};
+
+export const mapDeviceAssignment = (da: any): DeviceAssignment => {
+  const nestedJobShift = da.job
+    ? parseJobShiftAndEndDate(da.job.shift_time ?? da.job.shiftTime, da.job.end_date ?? da.job.endDate)
+    : null;
+
+  return {
+    id: da.id,
+    jobId: da.job_id ?? da.jobId,
+    deviceId: da.device_id ?? da.deviceId,
+    operatorId: da.operator_id ?? da.operatorId,
+    borrowDate: da.borrow_date ?? da.borrowDate,
+    returnDate: da.return_date ?? da.returnDate ?? undefined,
+    shiftTime: da.shift_time ?? da.shiftTime ?? undefined,
+    status: da.status || 'BORROWED',
+    ownershipType:
+      da.ownership_type ??
+      da.ownershipType ??
+      (da.device?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA'),
+    handoverNote: da.handover_note ?? da.handoverNote ?? undefined,
+    returnNote: da.return_note ?? da.returnNote ?? undefined,
+    checkInAt: da.check_in_at ?? da.checkInAt ?? undefined,
+    checkInLocation: da.check_in_location ?? da.checkInLocation ?? undefined,
+    checkInProofUrl: da.check_in_proof_url ?? da.checkInProofUrl ?? undefined,
+    checkOutAt: da.check_out_at ?? da.checkOutAt ?? undefined,
+    checkOutLocation: da.check_out_location ?? da.checkOutLocation ?? undefined,
+    checkOutProofUrl: da.check_out_proof_url ?? da.checkOutProofUrl ?? undefined,
+    isActive: da.is_active ?? true,
+    device: da.device ? mapDevice(da.device) : null,
+    operator: da.operator ? mapUser(da.operator) : undefined,
+    job: da.job
+      ? {
+          id: da.job.id,
+          date: da.job.date,
+          endDate: nestedJobShift?.endDate || da.job.date,
+          title: da.job.title,
+          description: da.job.description ?? undefined,
+          location: da.job.location ?? undefined,
+          shiftTime: nestedJobShift?.shiftTime,
+          level: da.job.level || 'OTHER',
+          department: da.job.department || 'TECHNICAL',
+          driveFolderUrl: da.job.drive_folder_url ?? da.job.driveFolderUrl ?? undefined,
+          maxParticipants:
+            da.job.max_participants != null ? Number(da.job.max_participants) : null,
+          status:
+            da.job.is_active === false
+              ? 'INACTIVE'
+              : da.job.status === 'COMPLETED'
+              ? 'COMPLETED'
+              : 'ACTIVE',
+          isActive: da.job.is_active ?? true,
+          assignments: [],
+          deviceAssignments: [],
+        }
+      : undefined,
+  };
+};
 
 export const mapJobAssignment = (a: any): JobAssignment => ({
   id: a.id,
@@ -227,33 +270,29 @@ export const mapJob = (job: any): Job => {
       : job.maxParticipants != null
       ? Number(job.maxParticipants)
       : null;
+  const nonRejectedAssignments = assignments.filter((a) => a.status !== 'REJECTED');
   const allAssignmentsApproved =
-    assignments.length > 0 &&
-    (!maxParticipants || assignments.length >= maxParticipants) &&
-    assignments.every((a) => a.status === 'APPROVED');
+    job.status !== 'PUBLISHED' &&
+    maxParticipants != null &&
+    maxParticipants > 0 &&
+    nonRejectedAssignments.length >= maxParticipants &&
+    nonRejectedAssignments.every((a) => a.status === 'APPROVED');
 
-  let rawShiftTime: string | undefined = job.shift_time ?? job.shiftTime ?? undefined;
-  let parsedEndDate: string | undefined = job.end_date ?? job.endDate ?? undefined;
-
-  if (rawShiftTime) {
-    const endMatch = /\s*·\s*Đến\s+(\d{2})\/(\d{2})\/(\d{4})/i.exec(rawShiftTime);
-    if (endMatch) {
-      if (!parsedEndDate) {
-        parsedEndDate = `${endMatch[3]}-${endMatch[2]}-${endMatch[1]}`;
-      }
-      rawShiftTime = rawShiftTime.replace(endMatch[0], '').trim() || undefined;
-    }
-  }
+  const { shiftTime: rawShiftTime, endDate: parsedEndDate } = parseJobShiftAndEndDate(
+    job.shift_time ?? job.shiftTime,
+    job.end_date ?? job.endDate
+  );
 
   return {
     id: job.id,
     date: job.date,
     endDate: parsedEndDate || job.date,
     title: job.title,
+    description: job.description ?? undefined,
     location: job.location ?? undefined,
     shiftTime: rawShiftTime,
     campaignId: job.campaign_id ?? undefined,
-    campaign: job.campaign ?? undefined,
+    campaign: job.campaign ? mapCampaign(job.campaign) : undefined,
     driveFolderUrl,
     level: job.level || 'OTHER',
     maxParticipants,

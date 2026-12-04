@@ -278,5 +278,44 @@ describe('models/mappers', () => {
       expect(jobDefault.level).toBe('OTHER');
       expect(jobDefault.maxParticipants).toBeNull();
     });
+
+    it('does not auto-mark PUBLISHED or open-ended jobs as COMPLETED when 1 member is approved', () => {
+      const publishedJob = mapJob({
+        id: 'j-pub',
+        date: '2026-11-15',
+        title: 'Job dang mo',
+        status: 'PUBLISHED',
+        max_participants: 1,
+        assignments: [
+          { id: 'a1', job_id: 'j-pub', user_id: 'u1', role: 'TECHNICAL', daily_pay: 300000, status: 'APPROVED', is_active: true },
+        ],
+      });
+      expect(publishedJob.status).toBe('ACTIVE');
+
+      const unlimitedJob = mapJob({
+        id: 'j-unlim',
+        date: '2026-11-15',
+        title: 'Job khong gioi han',
+        status: 'DRAFT',
+        max_participants: null,
+        assignments: [
+          { id: 'a2', job_id: 'j-unlim', user_id: 'u1', role: 'TECHNICAL', daily_pay: 300000, status: 'APPROVED', is_active: true },
+        ],
+      });
+      expect(unlimitedJob.status).toBe('ACTIVE');
+
+      const fullCompletedJob = mapJob({
+        id: 'j-done',
+        date: '2026-11-15',
+        title: 'Job du nguoi va da duyet',
+        status: 'DRAFT',
+        max_participants: 1,
+        assignments: [
+          { id: 'a3', job_id: 'j-done', user_id: 'u1', role: 'TECHNICAL', daily_pay: 300000, status: 'APPROVED', is_active: true },
+          { id: 'a4', job_id: 'j-done', user_id: 'u2', role: 'TECHNICAL', daily_pay: 300000, status: 'REJECTED', is_active: true },
+        ],
+      });
+      expect(fullCompletedJob.status).toBe('COMPLETED');
+    });
   });
 });

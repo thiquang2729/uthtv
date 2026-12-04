@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -38,6 +38,15 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
 
+  useEffect(() => {
+    if (!open) {
+      setNewPassword('');
+      setConfirmPassword('');
+      setErrorMsg(null);
+      setIsSuccess(false);
+    }
+  }, [open]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -57,7 +66,6 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
       await authApi.resetPasswordWithRecovery(newPassword);
       setIsSuccess(true);
       toast.success('Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.');
-      onSuccess?.();
     } catch (err: any) {
       const msg = err?.message || 'Không thể đặt lại mật khẩu! Vui lòng thử lại sau.';
       setErrorMsg(msg);
@@ -69,11 +77,15 @@ export const ResetPasswordDialog: React.FC<ResetPasswordDialogProps> = ({
 
   const handleClose = () => {
     if (isSubmitting) return;
+    const wasSuccess = isSuccess;
     setNewPassword('');
     setConfirmPassword('');
     setErrorMsg(null);
     setIsSuccess(false);
     onOpenChange(false);
+    if (wasSuccess) {
+      onSuccess?.();
+    }
   };
 
   return (

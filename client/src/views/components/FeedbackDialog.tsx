@@ -224,8 +224,11 @@ export const FeedbackDialog: React.FC<FeedbackDialogProps> = ({
       });
 
       toast.success("Gửi feedback thành công! Cảm ơn đóng góp của bạn.");
-      setMyFeedbacks((prev) => [created, ...prev]);
-      setHistoryLoaded(true);
+      if (historyLoaded) {
+        setMyFeedbacks((prev) => [created, ...prev]);
+      } else {
+        void loadMyFeedbacks();
+      }
       resetForm();
       setActiveTab("history");
     } catch (err: any) {
@@ -250,7 +253,13 @@ export const FeedbackDialog: React.FC<FeedbackDialogProps> = ({
   }));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && submitting) return;
+        onOpenChange(nextOpen);
+      }}
+    >
       <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto rounded-xl border border-[#cbd5e1] bg-white p-5 sm:p-6 text-[#0f172a]">
         <DialogHeader>
           <DialogTitle className="font-editorial-title text-base sm:text-lg text-[#0f172a] flex items-center gap-2">

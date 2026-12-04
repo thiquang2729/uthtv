@@ -28,6 +28,8 @@ export const compressImage = (
           return;
         }
 
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
         ctx.drawImage(img, 0, 0, width, height);
 
         const compressed = canvas.toDataURL('image/jpeg', quality);
@@ -69,22 +71,33 @@ export const compressIfTooLarge = async (
     const recompressed: string[] = [];
 
     for (const imgData of base64Images) {
-      const img = document.createElement('img');
-      img.src = imgData;
-
       await new Promise<void>((resolve) => {
+        const img = document.createElement('img');
         img.onload = () => {
-          const canvas = document.createElement('canvas');
-          canvas.width = img.width;
-          canvas.height = img.height;
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
 
-          const ctx = canvas.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, 0, 0);
-            recompressed.push(canvas.toDataURL('image/jpeg', 0.5));
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0);
+              recompressed.push(canvas.toDataURL('image/jpeg', 0.5));
+            } else {
+              recompressed.push(imgData);
+            }
+          } catch {
+            recompressed.push(imgData);
           }
           resolve();
         };
+        img.onerror = () => {
+          recompressed.push(imgData);
+          resolve();
+        };
+        img.src = imgData;
       });
     }
 
@@ -169,6 +182,9 @@ export const compressImageToFile = async (
 
     if (!bestBlob || bestBlob.type !== 'image/webp') {
       mimeType = 'image/jpeg';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
       bestBlob = await canvasToBlob(canvas, mimeType, initialQuality);
     }
 

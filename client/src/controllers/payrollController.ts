@@ -4,6 +4,7 @@ import { userRepository } from '../models/repositories/userRepository';
 import { jobRepository } from '../models/repositories/jobRepository';
 import { payrollRepository } from '../models/repositories/payrollRepository';
 import { evaluateAssignmentCompletionReadiness, checkUserUsesPersonalDevice } from './jobController';
+import { AppError } from '../core/errors';
 import type { MatrixResponse, MatrixRow, SalaryPeriod, PayoutRouting } from '../models/entities';
 
 const DEPT_LABELS: Record<string, string> = {
@@ -13,6 +14,16 @@ const DEPT_LABELS: Record<string, string> = {
   DESIGN: 'Thiết kế ấn phẩm',
   LOGISTICS: 'Hậu cần / Sản xuất',
   MANAGEMENT: 'Ban Quản Lý',
+};
+
+const formatDeptLabel = (dept?: string): string => {
+  if (!dept) return '';
+  return dept
+    .split(',')
+    .map((d) => d.trim())
+    .filter(Boolean)
+    .map((code) => DEPT_LABELS[code.toUpperCase()] || code)
+    .join(', ');
 };
 
 const ROLE_LABELS: Record<string, string> = {
@@ -35,18 +46,49 @@ const resolveRealPeriodId = async (periodId: string): Promise<string> => {
   const month = Number(virtualMatch[2]);
   const existing = await payrollRepository.findPeriodByMonthYear(month, year);
   if (existing) return existing.id;
-  const created = await payrollRepository.insertPeriod(
-    month,
-    year,
-    `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
-  );
-  return created.id;
+  try {
+    const created = await payrollRepository.insertPeriod(
+      month,
+      year,
+      `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
+    );
+    return created.id;
+  } catch (err: any) {
+    const retried = await payrollRepository.findPeriodByMonthYear(month, year).catch(() => null);
+    if (retried) return retried.id;
+    throw err;
+  }
+};
+
+const ensurePeriodUnlocked = async (periodId: string): Promise<void> => {
+  if (typeof payrollRepository.findPeriodById !== 'function') return;
+  const period = await payrollRepository.findPeriodById(periodId).catch(() => null);
+  if (period && (period.isLocked || period.status === 'APPROVED' || period.status === 'PAID')) {
+    throw new AppError(
+      'Kỳ lương này đã được chốt/khóa, không thể chỉnh sửa số liệu!',
+      'SALARY_PERIOD_LOCKED',
+      403
+    );
+  }
 };
 
 export const payrollController = {
+  isPeriodLocked: async (month: number, year: number): Promise<boolean> => {
+    if (typeof payrollRepository.isPeriodLockedRpc === 'function') {
+      return payrollRepository.isPeriodLockedRpc(month, year);
+    }
+    const period = await payrollRepository.findPeriodByMonthYear(month, year).catch(() => null);
+    return Boolean(period && (period.isLocked || period.status === 'APPROVED' || period.status === 'PAID'));
+  },
+
   getMatrix: async (month: number, year: number): Promise<MatrixResponse> => {
+    const loadAllUsers =
+      typeof userRepository.findAllIncludingInactive === 'function'
+        ? userRepository.findAllIncludingInactive()
+        : userRepository.findAllActive();
+
     const [users, jobs] = await Promise.all([
-      userRepository.findAllActive(),
+      loadAllUsers,
       jobRepository.findJobs({ month, year }),
     ]);
 
@@ -61,7 +103,8 @@ export const payrollController = {
             `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
           );
         } catch {
-          period = null;
+          // Chống race condition 23505 khi 2 request cùng tạo kỳ lương mới
+          period = await payrollRepository.findPeriodByMonthYear(month, year).catch(() => null);
         }
       }
     } catch {
@@ -78,7 +121,25 @@ export const payrollController = {
 
     const lastDay = new Date(year, month, 0).getDate();
 
-    const payrollUsers = users.filter((u) => u.isActive !== false && u.role !== 'SUPER_ADMIN');
+    const historicalUserIds = new Set<string>();
+    jobs.forEach((j) => {
+      (j.assignments || []).forEach((a) => {
+        if (a.status === 'APPROVED' && (a as any).isActive !== false) {
+          historicalUserIds.add(a.userId);
+        }
+      });
+    });
+    periodSalaries.forEach((ps: any) => {
+      if (ps.user_id) historicalUserIds.add(ps.user_id);
+    });
+    directPayouts.forEach((dp: any) => {
+      if (dp.user_id) historicalUserIds.add(dp.user_id);
+    });
+
+    // Giữ lại cả nhân sự đã khóa nếu họ có phát sinh công/lương/thưởng trong kỳ lịch sử này
+    const payrollUsers = users.filter(
+      (u) => u.role !== 'SUPER_ADMIN' && (u.isActive !== false || historicalUserIds.has(u.id))
+    );
 
     const rows = payrollUsers.map((user) => {
       const userAssignments = jobs
@@ -179,7 +240,9 @@ export const payrollController = {
         bankHolder: user.bankHolder,
         fixedSalary,
         dailyData,
-        totalWorkDays: Object.keys(dailyData).length,
+        totalWorkDays: Object.values(dailyData).filter((cell) =>
+          cell.jobs.some((j) => j.status === 'APPROVED')
+        ).length,
         totalVariablePay,
         directPayouts: userDirectPayouts.map((dp: any) => ({
           id: dp.id,
@@ -233,23 +296,26 @@ export const payrollController = {
         date: j.date,
         shiftTime: j.shiftTime,
         location: j.location,
-        assignments: (j.assignments || []).map((a) => ({
-          id: a.id,
-          assignmentId: a.id,
-          userId: a.userId,
-          dailyPay: Number(a.dailyPay) || 0,
-          roleTitle: a.roleTitle,
-          role: a.role,
-          status: a.status,
-          checkInAt: a.checkInAt,
-          checkInLocation: a.checkInLocation,
-          checkInProofUrl: a.checkInProofUrl,
-          checkOutAt: a.checkOutAt,
-          checkOutLocation: a.checkOutLocation,
-          checkOutProofUrl: a.checkOutProofUrl,
-          completedAt: a.completedAt,
-          isSuperAdminOverride: a.isSuperAdminOverride,
-        })),
+        assignments: (j.assignments || [])
+          .filter((a) => a.status !== 'REJECTED' && (a as any).isActive !== false)
+          .map((a) => ({
+            id: a.id,
+            assignmentId: a.id,
+            userId: a.userId,
+            dailyPay: Number(a.dailyPay) || 0,
+            roleTitle: a.roleTitle,
+            role: a.role,
+            status: a.status,
+            hasPersonalDevice: checkUserUsesPersonalDevice(a.userId, j.deviceAssignments || []),
+            checkInAt: a.checkInAt,
+            checkInLocation: a.checkInLocation,
+            checkInProofUrl: a.checkInProofUrl,
+            checkOutAt: a.checkOutAt,
+            checkOutLocation: a.checkOutLocation,
+            checkOutProofUrl: a.checkOutProofUrl,
+            completedAt: a.completedAt,
+            isSuperAdminOverride: a.isSuperAdminOverride,
+          })),
       })),
     };
   },
@@ -307,6 +373,7 @@ export const payrollController = {
     delegateNote?: string
   ) => {
     const realPeriodId = await resolveRealPeriodId(periodId);
+    await ensurePeriodUnlocked(realPeriodId);
     return payrollRepository.upsertPeriodUserSalary({
       period_id: realPeriodId,
       user_id: userId,
@@ -324,6 +391,7 @@ export const payrollController = {
     date?: string
   ) => {
     const realPeriodId = await resolveRealPeriodId(periodId);
+    await ensurePeriodUnlocked(realPeriodId);
     return payrollRepository.insertDirectPayout({
       period_id: realPeriodId,
       user_id: userId,
@@ -345,6 +413,7 @@ export const payrollController = {
     note?: string
   ): Promise<PayoutRouting> => {
     const realPeriodId = await resolveRealPeriodId(periodId);
+    await ensurePeriodUnlocked(realPeriodId);
     return payrollRepository.insertPayoutRouting({
       period_id: realPeriodId,
       source_name: sourceName,
@@ -400,7 +469,7 @@ export const payrollController = {
         .forEach(([dayNum, cell]) => {
           if (cell && cell.jobs) {
             cell.jobs.forEach((j: any) => {
-              if (j.dailyPay > 0) {
+              if (j.status === 'APPROVED' && j.dailyPay > 0) {
                 parts.push(
                   `• ${String(dayNum).padStart(2, '0')}/${monthStr}: ${j.jobTitle} (+${Number(j.dailyPay).toLocaleString('vi-VN')}đ)`
                 );
@@ -518,7 +587,7 @@ export const payrollController = {
       ws1Data.push([
         { v: idx + 1, t: 'n', s: baseCellStyle('center', true, '64748B') },
         { v: r.name || '', t: 's', s: baseCellStyle('left', true, '0F172A') },
-        { v: DEPT_LABELS[r.department] || r.department || '', t: 's', s: baseCellStyle('left') },
+        { v: formatDeptLabel(r.department), t: 's', s: baseCellStyle('left') },
         { v: ROLE_LABELS[r.role || ''] || r.role || '', t: 's', s: baseCellStyle('center') },
         { v: r.bankName || '—', t: 's', s: baseCellStyle('center', true) },
         { v: r.bankNumber ? String(r.bankNumber) : 'Chưa cập nhật', t: 's', s: baseCellStyle('center', true, '0369A1') },
@@ -698,7 +767,7 @@ export const payrollController = {
       ws2Data.push([
         { v: idx + 1, t: 'n', s: cellS('center', true) },
         { v: r.name, t: 's', s: cellS('left', true) },
-        { v: DEPT_LABELS[r.department] || r.department, t: 's', s: cellS('left') },
+        { v: formatDeptLabel(r.department), t: 's', s: cellS('left') },
         { v: r.fixedSalary || 0, t: 'n', z: '#,##0', s: cellS('right') },
         ...dayCells,
         { v: r.totalVariablePay || 0, t: 'n', z: '#,##0', s: cellS('right', true) },
@@ -865,7 +934,7 @@ export const payrollController = {
             : { v: 0, t: 'n', s: cellS('right') },
           ...jobCells,
           {
-            v: r.totalVariablePay || 0,
+            v: (r.totalVariablePay || 0) + (r.totalDirectPayout || 0),
             t: 'n',
             z: '#,##0',
             s: {
@@ -917,7 +986,7 @@ export const payrollController = {
         { v: 'TỔNG CỘNG', s: pdfTotalStyle('center', '005F5A') },
         { v: data.summary.totalFixedSalary, t: 'n', z: '#,##0', s: pdfTotalStyle('right', '0284C7') },
         ...jobTotals,
-        { v: data.summary.totalVariableSalary, t: 'n', z: '#,##0', s: pdfTotalStyle('right', '047857') },
+        { v: data.summary.totalVariableSalary + data.summary.totalDirectSalary, t: 'n', z: '#,##0', s: pdfTotalStyle('right', '047857') },
         { v: data.summary.grandTotal, t: 'n', z: '#,##0', s: pdfTotalStyle('right', '005F5A') },
         { v: '', s: pdfTotalStyle('center') },
       ]);
@@ -934,6 +1003,12 @@ export const payrollController = {
         .filter((r) => {
           const src = (r.payoutSource || '').toLowerCase();
           return src.includes('ngọc') || src === 'nc';
+        })
+        .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
+      const otherSum = eligibleRows
+        .filter((r) => {
+          const src = (r.payoutSource || '').toLowerCase();
+          return !src.includes('tâm') && !src.includes('ngọc') && src !== 'nc';
         })
         .reduce((sum, r) => sum + (r.totalSalary || 0), 0);
 
@@ -962,6 +1037,15 @@ export const payrollController = {
         { v: '', s: routeStyle() },
       ]);
       wsPdfRowsMeta.push({ hpt: 20 });
+
+      if (otherSum > 0) {
+        wsPdfData.push([
+          { v: '', s: routeStyle() },
+          { v: `• Nguồn chi khác: ${otherSum.toLocaleString('vi-VN')} đ`, s: routeStyle(true, 'D97706') },
+          { v: '', s: routeStyle() },
+        ]);
+        wsPdfRowsMeta.push({ hpt: 20 });
+      }
 
       wsPdfData.push([
         { v: '', s: routeStyle() },

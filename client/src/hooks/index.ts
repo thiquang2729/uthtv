@@ -106,14 +106,22 @@ export const useNotifications = (userId?: string) => {
   }, [loadNotifications]);
 
   const markAsRead = useCallback(async (id: string) => {
-    await notificationController.markAsRead(id);
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    try {
+      await notificationController.markAsRead(id);
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời khi đánh dấu đã đọc
+    }
   }, []);
 
   const markAllAsRead = useCallback(async () => {
     if (!userId) return;
-    await notificationController.markAllAsRead(userId);
-    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    try {
+      await notificationController.markAllAsRead(userId);
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    } catch {
+      // Bỏ qua lỗi mạng tạm thời khi đánh dấu đã đọc tất cả
+    }
   }, [userId]);
 
   return {

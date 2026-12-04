@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Toaster, toast } from '@/components/ui/toast';
 import { Spinner } from '@/components/ui/spinner';
+import { getVisibleNavItems } from '@/components/app-sidebar';
 import { Navbar } from './views/components/Navbar';
 import { FirstLoginOnboardingDialog } from './views/components/FirstLoginOnboardingDialog';
 import { MonthlyTopHonorsDialog } from './views/components/MonthlyTopHonorsDialog';
@@ -76,6 +77,26 @@ export const App: React.FC = () => {
   const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState<boolean>(false);
   const sessionCheckRef = useRef<number | null>(null);
   const currentUserRef = useRef<User | null>(null);
+  const matrixRequestIdRef = useRef<number>(0);
+
+  const isRecoveryUrl = () => {
+    const hash = window.location.hash || '';
+    const search = window.location.search || '';
+    return (
+      hash.includes('type=recovery') ||
+      hash.includes('recovery_token') ||
+      search.includes('type=recovery')
+    );
+  };
+
+  const clearRecoveryUrlParams = () => {
+    const url = new URL(window.location.href);
+    url.hash = '';
+    url.searchParams.delete('type');
+    url.searchParams.delete('recovery_token');
+    const nextSearch = url.searchParams.toString();
+    window.history.replaceState(null, '', url.pathname + (nextSearch ? `?${nextSearch}` : ''));
+  };
 
   useEffect(() => {
     currentUserRef.current = currentUser;
@@ -97,15 +118,27 @@ export const App: React.FC = () => {
         }
 
         localStorage.removeItem('uth_saved_password');
+
+        // Nếu đang ở luồng đặt lại mật khẩu từ link email, không chạy restoreSession để tránh phá phiên recovery
+        if (isRecoveryUrl()) {
+          if (isMounted) {
+            setIsResetPasswordModalOpen(true);
+            setIsAuthenticated(false);
+            setCurrentUser(null);
+          }
+          return;
+        }
+
         const restoredUser = await authApi.restoreSession();
 
         if (isMounted && restoredUser) {
           setCurrentUser(restoredUser);
           setIsAuthenticated(true);
           localStorage.setItem('uth_current_user', JSON.stringify(restoredUser));
-          if (restoredUser.role === 'EMPLOYEE') {
-            setActiveTab((prev) => (prev === 'payout' || prev === 'job-rates' || prev === 'matrix' ? 'portal' : prev));
-          }
+          const allowedTabs = getVisibleNavItems(restoredUser.role).map((i) => i.key);
+          setActiveTab((prev) =>
+            allowedTabs.includes(prev) ? prev : restoredUser.role === 'EMPLOYEE' ? 'portal' : 'jobs'
+          );
         } else if (isMounted) {
           localStorage.removeItem('uth_current_user');
           localStorage.removeItem('uth_access_token');
@@ -132,13 +165,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     // Tự động bắt sự kiện và tham số URL khi người dùng bấm vào link khôi phục mật khẩu từ email
-    const hash = window.location.hash || '';
-    const search = window.location.search || '';
-    if (
-      hash.includes('type=recovery') ||
-      hash.includes('recovery_token') ||
-      search.includes('type=recovery')
-    ) {
+    if (isRecoveryUrl()) {
       setIsResetPasswordModalOpen(true);
     }
 
@@ -147,6 +174,8 @@ export const App: React.FC = () => {
     } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') {
         setIsResetPasswordModalOpen(true);
+        setIsAuthenticated(false);
+        setCurrentUser(null);
       }
     });
 
@@ -254,34 +283,44 @@ export const App: React.FC = () => {
     setIsAuthenticated(true);
     localStorage.setItem('uth_current_user', JSON.stringify(user));
 
-    if (user.role === 'EMPLOYEE') {
-      setActiveTab('portal');
-    }
+    const allowedTabs = getVisibleNavItems(user.role).map((i) => i.key);
+    setActiveTab(user.role === 'EMPLOYEE' ? 'portal' : allowedTabs.includes(activeTab) ? activeTab : 'jobs');
 
     startSessionCheck();
   };
 
   useEffect(() => {
-    if (currentUser?.role === 'EMPLOYEE' && activeTab === 'payout') {
-      setActiveTab('portal');
+    if (!currentUser?.role) return;
+    const allowedTabs = getVisibleNavItems(currentUser.role).map((i) => i.key);
+    if (!allowedTabs.includes(activeTab)) {
+      setActiveTab(currentUser.role === 'EMPLOYEE' ? 'portal' : 'jobs');
     }
   }, [currentUser?.role, activeTab]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (sessionCheckRef.current) {
       clearInterval(sessionCheckRef.current);
       sessionCheckRef.current = null;
     }
 
     const sessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
-    if (sessionToken) {
-      authApi.deleteSession(sessionToken).catch(console.error);
+    try {
+      if (sessionToken) {
+        await authApi.deleteSession(sessionToken);
+      } else {
+        setStoredSessionToken(null);
+        await supabase.auth.signOut().catch(() => {});
+      }
+    } catch {
+      setStoredSessionToken(null);
+      await supabase.auth.signOut().catch(() => {});
     }
 
     setUsers([]);
     setMatrixData(null);
     setMonthlyHonors(null);
     setTopHonorsModalOpen(false);
+    setActiveTab('jobs');
     setCurrentUser(null);
     setIsAuthenticated(false);
     localStorage.removeItem('uth_current_user');
@@ -296,11 +335,15 @@ export const App: React.FC = () => {
     }
 
     sessionCheckRef.current = window.setInterval(async () => {
-      const sessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
-      const user = currentUserRef.current || JSON.parse(localStorage.getItem('uth_current_user') || 'null');
+      try {
+        const sessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
+        let user = currentUserRef.current;
+        if (!user) {
+          const rawUser = localStorage.getItem('uth_current_user');
+          user = rawUser ? JSON.parse(rawUser) : null;
+        }
 
-      if (sessionToken && user) {
-        try {
+        if (sessionToken && user) {
           const hasOtherSession = await authApi.checkActiveSession(user.id, sessionToken);
 
           if (hasOtherSession) {
@@ -324,9 +367,9 @@ export const App: React.FC = () => {
           } else {
             await authApi.updateSessionActivity(sessionToken);
           }
-        } catch (error) {
-          console.error('Session check error:', error);
         }
+      } catch (error) {
+        console.error('Session check error:', error);
       }
     }, 30000);
   };
@@ -382,10 +425,14 @@ export const App: React.FC = () => {
       supabase.auth.signOut().catch(() => {});
     };
 
-    channel.on('broadcast', { event: 'CONCURRENT_LOGIN_KICK' }, (msg) => {
+    channel.on('broadcast', { event: 'CONCURRENT_LOGIN_KICK' }, async (msg) => {
       const data = msg?.payload;
-      if (data?.newSessionToken && data.newSessionToken !== currentSessionToken) {
-        handleKick(data.deviceInfo, data.loginTime);
+      if (data?.newSessionToken && currentSessionToken && data.newSessionToken !== currentSessionToken) {
+        // Xác minh lại trực tiếp với DB trước khi kick để chống giả mạo broadcast
+        const isActuallySuperseded = await authApi.checkActiveSession(currentUser.id, currentSessionToken);
+        if (isActuallySuperseded) {
+          handleKick(data.deviceInfo, data.loginTime);
+        }
       }
     });
 
@@ -397,11 +444,15 @@ export const App: React.FC = () => {
   }, [isAuthenticated, currentUser?.id]);
 
   const loadMatrix = async (m: number = selectedMonth, y: number = selectedYear) => {
+    const reqId = ++matrixRequestIdRef.current;
     setLoadingMatrix(true);
     try {
       const data = await payrollApi.getMatrix(m, y);
-      setMatrixData(data);
+      if (reqId === matrixRequestIdRef.current) {
+        setMatrixData(data);
+      }
     } catch {
+      if (reqId !== matrixRequestIdRef.current) return;
       toast.error('Không thể tải bảng tổng hợp ma trận kỳ lương!');
       const lastDay = new Date(y, m, 0).getDate();
       const days = Array.from({ length: lastDay }, (_, i) => i + 1);
@@ -432,15 +483,21 @@ export const App: React.FC = () => {
         },
       });
     } finally {
-      setLoadingMatrix(false);
+      if (reqId === matrixRequestIdRef.current) {
+        setLoadingMatrix(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (isAuthenticated && (activeTab === 'matrix' || activeTab === 'payout')) {
+    if (
+      isAuthenticated &&
+      currentUser?.role !== 'EMPLOYEE' &&
+      (activeTab === 'matrix' || activeTab === 'payout')
+    ) {
       loadMatrix(selectedMonth, selectedYear);
     }
-  }, [isAuthenticated, activeTab, selectedMonth, selectedYear]);
+  }, [isAuthenticated, currentUser?.role, activeTab, selectedMonth, selectedYear]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -509,7 +566,6 @@ export const App: React.FC = () => {
   const handlePeriodChange = (m: number, y: number) => {
     setSelectedMonth(m);
     setSelectedYear(y);
-    loadMatrix(m, y);
   };
 
   const mustShowOnboarding = Boolean(
@@ -750,14 +806,29 @@ export const App: React.FC = () => {
 
       <ResetPasswordDialog
         open={isResetPasswordModalOpen}
-        onOpenChange={setIsResetPasswordModalOpen}
+        onOpenChange={(nextOpen) => {
+          setIsResetPasswordModalOpen(nextOpen);
+          if (!nextOpen) {
+            clearRecoveryUrlParams();
+            if (!isAuthenticated) {
+              supabase.auth.signOut().catch(() => {});
+              setStoredSessionToken(null);
+            }
+          }
+        }}
         onSuccess={() => {
           setIsResetPasswordModalOpen(false);
-          if (window.location.hash) {
-            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+          clearRecoveryUrlParams();
+          if (sessionCheckRef.current) {
+            clearInterval(sessionCheckRef.current);
+            sessionCheckRef.current = null;
           }
+          setUsers([]);
+          setMatrixData(null);
           setIsAuthenticated(false);
           setCurrentUser(null);
+          localStorage.removeItem('uth_current_user');
+          localStorage.removeItem('uth_access_token');
         }}
       />
     </>

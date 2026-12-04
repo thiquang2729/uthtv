@@ -52,10 +52,11 @@ serve(async (req) => {
       )
     }
 
-    // 2. Kiểm tra quyền của người gọi trong bảng public.users
+    // 2. Kiểm tra quyền & phiên đăng nhập duy nhất (SRS 2.4) của người gọi trong bảng public.users
+    const reqSessionToken = req.headers.get('x-uth-session')?.trim() || ''
     const { data: callerProfile, error: callerProfileError } = await supabaseAdmin
       .from('users')
-      .select('id, role, is_active')
+      .select('id, role, is_active, session_token, session_expires_at')
       .eq('id', callerAuth.user.id)
       .single()
 
@@ -63,6 +64,26 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ error: 'Tài khoản của bạn không tồn tại hoặc đã bị vô hiệu hóa!' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (
+      callerProfile.session_token &&
+      (!reqSessionToken || callerProfile.session_token !== reqSessionToken)
+    ) {
+      return new Response(
+        JSON.stringify({ error: 'Phiên đăng nhập đã bị thay thế trên thiết bị khác. Vui lòng đăng nhập lại!' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (
+      callerProfile.session_expires_at &&
+      new Date(callerProfile.session_expires_at).getTime() <= Date.now()
+    ) {
+      return new Response(
+        JSON.stringify({ error: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
@@ -82,6 +103,13 @@ serve(async (req) => {
     if (!cleanEmail || !cleanName) {
       return new Response(
         JSON.stringify({ error: 'Email và họ tên nhân sự là bắt buộc!' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return new Response(
+        JSON.stringify({ error: 'Địa chỉ email không hợp lệ!' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }

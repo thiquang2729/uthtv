@@ -5,7 +5,10 @@
 const noop = () => {};
 
 export function initSecurityGuard(): void {
-  // Kiểm tra bypass (dành cho quản trị viên khi cần debug khẩn cấp)
+  // Không kích hoạt trong môi trường dev cục bộ hoặc khi admin bật bypass
+  if (import.meta.env.DEV) {
+    return;
+  }
   try {
     if (typeof window !== 'undefined' && window.localStorage?.getItem('ALLOW_DEVTOOLS') === '1') {
       return;
@@ -103,16 +106,24 @@ export function initSecurityGuard(): void {
   };
 
   window.addEventListener('keydown', handleKeyDown, true);
-  document.addEventListener('keydown', handleKeyDown, true);
 
-  // 3. RÀO CHUỘT PHẢI (CHỐNG INSPECT ELEMENT QUA CONTEXT MENU)
+  // 3. RÀO CHUỘT PHẢI (vẫn cho phép copy/paste trong ô nhập liệu)
   const handleContextMenu = (e: MouseEvent) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable ||
+        Boolean(target.closest('input, textarea, [contenteditable="true"]')))
+    ) {
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
     return false;
   };
 
-  document.addEventListener('contextmenu', handleContextMenu, true);
   window.addEventListener('contextmenu', handleContextMenu, true);
 
   // 4. PHÁT HIỆN DEVTOOLS MỞ (ANTI-DEBUGGER & CONSOLE FLOOD CLEAR)

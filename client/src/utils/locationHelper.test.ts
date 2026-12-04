@@ -70,6 +70,11 @@ describe('locationHelper', () => {
       );
     });
 
+    it('preserves room numbers in parentheses that are not GPS coordinates', () => {
+      expect(formatLocationDisplay('Phòng họp (201, 202)')).toBe('Phòng họp (201, 202)');
+      expect(formatLocationDisplay('Hội trường B (101, 102)')).toBe('Hội trường B (101, 102)');
+    });
+
     it('falls back to default for empty string', () => {
       expect(formatLocationDisplay('')).toBe('Khuôn viên UTH');
     });

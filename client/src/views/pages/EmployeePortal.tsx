@@ -168,6 +168,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 }) => {
   const { banks, specializations } = useCatalogs();
 
+  const isEmployee = currentUser?.role === 'EMPLOYEE';
+  const isLeadOrAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN';
+
   const [selectedMonth, setSelectedMonth] = useState<number>(
     matrixData?.month || new Date().getMonth() + 1
   );
@@ -175,6 +178,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     matrixData?.year || new Date().getFullYear()
   );
   const [localMatrix, setLocalMatrix] = useState<MatrixResponse | null>(matrixData);
+  const [isPeriodLockedRpc, setIsPeriodLockedRpc] = useState<boolean>(false);
   const [loadingPortal, setLoadingPortal] = useState<boolean>(false);
 
   const [allMonthJobs, setAllMonthJobs] = useState<Job[]>([]);
@@ -215,8 +219,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [avatarUrl, setAvatarUrl] = useState<string>('');
   const [qrFile, setQrFile] = useState<File | null>(null);
   const [qrPreviewUrl, setQrPreviewUrl] = useState<string>('');
+  const [qrCleared, setQrCleared] = useState<boolean>(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string>('');
+  const [avatarCleared, setAvatarCleared] = useState<boolean>(false);
   const avatarFileInputRef = useRef<HTMLInputElement | null>(null);
   const qrFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -284,15 +290,24 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     if (!currentUser) return;
     setLoadingPortal(true);
     try {
-      const [jobs, assignments, devicesList, matrixRes] = await Promise.all([
+      const [jobs, assignments, devicesList, matrixOrLock] = await Promise.all([
         jobsApi.getJobs({ month: m, year: y }).catch(() => []),
         devicesApi.getAssignments().catch(() => []),
         devicesApi.getAll().catch(() => []),
-        payrollApi.getMatrix(m, y).catch(() => null),
+        isEmployee
+          ? payrollApi.isPeriodLocked(m, y).catch(() => false)
+          : payrollApi.getMatrix(m, y).catch(() => null),
       ]);
 
-      if (matrixRes) {
+      if (isEmployee) {
+        setLocalMatrix(null);
+        setIsPeriodLockedRpc(Boolean(matrixOrLock));
+      } else {
+        const matrixRes = matrixOrLock as MatrixResponse | null;
         setLocalMatrix(matrixRes);
+        setIsPeriodLockedRpc(
+          Boolean(matrixRes?.period?.status === 'APPROVED' || matrixRes?.period?.isLocked)
+        );
       }
 
       setAllMonthJobs(jobs);
@@ -421,13 +436,29 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       bankNumber: currentUser.bankNumber,
       bankHolder: currentUser.bankHolder || currentUser.name?.toUpperCase(),
     });
+    setQrCodeUrl(currentUser.bankQRCode || '');
+    setAvatarUrl(currentUser.avatarUrl || '');
     setQrFile(null);
     setQrPreviewUrl('');
+    setQrCleared(false);
     setAvatarFile(null);
     setAvatarPreviewUrl('');
+    setAvatarCleared(false);
     if (avatarFileInputRef.current) avatarFileInputRef.current.value = '';
     if (qrFileInputRef.current) qrFileInputRef.current.value = '';
     setIsBankEditModalVisible(true);
+  };
+
+  const closeEditProfileModal = () => {
+    setIsBankEditModalVisible(false);
+    setQrCodeUrl(currentUser?.bankQRCode || '');
+    setAvatarUrl(currentUser?.avatarUrl || '');
+    setQrFile(null);
+    setQrPreviewUrl('');
+    setQrCleared(false);
+    setAvatarFile(null);
+    setAvatarPreviewUrl('');
+    setAvatarCleared(false);
   };
 
   const openJoinModal = (job: Job) => {
@@ -441,12 +472,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       toast.warning('Dự án này đã qua ngày thực hiện, không thể đăng ký tham gia nữa!');
       return;
     }
-    if ((job.assignments || []).some((a) => a.userId === currentUser.id)) {
+    if ((job.assignments || []).some((a) => a.userId === currentUser.id && a.status !== 'REJECTED')) {
       toast.warning('Bạn đã tham gia dự án này rồi! Mỗi nhân sự chỉ được đảm nhận 1 vị trí trong 1 Job.');
       return;
     }
     const jobDept = job.department || 'TECHNICAL';
-    if (jobDept !== 'ALL' && !userHasDepartment(currentUser.department, jobDept)) {
+    if (!isLeadOrAdmin && jobDept !== 'ALL' && !userHasDepartment(currentUser.department, jobDept)) {
       const deptName =
         jobDept === 'LOGISTICS'
           ? 'Ban Hậu Cần'
@@ -456,8 +487,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       toast.warning(`Dự án này chỉ dành cho nhân sự thuộc ${deptName}! Bạn đang thuộc ${formatUserDepartmentsLabel(currentUser.department)}.`);
       return;
     }
-    const userDept = currentUser.department || job.department || 'TECHNICAL';
-    const preferredRole = userDept === 'ALL' ? 'TECHNICAL' : userDept;
+    const userDepts = parseUserDepartments(currentUser.department);
+    const preferredRole =
+      jobDept !== 'ALL' && (isLeadOrAdmin || userDepts.includes(jobDept))
+        ? jobDept
+        : userDepts.find((d) => d !== 'ALL') || 'TECHNICAL';
 
     setSelectedJobForJoin(job);
     formJoin.setFieldsValue({
@@ -485,7 +519,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       isSubmittingJoinRef.current = true;
       setIsSubmittingJoin(true);
 
-      const currentCrewCount = (selectedJobForJoin.assignments || []).length;
+      const activeAssignments = (selectedJobForJoin.assignments || []).filter(
+        (a) => a.status !== 'REJECTED'
+      );
+      const currentCrewCount = activeAssignments.length;
       if (selectedJobForJoin.maxParticipants && currentCrewCount >= selectedJobForJoin.maxParticipants) {
         toast.warning(
           `Dự án này đã đủ số lượng người tham gia (${currentCrewCount}/${selectedJobForJoin.maxParticipants} người)!`
@@ -494,12 +531,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       }
 
       const userDepts = parseUserDepartments(currentUser.department);
-      const matchedRole = userDepts.includes(selectedJobForJoin.department)
-        ? selectedJobForJoin.department
-        : userDepts[0] || 'TECHNICAL';
-      const assignedRole = values.role || matchedRole;
+      const jobDept = selectedJobForJoin.department || 'TECHNICAL';
+      const matchedRole =
+        jobDept !== 'ALL' && (isLeadOrAdmin || userDepts.includes(jobDept))
+          ? jobDept
+          : userDepts.find((d) => d !== 'ALL') || 'TECHNICAL';
+      const parsedChosenRole = values.role ? parseUserDepartments(values.role).find((d) => d !== 'ALL') : undefined;
+      const assignedRole = parsedChosenRole || matchedRole;
 
-      const alreadyInJob = (selectedJobForJoin.assignments || []).some(
+      const alreadyInJob = activeAssignments.some(
         (a) => a.userId === currentUser.id
       );
       if (alreadyInJob) {
@@ -592,7 +632,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         (da: any) =>
           da.operatorId === currentUser.id &&
           da.isActive !== false &&
-          da.status !== 'RETURNED'
+          da.status === 'BORROWED'
       );
       if (alreadyHoldingDev) {
         const isHoldingMedia =
@@ -704,8 +744,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       }
 
       // Tự động cộng 15% thù lao nếu sử dụng thiết bị cá nhân
-      const basePay = jobLevelsApi.getRateForLevelSync(selectedJobForBorrow.level) || 300000;
-      if (selectedJobForBorrow.assignmentId) {
+      // (Employee được trigger DB tự động cập nhật; chỉ Admin/Lead cập nhật trực tiếp từ client)
+      if (!isEmployee && selectedJobForBorrow.assignmentId) {
+        const basePay = jobLevelsApi.getRateForLevelSync(selectedJobForBorrow.level);
         if (isPersonal) {
           const boosted = calculateJobPayWithDeviceAllowance(basePay, true);
           await jobsApi.updateAssignment(selectedJobForBorrow.assignmentId, { dailyPay: boosted });
@@ -734,12 +775,23 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const handleSelfLeaveJob = async (assignmentId: string) => {
     try {
-      await jobsApi.removeAssignment(assignmentId);
+      const targetJob = personalJobs.find((j) => j.assignmentId === assignmentId);
+      const activeBorrowedOnJob = (targetJob?.deviceAssignments || []).some(
+        (da: any) =>
+          da.operatorId === currentUser?.id &&
+          da.isActive !== false &&
+          da.status === 'BORROWED'
+      );
+      if (activeBorrowedOnJob) {
+        toast.warning('Bạn đang cầm thiết bị cho dự án này! Vui lòng gỡ hoặc trả thiết bị trước khi rời Job.');
+        return;
+      }
+      await jobsApi.removeAssignment(assignmentId, { selfLeave: true });
       toast.success('Đã hủy tham gia dự án!');
       onRefresh();
       loadPersonalData(selectedMonth, selectedYear);
-    } catch {
-      toast.error('Hủy tham gia thất bại!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Hủy tham gia thất bại!');
     }
   };
 
@@ -941,7 +993,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     try {
       await devicesApi.unassignDevice(da.id);
       const isPersonal = da.ownershipType === 'PERSONAL' || da.device?.ownership === 'PERSONAL';
-      if (isPersonal && da.operatorId && jobItem?.assignment) {
+      if (!isEmployee && isPersonal && da.operatorId && jobItem?.assignment) {
         const remainingPersonalDevs = (jobItem.deviceAssignments || []).filter(
           (d: any) =>
             d.id !== da.id &&
@@ -974,6 +1026,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       await jobsApi.completeAssignment(jobItem.assignment, jobItem.deviceAssignments || [], {
         isSuperAdminOverride: false,
         jobLevel: jobItem.level,
+        skipDailyPayUpdate: isEmployee,
       });
       const usesPersonal = checkUserUsesPersonalDevice(
         currentUser?.id || jobItem.assignment.userId,
@@ -1087,6 +1140,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   reject(new Error('Cannot get canvas context'));
                   return;
                 }
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, width, height);
                 ctx.drawImage(img, 0, 0, width, height);
                 resolve(canvas.toDataURL('image/jpeg', quality));
               } catch (error) {
@@ -1101,12 +1156,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         });
       };
 
-      let qrBase64 = qrCodeUrl;
+      let qrBase64: string | null = qrCleared ? null : qrCodeUrl || null;
       if (qrFile) {
         qrBase64 = await compressImage(qrFile, 400, 0.7);
       }
 
-      let avatarBase64 = avatarUrl;
+      let avatarBase64: string | null = avatarCleared ? null : avatarUrl || null;
       if (avatarFile) {
         avatarBase64 = await compressImage(avatarFile, 300, 0.7);
       }
@@ -1117,7 +1172,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
       const cleanZaloUrl = values.zaloUrl?.trim() ? normalizeZaloUrl(values.zaloUrl) : undefined;
 
-      const updateData = {
+      const updateData: any = {
         name: values.name,
         phone: values.phone,
         zaloUrl: cleanZaloUrl,
@@ -1125,8 +1180,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         bankName: values.bankName,
         bankNumber: values.bankNumber,
         bankHolder: values.bankHolder,
-        bankQRCode: qrBase64 || undefined,
-        avatarUrl: avatarBase64 || undefined,
+        bankQRCode: qrCleared ? null : qrBase64 || undefined,
+        avatarUrl: avatarCleared ? null : avatarBase64 || undefined,
       };
 
       await authApi.updateUser(currentUser.id, updateData);
@@ -1140,14 +1195,19 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         bankName: values.bankName,
         bankNumber: values.bankNumber,
         bankHolder: values.bankHolder,
-        bankQRCode: qrBase64 || currentUser.bankQRCode,
-        avatarUrl: avatarBase64 || currentUser.avatarUrl,
+        bankQRCode: qrCleared ? undefined : qrBase64 || currentUser.bankQRCode,
+        avatarUrl: avatarCleared ? undefined : avatarBase64 || currentUser.avatarUrl,
       };
       localStorage.setItem('uth_current_user', JSON.stringify(updatedUser));
       setIsBankEditModalVisible(false);
-
-      if (qrBase64) setQrCodeUrl(qrBase64);
-      if (avatarBase64) setAvatarUrl(avatarBase64);
+      setQrCleared(false);
+      setAvatarCleared(false);
+      setQrFile(null);
+      setAvatarFile(null);
+      setQrPreviewUrl('');
+      setAvatarPreviewUrl('');
+      setQrCodeUrl(qrBase64 || '');
+      setAvatarUrl(avatarBase64 || '');
       onRefresh();
     } catch (error: any) {
       if (error?.errorFields) return;
@@ -1163,6 +1223,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const handleQrInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setQrCleared(false);
     setQrFile(file);
     readFileAsDataUrl(file, setQrPreviewUrl);
   };
@@ -1170,6 +1231,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const handleAvatarInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setAvatarCleared(false);
     setAvatarFile(file);
     readFileAsDataUrl(file, setAvatarPreviewUrl);
   };
@@ -1177,11 +1239,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const activeMatrix = localMatrix || matrixData;
   const userRow = activeMatrix?.rows.find((r) => r.userId === currentUser?.id);
   const periodLocked = Boolean(
-    activeMatrix?.period?.status === 'APPROVED' || activeMatrix?.period?.isLocked
+    isPeriodLockedRpc ||
+      activeMatrix?.period?.status === 'APPROVED' ||
+      activeMatrix?.period?.isLocked
   );
 
-  const isEmployee = currentUser?.role === 'EMPLOYEE';
-  const isLeadOrAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN';
   const fixedSalary = isEmployee ? 0 : (userRow ? userRow.fixedSalary : currentUser?.baseSalary || 0);
   const variablePay = userRow
     ? userRow.totalVariablePay
@@ -1192,7 +1254,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const totalIncome = isEmployee ? (variablePay + directPayout) : (fixedSalary + variablePay + directPayout);
 
   const approvedJobCount = personalJobs.filter((j) => j.status === 'APPROVED').length;
-  const pendingJobCount = personalJobs.filter((j) => j.status !== 'APPROVED').length;
+  const pendingJobCount = personalJobs.filter((j) => j.status === 'PENDING').length;
 
   const todayStr = dayjs().format('YYYY-MM-DD');
   const activeBorrowedDevices = personalDevices.filter((d) => d.status === 'BORROWED');
@@ -1201,7 +1263,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     (j) =>
       (j.endDate || j.date) >= todayStr &&
       j.status !== 'COMPLETED' &&
-      (!j.maxParticipants || (j.assignments?.length || 0) < j.maxParticipants) &&
+      (!j.maxParticipants ||
+        (j.assignments || []).filter((a) => a.status !== 'REJECTED').length < j.maxParticipants) &&
       (!j.department || j.department === 'ALL' || isLeadOrAdmin || userHasDepartment(currentUser?.department, j.department))
   );
 
@@ -2177,7 +2240,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 (da: any) =>
                                   da.operatorId === currentUser?.id &&
                                   da.isActive !== false &&
-                                  da.status !== 'RETURNED'
+                                  da.status === 'BORROWED'
                               );
                               if (myDev) {
                                 return (
@@ -2195,6 +2258,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               }
                               const isAssignmentDone =
                                 isApproved ||
+                                job.status === 'REJECTED' ||
                                 isJobCompleted ||
                                 isAssignmentCompleted(job.assignment) ||
                                 Boolean(job.assignment?.completedAt);
@@ -2224,7 +2288,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               return null;
                             })()}
 
-                            {!isApproved && (
+                            {job.status === 'PENDING' && (
                               <Button
                                 variant="outline"
                                 size="sm"
@@ -2248,7 +2312,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               </Button>
                             )}
 
-                            {!isApproved && !isPastJob && !periodLocked && job.assignmentId && (
+                            {job.status === 'PENDING' && !isPastJob && !periodLocked && job.assignmentId && (
                               <ConfirmDialog
                                 title="Hủy tham gia công việc này?"
                                 description="Bạn sẽ rời khỏi Ekip của dự án này."
@@ -2493,7 +2557,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                 </span>
                               </div>
                             </div>
-                          ) : !periodLocked && readiness ? (
+                          ) : job.status === 'PENDING' && !periodLocked && readiness ? (
                             <div className="mt-3 pt-2.5 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                               <div className="flex flex-wrap items-center gap-2">
                                 {/* Bước 1: Check-in sự kiện */}
@@ -2798,7 +2862,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 (da: any) =>
                   da.operatorId === currentUser?.id &&
                   da.isActive !== false &&
-                  da.status !== 'RETURNED'
+                  da.status === 'BORROWED'
               );
               const hasMedia =
                 curEmpDev &&
@@ -2838,85 +2902,84 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                       { required: true, message: 'Vui lòng chọn nguồn thiết bị!' },
                     ]}
                   >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        disabled={Boolean(hasPers)}
-                        onClick={() => {
-                          if (hasPers) return;
-                          formBorrowDevice.setFieldValue(
-                            'ownershipType',
-                            'UTH_MEDIA'
-                          );
-                          formBorrowDevice.setFieldsValue({
-                            customPersonalDevice: undefined,
-                            personalDeviceCategory: 'CAMERA',
-                            personalDeviceAccessories: undefined,
-                            deviceIds: undefined,
-                          });
-                        }}
-                        className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
-                          hasPers
-                            ? 'opacity-40 cursor-not-allowed bg-slate-100 border-slate-200'
-                            : formBorrowDevice.getFieldValue('ownershipType') !==
-                                'PERSONAL'
-                              ? 'bg-teal-50/80 border-[#007a73] ring-2 ring-[#007a73]/20 shadow-xs cursor-pointer'
-                              : 'bg-white border-slate-200 hover:border-slate-300 cursor-pointer'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                            🏢 Của Media UTH
-                          </span>
-                          {formBorrowDevice.getFieldValue('ownershipType') !==
-                            'PERSONAL' && (
-                            <span className="size-2 rounded-full bg-[#007a73]" />
-                          )}
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                          Mượn máy từ kho Media UTH
-                        </div>
-                      </button>
+                    <Form.Item
+                      noStyle
+                      shouldUpdate={(prev, cur) => prev.ownershipType !== cur.ownershipType}
+                    >
+                      {({ getFieldValue }) => {
+                        const currentOwnership = getFieldValue('ownershipType') || 'UTH_MEDIA';
+                        return (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button
+                              type="button"
+                              disabled={Boolean(hasPers)}
+                              onClick={() => {
+                                if (hasPers) return;
+                                formBorrowDevice.setFieldsValue({
+                                  ownershipType: 'UTH_MEDIA',
+                                  customPersonalDevice: undefined,
+                                  personalDeviceCategory: 'CAMERA',
+                                  personalDeviceAccessories: undefined,
+                                  deviceIds: undefined,
+                                });
+                              }}
+                              className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                                hasPers
+                                  ? 'opacity-40 cursor-not-allowed bg-slate-100 border-slate-200'
+                                  : currentOwnership !== 'PERSONAL'
+                                    ? 'bg-teal-50/80 border-[#007a73] ring-2 ring-[#007a73]/20 shadow-sm cursor-pointer'
+                                    : 'bg-white border-slate-200 hover:border-slate-300 cursor-pointer'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
+                                  🏢 Của Media UTH
+                                </span>
+                                {currentOwnership !== 'PERSONAL' && (
+                                  <span className="size-2 rounded-full bg-[#007a73]" />
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                                Mượn máy từ kho Media UTH
+                              </div>
+                            </button>
 
-                      <button
-                        type="button"
-                        disabled={Boolean(hasMedia)}
-                        onClick={() => {
-                          if (hasMedia) return;
-                          formBorrowDevice.setFieldValue(
-                            'ownershipType',
-                            'PERSONAL'
-                          );
-                          formBorrowDevice.setFieldValue(
-                            'deviceIds',
-                            undefined
-                          );
-                        }}
-                        className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
-                          hasMedia
-                            ? 'opacity-40 cursor-not-allowed bg-slate-100 border-slate-200'
-                            : formBorrowDevice.getFieldValue('ownershipType') ===
-                                'PERSONAL'
-                              ? 'bg-amber-50/90 border-amber-500 ring-2 ring-amber-500/20 shadow-xs cursor-pointer'
-                              : 'bg-white border-slate-200 hover:border-slate-300 cursor-pointer'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-amber-950 text-sm flex items-center gap-1.5">
-                            💼 Máy Cá Nhân
-                          </span>
-                          {formBorrowDevice.getFieldValue('ownershipType') ===
-                            'PERSONAL' && (
-                            <span className="size-2 rounded-full bg-amber-600" />
-                          )}
-                        </div>
-                        <div className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
-                          {hasMedia
-                            ? 'Đã nhận máy Media (không thể chọn thêm)'
-                            : 'Nhân sự tự mang máy tác nghiệp'}
-                        </div>
-                      </button>
-                    </div>
+                            <button
+                              type="button"
+                              disabled={Boolean(hasMedia)}
+                              onClick={() => {
+                                if (hasMedia) return;
+                                formBorrowDevice.setFieldsValue({
+                                  ownershipType: 'PERSONAL',
+                                  deviceIds: undefined,
+                                });
+                              }}
+                              className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
+                                hasMedia
+                                  ? 'opacity-40 cursor-not-allowed bg-slate-100 border-slate-200'
+                                  : currentOwnership === 'PERSONAL'
+                                    ? 'bg-amber-50/90 border-amber-500 ring-2 ring-amber-500/20 shadow-sm cursor-pointer'
+                                    : 'bg-white border-slate-200 hover:border-slate-300 cursor-pointer'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-bold text-amber-950 text-sm flex items-center gap-1.5">
+                                  💼 Máy Cá Nhân
+                                </span>
+                                {currentOwnership === 'PERSONAL' && (
+                                  <span className="size-2 rounded-full bg-amber-600" />
+                                )}
+                              </div>
+                              <div className="text-[11px] text-amber-900/80 mt-1 leading-relaxed">
+                                {hasMedia
+                                  ? 'Đã nhận máy Media (không thể chọn thêm)'
+                                  : 'Nhân sự tự mang máy tác nghiệp'}
+                              </div>
+                            </button>
+                          </div>
+                        );
+                      }}
+                    </Form.Item>
                   </Form.Item>
                 </>
               );
@@ -2936,7 +2999,6 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           name="personalDeviceCategory"
                           label="Phân loại / Loại máy cá nhân"
                           initialValue="CAMERA"
-                          rules={[{ required: true, message: 'Vui lòng chọn loại máy cá nhân!' }]}
                         >
                           <SelectField
                             options={[
@@ -2953,10 +3015,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                         <Form.Item
                           name="customPersonalDevice"
-                          label="Tên model máy cá nhân"
-                          rules={[{ required: true, message: 'Vui lòng nhập tên model máy cá nhân!' }]}
+                          label="Tên model máy cá nhân (nếu chưa có bên dưới)"
                         >
-                          <Input placeholder="VD: Sony FX3, Sony A7 IV, Canon R6..." />
+                          <Input
+                            placeholder="VD: Sony FX3, Sony A7 IV, Canon R6..."
+                            onChange={(e) => {
+                              if (e.target.value.trim()) {
+                                formBorrowDevice.setFieldValue('deviceIds', undefined);
+                              }
+                            }}
+                          />
                         </Form.Item>
                       </div>
 
@@ -2977,6 +3045,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                             allowClear
                             showSearch
                             placeholder="Chọn 1 thiết bị cá nhân có sẵn..."
+                            onChange={(val) => {
+                              if (val) {
+                                formBorrowDevice.setFieldValue('customPersonalDevice', undefined);
+                              }
+                            }}
                             options={allDevices
                               .filter((d) => d.ownership === 'PERSONAL')
                               .map((d) =>
@@ -3134,7 +3207,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       <Dialog
         open={isBankEditModalVisible}
         onOpenChange={(open) => {
-          if (!open && !isSubmittingProfile) setIsBankEditModalVisible(false);
+          if (!open && !isSubmittingProfile) closeEditProfileModal();
         }}
       >
         <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto no-scrollbar">
@@ -3176,6 +3249,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                       size="sm"
                       danger
                       onClick={() => {
+                        setAvatarCleared(true);
                         setAvatarFile(null);
                         setAvatarPreviewUrl('');
                         setAvatarUrl('');
@@ -3323,6 +3397,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                           size="sm"
                           danger
                           onClick={() => {
+                            setQrCleared(true);
                             setQrFile(null);
                             setQrPreviewUrl('');
                             setQrCodeUrl('');
@@ -3353,7 +3428,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             <Button
               variant="outline"
               disabled={isSubmittingProfile}
-              onClick={() => setIsBankEditModalVisible(false)}
+              onClick={closeEditProfileModal}
             >
               Hủy
             </Button>

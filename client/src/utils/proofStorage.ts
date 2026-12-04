@@ -46,9 +46,11 @@ export function parseProofUrl(url?: string | null): ProofUrlInfo {
     };
   }
 
-  // 3. Google Drive file link
-  const driveFileMatch = clean.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i) ||
-    clean.match(/[?&]id=([a-zA-Z0-9_-]+)/i);
+  // 3. Google Drive file link (chỉ khớp trên tên miền Google Drive / Docs)
+  const isGoogleDriveHost = /^https?:\/\/(?:drive|docs)\.google\.com\//i.test(clean);
+  const driveFileMatch = isGoogleDriveHost
+    ? clean.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i) || clean.match(/[?&]id=([a-zA-Z0-9_-]+)/i)
+    : null;
 
   if (driveFileMatch && driveFileMatch[1]) {
     const fileId = driveFileMatch[1];

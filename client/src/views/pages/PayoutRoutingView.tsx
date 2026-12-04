@@ -37,6 +37,7 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
   onRefresh,
 }) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [isSubmittingRouting, setIsSubmittingRouting] = useState(false);
   const [form] = Form.useForm();
 
   const recipientOptions = useMemo(() => {
@@ -76,9 +77,10 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
   };
 
   const handleCreateRouting = async () => {
-    if (!data) return;
+    if (!data?.period || !canEditRouting || isSubmittingRouting) return;
     try {
       const values = await form.validateFields();
+      setIsSubmittingRouting(true);
       await payrollApi.createPayoutRouting(
         data.period.id,
         values.sourceName,
@@ -92,11 +94,17 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
       onRefresh();
     } catch (err: any) {
       if (err?.errorFields) return;
-      toast.error("Thêm thất bại!");
+      toast.error(err?.message || "Thêm thất bại!");
+    } finally {
+      setIsSubmittingRouting(false);
     }
   };
 
   const handleToggleComplete = async (routing: PayoutRouting) => {
+    if (!canEditRouting) {
+      toast.warning("Kỳ lương này đã khóa, không thể thay đổi trạng thái ủy quyền!");
+      return;
+    }
     try {
       await payrollApi.updatePayoutRouting(routing.id, {
         isCompleted: !routing.isCompleted,
@@ -107,18 +115,22 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
           : "Đã xác nhận hoàn tất chuyển tiền!",
       );
       onRefresh();
-    } catch {
-      toast.error("Cập nhật thất bại!");
+    } catch (err: any) {
+      toast.error(err?.message || "Cập nhật thất bại!");
     }
   };
 
   const handleDeleteRouting = async (id: string) => {
+    if (!canEditRouting) {
+      toast.warning("Kỳ lương này đã khóa, không thể xóa lệnh ủy quyền!");
+      return;
+    }
     try {
       await payrollApi.deletePayoutRouting(id);
       toast.success("Đã xóa lệnh ủy quyền!");
       onRefresh();
-    } catch {
-      toast.error("Xóa thất bại!");
+    } catch (err: any) {
+      toast.error(err?.message || "Xóa thất bại!");
     }
   };
 
@@ -465,10 +477,19 @@ export const PayoutRoutingView: React.FC<PayoutRoutingViewProps> = ({
           </Form>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsModalVisible(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsModalVisible(false)}
+              disabled={isSubmittingRouting}
+            >
               Hủy
             </Button>
-            <Button variant="default" onClick={handleCreateRouting}>
+            <Button
+              variant="default"
+              onClick={handleCreateRouting}
+              loading={isSubmittingRouting}
+              disabled={isSubmittingRouting}
+            >
               Tạo Lệnh
             </Button>
           </DialogFooter>

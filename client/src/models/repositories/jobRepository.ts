@@ -170,6 +170,7 @@ export const jobRepository = {
   insertJob: async (payload: {
     date: string;
     title: string;
+    description?: string | null;
     location?: string | null;
     shift_time?: string | null;
     campaign_id?: string | null;
@@ -234,6 +235,7 @@ export const jobRepository = {
     id: string,
     payload: {
       title?: string;
+      description?: string | null;
       location?: string | null;
       shift_time?: string | null;
       campaign_id?: string | null;
@@ -285,13 +287,14 @@ export const jobRepository = {
       .select('id')
       .eq('job_id', payload.job_id)
       .eq('user_id', payload.user_id)
-      .eq('role', payload.role)
       .eq('is_active', true)
       .maybeSingle();
 
     if (existing) {
-      throw new Error(
-        'Nhân sự này đã đảm nhận vai trò này trong Job rồi! Một người có thể nhận các vai trò khác nhau.'
+      throw new AppError(
+        'Nhân sự này đã được phân công trong Job này rồi!',
+        'ASSIGNMENT_ALREADY_EXISTS',
+        409
       );
     }
 
@@ -331,8 +334,19 @@ export const jobRepository = {
   },
 
   deleteAssignmentById: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('job_assignments').delete().eq('id', id);
+    const { data, error } = await supabase
+      .from('job_assignments')
+      .delete()
+      .eq('id', id)
+      .select('id');
     if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new AppError(
+        'Không thể xóa phân công (có thể đã được duyệt hoặc bạn không có quyền)!',
+        'DELETE_FORBIDDEN',
+        403
+      );
+    }
     emitLeaderboardRealtimeSignal();
   },
 
@@ -389,7 +403,18 @@ export const jobRepository = {
   },
 
   deleteDeliverableById: async (id: string): Promise<void> => {
-    const { error } = await supabase.from('job_media_deliverables').delete().eq('id', id);
+    const { data, error } = await supabase
+      .from('job_media_deliverables')
+      .delete()
+      .eq('id', id)
+      .select('id');
     if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new AppError(
+        'Bạn không có quyền xóa sản phẩm bàn giao này!',
+        'DELETE_FORBIDDEN',
+        403
+      );
+    }
   },
 };

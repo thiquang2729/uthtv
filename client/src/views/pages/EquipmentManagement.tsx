@@ -31,7 +31,7 @@ import {
   AlertTriangle,
   Undo2,
   Trash2,
-  Camera,
+  Pencil,
 } from 'lucide-react';
 import { Device, User, DeviceAssignment, DeviceMaintenanceLog } from '../../models/entities';
 import { devicesApi } from '../../controllers';
@@ -57,6 +57,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
   const [maintenanceLogs, setMaintenanceLogs] = useState<DeviceMaintenanceLog[]>([]);
   const [loading, setLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
+  const [editingDevice, setEditingDevice] = useState<Device | null>(null);
   const [isReturnModalVisible, setIsReturnModalVisible] = useState(false);
   const [isSubmittingReturn, setIsSubmittingReturn] = useState(false);
   const isSubmittingReturnRef = useRef(false);
@@ -83,6 +84,11 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
   const [formMaintenance] = Form.useForm();
 
   const isLeadOrAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN';
+  const canManageAssignment = (record: any): boolean =>
+    Boolean(isLeadOrAdmin || (currentUser?.id && record?.operatorId === currentUser.id));
+
+  const getActiveBorrowedAssignment = (device: Device): DeviceAssignment | undefined =>
+    device.assignments?.find((a) => a.status === 'BORROWED' && a.isActive !== false);
 
   const formatVND = (num: number = 0) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
@@ -119,28 +125,76 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     };
   }, []);
 
-  const handleCreateDevice = async () => {
+  const openCreateDeviceModal = () => {
+    const defaultCategory = deviceCategories[0]?.code || 'CAMERA';
+    setEditingDevice(null);
+    form.resetFields();
+    form.setFieldsValue({
+      category: defaultCategory,
+      ownership: 'UTH_MEDIA',
+      code: generateAutoDeviceCode(defaultCategory, devices),
+    });
+    setIsModalVisible(true);
+  };
+
+  const openEditDeviceModal = (device: Device) => {
+    setEditingDevice(device);
+    form.resetFields();
+    form.setFieldsValue({
+      category: device.category || 'CAMERA',
+      code: device.code,
+      name: device.name,
+      specs: device.specs || '',
+      notes: device.notes || '',
+      status: device.status || 'AVAILABLE',
+    });
+    setIsModalVisible(true);
+  };
+
+  const handleSaveDevice = async () => {
     try {
       const values = await form.validateFields();
       const categoryCode = values.category || 'CAMERA';
-      const autoCode = values.code || generateAutoDeviceCode(categoryCode, devices);
       const matchedCat = deviceCategories.find((c) => c.code === categoryCode);
-      await devicesApi.create({
-        ...values,
-        ownership: 'UTH_MEDIA',
-        ownerName: undefined,
-        ownerId: undefined,
-        code: autoCode,
-        category: categoryCode,
-        categoryId: matchedCat?.id || null,
-      });
-      toast.success(`Đã thêm thiết bị mới (${autoCode}) vào kho Media UTH!`);
+
+      if (editingDevice) {
+        const updatePayload: Record<string, any> = {
+          name: String(values.name || '').trim(),
+          category: categoryCode,
+          categoryId: matchedCat?.id || null,
+          specs: values.specs?.trim() || null,
+          notes: values.notes?.trim() || null,
+        };
+        if (editingDevice.status !== 'IN_USE' && values.status) {
+          updatePayload.status = values.status;
+        }
+        await devicesApi.update(editingDevice.id, updatePayload);
+        toast.success(`Đã cập nhật thông tin thiết bị (${editingDevice.code})!`);
+      } else {
+        const autoCode = values.code || generateAutoDeviceCode(categoryCode, devices);
+        await devicesApi.create({
+          ...values,
+          ownership: 'UTH_MEDIA',
+          ownerName: undefined,
+          ownerId: undefined,
+          code: autoCode,
+          category: categoryCode,
+          categoryId: matchedCat?.id || null,
+        });
+        toast.success(`Đã thêm thiết bị mới (${autoCode}) vào kho Media UTH!`);
+      }
+
       setIsModalVisible(false);
+      setEditingDevice(null);
       form.resetFields();
       loadData();
     } catch (err: any) {
       if (err?.errorFields) return;
-      toast.error(err.response?.data?.message || err?.message || 'Thêm thiết bị thất bại!');
+      toast.error(
+        err.response?.data?.message ||
+          err?.message ||
+          (editingDevice ? 'Cập nhật thiết bị thất bại!' : 'Thêm thiết bị thất bại!')
+      );
     }
   };
 
@@ -291,6 +345,12 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             <Wrench className="size-3" /> Bảo trì / Hỏng
           </Badge>
         );
+      case 'RETIRED':
+        return (
+          <Badge variant="error">
+            <AlertTriangle className="size-3" /> Ngừng sử dụng
+          </Badge>
+        );
       default:
         return <Badge variant="secondary">{status}</Badge>;
     }
@@ -381,29 +441,11 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       dataIndex: 'category',
       key: 'category',
       width: 185,
-      render: (cat: string) => {
-        const fromDb = deviceCategories.find((c) => c.code === cat);
-        const catMap: Record<string, string> = {
-          CAMERA: 'Máy ảnh / Camera',
-          LENS: 'Ống kính (Lens)',
-          AUDIO: 'Thiết bị Âm thanh',
-          MIC: 'Micro không dây',
-          LIGHTING: 'Thiết bị Ánh sáng',
-          LIGHT: 'Đèn quay / Studio',
-          GIMBAL: 'Gimbal / Stabilizer',
-          DRONE: 'Flycam / Drone',
-          FLYCAM: 'Flycam Drone',
-          TRIPOD: 'Chân máy Tripod',
-          STORAGE: 'Thẻ nhớ / Ổ cứng',
-          MEMORY_CARD: 'Thẻ nhớ',
-          ACCESSORY: 'Phụ kiện khác',
-        };
-        return (
-          <Badge variant="secondary">
-            {catMap[cat] || fromDb?.name || cat}
-          </Badge>
-        );
-      },
+      render: (cat: string) => (
+        <Badge variant="secondary">
+          {getCategoryLabel(cat)}
+        </Badge>
+      ),
     },
     {
       title: 'Nguồn Gốc Sở Hữu',
@@ -423,7 +465,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       key: 'status',
       width: 280,
       render: (status: string, record: Device) => {
-        const activeAssign = record.assignments?.[0];
+        const activeAssign = getActiveBorrowedAssignment(record);
         return (
           <div>
             {getStatusBadge(status)}
@@ -444,6 +486,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               <div className="text-[11px] text-slate-400 mt-1">
                 {status === 'AVAILABLE'
                   ? 'Sẵn sàng bàn giao cho ca quay tiếp theo'
+                  : status === 'RETIRED'
+                  ? 'Thiết bị đã ngừng khai thác / thanh lý'
                   : 'Đang kiểm tra kỹ thuật'}
               </div>
             )}
@@ -463,31 +507,43 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       ),
     },
     {
-      title: 'Xóa',
+      title: 'Thao Tác',
       key: 'actions',
-      width: 68,
+      width: 108,
       align: 'center' as const,
       render: (_: any, record: Device) => (
-        <div>
+        <div className="inline-flex items-center justify-center gap-1.5">
           {isLeadOrAdmin && (
-            <ConfirmDialog
-              title="Xóa thiết bị này khỏi danh mục?"
-              description={`Bạn có chắc muốn xóa thiết bị "${record.name}" (${record.code})?`}
-              onConfirm={() => handleDeleteDevice(record.id)}
-              okText="Xóa"
-              cancelText="Hủy"
-              danger
-            >
+            <>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                danger
-                className="border border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg"
-                aria-label="Xóa thiết bị"
+                onClick={() => openEditDeviceModal(record)}
+                className="border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 rounded-lg"
+                aria-label="Sửa thiết bị"
+                title="Chỉnh sửa thông tin thiết bị"
               >
-                <Trash2 />
+                <Pencil className="size-3.5" />
               </Button>
-            </ConfirmDialog>
+              <ConfirmDialog
+                title="Xóa thiết bị này khỏi danh mục?"
+                description={`Bạn có chắc muốn xóa thiết bị "${record.name}" (${record.code})?`}
+                onConfirm={() => handleDeleteDevice(record.id)}
+                okText="Xóa"
+                cancelText="Hủy"
+                danger
+              >
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  danger
+                  className="border border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg"
+                  aria-label="Xóa thiết bị"
+                >
+                  <Trash2 />
+                </Button>
+              </ConfirmDialog>
+            </>
           )}
         </div>
       ),
@@ -614,7 +670,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
             {record.checkOutProofUrl ? (
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const canEdit = canManageAssignment(record);
                   setPreviewModalState({
                     open: true,
                     url: record.checkOutProofUrl,
@@ -624,12 +681,16 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                     timestamp: record.checkOutAt || record.returnDate,
                     type: 'DEVICE_CHECKOUT',
                     location: record.checkOutLocation,
-                    canManageProof: true,
-                    onEditProof: () => openReturnModal(record),
-                  })
-                }
+                    canManageProof: canEdit,
+                    onEditProof: canEdit ? () => openReturnModal(record) : undefined,
+                  });
+                }}
                 className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
-                title="Bấm để xem ảnh Timemark lúc trả máy hoặc đổi ảnh mới"
+                title={
+                  canManageAssignment(record)
+                    ? 'Bấm để xem ảnh Timemark lúc trả máy hoặc đổi ảnh mới'
+                    : 'Bấm để xem ảnh Timemark lúc trả máy'
+                }
               >
                 <CheckCircle2 className="size-3" /> Out: Timemark
               </button>
@@ -649,6 +710,9 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       width: 145,
       align: 'center' as const,
       render: (_: any, record: any) => {
+        if (!canManageAssignment(record)) {
+          return <span className="text-[11px] text-slate-400">—</span>;
+        }
         const isBorrowed = record.status === 'BORROWED';
         const hasOutProof = Boolean(record.checkOutProofUrl);
         return (
@@ -778,20 +842,40 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Thao Tác',
       key: 'action',
-      width: 150,
+      width: 210,
       align: 'center' as const,
       render: (_: any, record: DeviceMaintenanceLog) => (
         <div className="inline-flex items-center justify-center gap-1">
           {isLeadOrAdmin && record.status === 'IN_PROGRESS' && (
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => handleUpdateMaintenanceStatus(record, 'FIXED')}
-              className="bg-emerald-600 hover:bg-emerald-500 text-xs"
-            >
-              <CheckCircle2 data-icon="inline-start" />
-              Đã sửa xong
-            </Button>
+            <>
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => handleUpdateMaintenanceStatus(record, 'FIXED')}
+                className="bg-emerald-600 hover:bg-emerald-500 text-xs"
+              >
+                <CheckCircle2 data-icon="inline-start" />
+                Đã sửa xong
+              </Button>
+              <ConfirmDialog
+                title="Xác nhận không thể sửa chữa?"
+                description="Thiết bị sẽ chuyển sang trạng thái Ngừng sử dụng (RETIRED)."
+                onConfirm={() => handleUpdateMaintenanceStatus(record, 'CANT_FIX')}
+                okText="Xác nhận"
+                cancelText="Hủy"
+                danger
+              >
+                <Button
+                  variant="ghost"
+                  danger
+                  size="icon-sm"
+                  aria-label="Không thể sửa"
+                  title="Đánh dấu không thể sửa (Ngừng sử dụng)"
+                >
+                  <AlertTriangle className="size-3.5" />
+                </Button>
+              </ConfirmDialog>
+            </>
           )}
           {isLeadOrAdmin && (
             <ConfirmDialog
@@ -833,16 +917,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           {isLeadOrAdmin && (
             <Button
               variant="default"
-              onClick={() => {
-                const defaultCategory = deviceCategories[0]?.code || 'CAMERA';
-                form.resetFields();
-                form.setFieldsValue({
-                  category: defaultCategory,
-                  ownership: 'UTH_MEDIA',
-                  code: generateAutoDeviceCode(defaultCategory, devices),
-                });
-                setIsModalVisible(true);
-              }}
+              onClick={openCreateDeviceModal}
               className="h-8 sm:h-9 text-xs sm:text-sm font-semibold w-full sm:w-auto"
             >
               <Plus data-icon="inline-start" />
@@ -963,12 +1038,14 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 ) : (
                   <div className="space-y-2.5">
                     {filteredDevices.map((record) => {
-                      const activeAssign = record.assignments?.[0];
+                      const activeAssign = getActiveBorrowedAssignment(record);
                       const accentClass =
                         record.status === 'IN_USE'
                           ? 'border-l-sky-500'
                           : record.status === 'MAINTENANCE'
                           ? 'border-l-amber-500'
+                          : record.status === 'RETIRED'
+                          ? 'border-l-rose-500'
                           : 'border-l-emerald-500';
 
                       return (
@@ -1001,24 +1078,35 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                             </div>
 
                             {isLeadOrAdmin && (
-                              <ConfirmDialog
-                                title="Xóa thiết bị này khỏi danh mục?"
-                                description={`Bạn có chắc muốn xóa thiết bị "${record.name}" (${record.code})?`}
-                                onConfirm={() => handleDeleteDevice(record.id)}
-                                okText="Xóa"
-                                cancelText="Hủy"
-                                danger
-                              >
+                              <div className="flex items-center gap-1.5 shrink-0">
                                 <Button
                                   variant="ghost"
                                   size="icon-sm"
-                                  danger
-                                  className="border border-solid border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg shrink-0"
-                                  aria-label="Xóa thiết bị"
+                                  onClick={() => openEditDeviceModal(record)}
+                                  className="border border-solid border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 rounded-lg"
+                                  aria-label="Sửa thiết bị"
                                 >
-                                  <Trash2 className="size-3.5" />
+                                  <Pencil className="size-3.5" />
                                 </Button>
-                              </ConfirmDialog>
+                                <ConfirmDialog
+                                  title="Xóa thiết bị này khỏi danh mục?"
+                                  description={`Bạn có chắc muốn xóa thiết bị "${record.name}" (${record.code})?`}
+                                  onConfirm={() => handleDeleteDevice(record.id)}
+                                  okText="Xóa"
+                                  cancelText="Hủy"
+                                  danger
+                                >
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    danger
+                                    className="border border-solid border-rose-200 bg-rose-50 hover:bg-rose-100 rounded-lg"
+                                    aria-label="Xóa thiết bị"
+                                  >
+                                    <Trash2 className="size-3.5" />
+                                  </Button>
+                                </ConfirmDialog>
+                              </div>
                             )}
                           </div>
 
@@ -1136,13 +1224,18 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                         <div className="space-y-2.5">
                           {dayItems.map((record) => {
                             const isBorrowed = record.status === 'BORROWED';
-                            const needsAction = isBorrowed || !record.checkOutProofUrl;
+                            const isIssue = record.status === 'ISSUE';
+                            const canManage = canManageAssignment(record);
 
                             return (
                               <div
                                 key={record.id}
                                 className={`rounded-xl bg-white border border-solid border-slate-200 border-l-4 ${
-                                  isBorrowed ? 'border-l-sky-500' : 'border-l-emerald-500'
+                                  isBorrowed
+                                    ? 'border-l-sky-500'
+                                    : isIssue
+                                    ? 'border-l-amber-500'
+                                    : 'border-l-emerald-500'
                                 } p-3 shadow-xs space-y-2`}
                               >
                                 <div className="flex items-start justify-between gap-2">
@@ -1164,6 +1257,10 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                                     {isBorrowed ? (
                                       <Badge variant="info" className="text-[10px]">
                                         <RefreshCw className="size-3 animate-spin" /> Đang giữ
+                                      </Badge>
+                                    ) : isIssue ? (
+                                      <Badge variant="warning" className="text-[10px]">
+                                        <Wrench className="size-3" /> Báo sự cố
                                       </Badge>
                                     ) : (
                                       <Badge variant="success" className="text-[10px]">
@@ -1245,12 +1342,16 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                                             timestamp: record.checkOutAt || record.returnDate,
                                             type: 'DEVICE_CHECKOUT',
                                             location: record.checkOutLocation,
-                                            canManageProof: true,
-                                            onEditProof: () => openReturnModal(record),
+                                            canManageProof: canManage,
+                                            onEditProof: canManage ? () => openReturnModal(record) : undefined,
                                           })
                                         }
                                         className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
-                                        title="Bấm để xem ảnh Timemark lúc trả máy hoặc đổi ảnh mới"
+                                        title={
+                                          canManage
+                                            ? 'Bấm để xem ảnh Timemark lúc trả máy hoặc đổi ảnh mới'
+                                            : 'Bấm để xem ảnh Timemark lúc trả máy'
+                                        }
                                       >
                                         <CheckCircle2 className="size-3" /> Out: Timemark
                                       </button>
@@ -1258,40 +1359,42 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                                   </div>
                                 </div>
 
-                                <div className="pt-1 flex justify-end">
-                                  {isBorrowed ? (
-                                    <Button
-                                      variant="default"
-                                      size="sm"
-                                      onClick={() => openReturnModal(record)}
-                                      className="h-8 w-full sm:w-auto text-xs font-semibold"
-                                    >
-                                      <Undo2 data-icon="inline-start" />
-                                      Hoàn trả thiết bị
-                                    </Button>
-                                  ) : record.checkOutProofUrl ? (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => openReturnModal(record)}
-                                      className="h-8 w-full sm:w-auto text-xs font-semibold"
-                                      title="Đổi sang ảnh mới nếu người thực hiện gửi sai ảnh"
-                                    >
-                                      <RefreshCw data-icon="inline-start" className="size-3" />
-                                      Đổi ảnh trả máy
-                                    </Button>
-                                  ) : (
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => openReturnModal(record)}
-                                      className="h-8 w-full sm:w-auto text-xs font-semibold"
-                                    >
-                                      <Undo2 data-icon="inline-start" />
-                                      Bổ sung Timemark
-                                    </Button>
-                                  )}
-                                </div>
+                                {canManage && (
+                                  <div className="pt-1 flex justify-end">
+                                    {isBorrowed ? (
+                                      <Button
+                                        variant="default"
+                                        size="sm"
+                                        onClick={() => openReturnModal(record)}
+                                        className="h-8 w-full sm:w-auto text-xs font-semibold"
+                                      >
+                                        <Undo2 data-icon="inline-start" />
+                                        Hoàn trả thiết bị
+                                      </Button>
+                                    ) : record.checkOutProofUrl ? (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => openReturnModal(record)}
+                                        className="h-8 w-full sm:w-auto text-xs font-semibold"
+                                        title="Đổi sang ảnh mới nếu người thực hiện gửi sai ảnh"
+                                      >
+                                        <RefreshCw data-icon="inline-start" className="size-3" />
+                                        Đổi ảnh trả máy
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => openReturnModal(record)}
+                                        className="h-8 w-full sm:w-auto text-xs font-semibold"
+                                      >
+                                        <Undo2 data-icon="inline-start" />
+                                        Bổ sung Timemark
+                                      </Button>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             );
                           })}
@@ -1327,18 +1430,20 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                     {formatVND(maintenanceLogs.reduce((s, m) => s + (m.repairCost || 0), 0))}
                   </strong>
                 </div>
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={() => {
-                    formMaintenance.resetFields();
-                    setIsMaintenanceModalVisible(true);
-                  }}
-                  className="h-8 text-xs font-semibold w-full sm:w-auto"
-                >
-                  <Wrench data-icon="inline-start" />
-                  + Báo Cáo Bảo Trì / Hỏng Hóc
-                </Button>
+                {isLeadOrAdmin && (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => {
+                      formMaintenance.resetFields();
+                      setIsMaintenanceModalVisible(true);
+                    }}
+                    className="h-8 text-xs font-semibold w-full sm:w-auto"
+                  >
+                    <Wrench data-icon="inline-start" />
+                    + Báo Cáo Bảo Trì / Hỏng Hóc
+                  </Button>
+                )}
               </div>
 
               {/* Thẻ Bảo trì cho Mobile (< md) */}
@@ -1435,15 +1540,35 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                           </div>
 
                           {isLeadOrAdmin && record.status === 'IN_PROGRESS' && (
-                            <Button
-                              variant="default"
-                              size="sm"
-                              onClick={() => handleUpdateMaintenanceStatus(record, 'FIXED')}
-                              className="w-full h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                            >
-                              <CheckCircle2 data-icon="inline-start" />
-                              Xác nhận Đã sửa xong
-                            </Button>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="default"
+                                size="sm"
+                                onClick={() => handleUpdateMaintenanceStatus(record, 'FIXED')}
+                                className="flex-1 h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                              >
+                                <CheckCircle2 data-icon="inline-start" />
+                                Xác nhận Đã sửa xong
+                              </Button>
+                              <ConfirmDialog
+                                title="Xác nhận không thể sửa chữa?"
+                                description="Thiết bị sẽ chuyển sang trạng thái Ngừng sử dụng (RETIRED)."
+                                onConfirm={() => handleUpdateMaintenanceStatus(record, 'CANT_FIX')}
+                                okText="Xác nhận"
+                                cancelText="Hủy"
+                                danger
+                              >
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  danger
+                                  className="h-8 text-xs font-semibold shrink-0"
+                                >
+                                  <AlertTriangle data-icon="inline-start" className="size-3.5" />
+                                  Hỏng hẳn
+                                </Button>
+                              </ConfirmDialog>
+                            </div>
                           )}
                         </div>
                       );
@@ -1469,11 +1594,23 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
         </Tabs>
       </div>
 
-      {/* Dialog Thêm Thiết Bị */}
-      <Dialog open={isModalVisible} onOpenChange={setIsModalVisible}>
+      {/* Dialog Thêm / Chỉnh Sửa Thiết Bị */}
+      <Dialog
+        open={isModalVisible}
+        onOpenChange={(nextOpen) => {
+          setIsModalVisible(nextOpen);
+          if (!nextOpen) {
+            setEditingDevice(null);
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-[540px]">
           <DialogHeader>
-            <DialogTitle>Thêm Thiết Bị Sản Xuất Mới</DialogTitle>
+            <DialogTitle>
+              {editingDevice
+                ? `Cập Nhật Thiết Bị (${editingDevice.code})`
+                : 'Thêm Thiết Bị Sản Xuất Mới'}
+            </DialogTitle>
           </DialogHeader>
 
           <Form form={form} layout="vertical">
@@ -1486,15 +1623,20 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 <SelectField
                   placeholder="Chọn chủng loại"
                   onChange={(newCat) => {
-                    form.setFieldsValue({
-                      code: generateAutoDeviceCode(newCat, devices),
-                    });
+                    if (!editingDevice) {
+                      form.setFieldsValue({
+                        code: generateAutoDeviceCode(newCat, devices),
+                      });
+                    }
                   }}
                   options={categoryOptions}
                 />
               </Form.Item>
 
-              <Form.Item name="code" label="Mã thiết bị (Tự động cấp)">
+              <Form.Item
+                name="code"
+                label={editingDevice ? 'Mã thiết bị' : 'Mã thiết bị (Tự động cấp)'}
+              >
                 <Input
                   disabled
                   className="h-8 text-xs font-mono font-bold text-[#007a73] bg-slate-50"
@@ -1513,6 +1655,22 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 placeholder="VD: Sony FX3, DJI RS3 Pro Gimbal..."
               />
             </Form.Item>
+
+            {editingDevice && (
+              <Form.Item name="status" label="Trạng thái thiết bị">
+                <SelectField
+                  disabled={editingDevice.status === 'IN_USE'}
+                  options={[
+                    { value: 'AVAILABLE', label: 'Sẵn sàng trong kho' },
+                    ...(editingDevice.status === 'IN_USE'
+                      ? [{ value: 'IN_USE', label: 'Đang đi Job (Trả máy để đổi trạng thái)' }]
+                      : []),
+                    { value: 'MAINTENANCE', label: 'Bảo trì / Hỏng' },
+                    { value: 'RETIRED', label: 'Ngừng sử dụng / Thanh lý' },
+                  ]}
+                />
+              </Form.Item>
+            )}
 
             <div className="p-3 rounded-xl bg-teal-50/80 border border-teal-200 text-teal-900 text-xs flex items-center justify-between mb-3 shadow-xs">
               <span className="flex items-center gap-1.5 font-medium">
@@ -1539,11 +1697,17 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           </Form>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsModalVisible(false)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsModalVisible(false);
+                setEditingDevice(null);
+              }}
+            >
               Hủy
             </Button>
-            <Button variant="default" onClick={handleCreateDevice}>
-              Lưu Thiết Bị
+            <Button variant="default" onClick={handleSaveDevice}>
+              {editingDevice ? 'Lưu Thay Đổi' : 'Lưu Thiết Bị'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1568,10 +1732,20 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                   [{selectedAssignment.device?.code || 'TB'}] {selectedAssignment.device?.name}
                 </span>
                 <Badge
-                  variant={selectedAssignment.status === 'BORROWED' ? 'info' : 'success'}
+                  variant={
+                    selectedAssignment.status === 'BORROWED'
+                      ? 'info'
+                      : selectedAssignment.status === 'ISSUE'
+                      ? 'warning'
+                      : 'success'
+                  }
                   className="text-[10px]"
                 >
-                  {selectedAssignment.status === 'BORROWED' ? 'Đang giữ máy' : 'Đã hoàn trả'}
+                  {selectedAssignment.status === 'BORROWED'
+                    ? 'Đang giữ máy'
+                    : selectedAssignment.status === 'ISSUE'
+                    ? 'Báo sự cố'
+                    : 'Đã hoàn trả'}
                 </Badge>
               </div>
 
@@ -1708,7 +1882,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               <SelectField
                 showSearch
                 placeholder="Chọn thiết bị trong danh mục"
-                options={devices.map((d) => ({
+                options={mediaDevices.map((d) => ({
                   value: d.id,
                   label: `[${d.code}] ${d.name} (${d.status})`,
                 }))}

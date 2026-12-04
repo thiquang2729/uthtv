@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import dayjs from 'dayjs';
+import { toast } from '@/components/ui/toast';
 import { AuditLog } from '../../models/entities';
 import { auditApi } from '../../controllers';
 import './AuditLogView.css';
@@ -36,8 +37,8 @@ export const AuditLogView: React.FC = () => {
     try {
       const data = await auditApi.getLogs(200);
       setLogs(data);
-    } catch {
-      // Ignore error
+    } catch (err: any) {
+      toast.error(err?.message || 'Không thể tải nhật ký hoạt động!');
     } finally {
       setLoading(false);
     }
@@ -118,9 +119,13 @@ export const AuditLogView: React.FC = () => {
               <Badge variant="teal" className="text-[10px] font-bold">
                 Thống Trị
               </Badge>
-            ) : (
+            ) : record.userRole === 'ADMIN' ? (
               <Badge variant="warning" className="text-[10px] font-bold">
                 Ban Quản Lý (Admin)
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="text-[10px] font-bold">
+                Thành Viên / CTV
               </Badge>
             )}
           </div>

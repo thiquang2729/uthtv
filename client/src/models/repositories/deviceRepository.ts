@@ -119,7 +119,7 @@ export const deviceRepository = {
   findActiveBorrowedByOperatorId: async (operatorId: string, targetDate?: string) => {
     const { data, error } = await supabase
       .from('device_assignments')
-      .select('id, borrow_date, device_id, device:devices(name), job:jobs(title, date)')
+      .select('id, borrow_date, device_id, ownership_type, device:devices(name), job:jobs(title, date)')
       .eq('operator_id', operatorId)
       .eq('status', 'BORROWED')
       .eq('is_active', true);
@@ -225,8 +225,15 @@ export const deviceRepository = {
   },
 
   deleteAssignmentById: async (assignmentId: string): Promise<void> => {
-    const { error } = await supabase.from('device_assignments').delete().eq('id', assignmentId);
+    const { data, error } = await supabase
+      .from('device_assignments')
+      .delete()
+      .eq('id', assignmentId)
+      .select('id');
     if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new Error('Không thể gỡ thiết bị (bạn không có quyền hoặc thiết bị đã check-in)!');
+    }
   },
 
   updateAssignmentById: async (
