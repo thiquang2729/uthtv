@@ -95,12 +95,23 @@ export const userRepository = {
       session_expires_at: string;
     }
   ): Promise<void> => {
-    const { error: rpcError } = await supabase.rpc('init_my_session', {
+    const { error: rpcV2Error } = await supabase.rpc('init_my_session', {
+      p_session_token: payload.session_token,
+      p_expires_at: payload.session_expires_at,
+      p_device_info: payload.device_info ?? null,
+      p_user_agent: payload.user_agent ?? null,
+    });
+
+    if (!rpcV2Error) {
+      return;
+    }
+
+    const { error: rpcV1Error } = await supabase.rpc('init_my_session', {
       p_session_token: payload.session_token,
       p_expires_at: payload.session_expires_at,
     });
 
-    if (!rpcError) {
+    if (!rpcV1Error) {
       await supabase
         .from('users')
         .update({
@@ -137,7 +148,10 @@ export const userRepository = {
   updateActivityByToken: async (userId: string, sessionToken: string): Promise<void> => {
     const { error } = await supabase
       .from('users')
-      .update({ last_activity: new Date().toISOString() })
+      .update({
+        last_activity: new Date().toISOString(),
+        session_expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      })
       .eq('id', userId)
       .eq('session_token', sessionToken);
 

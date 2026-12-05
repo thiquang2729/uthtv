@@ -56,10 +56,71 @@ export function isValidZaloUrl(raw?: string | null): boolean {
   }
 }
 
-export function getZaloOpenUrl(raw?: string | null): string | null {
-  if (!isValidZaloUrl(raw)) return null;
-  const normalized = normalizeZaloUrl(raw);
-  return normalized || null;
+export function buildZaloPhoneUrl(phone?: string | null): string | null {
+  const digits = (phone || '').trim().replace(/[\s.()-]/g, '');
+  if (!digits) return null;
+  if (/^(\+84|84)\d{8,10}$/.test(digits)) {
+    const localPhone = '0' + digits.replace(/^(\+84|84)/, '');
+    return `https://zalo.me/${localPhone}`;
+  }
+  if (/^0\d{8,10}$/.test(digits)) {
+    return `https://zalo.me/${digits}`;
+  }
+  return null;
+}
+
+export function isZaloQrOnlyUrl(url?: string | null): boolean {
+  const normalized = normalizeZaloUrl(url);
+  if (!normalized) return false;
+  try {
+    const parsed = new URL(normalized);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    const path = parsed.pathname.toLowerCase();
+    return (
+      (host === 'zaloapp.com' && path.startsWith('/qr/')) ||
+      host === 'qr.zalo.me'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isMobileUserAgent(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent || ''
+  );
+}
+
+/**
+ * Lấy URL mở Zalo tối ưu theo thiết bị:
+ * - Trên máy tính (Desktop/PC): ưu tiên `https://zalo.me/<SĐT>` để trình duyệt tự gọi mở ứng dụng Zalo PC
+ *   (vì link QR `zaloapp.com/qr/p/...` chỉ dùng trên điện thoại, mở trên PC chỉ hiện trang web quét QR).
+ * - Trên điện thoại (Mobile): ưu tiên link QR `zaloapp.com/qr/p/...` để mở thẳng trang cá nhân trong app Zalo.
+ */
+export function getZaloOpenUrl(
+  raw?: string | null,
+  phone?: string | null,
+  options?: { preferDesktop?: boolean }
+): string | null {
+  const normalizedUrl = isValidZaloUrl(raw) ? normalizeZaloUrl(raw) : '';
+  const phoneUrl = buildZaloPhoneUrl(phone);
+  const isDesktop = options?.preferDesktop ?? !isMobileUserAgent();
+
+  if (isDesktop) {
+    // Nếu link đã là zalo.me/... hoặc zalo://... (không phải link QR chỉ dành cho mobile) thì dùng trực tiếp
+    if (normalizedUrl && !isZaloQrOnlyUrl(normalizedUrl)) {
+      return normalizedUrl;
+    }
+    // Trên máy tính: ưu tiên mở qua https://zalo.me/<SĐT> để kích hoạt Zalo PC
+    if (phoneUrl) {
+      return phoneUrl;
+    }
+    return normalizedUrl || null;
+  }
+
+  // Trên điện thoại: ưu tiên link QR Zalo (mở được kể cả khi ẩn tìm kiếm SĐT), fallback sang SĐT
+  return normalizedUrl || phoneUrl || null;
 }
 
 interface CropRegion {

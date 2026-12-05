@@ -29,20 +29,34 @@ export const authController = {
     return `${browser} (${os})`;
   },
 
-  checkActiveSession: async (userId: string, currentSessionToken: string): Promise<boolean> => {
+  checkSessionStatus: async (
+    userId: string,
+    currentSessionToken: string
+  ): Promise<{
+    status: 'ACTIVE' | 'SUPERSEDED' | 'LOCKED' | 'UNKNOWN';
+    deviceInfo?: string;
+  }> => {
     try {
       const user = await userRepository.findById(userId);
-      if (!user || !user.isActive) return true;
-      if (user.sessionExpiresAt && new Date(user.sessionExpiresAt).getTime() <= Date.now()) {
-        return true;
+      // Nếu không đọc được hồ sơ do mất mạng tạm thời / đang refresh JWT -> không kick oan
+      if (!user) return { status: 'UNKNOWN' };
+      if (!user.isActive || !user.active) return { status: 'LOCKED' };
+      // Chỉ kết luận bị thay thế khi DB thực sự có session_token khác với phiên hiện tại
+      if (user.sessionToken && user.sessionToken !== currentSessionToken) {
+        return {
+          status: 'SUPERSEDED',
+          deviceInfo: user.deviceInfo || 'Thiết bị khác',
+        };
       }
-      if (!user.sessionToken || user.sessionToken !== currentSessionToken) {
-        return true;
-      }
-      return false;
+      return { status: 'ACTIVE' };
     } catch {
-      return false;
+      return { status: 'UNKNOWN' };
     }
+  },
+
+  checkActiveSession: async (userId: string, currentSessionToken: string): Promise<boolean> => {
+    const res = await authController.checkSessionStatus(userId, currentSessionToken);
+    return res.status === 'SUPERSEDED' || res.status === 'LOCKED';
   },
 
   createSession: async (userId: string, sessionToken: string): Promise<string> => {
@@ -149,13 +163,18 @@ export const authController = {
         }
 
         const storedToken = getStoredSessionToken();
-        const isExpired = Boolean(
-          profile.sessionExpiresAt && new Date(profile.sessionExpiresAt).getTime() <= Date.now()
-        );
-        if (isExpired || (profile.sessionToken && (!storedToken || profile.sessionToken !== storedToken))) {
+        if (profile.sessionToken && (!storedToken || profile.sessionToken !== storedToken)) {
           await supabase.auth.signOut().catch(() => {});
           setStoredSessionToken(null);
           return null;
+        }
+
+        // Nếu DB chưa có session_token (tài khoản cũ) nhưng JWT hợp lệ, tự cấp mới để đồng bộ single-session
+        if (!profile.sessionToken) {
+          const newToken = storedToken || crypto.randomUUID();
+          await authController.createSession(profile.id, newToken).catch(() => {});
+          setStoredSessionToken(newToken);
+          return { ...profile, sessionToken: newToken };
         }
 
         return profile;
@@ -212,6 +231,11 @@ export const authController = {
     const sessionToken = crypto.randomUUID();
     const deviceInfo = await authController.createSession(userProfile.id, sessionToken);
     setStoredSessionToken(sessionToken);
+    try {
+      localStorage.removeItem('uth_access_token');
+    } catch {
+      // ignore storage errors
+    }
     await authController.broadcastSessionSuperseded(userProfile.id, sessionToken, deviceInfo);
 
     return {

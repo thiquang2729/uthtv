@@ -35,9 +35,14 @@ end;
 $$;
 
 -- RPC an toàn để khởi tạo / xoay vòng session_token ngay lúc đăng nhập
+drop function if exists public.init_my_session(text, timestamptz);
+drop function if exists public.init_my_session(text, timestamptz, text, text);
+
 create or replace function public.init_my_session(
   p_session_token text,
-  p_expires_at timestamptz
+  p_expires_at timestamptz default null,
+  p_device_info text default null,
+  p_user_agent text default null
 )
 returns boolean
 language plpgsql
@@ -52,8 +57,10 @@ begin
   update public.users
   set
     session_token = p_session_token,
-    session_expires_at = p_expires_at,
-    last_active_at = now()
+    session_expires_at = greatest(coalesce(p_expires_at, now() + interval '7 days'), now() + interval '7 days'),
+    device_info = coalesce(p_device_info, device_info),
+    user_agent = coalesce(p_user_agent, user_agent),
+    last_activity = now()
   where id = auth.uid()
     and is_active = true;
 
@@ -61,7 +68,7 @@ begin
 end;
 $$;
 
-grant execute on function public.init_my_session(text, timestamptz) to authenticated;
+grant execute on function public.init_my_session(text, timestamptz, text, text) to authenticated;
 
 -- RPC kiểm tra khóa kỳ lương cho mọi thành viên (không lộ dữ liệu tiền lương)
 create or replace function public.is_salary_period_locked(
@@ -197,7 +204,7 @@ begin
   from public.jobs j
   where j.id = p_job_id;
 
-  select jl.default_rate into v_base_rate
+  select jl.default_pay into v_base_rate
   from public.job_levels jl
   where jl.code = v_level
     and jl.is_active = true
@@ -682,7 +689,8 @@ declare
   v_actor_id uuid;
   v_actor_name text;
   v_action text;
-  v_resource_id text;
+  v_resource_id_text text;
+  v_resource_id uuid;
   v_details jsonb;
 begin
   v_actor_id := auth.uid();
@@ -691,7 +699,12 @@ begin
   end if;
 
   v_action := tg_op || '_' || upper(tg_table_name);
-  v_resource_id := coalesce((to_jsonb(new)->>'id'), (to_jsonb(old)->>'id'));
+  v_resource_id_text := coalesce((to_jsonb(new)->>'id'), (to_jsonb(old)->>'id'));
+  if v_resource_id_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    v_resource_id := v_resource_id_text::uuid;
+  else
+    v_resource_id := null;
+  end if;
 
   if tg_op = 'INSERT' then
     v_details := jsonb_build_object('new', to_jsonb(new));
@@ -756,31 +769,31 @@ begin
   select j.title into v_job_title from public.jobs j where j.id = new.job_id;
 
   if tg_op = 'INSERT' and auth.uid() is not null and new.user_id <> auth.uid() then
-    insert into public.notifications (user_id, title, message, type, action_url)
+    insert into public.notifications (user_id, title, content, type, action_url)
     values (
       new.user_id,
       'Phân công Job mới',
       'Bạn vừa được phân công vào Job "' || coalesce(v_job_title, 'Sản xuất') || '".',
-      'JOB',
+      'JOB_ASSIGNED',
       '/jobs'
     );
   elsif tg_op = 'UPDATE' and old.status <> new.status and auth.uid() is not null and new.user_id <> auth.uid() then
     if new.status = 'APPROVED' then
-      insert into public.notifications (user_id, title, message, type, action_url)
+      insert into public.notifications (user_id, title, content, type, action_url)
       values (
         new.user_id,
         'Job đã được duyệt',
         'Phân công của bạn tại Job "' || coalesce(v_job_title, 'Sản xuất') || '" đã được duyệt.',
-        'JOB',
+        'JOB_ASSIGNED',
         '/portal'
       );
     elsif new.status = 'REJECTED' then
-      insert into public.notifications (user_id, title, message, type, action_url)
+      insert into public.notifications (user_id, title, content, type, action_url)
       values (
         new.user_id,
         'Phân công bị từ chối',
         'Phân công của bạn tại Job "' || coalesce(v_job_title, 'Sản xuất') || '" đã bị từ chối.',
-        'JOB',
+        'JOB_ASSIGNED',
         '/portal'
       );
     end if;

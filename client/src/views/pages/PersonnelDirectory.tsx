@@ -544,7 +544,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       key: 'phone',
       width: 240,
       render: (phone: string, record: User) => {
-        const zaloHref = getZaloOpenUrl(record.zaloUrl);
+        const zaloHref = getZaloOpenUrl(record.zaloUrl, record.phone);
         return (
           <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
             {phone ? (
@@ -697,7 +697,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       render: (_: any, record: User) => {
         const isLocked = record.isActive === false;
         const canManage = canLockOrEditUser(record);
-        const zaloHref = getZaloOpenUrl(record.zaloUrl);
+        const zaloHref = getZaloOpenUrl(record.zaloUrl, record.phone);
         return (
           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
             {zaloHref && (
@@ -1116,7 +1116,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 .join('')
                 .toUpperCase();
               const isLocked = user.isActive === false;
-              const zaloHref = getZaloOpenUrl(user.zaloUrl);
+              const zaloHref = getZaloOpenUrl(user.zaloUrl, user.phone);
 
               return (
                 <div
@@ -1361,14 +1361,14 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                             <Phone className="size-3" /> Gọi
                           </a>
                         )}
-                        {getZaloOpenUrl(user.zaloUrl) && (
+                        {getZaloOpenUrl(user.zaloUrl, user.phone) && (
                           <a
-                            href={getZaloOpenUrl(user.zaloUrl)!}
+                            href={getZaloOpenUrl(user.zaloUrl, user.phone)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2 py-0.5 rounded-md border border-solid border-[#0052cc] shadow-xs transition-colors"
-                            title="Mở trang cá nhân trên ứng dụng Zalo"
+                            className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2 py-0.5 rounded-md border border-solid border-[#0052cc] shadow-sm transition-colors"
+                            title="Mở trò chuyện / trang cá nhân trên Zalo"
                           >
                             <ZaloBadgeIcon className="size-3" /> Zalo
                           </a>
@@ -1534,9 +1534,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                         </div>
                       )}
 
-                      {getZaloOpenUrl(selectedUser.zaloUrl) ? (
+                      {getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone) ? (
                         <a
-                          href={getZaloOpenUrl(selectedUser.zaloUrl)!}
+                          href={getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone)!}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="no-underline hover:no-underline inline-flex items-center justify-center gap-2 w-full py-2.5 sm:py-3.5 px-4 rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white font-bold text-sm sm:text-base border border-solid border-[#0052cc] shadow-sm transition-all active:scale-98"
@@ -1608,19 +1608,37 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <Link2 className="size-3.5 text-slate-400" /> Zalo cá nhân
                       </span>
-                      <span>
-                        {getZaloOpenUrl(selectedUser.zaloUrl) ? (
-                          <a
-                            href={getZaloOpenUrl(selectedUser.zaloUrl)!}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-bold text-[#0068ff] hover:underline"
-                          >
-                            <ZaloBadgeIcon className="size-3.5" /> Mở Zalo
-                          </a>
-                        ) : (
-                          <span className="text-slate-400">Chưa cập nhật</span>
-                        )}
+                      <span className="inline-flex items-center gap-2">
+                        {(() => {
+                          const primaryHref = getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone);
+                          const qrHref = selectedUser.zaloUrl ? normalizeZaloUrl(selectedUser.zaloUrl) : '';
+                          if (!primaryHref) {
+                            return <span className="text-slate-400">Chưa cập nhật</span>;
+                          }
+                          return (
+                            <>
+                              <a
+                                href={primaryHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-bold text-[#0068ff] hover:underline"
+                              >
+                                <ZaloBadgeIcon className="size-3.5" /> Mở Zalo
+                              </a>
+                              {qrHref && qrHref !== primaryHref && (
+                                <a
+                                  href={qrHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 hover:text-[#0068ff] hover:underline"
+                                  title="Mở link mã QR Zalo (dùng khi quét bằng điện thoại)"
+                                >
+                                  <QrCode className="size-3" /> QR
+                                </a>
+                              )}
+                            </>
+                          );
+                        })()}
                       </span>
                     </div>
                   </div>
@@ -1740,13 +1758,13 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                   <Phone className="size-3" /> {selectedUser.phone}
                                 </a>
                               )}
-                              {getZaloOpenUrl(selectedUser.zaloUrl) && (
+                              {getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone) && (
                                 <a
-                                  href={getZaloOpenUrl(selectedUser.zaloUrl)!}
+                                  href={getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone)!}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2.5 py-0.5 rounded-md border border-solid border-[#0052cc] shadow-2xs transition-colors"
-                                  title="Mở trang cá nhân trên ứng dụng Zalo"
+                                  className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2.5 py-0.5 rounded-md border border-solid border-[#0052cc] shadow-sm transition-colors"
+                                  title="Mở trò chuyện / trang cá nhân trên Zalo"
                                 >
                                   <ZaloBadgeIcon className="size-3" /> Mở Zalo
                                 </a>

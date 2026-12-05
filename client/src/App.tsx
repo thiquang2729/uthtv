@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { ShieldAlert } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Toaster, toast } from '@/components/ui/toast';
 import { Spinner } from '@/components/ui/spinner';
@@ -285,8 +286,6 @@ export const App: React.FC = () => {
 
     const allowedTabs = getVisibleNavItems(user.role).map((i) => i.key);
     setActiveTab(user.role === 'EMPLOYEE' ? 'portal' : allowedTabs.includes(activeTab) ? activeTab : 'jobs');
-
-    startSessionCheck();
   };
 
   useEffect(() => {
@@ -344,16 +343,16 @@ export const App: React.FC = () => {
         }
 
         if (sessionToken && user) {
-          const hasOtherSession = await authApi.checkActiveSession(user.id, sessionToken);
+          const check = await authApi.checkSessionStatus(user.id, sessionToken);
 
-          if (hasOtherSession) {
+          if (check.status === 'SUPERSEDED') {
             if (sessionCheckRef.current) {
               clearInterval(sessionCheckRef.current);
               sessionCheckRef.current = null;
             }
             setSupersededSessionInfo({
               open: true,
-              deviceInfo: 'Thiết bị khác',
+              deviceInfo: check.deviceInfo || 'Thiết bị khác',
               loginTime:
                 new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) +
                 ' ' +
@@ -364,7 +363,22 @@ export const App: React.FC = () => {
             localStorage.removeItem('uth_access_token');
             localStorage.removeItem('uth_remember_me');
             await supabase.auth.signOut().catch(() => {});
-          } else {
+          } else if (check.status === 'LOCKED') {
+            if (sessionCheckRef.current) {
+              clearInterval(sessionCheckRef.current);
+              sessionCheckRef.current = null;
+            }
+            setStoredSessionToken(null);
+            localStorage.removeItem('uth_current_user');
+            localStorage.removeItem('uth_access_token');
+            localStorage.removeItem('uth_remember_me');
+            await supabase.auth.signOut().catch(() => {});
+            setUsers([]);
+            setMatrixData(null);
+            setIsAuthenticated(false);
+            setCurrentUser(null);
+            toast.error('Tài khoản của bạn đã bị khóa bởi Ban Quản Lý!');
+          } else if (check.status === 'ACTIVE') {
             await authApi.updateSessionActivity(sessionToken);
           }
         }
@@ -390,7 +404,6 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!isAuthenticated || !currentUser) return;
 
-    const currentSessionToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
     const channelName = `uth_session_${currentUser.id}`;
 
     const existing = supabase.getChannels().find(
@@ -427,11 +440,23 @@ export const App: React.FC = () => {
 
     channel.on('broadcast', { event: 'CONCURRENT_LOGIN_KICK' }, async (msg) => {
       const data = msg?.payload;
-      if (data?.newSessionToken && currentSessionToken && data.newSessionToken !== currentSessionToken) {
-        // Xác minh lại trực tiếp với DB trước khi kick để chống giả mạo broadcast
-        const isActuallySuperseded = await authApi.checkActiveSession(currentUser.id, currentSessionToken);
-        if (isActuallySuperseded) {
-          handleKick(data.deviceInfo, data.loginTime);
+      const liveToken = getStoredSessionToken() || localStorage.getItem('uth_access_token');
+      if (data?.newSessionToken && liveToken && data.newSessionToken !== liveToken) {
+        // Xác minh lại trực tiếp với DB trước khi kick để chống giả mạo broadcast / kick nhầm tab cùng máy
+        const check = await authApi.checkSessionStatus(currentUser.id, liveToken);
+        if (check.status === 'SUPERSEDED') {
+          handleKick(data.deviceInfo || check.deviceInfo || 'Thiết bị khác', data.loginTime);
+        } else if (check.status === 'LOCKED') {
+          setStoredSessionToken(null);
+          localStorage.removeItem('uth_current_user');
+          localStorage.removeItem('uth_access_token');
+          localStorage.removeItem('uth_remember_me');
+          await supabase.auth.signOut().catch(() => {});
+          setUsers([]);
+          setMatrixData(null);
+          setIsAuthenticated(false);
+          setCurrentUser(null);
+          toast.error('Tài khoản của bạn đã bị khóa bởi Ban Quản Lý!');
         }
       }
     });
@@ -762,8 +787,8 @@ export const App: React.FC = () => {
           className="sm:max-w-[480px] rounded-xl border border-[#cbd5e1] bg-white p-6 text-[#0f172a]"
         >
           <div className="text-center">
-            <div className="w-16 h-16 bg-amber-50 text-amber-600 border border-amber-200 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm">
-              
+            <div className="w-16 h-16 bg-amber-50 text-amber-600 border border-solid border-amber-200 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+              <ShieldAlert className="size-8 text-amber-600" />
             </div>
 
             <DialogTitle className="text-lg font-bold text-slate-900 mb-2 text-center">
