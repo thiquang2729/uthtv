@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
 import { SelectField } from '@/components/ui/select-field';
+import { MonthPicker } from '@/components/ui/date-picker';
 import { Form } from '@/components/ui/form';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ImagePreview } from '@/components/ui/image-preview';
@@ -189,13 +190,6 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
   const [isEditUserModalVisible, setIsEditUserModalVisible] = useState<boolean>(false);
   const [isEditingUser, setIsEditingUser] = useState<boolean>(false);
   const [formEditUser] = Form.useForm();
-
-  const periodOptions = [2027, 2026, 2025, 2024].flatMap((yr) =>
-    [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
-      value: `${mo}-${yr}`,
-      label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
-    }))
-  );
 
   useEffect(() => {
     let cancelled = false;
@@ -908,17 +902,16 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               >
                 <ChevronLeft className="size-3.5" />
               </button>
-              <SelectField
-                size="sm"
-                value={`${selectedMonth}-${selectedYear}`}
-                onChange={(val) => {
-                  if (!val) return;
-                  const [m, y] = String(val).split('-').map(Number);
+              <MonthPicker
+                month={selectedMonth}
+                year={selectedYear}
+                onChange={(m, y) => {
                   setSelectedMonth(m);
                   setSelectedYear(y);
                 }}
-                className="w-[122px] h-7 border-0 bg-transparent shadow-none font-bold text-slate-800 text-xs"
-                options={periodOptions}
+                variant="ghost"
+                size="sm"
+                className="w-[126px] h-7 font-bold text-slate-800"
               />
               <button
                 type="button"
@@ -1044,17 +1037,16 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             <div className="inline-flex items-center gap-1.5 h-9 bg-slate-50/80 px-2.5 rounded-lg border border-solid border-slate-200 text-xs text-slate-700">
               <Calendar className="size-3.5 text-[#007a73] shrink-0" />
               <span className="text-slate-500 font-medium">Kỳ:</span>
-              <SelectField
-                size="sm"
-                value={`${selectedMonth}-${selectedYear}`}
-                onChange={(val) => {
-                  if (!val) return;
-                  const [m, y] = String(val).split('-').map(Number);
+              <MonthPicker
+                month={selectedMonth}
+                year={selectedYear}
+                onChange={(m, y) => {
                   setSelectedMonth(m);
                   setSelectedYear(y);
                 }}
-                className="w-32 font-semibold text-slate-800 border-0 bg-transparent shadow-none"
-                options={periodOptions}
+                variant="ghost"
+                size="sm"
+                className="w-[128px] h-7 font-semibold text-slate-800 px-1.5"
               />
             </div>
 
@@ -1643,16 +1635,14 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                             <div className="text-[10px] sm:text-[11px] text-slate-400 mb-1 font-semibold uppercase tracking-wide">
                               Kỳ Chấm Công
                             </div>
-                            <SelectField
-                              value={`${selectedMonth}-${selectedYear}`}
-                              onChange={(val) => {
-                                if (!val) return;
-                                const [m, y] = String(val).split('-').map(Number);
+                            <MonthPicker
+                              month={selectedMonth}
+                              year={selectedYear}
+                              onChange={(m, y) => {
                                 setSelectedMonth(m);
                                 setSelectedYear(y);
                               }}
-                              className="w-full sm:w-44 h-8 sm:h-9 font-bold text-xs"
-                              options={periodOptions}
+                              className="w-full sm:w-44 h-8 sm:h-9 font-bold"
                             />
                           </div>
                           {(currentUser?.role === 'SUPER_ADMIN' ||

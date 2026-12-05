@@ -4,6 +4,7 @@ import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
 import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
 import { SelectField } from '@/components/ui/select-field';
+import { MonthPicker } from '@/components/ui/date-picker';
 import { Form } from '@/components/ui/form';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -1583,23 +1584,13 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                 <ChevronLeft />
               </Button>
               <ButtonGroupText className="bg-background px-1">
-                <SelectField
+                <MonthPicker
+                  month={data.month}
+                  year={data.year}
+                  onChange={(m, y) => onSelectPeriod(m, y)}
+                  variant="ghost"
                   size="sm"
-                  value={`${data.month}-${data.year}`}
-                  onChange={(val) => {
-                    if (!val) return;
-                    const [m, y] = String(val).split('-').map(Number);
-                    onSelectPeriod(m, y);
-                  }}
-                  className="w-36 font-bold text-slate-800 border-0 bg-transparent shadow-none"
-                  options={Array.from({ length: 48 }, (_, idx) => {
-                    const m = (idx % 12) + 1;
-                    const y = 2024 + Math.floor(idx / 12);
-                    return {
-                      value: `${m}-${y}`,
-                      label: `Tháng ${String(m).padStart(2, '0')}/${y}`,
-                    };
-                  })}
+                  className="w-36 font-bold text-slate-800"
                 />
               </ButtonGroupText>
               <Button

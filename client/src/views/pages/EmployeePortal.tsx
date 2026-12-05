@@ -13,6 +13,7 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group';
 import { SelectField } from '@/components/ui/select-field';
+import { MonthPicker } from '@/components/ui/date-picker';
 import { Form } from '@/components/ui/form';
 import {
   Dialog,
@@ -146,13 +147,6 @@ const PortalPrefixInput: React.FC<PortalPrefixInputProps> = ({
       aria-invalid={ariaInvalid}
     />
   </InputGroup>
-);
-
-const PERIOD_SELECT_OPTIONS = [2027, 2026, 2025].flatMap((yr) =>
-  [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((mo) => ({
-    value: `${mo}/${yr}`,
-    label: `Tháng ${String(mo).padStart(2, '0')}/${yr}`,
-  }))
 );
 
 interface EmployeePortalProps {
@@ -1809,16 +1803,16 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                   >
                     Trước
                   </Button>
-                  <SelectField
-                    value={`${selectedMonth}/${selectedYear}`}
-                    options={PERIOD_SELECT_OPTIONS}
-                    onChange={(val) => {
-                      if (!val) return;
-                      const [m, y] = String(val).split('/').map(Number);
+                  <MonthPicker
+                    month={selectedMonth}
+                    year={selectedYear}
+                    onChange={(m, y) => {
                       setSelectedMonth(m);
                       setSelectedYear(y);
                     }}
-                    className="h-8 w-[142px] text-xs font-semibold"
+                    size="sm"
+                    showIcon={false}
+                    className="h-8 w-[142px] rounded-none border-x-0 font-semibold shadow-none"
                   />
                   <Button
                     variant="outline"

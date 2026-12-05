@@ -34,7 +34,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { DatePicker, TimePicker } from "@/components/ui/date-picker";
+import { DatePicker, MonthPicker, TimePicker } from "@/components/ui/date-picker";
 import { DataTable } from "@/components/ui/data-table";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "@/components/ui/toast";
@@ -136,13 +136,6 @@ const JobPrefixInput: React.FC<JobPrefixInputProps> = ({
       className={inputClassName}
     />
   </InputGroup>
-);
-
-const MONTH_YEAR_OPTIONS = [2024, 2025, 2026, 2027].flatMap((yr) =>
-  [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((mo) => ({
-    value: `${mo}/${yr}`,
-    label: `Tháng ${String(mo).padStart(2, "0")}/${yr}`,
-  })),
 );
 
 export const DailyJobs: React.FC<DailyJobsProps> = ({
@@ -3452,17 +3445,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               >
                 <ChevronLeft className="size-4" />
               </button>
-              <SelectField
-                size="sm"
-                value={`${selectedMonth}/${selectedYear}`}
-                onChange={(value) => {
-                  if (!value) return;
-                  const [month, year] = String(value).split("/");
-                  setSelectedMonth(parseInt(month, 10));
-                  setSelectedYear(parseInt(year, 10));
+              <MonthPicker
+                month={selectedMonth}
+                year={selectedYear}
+                onChange={(month, year) => {
+                  setSelectedMonth(month);
+                  setSelectedYear(year);
                 }}
-                className="w-[132px] h-8 border-0 bg-transparent shadow-none font-bold text-slate-900 text-xs"
-                options={MONTH_YEAR_OPTIONS}
+                variant="ghost"
+                size="sm"
+                className="w-[132px] h-8 font-bold text-slate-900"
               />
               <button
                 type="button"
@@ -3968,16 +3960,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         )}
         <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-white border-0 border-b border-solid border-slate-200 flex flex-col sm:flex-row flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="grid grid-cols-2 sm:flex sm:flex-row sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
-            <SelectField
-              value={`${selectedMonth}/${selectedYear}`}
-              onChange={(value) => {
-                if (!value) return;
-                const [month, year] = String(value).split("/");
-                setSelectedMonth(parseInt(month, 10));
-                setSelectedYear(parseInt(year, 10));
+            <MonthPicker
+              month={selectedMonth}
+              year={selectedYear}
+              onChange={(month, year) => {
+                setSelectedMonth(month);
+                setSelectedYear(year);
               }}
-              className="w-full sm:w-40"
-              options={MONTH_YEAR_OPTIONS}
+              className="w-full sm:w-44"
             />
 
             <SelectField

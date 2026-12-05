@@ -33,6 +33,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { MonthPicker } from "@/components/ui/date-picker";
 import {
   Card,
   CardContent,
@@ -1962,28 +1963,16 @@ export const SpecializationLeaderboardView: React.FC<
 
             <div className="grid grid-cols-2 gap-2">
               {timeRangeType === "MONTH" && (
-                <>
-                  <SelectField
-                    size="sm"
-                    value={selectedMonth}
-                    onChange={(val) => val && setSelectedMonth(Number(val))}
-                    className="h-8 w-full text-xs"
-                    options={Array.from({ length: 12 }, (_, i) => ({
-                      value: i + 1,
-                      label: `Tháng ${i + 1}`,
-                    }))}
-                  />
-                  <SelectField
-                    size="sm"
-                    value={selectedYear}
-                    onChange={(val) => val && setSelectedYear(Number(val))}
-                    className="h-8 w-full text-xs"
-                    options={[2024, 2025, 2026, 2027].map((y) => ({
-                      value: y,
-                      label: `Năm ${y}`,
-                    }))}
-                  />
-                </>
+                <MonthPicker
+                  month={selectedMonth}
+                  year={selectedYear}
+                  onChange={(m, y) => {
+                    setSelectedMonth(m);
+                    setSelectedYear(y);
+                  }}
+                  size="sm"
+                  className="h-8 w-full col-span-2"
+                />
               )}
 
               {timeRangeType === "YEAR" && (
@@ -2076,28 +2065,16 @@ export const SpecializationLeaderboardView: React.FC<
             </Tabs>
 
             {timeRangeType === "MONTH" && (
-              <div className="flex items-center gap-1">
-                <SelectField
-                  size="sm"
-                  value={selectedMonth}
-                  onChange={(val) => val && setSelectedMonth(Number(val))}
-                  className="h-8 w-[92px] text-xs"
-                  options={Array.from({ length: 12 }, (_, i) => ({
-                    value: i + 1,
-                    label: `Tháng ${i + 1}`,
-                  }))}
-                />
-                <SelectField
-                  size="sm"
-                  value={selectedYear}
-                  onChange={(val) => val && setSelectedYear(Number(val))}
-                  className="h-8 w-[76px] text-xs"
-                  options={[2024, 2025, 2026, 2027].map((y) => ({
-                    value: y,
-                    label: String(y),
-                  }))}
-                />
-              </div>
+              <MonthPicker
+                month={selectedMonth}
+                year={selectedYear}
+                onChange={(m, y) => {
+                  setSelectedMonth(m);
+                  setSelectedYear(y);
+                }}
+                size="sm"
+                className="h-8 w-[148px]"
+              />
             )}
 
             {timeRangeType === "YEAR" && (
