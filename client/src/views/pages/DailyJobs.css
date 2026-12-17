@@ -1,4 +1,4 @@
-/* Studio Broadcast Editorial — DailyJobs (Clean Scannable Redesign) */
+/* Studio Broadcast Editorial — DailyJobs (Separated Schedule Cards) */
 
 .daily-jobs-page {
   width: 100%;
@@ -10,139 +10,6 @@
   border: 1px solid var(--uth-border);
   border-radius: var(--uth-radius-lg);
   box-shadow: var(--uth-shadow-sm);
-}
-
-/* Flush DataTable inside card — no double outer frame */
-.daily-jobs-table [data-slot="data-table"] > div:first-child {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.daily-jobs-table table {
-  background: var(--uth-surface);
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.daily-jobs-table thead > tr > th {
-  background-color: var(--uth-surface-muted) !important;
-  color: var(--uth-ink-muted) !important;
-  font-size: 11px !important;
-  font-weight: 700 !important;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  padding: 11px 14px !important;
-  border-bottom: 1px solid var(--uth-border) !important;
-}
-
-.daily-jobs-table tbody > tr {
-  cursor: pointer;
-  transition: background-color 140ms ease;
-}
-
-.daily-jobs-table tbody > tr > td {
-  vertical-align: middle !important;
-  padding: 13px 14px !important;
-  border-bottom: 1px solid var(--uth-border-subtle) !important;
-  background-color: var(--uth-surface) !important;
-  transition: background-color 140ms ease;
-}
-
-.daily-jobs-table tbody > tr:last-child > td {
-  border-bottom: 0 !important;
-}
-
-.daily-jobs-table tbody > tr:hover > td {
-  background-color: var(--uth-surface-muted) !important;
-}
-
-.daily-jobs-table tbody > tr.dj-row-selected > td {
-  background-color: var(--uth-teal-soft) !important;
-}
-
-/* Subtle left department accent stripe on first cell */
-.daily-jobs-table tbody > tr > td:first-child {
-  position: relative;
-  padding-left: 16px !important;
-}
-
-.daily-jobs-table tbody > tr > td:first-child::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background-color: var(--dj-dept-accent, var(--uth-teal));
-  opacity: 0.85;
-}
-
-.daily-jobs-table tbody > tr.dj-row-dept-technical {
-  --dj-dept-accent: #007a73;
-}
-
-.daily-jobs-table tbody > tr.dj-row-dept-content {
-  --dj-dept-accent: #7c3aed;
-}
-
-.daily-jobs-table tbody > tr.dj-row-dept-logistics {
-  --dj-dept-accent: #d97706;
-}
-
-.daily-jobs-table tbody > tr.dj-row-dept-all {
-  --dj-dept-accent: #0284c7;
-}
-
-html.dark[data-uth-shell="active"] .daily-jobs-table tbody > tr.dj-row-dept-technical {
-  --dj-dept-accent: #2dd4bf;
-}
-
-html.dark[data-uth-shell="active"] .daily-jobs-table tbody > tr.dj-row-dept-content {
-  --dj-dept-accent: #a78bfa;
-}
-
-html.dark[data-uth-shell="active"] .daily-jobs-table tbody > tr.dj-row-dept-logistics {
-  --dj-dept-accent: #fbbf24;
-}
-
-html.dark[data-uth-shell="active"] .daily-jobs-table tbody > tr.dj-row-dept-all {
-  --dj-dept-accent: #38bdf8;
-}
-
-/* Pagination strip spacing inside flush card */
-.daily-jobs-table [data-slot="data-table"] > div:last-child:not(:first-child) {
-  padding: 10px 16px 12px;
-  border-top: 1px solid var(--uth-border-subtle);
-}
-
-/* Clean compact date column */
-.dj-date-compact {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 2px;
-}
-
-.dj-date-compact-day {
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1.1;
-  color: var(--uth-ink);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.dj-date-compact-sub {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--uth-ink-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* Department underline tabs */
@@ -158,8 +25,8 @@ html.dark[data-uth-shell="active"] .daily-jobs-table tbody > tr.dj-row-dept-all 
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 10px 12px;
-  font-size: 12.5px;
+  padding: 11px 13px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--uth-ink-muted);
   background: transparent;
@@ -184,7 +51,7 @@ html.dark[data-uth-shell="active"] .daily-jobs-table tbody > tr.dj-row-dept-all 
   left: 10px;
   right: 10px;
   bottom: 0;
-  height: 2px;
+  height: 2.5px;
   border-radius: 2px 2px 0 0;
   background-color: var(--uth-teal);
 }
@@ -193,7 +60,7 @@ html.dark[data-uth-shell="active"] .daily-jobs-table tbody > tr.dj-row-dept-all 
   font-size: 11px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: 999px;
   background-color: var(--uth-surface-muted);
   color: var(--uth-ink-muted);
@@ -208,27 +75,144 @@ html.dark[data-uth-shell="active"] .dj-dept-tab[data-active="true"] .dj-dept-tab
   color: #5eead4;
 }
 
-/* Clean typography inside Job title cell */
+/* Date Group Divider on Desktop */
+.dj-date-group-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 2px 2px;
+}
+
+.dj-date-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  box-shadow: var(--uth-shadow-xs);
+  white-space: nowrap;
+}
+
+.dj-date-badge.is-today {
+  background-color: var(--uth-teal);
+  border-color: var(--uth-teal-dark);
+  color: #ffffff;
+}
+
+.dj-date-group-line {
+  flex: 1;
+  height: 1px;
+  background-color: var(--uth-border);
+  opacity: 0.7;
+}
+
+/* Individual Separated Job Card — unmistakable separation between jobs */
+.dj-job-card {
+  position: relative;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-left-width: 4px;
+  border-radius: 13px;
+  box-shadow: var(--uth-shadow-sm);
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.dj-job-card:hover {
+  border-color: var(--uth-teal-border);
+  box-shadow: var(--uth-shadow-md);
+}
+
+.dj-job-card.is-selected {
+  border-color: var(--uth-teal);
+  box-shadow: 0 0 0 2px var(--uth-teal-soft), var(--uth-shadow-md);
+}
+
+.dj-job-card.dj-dept-technical {
+  border-left-color: #007a73;
+}
+
+.dj-job-card.dj-dept-content {
+  border-left-color: #7c3aed;
+}
+
+.dj-job-card.dj-dept-logistics {
+  border-left-color: #d97706;
+}
+
+.dj-job-card.dj-dept-all {
+  border-left-color: #0284c7;
+}
+
+html.dark[data-uth-shell="active"] .dj-job-card.dj-dept-technical {
+  border-left-color: #2dd4bf;
+}
+
+html.dark[data-uth-shell="active"] .dj-job-card.dj-dept-content {
+  border-left-color: #a78bfa;
+}
+
+html.dark[data-uth-shell="active"] .dj-job-card.dj-dept-logistics {
+  border-left-color: #fbbf24;
+}
+
+html.dark[data-uth-shell="active"] .dj-job-card.dj-dept-all {
+  border-left-color: #38bdf8;
+}
+
+.dj-job-card-body {
+  padding: 16px 18px 14px;
+}
+
 .dj-job-title {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 700;
   color: var(--uth-ink);
-  line-height: 1.35;
-  letter-spacing: -0.01em;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+
+/* Clean 3-column summary footer inside each Job Card */
+.dj-job-card-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1fr);
+  background-color: var(--uth-surface-muted);
+  border-top: 1px solid var(--uth-border-subtle);
+}
+
+.dj-job-footer-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 11px 18px;
+  min-width: 0;
+  transition: background-color 140ms ease;
+}
+
+.dj-job-footer-cell + .dj-job-footer-cell {
+  border-left: 1px solid var(--uth-border-subtle);
+}
+
+.dj-job-footer-cell:hover {
+  background-color: var(--uth-surface-hover);
 }
 
 /* Clean Detail Drawer & Mobile Section Cards (flat, calm, breathable) */
 .dj-section-card {
   background-color: var(--uth-surface);
-  border: 1px solid var(--uth-border-subtle);
+  border: 1px solid var(--uth-border);
   border-radius: 10px;
   padding: 12px 14px;
   transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .dj-section-card:hover {
-  border-color: var(--uth-border);
+  border-color: var(--uth-teal-border);
 }
 
 .dj-section-card.is-me {
@@ -247,16 +231,16 @@ html.dark[data-uth-shell="active"] .dj-dept-tab[data-active="true"] .dj-dept-tab
   border-radius: 10px;
   background-color: var(--uth-surface-muted);
   color: var(--uth-ink-muted);
-  font-size: 12px;
+  font-size: 12.5px;
   text-align: center;
 }
 
 /* Mini progress bar for Ekip occupancy */
 .dj-progress-track {
-  width: 56px;
-  height: 4px;
+  width: 64px;
+  height: 5px;
   border-radius: 999px;
-  background-color: var(--uth-border-subtle);
+  background-color: var(--uth-border);
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -272,16 +256,16 @@ html.dark[data-uth-shell="active"] .dj-dept-tab[data-active="true"] .dj-dept-tab
   background-color: #059669;
 }
 
-/* Subtle action button for row quick-triggers */
+/* Clear action buttons on card header */
 .dj-row-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 7px;
-  font-size: 11.5px;
+  gap: 5px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
   font-weight: 600;
   border: 1px solid var(--uth-border);
   background-color: var(--uth-surface);
@@ -293,44 +277,37 @@ html.dark[data-uth-shell="active"] .dj-dept-tab[data-active="true"] .dj-dept-tab
 
 .dj-row-action-btn:hover {
   background-color: var(--uth-surface-hover);
-  border-color: var(--uth-border);
   color: var(--uth-ink);
 }
 
 .dj-row-action-btn.primary {
-  background-color: var(--uth-teal-soft);
-  border-color: var(--uth-teal-border);
-  color: var(--uth-teal-dark);
-}
-
-html.dark[data-uth-shell="active"] .dj-row-action-btn.primary {
-  color: #5eead4;
+  background-color: var(--uth-teal);
+  border-color: var(--uth-teal);
+  color: #ffffff;
 }
 
 .dj-row-action-btn.primary:hover {
-  background-color: rgba(0, 122, 115, 0.18);
-  border-color: var(--uth-teal);
+  background-color: var(--uth-teal-dark);
+  border-color: var(--uth-teal-dark);
+  color: #ffffff;
 }
 
-/* Quick inline cell button when empty */
+/* Quick inline button in footer cells */
 .dj-cell-add-hint {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 11px;
+  gap: 4px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--uth-teal);
   background: transparent;
   border: 0;
-  padding: 2px 0;
+  padding: 0;
   cursor: pointer;
-  opacity: 0.78;
-  transition: opacity 140ms ease;
+  width: fit-content;
 }
 
-.daily-jobs-table tbody > tr:hover .dj-cell-add-hint,
 .dj-cell-add-hint:hover {
-  opacity: 1;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
