@@ -18,13 +18,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -197,19 +190,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     "crew" | "devices" | "deliverables"
   >("crew");
   const [desktopFiltersOpen, setDesktopFiltersOpen] = useState<boolean>(false);
-
-  const detailJob = useMemo(
-    () => (detailJobId ? jobs.find((j) => j.id === detailJobId) ?? null : null),
-    [jobs, detailJobId],
-  );
-
-  const openJobDetail = (
-    job: Job,
-    tab: "crew" | "devices" | "deliverables" = "crew",
-  ) => {
-    setDetailJobId(job.id);
-    setDetailTab(tab);
-  };
 
   const stepMonth = (delta: number) => {
     const next = dayjs(`${selectedYear}-${String(selectedMonth).padStart(2, "0")}-01`).add(
@@ -3362,6 +3342,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     return Array.from(map.entries());
   }, [filteredJobs, safeMobilePage]);
 
+  const pagedJobs = useMemo(() => {
+    const start = (safeMobilePage - 1) * MOBILE_JOBS_PAGE_SIZE;
+    return filteredJobs.slice(start, start + MOBILE_JOBS_PAGE_SIZE);
+  }, [filteredJobs, safeMobilePage]);
+
+  const activeDetailJob = useMemo(() => {
+    if (detailJobId) {
+      const matched = filteredJobs.find((j) => j.id === detailJobId);
+      if (matched) return matched;
+    }
+    return pagedJobs[0] ?? filteredJobs[0] ?? null;
+  }, [filteredJobs, pagedJobs, detailJobId]);
+
   const activeLevelOptions = useMemo(
     () =>
       Array.from(
@@ -3382,23 +3375,28 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   return (
     <div className="daily-jobs-page space-y-3 sm:space-y-4">
-      {/* Header gọn + Thanh KPI phẳng đồng nhất */}
+      {/* Header & Thanh thống kê KPI gọn gàng, đồng nhất */}
       <div className="daily-jobs-card overflow-hidden">
-        <div className="px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div className="min-w-0">
-            <h2
-              className="text-sm sm:text-base font-bold text-slate-900 m-0 leading-snug"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              {isEmployee
-                ? "Lịch Tác Nghiệp & Dự Án"
-                : "Quản Lý Job & Ghi Nhận Công Việc Theo Ngày"}
-            </h2>
-            <p className="hidden sm:block text-xs text-slate-500 m-0 mt-0.5">
-              {isEmployee
-                ? "Theo dõi dự án trong tháng, đăng ký tham gia Ekip còn chỗ và nộp sản phẩm Media."
-                : "Bấm vào từng Job để phân công Ekip, duyệt Timemark, gán thiết bị và theo dõi bàn giao."}
-            </p>
+        <div className="dj-hero-top">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="dj-hero-icon">
+              <Calendar className="size-5" />
+            </div>
+            <div className="min-w-0">
+              <h2
+                className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug tracking-tight"
+                style={{ fontFamily: "var(--font-display)" }}
+              >
+                {isEmployee
+                  ? "Lịch Tác Nghiệp & Dự Án"
+                  : "Quản Lý Job & Ghi Nhận Công Việc Theo Ngày"}
+              </h2>
+              <p className="hidden sm:block text-xs text-slate-500 mt-0.5">
+                {isEmployee
+                  ? "Chọn 1 dự án ở danh sách bên trái để xem chi tiết, đăng ký Ekip, mượn máy và nộp sản phẩm."
+                  : "Chọn 1 Job ở cột bên trái để phân công Ekip, duyệt Timemark, gán thiết bị và kiểm tra bàn giao ngay bên phải."}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 flex-shrink-0 w-full md:w-auto">
@@ -3407,7 +3405,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 variant="outline"
                 icon={<Flag />}
                 onClick={() => setIsCampaignModalVisible(true)}
-                className="h-8 sm:h-9 text-xs font-semibold text-slate-700 flex-1 sm:flex-initial"
+                className="h-9 text-xs font-semibold text-slate-700 flex-1 sm:flex-initial"
               >
                 Chiến Dịch ({campaigns.length})
               </Button>
@@ -3451,12 +3449,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   });
                   setIsModalVisible(true);
                 }}
-                className="h-8 sm:h-9 text-xs sm:text-sm font-semibold flex-1 sm:flex-initial"
+                className="h-9 text-xs sm:text-sm font-semibold flex-1 sm:flex-initial"
               >
                 {isEmployee ? "Đề Xuất Job Mới" : "Tạo Job Mới"}
               </Button>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-solid border-amber-200 px-3 py-1.5 rounded-lg">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
                 <Lock className="size-3.5" /> Bảng lương T{selectedMonth}/
                 {selectedYear} đã duyệt
               </span>
@@ -3464,63 +3462,65 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 border-t border-slate-200/80 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/80 bg-slate-50/40">
-          <div className="px-4 py-3 sm:px-5 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 truncate">
+        <div className="dj-stats-grid">
+          <div className="dj-stat-card">
+            <div className="dj-stat-label">
               <span className="size-2 rounded-full bg-[#007a73] shrink-0" />
-              <span>{isEmployee ? "Job trong tháng" : "Tổng sự kiện / Job"}</span>
+              <span className="truncate">
+                {isEmployee ? "Job trong tháng" : "Tổng sự kiện / Job"}
+              </span>
             </div>
-            <div className="font-editorial-title text-base sm:text-lg font-extrabold text-slate-900 mt-1 tabular-nums truncate">
-              {jobs.length} ca quay
-            </div>
-            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+            <div className="dj-stat-value truncate">{jobs.length} ca quay</div>
+            <div className="dj-stat-sub truncate">
               {isEmployee
                 ? `Còn ${openJobsCount} dự án nhận người`
                 : `Kỳ Tháng ${selectedMonth}/${selectedYear}`}
             </div>
           </div>
 
-          <div className="px-4 py-3 sm:px-5 min-w-0 border-l lg:border-l-0 border-slate-200/80">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 truncate">
+          <div className="dj-stat-card">
+            <div className="dj-stat-label">
               <span className="size-2 rounded-full bg-sky-500 shrink-0" />
-              <span>{isEmployee ? "Đã tham gia" : "Lượt phân công Ekip"}</span>
+              <span className="truncate">
+                {isEmployee ? "Đã tham gia" : "Lượt phân công Ekip"}
+              </span>
             </div>
-            <div className="font-editorial-title text-base sm:text-lg font-extrabold text-slate-900 mt-1 tabular-nums truncate">
-              {isEmployee
-                ? `${myJobsCount} dự án`
-                : `${totalMonthCrew} lượt`}
+            <div className="dj-stat-value truncate">
+              {isEmployee ? `${myJobsCount} dự án` : `${totalMonthCrew} lượt`}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+            <div className="dj-stat-sub truncate">
               Quay dựng, MC, Content, Hậu cần
             </div>
           </div>
 
-          <div className="px-4 py-3 sm:px-5 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 truncate">
+          <div className="dj-stat-card">
+            <div className="dj-stat-label">
               <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
-              <span>{isEmployee ? "Đã hoàn thành" : "Lượt đã hoàn thành"}</span>
+              <span className="truncate">
+                {isEmployee ? "Đã hoàn thành" : "Lượt đã hoàn thành"}
+              </span>
             </div>
-            <div className="font-editorial-title text-base sm:text-lg font-extrabold text-slate-900 mt-1 tabular-nums truncate">
+            <div className="dj-stat-value truncate">
               {isEmployee
-                ? `${jobs.filter((j) => j.assignments?.some((a) => a.userId === currentUser?.id && a.status === "APPROVED")).length}/${myJobsCount} ca xong`
+                ? `${jobs.filter((j) => j.assignments?.some((a) => a.userId === currentUser?.id && a.status === "APPROVED")).length}/${myJobsCount} xong`
                 : `${totalCompletedCrew}/${totalMonthCrew} xong`}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+            <div className="dj-stat-sub truncate">
               {isEmployee
                 ? "Đã được duyệt hoàn thành"
                 : "Đủ điều kiện nhập thù lao"}
             </div>
           </div>
 
-          <div className="px-4 py-3 sm:px-5 min-w-0 border-l lg:border-l-0 border-slate-200/80">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 truncate">
+          <div className="dj-stat-card">
+            <div className="dj-stat-label">
               <span className="size-2 rounded-full bg-amber-500 shrink-0" />
-              <span>Đã bàn giao</span>
+              <span className="truncate">Đã bàn giao</span>
             </div>
-            <div className="font-editorial-title text-base sm:text-lg font-extrabold text-slate-900 mt-1 tabular-nums truncate">
+            <div className="dj-stat-value truncate">
               {totalMonthDeliverables} ấn phẩm
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+            <div className="dj-stat-sub truncate">
               Link Drive & bài truyền thông
             </div>
           </div>
@@ -4020,7 +4020,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 ))}
               </div>
               <div className="text-xs font-medium text-slate-400 shrink-0 hidden xl:block">
-                Chọn 1 dòng để xem & thao tác chi tiết
+                Chọn Job bên trái để thao tác chi tiết bên phải
               </div>
             </div>
           )}
@@ -4283,7 +4283,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
           </div>
 
-          {/* Danh sách Job tách biệt rõ ràng theo từng ngày & từng thẻ */}
+          {/* Bố cục 2 cột rõ ràng: Trái = Danh sách Job tách từng thẻ | Phải = Chi tiết Job đang chọn */}
           {loading ? (
             <div className="daily-jobs-card py-16 px-6 flex flex-col items-center justify-center gap-3 text-center">
               <Spinner className="size-6 text-[#007a73]" />
@@ -4300,7 +4300,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               <div className="text-base font-bold text-slate-800 mt-1">
                 Không có sự kiện nào phù hợp
               </div>
-              <p className="text-xs text-slate-500 m-0 max-w-sm leading-relaxed">
+              <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
                 {selectedParticipationFilter !== "ALL" ||
                 secondaryFilterCount > 0 ||
                 selectedDeptFilter !== "ALL" ||
@@ -4330,682 +4330,358 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               )}
             </div>
           ) : (
-            <div className="space-y-6">
-              {groupedJobsByDate.map(([dateKey, dayJobs]) => {
-                const d = dayjs(dateKey);
-                const isToday = dateKey === todayStr;
-                const fullWeekday =
-                  d.day() === 0 ? "Chủ Nhật" : `Thứ ${d.day() + 1}`;
+            <div className="dj-split-workspace">
+              {/* CỘT TRÁI: Danh sách Job tách rõ ràng từng thẻ trên nền xám dịu */}
+              <div className="dj-master-pane">
+                <div className="space-y-4">
+                  {groupedJobsByDate.map(([dateKey, dayJobs]) => {
+                    const d = dayjs(dateKey);
+                    const isToday = dateKey === todayStr;
+                    const fullWeekday =
+                      d.day() === 0 ? "Chủ Nhật" : `Thứ ${d.day() + 1}`;
 
-                return (
-                  <section key={dateKey} className="space-y-3">
-                    {/* Thanh phân tách theo ngày */}
-                    <div className="dj-date-group-header">
-                      <div
-                        className={`dj-date-badge ${isToday ? "is-today" : ""}`}
-                      >
-                        <Calendar
-                          className={`size-3.5 ${isToday ? "text-teal-100" : "text-[#007a73]"}`}
-                        />
-                        <span
-                          className={`text-xs font-extrabold tracking-tight tabular-nums ${isToday ? "text-white" : "text-slate-900"}`}
-                        >
-                          {fullWeekday}, {d.format("DD/MM/YYYY")}
-                        </span>
-                        {isToday && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/20 text-white">
-                            Hôm nay
+                    return (
+                      <div key={dateKey} className="space-y-2.5">
+                        <div className="dj-master-date-header">
+                          <span className="dj-master-date-label">
+                            <Calendar className="size-3.5 text-[#007a73]" />
+                            <span>
+                              {fullWeekday} · {d.format("DD/MM/YYYY")}
+                            </span>
+                            {isToday && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#007a73] text-white normal-case tracking-normal">
+                                Hôm nay
+                              </span>
+                            )}
                           </span>
-                        )}
-                      </div>
-                      <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
-                        {dayJobs.length} sự kiện
-                      </span>
-                      <div className="dj-date-group-line" />
-                    </div>
+                          <span className="dj-master-date-count">
+                            {dayJobs.length} job
+                          </span>
+                        </div>
 
-                    {/* Các thẻ Job tách rời hoàn toàn nhau */}
-                    <div className="space-y-3.5">
-                      {dayJobs.map((record) => {
-                        const deptMeta = getDeptMeta(record.department);
-                        const levelInfo = !isEmployee
-                          ? getLevelInfo(record)
-                          : null;
-                        const totalCrew = record.assignments.length;
-                        const maxCrew = record.maxParticipants;
-                        const isFull = Boolean(maxCrew && totalCrew >= maxCrew);
-                        const completedCount = record.assignments.filter(
-                          (a) => a.status === "APPROVED",
-                        ).length;
-                        const isMyJoined = record.assignments.some(
-                          (a) =>
-                            a.userId === currentUser?.id &&
-                            a.status !== "REJECTED",
-                        );
-                        const isJobCompleted = record.status === "COMPLETED";
-                        const isPastJob =
-                          (record.endDate || record.date) < todayStr;
-                        const hasDateRange = Boolean(
-                          record.endDate && record.endDate !== record.date,
-                        );
-                        const ratio = maxCrew
-                          ? Math.min(100, (totalCrew / maxCrew) * 100)
-                          : 0;
-                        const visibleNames = record.assignments
-                          .slice(0, 3)
-                          .map((a) => a.user?.name)
-                          .filter(Boolean);
-                        const extraCount = Math.max(
-                          0,
-                          totalCrew - visibleNames.length,
-                        );
-
-                        const devList = record.deviceAssignments || [];
-                        const returnedDevCount = devList.filter(
-                          (dv) => dv.status === "RETURNED",
-                        ).length;
-                        const issueDevCount = devList.filter(
-                          (dv) => dv.status === "ISSUE",
-                        ).length;
-                        const hasEligibleCrewForDevice = (
-                          record.assignments || []
-                        ).some(
-                          (a) =>
-                            a.status !== "REJECTED" &&
-                            a.status !== "APPROVED" &&
-                            !a.completedAt &&
-                            !isAssignmentCompleted(a) &&
-                            !isLogisticsRole(a.role) &&
-                            !isLogisticsRole(a.roleTitle),
-                        );
-                        const canQuickAddDevice =
-                          isLeadOrAdmin &&
-                          !isMonthLocked &&
-                          !isPastJob &&
-                          !isJobCompleted &&
-                          hasEligibleCrewForDevice;
-
-                        const deliverables: JobMediaDeliverable[] =
-                          record.deliverables || [];
-                        const publishedCount = deliverables.filter(
-                          (dl) =>
-                            dl.status === "PUBLISHED" ||
-                            dl.status === "APPROVED",
-                        ).length;
-                        const isMyCrewDoneForSubmit =
-                          isEmployee &&
-                          record.assignments
-                            .filter(
+                        <div className="space-y-2.5">
+                          {dayJobs.map((record) => {
+                            const deptMeta = getDeptMeta(record.department);
+                            const levelInfo = !isEmployee
+                              ? getLevelInfo(record)
+                              : null;
+                            const isSelected =
+                              activeDetailJob?.id === record.id;
+                            const totalCrew = record.assignments.length;
+                            const maxCrew = record.maxParticipants;
+                            const completedCount = record.assignments.filter(
+                              (a) => a.status === "APPROVED",
+                            ).length;
+                            const devCount =
+                              record.deviceAssignments?.length || 0;
+                            const delivCount = record.deliverables?.length || 0;
+                            const isMyJoined = record.assignments.some(
                               (a) =>
                                 a.userId === currentUser?.id &&
                                 a.status !== "REJECTED",
-                            )
-                            .every(
-                              (a) =>
-                                a.status === "APPROVED" ||
-                                Boolean(a.completedAt),
                             );
-                        const canSubmitDeliverable =
-                          isLeadOrAdmin ||
-                          (isMyJoined && !isMyCrewDoneForSubmit);
 
-                        const canEmployeeQuickJoin =
-                          isEmployee &&
-                          !isMonthLocked &&
-                          !isJobCompleted &&
-                          !isPastJob &&
-                          !isFull &&
-                          !isMyJoined;
-
-                        return (
-                          <article
-                            key={record.id}
-                            onClick={() => openJobDetail(record, "crew")}
-                            className={`dj-job-card ${deptMeta.cardClass} ${detailJobId === record.id ? "is-selected" : ""}`}
-                          >
-                            {/* Phần nội dung chính của Job */}
-                            <div className="dj-job-card-body">
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="min-w-0 flex-1 space-y-2">
-                                  {/* Hàng nhãn định danh rõ ràng: Ban · Level · Trạng thái */}
-                                  <div className="flex flex-wrap items-center gap-2">
+                            return (
+                              <button
+                                key={record.id}
+                                type="button"
+                                onClick={() => setDetailJobId(record.id)}
+                                className={`dj-master-card ${deptMeta.cardClass} ${isSelected ? "is-selected" : ""}`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                                     <span
-                                      className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-md border ${deptMeta.pillClass}`}
+                                      className={`dj-dept-pill ${deptMeta.pillClass}`}
                                     >
                                       <span
                                         className={`size-1.5 rounded-full ${deptMeta.dotClass}`}
                                       />
-                                      Ban {deptMeta.label}
+                                      {deptMeta.label}
                                     </span>
-
-                                    {levelInfo &&
-                                      (levelInfo.tooltip ? (
-                                        <Tooltip>
-                                          <TooltipTrigger
-                                            render={
-                                              <span
-                                                onClick={(e) =>
-                                                  e.stopPropagation()
-                                                }
-                                                className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 cursor-help"
-                                              />
-                                            }
-                                          >
-                                            {levelInfo.label}
-                                          </TooltipTrigger>
-                                          <TooltipContent>
-                                            {levelInfo.tooltip}
-                                          </TooltipContent>
-                                        </Tooltip>
-                                      ) : (
-                                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
-                                          {levelInfo.label}
-                                        </span>
-                                      ))}
-
                                     {renderJobStatusBadge(record)}
-
                                     {isEmployee && isMyJoined && (
-                                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-teal-50 text-[#007a73] border border-teal-200">
-                                        Bạn đã tham gia
+                                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200">
+                                        Đã tham gia
                                       </span>
                                     )}
                                   </div>
+                                  {levelInfo && (
+                                    <span className="text-[11px] font-semibold text-slate-500 shrink-0">
+                                      {levelInfo.label}
+                                    </span>
+                                  )}
+                                </div>
 
-                                  {/* Tiêu đề Job lớn, rõ ràng */}
-                                  <h3 className="dj-job-title m-0">
-                                    {record.title}
-                                  </h3>
+                                <div className="dj-master-title line-clamp-2">
+                                  {record.title}
+                                </div>
 
-                                  {/* Thông tin giờ, địa điểm, chiến dịch, Drive dễ đọc */}
-                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-slate-600">
-                                    {hasDateRange && (
-                                      <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
-                                        <Calendar className="size-3.5 text-[#007a73] shrink-0" />
-                                        {dayjs(record.date).format("DD/MM")} →{" "}
-                                        {dayjs(record.endDate).format(
-                                          "DD/MM/YYYY",
-                                        )}
+                                <div className="dj-master-meta">
+                                  {record.shiftTime && (
+                                    <span className="inline-flex items-center gap-1 font-medium tabular-nums">
+                                      <Clock className="size-3 text-slate-400 shrink-0" />
+                                      {record.shiftTime}
+                                    </span>
+                                  )}
+                                  {record.location && (
+                                    <span className="inline-flex items-center gap-1 min-w-0 truncate max-w-[230px]">
+                                      <MapPin className="size-3 text-emerald-600 shrink-0" />
+                                      <span className="truncate">
+                                        {formatLocationDisplay(record.location)}
                                       </span>
-                                    )}
+                                    </span>
+                                  )}
+                                </div>
 
-                                    {record.shiftTime && (
-                                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 tabular-nums">
-                                        <Clock className="size-3.5 text-slate-400 shrink-0" />
-                                        {record.shiftTime}
-                                      </span>
-                                    )}
-
-                                    {record.location && (
-                                      <a
-                                        href={getGoogleMapsUrl(record.location)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="inline-flex items-center gap-1.5 text-slate-700 hover:text-[#007a73] hover:underline"
-                                        title={`Xem trên Google Maps: ${formatLocationDisplay(record.location)}`}
-                                      >
-                                        <MapPin className="size-3.5 text-emerald-600 shrink-0" />
-                                        <span>
-                                          {formatLocationDisplay(
-                                            record.location,
-                                          )}
+                                <div className="dj-master-footer">
+                                  <div className="flex items-center gap-3 tabular-nums">
+                                    <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
+                                      <UserIcon className="size-3 text-[#007a73]" />
+                                      {totalCrew}
+                                      {maxCrew ? `/${maxCrew}` : ""}
+                                      {totalCrew > 0 && (
+                                        <span className="text-[#007a73] font-bold">
+                                          ({completedCount} xong)
                                         </span>
-                                      </a>
-                                    )}
-
-                                    {record.campaign && (
-                                      <span className="inline-flex items-center gap-1.5 font-medium text-amber-700">
-                                        <Flag className="size-3.5 shrink-0" />
-                                        {record.campaign.name}
-                                      </span>
-                                    )}
-
-                                    {record.driveFolderUrl && (
-                                      <a
-                                        href={record.driveFolderUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="inline-flex items-center gap-1.5 font-semibold text-[#007a73] hover:underline"
-                                      >
-                                        <FolderOpen className="size-3.5 shrink-0" />
-                                        Drive Job
-                                      </a>
-                                    )}
-                                  </div>
-
-                                  {record.description && (
-                                    <p className="text-[12.5px] text-slate-500 m-0 leading-relaxed line-clamp-2">
-                                      {record.description}
-                                    </p>
-                                  )}
-                                </div>
-
-                                {/* Khu vực nút hành động tách riêng góc phải */}
-                                <div
-                                  className="flex items-center gap-2 shrink-0"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {canEmployeeQuickJoin ? (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        openEmployeeJoinModal(record)
-                                      }
-                                      className="dj-row-action-btn primary"
-                                    >
-                                      <Plus className="size-3.5" />
-                                      Tham gia
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        openJobDetail(record, "crew")
-                                      }
-                                      className="dj-row-action-btn"
-                                    >
-                                      <span>Chi tiết</span>
-                                      <ChevronRight className="size-3.5 text-slate-400" />
-                                    </button>
-                                  )}
-                                  {renderJobStatusToggle(record, true)}
-                                  {renderDeleteJobButton(record)}
-                                </div>
-                              </div>
-                            </div>
-
-                            {/* Chân thẻ 3 cột tóm tắt rõ ràng: Ekip | Thiết bị | Bàn giao */}
-                            <div className="dj-job-card-footer">
-                              {/* Cột 1: Ekip */}
-                              <div
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openJobDetail(record, "crew");
-                                }}
-                                className="dj-job-footer-cell"
-                              >
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="inline-flex items-center gap-1.5 text-[12.5px] font-bold text-slate-800 tabular-nums">
-                                    <UserIcon className="size-3.5 text-[#007a73] shrink-0" />
-                                    Ekip {totalCrew}
-                                    {maxCrew ? `/${maxCrew}` : ""}
-                                  </span>
-                                  {maxCrew && (
-                                    <div className="dj-progress-track">
-                                      <div
-                                        className={`dj-progress-fill ${isFull ? "full" : ""}`}
-                                        style={{ width: `${ratio}%` }}
-                                      />
-                                    </div>
-                                  )}
-                                  {totalCrew > 0 && (
-                                    <span className="text-[11.5px] font-semibold text-[#007a73] tabular-nums">
-                                      {completedCount}/{totalCrew} xong
+                                      )}
                                     </span>
-                                  )}
-                                  {maxCrew && !isPastJob && !isJobCompleted && (
-                                    <span
-                                      className={`text-[11px] font-semibold ${isFull ? "text-rose-600" : "text-emerald-700"}`}
-                                    >
-                                      ·{" "}
-                                      {isFull
-                                        ? "Đủ người"
-                                        : `Còn ${maxCrew - totalCrew} chỗ`}
+                                    <span className="inline-flex items-center gap-1">
+                                      <Video className="size-3 text-sky-600" />
+                                      {devCount} máy
                                     </span>
-                                  )}
-                                </div>
-
-                                {totalCrew > 0 ? (
-                                  <div className="text-xs text-slate-500 truncate">
-                                    {visibleNames.join(", ")}
-                                    {extraCount > 0 ? ` +${extraCount} người` : ""}
+                                    <span className="inline-flex items-center gap-1">
+                                      <CloudUpload className="size-3 text-emerald-600" />
+                                      {delivCount} bài
+                                    </span>
                                   </div>
-                                ) : canEditPayrollJobs &&
-                                  !isJobCompleted &&
-                                  !isPastJob ? (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openAssignModalForJob(record);
-                                    }}
-                                    className="dj-cell-add-hint"
-                                  >
-                                    <Plus className="size-3.5" /> Phân công Ekip
-                                  </button>
-                                ) : (
-                                  <span className="text-xs text-slate-400">
-                                    Chưa phân công nhân sự
-                                  </span>
-                                )}
-                              </div>
 
-                              {/* Cột 2: Thiết bị */}
-                              <div
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openJobDetail(record, "devices");
-                                }}
-                                className="dj-job-footer-cell"
-                              >
-                                <div className="flex items-center gap-1.5 text-[12.5px] font-bold text-slate-800 tabular-nums">
-                                  <Video className="size-3.5 text-sky-600 shrink-0" />
-                                  <span>Thiết bị · {devList.length} máy</span>
+                                  <ChevronRight
+                                    className={`size-4 shrink-0 transition-transform ${
+                                      isSelected
+                                        ? "text-[#007a73] translate-x-0.5"
+                                        : "text-slate-300"
+                                    }`}
+                                  />
                                 </div>
-
-                                {devList.length > 0 ? (
-                                  <div className="text-xs text-slate-500 truncate">
-                                    {issueDevCount > 0 ? (
-                                      <span className="text-rose-600 font-semibold">
-                                        {issueDevCount} máy báo hỏng
-                                      </span>
-                                    ) : returnedDevCount === devList.length ? (
-                                      <span className="text-emerald-700 font-medium">
-                                        Đã hoàn trả đủ
-                                      </span>
-                                    ) : (
-                                      <span>
-                                        {devList.length - returnedDevCount} máy
-                                        đang mượn
-                                      </span>
-                                    )}
-                                  </div>
-                                ) : canQuickAddDevice ? (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openDeviceModalForJob(record);
-                                    }}
-                                    className="dj-cell-add-hint"
-                                  >
-                                    <Plus className="size-3.5" /> Chọn / Gán
-                                    thiết bị
-                                  </button>
-                                ) : (
-                                  <span className="text-xs text-slate-400">
-                                    Chưa có thiết bị
-                                  </span>
-                                )}
-                              </div>
-
-                              {/* Cột 3: Bàn giao */}
-                              <div
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openJobDetail(record, "deliverables");
-                                }}
-                                className="dj-job-footer-cell"
-                              >
-                                <div className="flex items-center gap-1.5 text-[12.5px] font-bold text-slate-800 tabular-nums">
-                                  <CloudUpload className="size-3.5 text-emerald-600 shrink-0" />
-                                  <span>
-                                    Bàn giao · {deliverables.length} ấn phẩm
-                                  </span>
-                                </div>
-
-                                {deliverables.length > 0 ? (
-                                  <div className="text-xs text-slate-500 truncate">
-                                    {publishedCount > 0 ? (
-                                      <span className="text-emerald-700 font-medium">
-                                        {publishedCount} đã duyệt / đăng bài
-                                      </span>
-                                    ) : (
-                                      <span>Đang xử lý hậu kỳ</span>
-                                    )}
-                                  </div>
-                                ) : canSubmitDeliverable ? (
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openDeliverableModalForJob(record);
-                                    }}
-                                    className="dj-cell-add-hint"
-                                  >
-                                    <CloudUpload className="size-3.5" /> Nộp sản
-                                    phẩm Media
-                                  </button>
-                                ) : (
-                                  <span className="text-xs text-slate-400">
-                                    Chưa nộp sản phẩm
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })}
-
-              {/* Thanh phân trang gọn gàng */}
-              {totalMobilePages > 1 && (
-                <div className="daily-jobs-card px-4 py-3 flex items-center justify-between gap-3">
-                  <span className="text-xs font-medium text-slate-500 tabular-nums">
-                    Hiển thị{" "}
-                    <strong className="text-slate-800">
-                      {(safeMobilePage - 1) * MOBILE_JOBS_PAGE_SIZE + 1}–
-                      {Math.min(
-                        safeMobilePage * MOBILE_JOBS_PAGE_SIZE,
-                        filteredJobs.length,
-                      )}
-                    </strong>{" "}
-                    trên{" "}
-                    <strong className="text-slate-800">
-                      {filteredJobs.length}
-                    </strong>{" "}
-                    sự kiện
-                  </span>
-
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={safeMobilePage <= 1}
-                      onClick={() => {
-                        setMobilePage((p) => Math.max(1, p - 1));
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className="h-8 px-3 text-xs font-semibold"
-                    >
-                      <ChevronLeft className="size-3.5 mr-1" />
-                      Trước
-                    </Button>
-                    <span className="text-xs font-semibold text-slate-600 px-2 tabular-nums">
-                      Trang {safeMobilePage} / {totalMobilePages}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={safeMobilePage >= totalMobilePages}
-                      onClick={() => {
-                        setMobilePage((p) => Math.min(totalMobilePages, p + 1));
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className="h-8 px-3 text-xs font-semibold"
-                    >
-                      Sau
-                      <ChevronRight className="size-3.5 ml-1" />
-                    </Button>
-                  </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
+
+                {/* Phân trang gọn ở chân cột trái */}
+                {totalMobilePages > 1 && (
+                  <div className="pt-2 border-t border-slate-300/70 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-600 tabular-nums">
+                      Trang {safeMobilePage}/{totalMobilePages} (
+                      {filteredJobs.length} Job)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={safeMobilePage <= 1}
+                        onClick={() => {
+                          setMobilePage((p) => Math.max(1, p - 1));
+                          setDetailJobId(null);
+                        }}
+                        className="h-8 px-2.5 text-xs font-semibold bg-white"
+                      >
+                        <ChevronLeft className="size-3.5" />
+                        Trước
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={safeMobilePage >= totalMobilePages}
+                        onClick={() => {
+                          setMobilePage((p) =>
+                            Math.min(totalMobilePages, p + 1),
+                          );
+                          setDetailJobId(null);
+                        }}
+                        className="h-8 px-2.5 text-xs font-semibold bg-white"
+                      >
+                        Sau
+                        <ChevronRight className="size-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* CỘT PHẢI: Không gian làm việc chi tiết của Job đang chọn */}
+              {activeDetailJob &&
+                (() => {
+                  const job = activeDetailJob;
+                  const deptMeta = getDeptMeta(job.department);
+                  const levelInfo = !isEmployee ? getLevelInfo(job) : null;
+                  const d = dayjs(job.date);
+                  const endD =
+                    job.endDate && job.endDate !== job.date
+                      ? dayjs(job.endDate)
+                      : null;
+                  const weekdayLabel =
+                    d.day() === 0 ? "Chủ Nhật" : `Thứ ${d.day() + 1}`;
+                  const crewCount = job.assignments?.length || 0;
+                  const maxCrew = job.maxParticipants;
+                  const devCount = job.deviceAssignments?.length || 0;
+                  const delivCount = job.deliverables?.length || 0;
+
+                  return (
+                    <div className="dj-detail-pane">
+                      <div
+                        className={`dj-detail-accent-bar ${deptMeta.cardClass}`}
+                      />
+
+                      <div className="dj-detail-header">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`dj-dept-pill ${deptMeta.pillClass}`}
+                            >
+                              <span
+                                className={`size-1.5 rounded-full ${deptMeta.dotClass}`}
+                              />
+                              Ban {deptMeta.label}
+                            </span>
+
+                            {levelInfo &&
+                              (levelInfo.tooltip ? (
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 cursor-help" />
+                                    }
+                                  >
+                                    {levelInfo.label}
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    {levelInfo.tooltip}
+                                  </TooltipContent>
+                                </Tooltip>
+                              ) : (
+                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
+                                  {levelInfo.label}
+                                </span>
+                              ))}
+
+                            {renderJobStatusBadge(job)}
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {renderJobStatusToggle(job, false)}
+                            {renderDeleteJobButton(job)}
+                          </div>
+                        </div>
+
+                        <h3 className="dj-detail-title">{job.title}</h3>
+
+                        <div className="dj-detail-meta-strip">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                            <Calendar className="size-4 text-[#007a73]" />
+                            {endD
+                              ? `${d.format("DD/MM/YYYY")} → ${endD.format("DD/MM/YYYY")}`
+                              : `${weekdayLabel}, ${d.format("DD/MM/YYYY")}`}
+                          </span>
+
+                          {job.shiftTime && (
+                            <span className="inline-flex items-center gap-1.5 font-medium tabular-nums">
+                              <Clock className="size-4 text-slate-400" />
+                              {job.shiftTime}
+                            </span>
+                          )}
+
+                          {job.location && (
+                            <a
+                              href={getGoogleMapsUrl(job.location)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 font-medium text-slate-700 hover:text-[#007a73] hover:underline"
+                            >
+                              <MapPin className="size-4 text-emerald-600 shrink-0" />
+                              <span>{formatLocationDisplay(job.location)}</span>
+                              <ExternalLink className="size-3 opacity-60" />
+                            </a>
+                          )}
+
+                          {job.campaign && (
+                            <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700">
+                              <Flag className="size-3.5" />
+                              {job.campaign.name}
+                            </span>
+                          )}
+
+                          {job.driveFolderUrl && (
+                            <a
+                              href={job.driveFolderUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 font-semibold text-[#007a73] bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-lg hover:bg-teal-100 transition-colors"
+                            >
+                              <FolderOpen className="size-3.5" />
+                              Mở Drive Job
+                            </a>
+                          )}
+                        </div>
+
+                        {job.description && (
+                          <div className="dj-detail-desc">
+                            {job.description}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3 Tab quản lý rõ ràng */}
+                      <div className="dj-detail-tabs-bar">
+                        {(
+                          [
+                            {
+                              key: "crew",
+                              label: "Ekip nhân sự",
+                              count: `${crewCount}${maxCrew ? `/${maxCrew}` : ""}`,
+                            },
+                            {
+                              key: "devices",
+                              label: "Thiết bị & Máy móc",
+                              count: String(devCount),
+                            },
+                            {
+                              key: "deliverables",
+                              label: "Sản phẩm bàn giao",
+                              count: String(delivCount),
+                            },
+                          ] as const
+                        ).map((t) => (
+                          <button
+                            key={t.key}
+                            type="button"
+                            data-active={detailTab === t.key}
+                            onClick={() => setDetailTab(t.key)}
+                            className="dj-dept-tab"
+                          >
+                            <span>{t.label}</span>
+                            <span className="dj-dept-tab-count">{t.count}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="dj-detail-body">
+                        {detailTab === "crew" && renderCrewSection(job)}
+                        {detailTab === "devices" && renderDevicesSection(job)}
+                        {detailTab === "deliverables" &&
+                          renderDeliverablesSection(job)}
+                      </div>
+                    </div>
+                  );
+                })()}
             </div>
           )}
         </div>
       )}
-
-
-      {/* ==================== DRAWER CHI TIẾT JOB (DESKTOP) ==================== */}
-      <Sheet
-        open={Boolean(detailJob)}
-        onOpenChange={(open) => {
-          if (!open) setDetailJobId(null);
-        }}
-      >
-        <SheetContent
-          side="right"
-          className="!w-full sm:!max-w-[620px] p-0 gap-0 flex flex-col overflow-hidden"
-        >
-          {detailJob &&
-            (() => {
-              const deptMeta = getDeptMeta(detailJob.department);
-              const levelInfo = !isEmployee ? getLevelInfo(detailJob) : null;
-              const d = dayjs(detailJob.date);
-              const endD =
-                detailJob.endDate && detailJob.endDate !== detailJob.date
-                  ? dayjs(detailJob.endDate)
-                  : null;
-              const weekdayLabel =
-                d.day() === 0 ? "Chủ Nhật" : `Thứ ${d.day() + 1}`;
-              const crewCount = detailJob.assignments?.length || 0;
-              const maxCrew = detailJob.maxParticipants;
-              const devCount = detailJob.deviceAssignments?.length || 0;
-              const delivCount = detailJob.deliverables?.length || 0;
-
-              return (
-                <>
-                  <SheetHeader className="px-5 pt-5 pb-4 border-b border-slate-200/80 bg-slate-50/50 space-y-2.5 pr-12">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                        <span
-                          className={`size-2 rounded-full ${deptMeta.dotClass}`}
-                        />
-                        Ban {deptMeta.label}
-                      </span>
-                      {levelInfo && (
-                        <>
-                          <span className="text-slate-300">·</span>
-                          <span className="text-xs font-medium text-slate-600">
-                            {levelInfo.label}
-                          </span>
-                        </>
-                      )}
-                      <span className="text-slate-300">·</span>
-                      {renderJobStatusBadge(detailJob)}
-                    </div>
-
-                    <SheetTitle className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
-                      {detailJob.title}
-                    </SheetTitle>
-
-                    <SheetDescription className="sr-only">
-                      Chi tiết phân công ekip, thiết bị và sản phẩm bàn giao cho{" "}
-                      {detailJob.title}
-                    </SheetDescription>
-
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-600">
-                      <span className="inline-flex items-center gap-1.5 font-medium">
-                        <Calendar className="size-3.5 text-[#007a73]" />
-                        {endD
-                          ? `${d.format("DD/MM/YYYY")} → ${endD.format("DD/MM/YYYY")}`
-                          : `${weekdayLabel}, ${d.format("DD/MM/YYYY")}`}
-                      </span>
-
-                      {detailJob.shiftTime && (
-                        <span className="inline-flex items-center gap-1.5 tabular-nums">
-                          <Clock className="size-3.5 text-slate-400" />
-                          {detailJob.shiftTime}
-                        </span>
-                      )}
-
-                      {detailJob.location && (
-                        <a
-                          href={getGoogleMapsUrl(detailJob.location)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-slate-700 hover:text-[#007a73] hover:underline"
-                        >
-                          <MapPin className="size-3.5 text-emerald-600 shrink-0" />
-                          <span>{formatLocationDisplay(detailJob.location)}</span>
-                          <ExternalLink className="size-3 opacity-60" />
-                        </a>
-                      )}
-
-                      {detailJob.campaign && (
-                        <span className="inline-flex items-center gap-1 font-medium text-amber-700">
-                          <Flag className="size-3" />
-                          {detailJob.campaign.name}
-                        </span>
-                      )}
-
-                      {detailJob.driveFolderUrl && (
-                        <a
-                          href={detailJob.driveFolderUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-semibold text-[#007a73] hover:underline"
-                        >
-                          <FolderOpen className="size-3.5" />
-                          Mở Drive Job
-                        </a>
-                      )}
-                    </div>
-
-                    {detailJob.description && (
-                      <p className="text-xs text-slate-600 m-0 leading-relaxed pt-1">
-                        {detailJob.description}
-                      </p>
-                    )}
-
-                    {(isLeadOrAdmin || canEditPayrollJobs) && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1.5">
-                        {renderJobStatusToggle(detailJob, false)}
-                        {renderDeleteJobButton(detailJob)}
-                      </div>
-                    )}
-                  </SheetHeader>
-
-                  {/* 3 Tab rõ ràng trong Drawer */}
-                  <div className="px-5 border-b border-slate-200/80 bg-white flex items-center gap-1">
-                    {(
-                      [
-                        {
-                          key: "crew",
-                          label: "Ekip nhân sự",
-                          count: `${crewCount}${maxCrew ? `/${maxCrew}` : ""}`,
-                        },
-                        {
-                          key: "devices",
-                          label: "Thiết bị",
-                          count: String(devCount),
-                        },
-                        {
-                          key: "deliverables",
-                          label: "Sản phẩm bàn giao",
-                          count: String(delivCount),
-                        },
-                      ] as const
-                    ).map((t) => (
-                      <button
-                        key={t.key}
-                        type="button"
-                        data-active={detailTab === t.key}
-                        onClick={() => setDetailTab(t.key)}
-                        className="dj-dept-tab"
-                      >
-                        <span>{t.label}</span>
-                        <span className="dj-dept-tab-count">{t.count}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="dj-drawer-body">
-                    {detailTab === "crew" && renderCrewSection(detailJob)}
-                    {detailTab === "devices" && renderDevicesSection(detailJob)}
-                    {detailTab === "deliverables" &&
-                      renderDeliverablesSection(detailJob)}
-                  </div>
-                </>
-              );
-            })()}
-        </SheetContent>
-      </Sheet>
 
       {/* Dialog Tạo Job Mới */}
       <Dialog
