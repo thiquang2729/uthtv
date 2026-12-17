@@ -32,9 +32,15 @@ export function NavSecondary({
   if (items.length === 0) return null
 
   return (
-    <SidebarGroup className={cn("px-2.5 py-1.5", className)} {...props}>
+    <SidebarGroup
+      className={cn(
+        "border-t border-sidebar-border/60 px-2.5 py-2",
+        className
+      )}
+      {...props}
+    >
       <SidebarGroupContent>
-        <SidebarMenu className="gap-1">
+        <SidebarMenu className="gap-0.5">
           {items.map((item) => {
             const Icon = item.icon
             const isActive = activeKey === item.key
@@ -51,18 +57,18 @@ export function NavSecondary({
                     }
                   }}
                   className={cn(
-                    "h-9 gap-2.5 rounded-[8px] px-3 py-2 text-[13px] font-semibold transition-colors",
+                    "relative h-8.5 gap-2.5 rounded-lg px-2.5 py-1.5 text-[12.5px] transition-all duration-150",
                     isActive
-                      ? "!bg-[#007a73] !text-white font-bold shadow-sm hover:!bg-[#005f5a] hover:!text-white"
-                      : "text-[#334155] hover:bg-[#e2e8f0]/80 hover:text-[#0f172a]"
+                      ? "bg-primary/12 text-primary font-bold shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.22)] hover:bg-primary/16 hover:text-primary dark:bg-primary/18 dark:text-teal-300"
+                      : "font-medium text-muted-foreground hover:bg-sidebar-accent/75 hover:text-foreground"
                   )}
                 >
                   <Icon
                     className={cn(
                       "size-4 shrink-0 transition-colors",
                       isActive
-                        ? "!text-white"
-                        : "text-[#64748b] group-hover/menu-item:text-[#0f172a]"
+                        ? "text-primary dark:text-teal-300"
+                        : "text-muted-foreground group-hover/menu-item:text-foreground"
                     )}
                   />
                   <span className="truncate">{item.title}</span>

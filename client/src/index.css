@@ -4,21 +4,55 @@
 
 :root {
   --font-display: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --uth-ink: #0f172a;
-  --uth-ink-secondary: #475569;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Studio Broadcast Editorial — Daylight Tokens */
+  --uth-ink: #0b1220;
+  --uth-ink-secondary: #42526a;
   --uth-ink-muted: #64748b;
-  --uth-bg: #f1f5f9;
+  --uth-bg: #f3f5f8;
+  --uth-workspace: #fbfcfd;
   --uth-surface: #ffffff;
-  --uth-surface-muted: #f8fafc;
-  --uth-border: #cbd5e1;
-  --uth-border-subtle: #e2e8f0;
+  --uth-surface-elevated: #ffffff;
+  --uth-surface-muted: #f5f7fa;
+  --uth-surface-hover: #eef2f6;
+  --uth-border: #d5dde7;
+  --uth-border-subtle: #e7ecf2;
   --uth-teal: #007a73;
-  --uth-teal-dark: #005f5a;
-  --uth-teal-soft: #e6f7f5;
-  --uth-accent-coral: #dc2626;
-  --uth-radius-lg: 12px;
-  --uth-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --uth-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+  --uth-teal-dark: #005e58;
+  --uth-teal-soft: #e6f6f4;
+  --uth-teal-border: #99ddd6;
+  --uth-accent-coral: #e11d48;
+  --uth-radius-lg: 14px;
+  --uth-shadow-xs: 0 1px 2px rgba(11, 18, 32, 0.04);
+  --uth-shadow-sm: 0 1px 2px rgba(11, 18, 32, 0.04), 0 4px 12px -4px rgba(11, 18, 32, 0.05);
+  --uth-shadow-md: 0 2px 6px rgba(11, 18, 32, 0.05), 0 12px 28px -8px rgba(11, 18, 32, 0.09);
+  --uth-shadow-lg: 0 8px 30px -6px rgba(11, 18, 32, 0.14), 0 2px 8px rgba(11, 18, 32, 0.06);
+}
+
+/* Studio Broadcast Editorial — Control Room Dark Mode (Authenticated Shell Only) */
+html.dark[data-uth-shell="active"] {
+  --uth-ink: #f1f5f9;
+  --uth-ink-secondary: #cbd5e1;
+  --uth-ink-muted: #8a9bb5;
+  --uth-bg: #080c13;
+  --uth-workspace: #0c121c;
+  --uth-surface: #121a28;
+  --uth-surface-elevated: #172133;
+  --uth-surface-muted: #0f1623;
+  --uth-surface-hover: #1b263a;
+  --uth-border: #243146;
+  --uth-border-subtle: #1b2638;
+  --uth-teal: #14b8a6;
+  --uth-teal-dark: #0d9488;
+  --uth-teal-soft: rgba(20, 184, 166, 0.14);
+  --uth-teal-border: rgba(45, 212, 191, 0.32);
+  --uth-accent-coral: #fb7185;
+  --uth-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --uth-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --uth-shadow-md: 0 6px 20px -4px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --uth-shadow-lg: 0 16px 40px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 *,
@@ -50,7 +84,7 @@ body,
   max-width: 100vw;
   background-color: var(--uth-bg);
   color: var(--uth-ink);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-user-select: none;
@@ -61,16 +95,57 @@ body,
   -webkit-text-size-adjust: 100%;
 }
 
+html[data-uth-shell="active"] body {
+  background-color: var(--uth-bg) !important;
+  color: var(--uth-ink) !important;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
 .font-editorial-title {
   font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   line-height: 1.2;
+}
+
+.font-studio-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--uth-ink-muted);
+}
+
+.studio-live-dot {
+  position: relative;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: var(--uth-teal);
+  box-shadow: 0 0 0 3px var(--uth-teal-soft);
+}
+
+.studio-surface {
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: var(--uth-radius-lg);
+  box-shadow: var(--uth-shadow-sm);
 }
 
 ::selection {
   background-color: #ccfbf1;
-  color: #0f172a;
+  color: #0b1220;
+}
+
+html.dark[data-uth-shell="active"] ::selection {
+  background-color: rgba(20, 184, 166, 0.35);
+  color: #f8fafc;
 }
 
 ::-webkit-scrollbar {
@@ -79,16 +154,28 @@ body,
 }
 
 ::-webkit-scrollbar-track {
-  background: #e2e8f0;
+  background: var(--uth-border-subtle);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #94a3b8;
-  border-radius: 4px;
+  background: #9aa7b8;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: #64748b;
+}
+
+html.dark[data-uth-shell="active"] ::-webkit-scrollbar-track {
+  background: #0d131f;
+}
+
+html.dark[data-uth-shell="active"] ::-webkit-scrollbar-thumb {
+  background: #2b3b55;
+}
+
+html.dark[data-uth-shell="active"] ::-webkit-scrollbar-thumb:hover {
+  background: #3d5172;
 }
 
 .no-scrollbar {
@@ -103,15 +190,16 @@ body,
 }
 
 .atrium-card {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
+  background: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: var(--uth-radius-lg);
   box-shadow: var(--uth-shadow-sm);
-  transition: border-color 0.15s ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .atrium-card:hover {
-  border-color: #94a3b8;
+  border-color: var(--uth-teal-border);
+  box-shadow: var(--uth-shadow-md);
 }
 
 .atrium-pill-badge {
@@ -122,16 +210,22 @@ body,
   border-radius: 6px;
   font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   line-height: 1.3;
   white-space: nowrap;
 }
 
-.atrium-pill-badge-black {
-  background-color: #e6f7f5;
-  color: #00695c;
-  border: 1px solid #80cbc4;
+.atrium-pill-badge-black,
+.atrium-pill-badge-teal {
+  background-color: var(--uth-teal-soft);
+  color: var(--uth-teal-dark);
+  border: 1px solid var(--uth-teal-border);
+}
+
+html.dark[data-uth-shell="active"] .atrium-pill-badge-black,
+html.dark[data-uth-shell="active"] .atrium-pill-badge-teal {
+  color: #5eead4;
 }
 
 .atrium-pill-badge-coral {
@@ -140,10 +234,10 @@ body,
   border: 1px solid #fecaca;
 }
 
-.atrium-pill-badge-teal {
-  background-color: #e6f7f5;
-  color: #00695c;
-  border: 1px solid #80cbc4;
+html.dark[data-uth-shell="active"] .atrium-pill-badge-coral {
+  background-color: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.32);
 }
 
 .atrium-pill-badge-navy {
@@ -152,10 +246,16 @@ body,
   border: 1px solid #bfdbfe;
 }
 
+html.dark[data-uth-shell="active"] .atrium-pill-badge-navy {
+  background-color: rgba(59, 130, 246, 0.14);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.32);
+}
+
 .atrium-pill-badge-gray {
-  background-color: #f1f5f9;
-  color: #334155;
-  border: 1px solid #cbd5e1;
+  background-color: var(--uth-surface-muted);
+  color: var(--uth-ink-secondary);
+  border: 1px solid var(--uth-border);
 }
 
 [data-slot="dialog-header"],
@@ -179,43 +279,83 @@ body,
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 47.4% 11.2%;
+    --background: 210 25% 99%;
+    --foreground: 220 49% 8%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 47.4% 11.2%;
+    --card-foreground: 220 49% 8%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 47.4% 11.2%;
+    --popover-foreground: 220 49% 8%;
     --primary: 176.6 100% 23.9%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 172.9 54.8% 93.9%;
-    --accent-foreground: 176.8 100% 18.6%;
-    --destructive: 0 72.2% 50.6%;
+    --secondary: 214 27% 95%;
+    --secondary-foreground: 220 49% 8%;
+    --muted: 214 27% 95%;
+    --muted-foreground: 215 16% 45%;
+    --accent: 173 58% 94%;
+    --accent-foreground: 176 100% 19%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 212.7 26.8% 83.9%;
-    --input: 212.7 26.8% 83.9%;
+    --border: 214 24% 86%;
+    --input: 214 24% 84%;
     --ring: 176.6 100% 23.9%;
-    --radius: 0.5rem;
+    --radius: 0.625rem;
 
-    /* UTH-TV Old Palette mapped to dashboard-01 Inset Sidebar */
-    --sidebar-background: 210 40% 96.1%;
-    --sidebar-foreground: 215.3 25% 26.7%;
+    /* Studio Broadcast Editorial Sidebar (Daylight) */
+    --sidebar-background: 216 25% 96%;
+    --sidebar-foreground: 217 25% 26%;
     --sidebar-primary: 176.6 100% 23.9%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 214.3 31.8% 91.4%;
-    --sidebar-accent-foreground: 222.2 47.4% 11.2%;
-    --sidebar-border: 212.7 26.8% 83.9%;
+    --sidebar-accent: 214 28% 91%;
+    --sidebar-accent-foreground: 220 49% 8%;
+    --sidebar-border: 214 24% 86%;
     --sidebar-ring: 176.6 100% 23.9%;
 
     --chart-1: #007a73;
-    --chart-2: #94a3b8;
+    --chart-2: #64748b;
     --chart-3: #7c3aed;
-    --chart-4: #c4b5fd;
+    --chart-4: #a78bfa;
     --chart-5: #d97706;
-    --chart-6: #fcd34d;
+    --chart-6: #fbbf24;
+  }
+
+  /* Studio Broadcast Control Room — Dark Mode HSL Tokens */
+  html.dark[data-uth-shell="active"] {
+    --background: 218 40% 8%;
+    --foreground: 210 40% 96%;
+    --card: 218 37% 11.5%;
+    --card-foreground: 210 40% 96%;
+    --popover: 218 37% 14%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 173 80% 40%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 218 32% 16%;
+    --secondary-foreground: 210 40% 94%;
+    --muted: 218 32% 15%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 174 52% 16%;
+    --accent-foreground: 171 77% 72%;
+    --destructive: 0 68% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 31% 21%;
+    --input: 217 31% 23%;
+    --ring: 173 80% 42%;
+
+    /* Studio Broadcast Editorial Sidebar (Obsidian) */
+    --sidebar-background: 220 42% 5.5%;
+    --sidebar-foreground: 214 25% 78%;
+    --sidebar-primary: 173 80% 40%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 218 33% 14%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 217 31% 17%;
+    --sidebar-ring: 173 80% 42%;
+
+    --chart-1: #2dd4bf;
+    --chart-2: #94a3b8;
+    --chart-3: #a78bfa;
+    --chart-4: #c4b5fd;
+    --chart-5: #fbbf24;
+    --chart-6: #fde68a;
   }
 
   /* Zero-specificity (@layer base + :where) normalization for shadcn/ui Base UI so Tailwind utilities ALWAYS win */
@@ -340,4 +480,345 @@ body,
     color: inherit;
     cursor: pointer;
   }
+}
+
+/* ============================================================================
+   STUDIO BROADCAST EDITORIAL — DARK MODE UTILITY BRIDGE
+   Scoped strictly to `html.dark[data-uth-shell="active"]` so Login stays 100%
+   untouched while all 11 authenticated pages + portals achieve spotless parity.
+   ============================================================================ */
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-white,
+  .bg-\[\#ffffff\],
+  .bg-\[\#fff\],
+  .bg-white\/95,
+  .bg-white\/90,
+  .bg-white\/80
+) {
+  background-color: var(--uth-surface);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-slate-50,
+  .bg-slate-50\/40,
+  .bg-slate-50\/50,
+  .bg-slate-50\/60,
+  .bg-slate-50\/70,
+  .bg-slate-50\/80,
+  .bg-slate-50\/90,
+  .bg-zinc-50,
+  .bg-gray-50,
+  .bg-\[\#f8fafc\],
+  .bg-\[\#fafafa\],
+  .bg-\[\#fbfcfd\]
+) {
+  background-color: var(--uth-surface-muted);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-slate-100,
+  .bg-slate-100\/80,
+  .bg-zinc-100,
+  .bg-gray-100,
+  .bg-\[\#f1f5f9\]
+) {
+  background-color: var(--uth-surface-elevated);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-slate-200,
+  .bg-\[\#e2e8f0\]
+) {
+  background-color: #243146;
+}
+
+/* Hover surface parity in dark mode */
+html.dark[data-uth-shell="active"] :is(
+  .hover\:bg-slate-50:hover,
+  .hover\:bg-slate-100:hover,
+  .hover\:bg-\[\#f8fafc\]:hover,
+  .hover\:bg-\[\#f1f5f9\]:hover,
+  .hover\:bg-white:hover
+) {
+  background-color: var(--uth-surface-hover);
+}
+
+/* Border parity in dark mode */
+html.dark[data-uth-shell="active"] :is(
+  .border-slate-100,
+  .border-slate-200,
+  .border-slate-200\/80,
+  .border-slate-200\/90,
+  .border-zinc-200,
+  .border-gray-200,
+  .border-\[\#e2e8f0\],
+  .border-\[\#f1f5f9\]
+) {
+  border-color: var(--uth-border-subtle);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .border-slate-300,
+  .border-zinc-300,
+  .border-gray-300,
+  .border-\[\#cbd5e1\]
+) {
+  border-color: var(--uth-border);
+}
+
+/* Text ink parity in dark mode */
+html.dark[data-uth-shell="active"] :is(
+  .text-slate-950,
+  .text-slate-900,
+  .text-slate-800,
+  .text-zinc-950,
+  .text-zinc-900,
+  .text-zinc-800,
+  .text-gray-950,
+  .text-gray-900,
+  .text-gray-800,
+  .text-\[\#0f172a\],
+  .text-\[\#1e293b\],
+  .text-\[\#111215\]
+) {
+  color: var(--uth-ink);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .text-slate-700,
+  .text-slate-600,
+  .text-zinc-700,
+  .text-zinc-600,
+  .text-gray-700,
+  .text-gray-600,
+  .text-\[\#334155\],
+  .text-\[\#475569\]
+) {
+  color: var(--uth-ink-secondary);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .text-slate-500,
+  .text-slate-400,
+  .text-zinc-500,
+  .text-gray-500,
+  .text-\[\#64748b\],
+  .text-\[\#94a3b8\]
+) {
+  color: var(--uth-ink-muted);
+}
+
+/* Brand Teal & Semantic Pastel Chips in dark mode */
+html.dark[data-uth-shell="active"] :is(
+  .bg-teal-50,
+  .bg-teal-50\/30,
+  .bg-teal-50\/50,
+  .bg-teal-50\/70,
+  .bg-\[\#e6f7f5\],
+  .bg-\[\#f0fdfa\]
+) {
+  background-color: rgba(20, 184, 166, 0.14);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .border-teal-200,
+  .border-teal-300,
+  .border-\[\#80cbc4\],
+  .border-\[\#99f6e4\]
+) {
+  border-color: rgba(45, 212, 191, 0.32);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .text-teal-700,
+  .text-teal-800,
+  .text-teal-900,
+  .text-teal-950,
+  .text-\[\#007a73\],
+  .text-\[\#005f5a\]
+) {
+  color: #2dd4bf;
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-emerald-50,
+  .bg-emerald-50\/70,
+  .bg-green-50,
+  .bg-\[\#ecfdf5\]
+) {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .border-emerald-200,
+  .border-emerald-300,
+  .border-green-200,
+  .border-\[\#a7f3d0\],
+  .border-\[\#6ee7b7\]
+) {
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .text-emerald-700,
+  .text-emerald-800,
+  .text-emerald-900,
+  .text-green-700,
+  .text-green-800,
+  .text-\[\#047857\]
+) {
+  color: #34d399;
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-amber-50,
+  .bg-amber-50\/70,
+  .bg-yellow-50,
+  .bg-orange-50,
+  .bg-\[\#fffbeb\]
+) {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .border-amber-200,
+  .border-amber-300,
+  .border-orange-200,
+  .border-\[\#fde68a\],
+  .border-\[\#fcd34d\]
+) {
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .text-amber-700,
+  .text-amber-800,
+  .text-amber-900,
+  .text-orange-700,
+  .text-\[\#b45309\]
+) {
+  color: #fbbf24;
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-blue-50,
+  .bg-sky-50,
+  .bg-indigo-50,
+  .bg-\[\#f0f9ff\],
+  .bg-\[\#eff6ff\],
+  .bg-\[\#e0f2fe\]
+) {
+  background-color: rgba(56, 189, 248, 0.14);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .border-blue-200,
+  .border-sky-200,
+  .border-indigo-200,
+  .border-\[\#bae6fd\],
+  .border-\[\#bfdbfe\]
+) {
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .text-blue-700,
+  .text-blue-800,
+  .text-blue-900,
+  .text-sky-700,
+  .text-sky-800,
+  .text-sky-900,
+  .text-indigo-700,
+  .text-\[\#0369a1\],
+  .text-\[\#1d4ed8\]
+) {
+  color: #7dd3fc;
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-purple-50,
+  .bg-violet-50,
+  .bg-violet-50\/70
+) {
+  background-color: rgba(139, 92, 246, 0.15);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .border-purple-200,
+  .border-violet-200,
+  .border-violet-300
+) {
+  border-color: rgba(167, 139, 250, 0.32);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .text-purple-700,
+  .text-violet-700,
+  .text-violet-800
+) {
+  color: #c4b5fd;
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-red-50,
+  .bg-rose-50,
+  .bg-\[\#fef2f2\],
+  .bg-\[\#fff1f2\]
+) {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .border-red-200,
+  .border-rose-200,
+  .border-\[\#fecaca\],
+  .border-\[\#fecdd3\]
+) {
+  border-color: rgba(251, 113, 133, 0.32);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .text-red-700,
+  .text-red-800,
+  .text-red-900,
+  .text-rose-700,
+  .text-\[\#b91c1c\],
+  .text-\[\#be123c\]
+) {
+  color: #fda4af;
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .bg-cyan-50
+) {
+  background-color: rgba(6, 182, 212, 0.14);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .border-cyan-200
+) {
+  border-color: rgba(34, 211, 238, 0.3);
+}
+
+html.dark[data-uth-shell="active"] :is(
+  .text-cyan-700
+) {
+  color: #67e8f9;
+}
+
+/* Recharts dark mode crispness */
+html.dark[data-uth-shell="active"] .recharts-cartesian-grid line {
+  stroke: rgba(148, 163, 184, 0.14) !important;
+}
+
+html.dark[data-uth-shell="active"] .recharts-text {
+  fill: #94a3b8 !important;
+}
+
+/* Keep QR images & logos legible on white backing in dark mode */
+html.dark[data-uth-shell="active"] img[src*="vietqr"],
+html.dark[data-uth-shell="active"] .ep-bank-qr-frame img {
+  background-color: #ffffff;
+  border-radius: 6px;
 }

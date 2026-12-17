@@ -845,6 +845,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             value: `${users.length} người`,
             sub: `${activeMembers} nhân sự đã phát sinh job`,
             iconBoxClass: 'bg-teal-50 text-[#007a73] border-teal-200/80',
+            topAccentClass: 'before:bg-primary',
           },
           {
             icon: <Calendar className="size-4" />,
@@ -854,6 +855,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             value: `${totalJobs} sự kiện`,
             sub: `Kỳ thống kê Tháng ${String(selectedMonth).padStart(2, '0')}/${selectedYear}`,
             iconBoxClass: 'bg-sky-50 text-sky-600 border-sky-200/80',
+            topAccentClass: 'before:bg-sky-500',
           },
           {
             icon: <Trophy className="size-4" />,
@@ -865,23 +867,24 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             value: topJobMember.name || 'Chưa có dữ liệu',
             sub: topJobMember.count > 0 ? `${topJobMember.count} Job hoàn thành` : 'Chưa phát sinh Job trong kỳ',
             iconBoxClass: 'bg-amber-50 text-amber-600 border-amber-200/80',
+            topAccentClass: 'before:bg-amber-500',
           },
         ].map((item, i) => (
           <Card
             key={i}
-            className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0"
+            className={`relative rounded-2xl border border-solid border-border bg-card shadow-[var(--uth-shadow-sm)] gap-0 transition-all hover:border-primary/40 hover:shadow-[var(--uth-shadow-md)] before:absolute before:inset-x-0 before:top-0 before:h-[3px] ${item.topAccentClass}`}
           >
             <CardContent className="p-2.5 sm:p-4 flex items-center justify-between gap-2 sm:gap-3">
               <div className="min-w-0 flex-1">
-                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground truncate">
                   <span className="sm:hidden">{item.shortLabel}</span>
                   <span className="hidden sm:inline">{item.label}</span>
                 </div>
-                <div className="text-sm sm:text-lg font-extrabold text-slate-900 leading-tight mt-0.5 sm:mt-1 truncate tabular-nums">
+                <div className="font-editorial-title text-sm sm:text-xl font-extrabold text-foreground leading-tight mt-0.5 sm:mt-1 truncate tabular-nums">
                   <span className="sm:hidden">{item.mobileValue}</span>
                   <span className="hidden sm:inline">{item.value}</span>
                 </div>
-                <div className="hidden sm:block text-xs text-slate-500 mt-1 truncate">
+                <div className="hidden sm:block text-xs text-muted-foreground mt-1 truncate">
                   {item.sub}
                 </div>
               </div>
@@ -1529,7 +1532,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     <ChevronRight className="size-3.5 text-slate-400 group-hover:text-[#007a73] group-hover:translate-x-0.5 transition-all" />
                   </div>
                 ) : (
-                  <div className="mt-auto px-4 py-2.5 bg-slate-50/50 border-0 border-t border-solid border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-600 group-hover:text-[#007a73] group-hover:bg-teal-50/30 transition-colors">
+                  <div className="mt-auto px-4 py-2.5 bg-muted/45 border-0 border-t border-solid border-border/70 flex items-center justify-between text-xs font-semibold text-muted-foreground group-hover:text-primary group-hover:bg-primary/8 transition-colors">
                     <span>Xem các Job đã tham gia</span>
                     <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                       {canManage && (

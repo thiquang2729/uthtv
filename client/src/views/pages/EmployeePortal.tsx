@@ -1788,20 +1788,20 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
           )}
 
           {/* 2. Hướng dẫn 3 bước cực ngắn gọn */}
-          <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex flex-wrap items-center justify-between gap-2 text-xs text-teal-950">
+          <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex flex-wrap items-center justify-between gap-2 text-xs text-foreground">
             <span className="font-extrabold text-[#005f5a]">
               3 bước hoàn thành Job:
             </span>
             <div className="flex flex-wrap items-center gap-2 font-semibold">
-              <span className="px-2 py-0.5 rounded bg-white border border-teal-200">
+              <span className="px-2.5 py-0.5 rounded-md bg-card text-foreground border border-teal-200">
                 ① Check-in đến sự kiện
               </span>
-              <span>→</span>
-              <span className="px-2 py-0.5 rounded bg-white border border-teal-200">
+              <span className="text-muted-foreground">→</span>
+              <span className="px-2.5 py-0.5 rounded-md bg-card text-foreground border border-teal-200">
                 ② Check-in & trả thiết bị (nếu có mượn máy)
               </span>
-              <span>→</span>
-              <span className="px-2 py-0.5 rounded bg-white border border-teal-200">
+              <span className="text-muted-foreground">→</span>
+              <span className="px-2.5 py-0.5 rounded-md bg-card text-foreground border border-teal-200">
                 ③ Check-out & Ấn Hoàn thành Job
               </span>
             </div>

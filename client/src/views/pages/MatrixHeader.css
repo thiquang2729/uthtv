@@ -1,4 +1,4 @@
-
+/* Studio Broadcast Editorial — Matrix Payroll Header & Bento KPI */
 
 .mp-container {
   display: flex;
@@ -9,18 +9,20 @@
 }
 
 .mp-unified-bar {
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 12px 18px;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: var(--uth-radius-lg);
+  box-shadow: var(--uth-shadow-sm);
+  padding: 14px 18px;
   display: flex;
   flex-direction: column;
 }
 
 .mp-command-bar {
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: var(--uth-radius-lg);
+  box-shadow: var(--uth-shadow-sm);
   padding: 1.125rem 1.5rem;
   display: flex;
   flex-direction: column;
@@ -45,8 +47,8 @@
 .mp-period-stepper {
   display: inline-flex;
   align-items: center;
-  background-color: #f1f5f9;
-  border: 1px solid #cbd5e1;
+  background-color: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border);
   border-radius: 10px;
   padding: 0.25rem;
   gap: 0.25rem;
@@ -58,18 +60,18 @@
   border-radius: 7px;
   border: 1px solid transparent;
   background-color: transparent;
-  color: #334155;
+  color: var(--uth-ink-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 .mp-step-btn:hover {
-  background-color: #ffffff;
-  border-color: #cbd5e1;
-  color: #007a73;
+  background-color: var(--uth-surface);
+  border-color: var(--uth-border);
+  color: var(--uth-teal);
 }
 
 .mp-title-block {
@@ -89,14 +91,14 @@
   font-family: var(--font-display);
   font-size: 1.2rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--uth-ink);
   margin: 0;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 .mp-subtitle {
   font-size: 0.75rem;
-  color: #475569;
+  color: var(--uth-ink-muted);
   margin: 0;
 }
 
@@ -109,7 +111,7 @@
   font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .mp-badge-approved {
@@ -118,16 +120,34 @@
   border: 1px solid #6ee7b7;
 }
 
+html.dark[data-uth-shell="active"] .mp-badge-approved {
+  background-color: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
 .mp-badge-pending {
   background-color: #fffbeb;
   color: #b45309;
   border: 1px solid #fcd34d;
 }
 
+html.dark[data-uth-shell="active"] .mp-badge-pending {
+  background-color: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.32);
+}
+
 .mp-badge-locked {
   background-color: #fef2f2;
   color: #b91c1c;
   border: 1px solid #fca5a5;
+}
+
+html.dark[data-uth-shell="active"] .mp-badge-locked {
+  background-color: rgba(244, 63, 94, 0.14);
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.32);
 }
 
 .mp-action-cluster {
@@ -156,41 +176,60 @@
 }
 
 .mp-bento-card {
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: var(--uth-radius-lg);
+  box-shadow: var(--uth-shadow-sm);
   padding: 1.125rem 1.25rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 0.75rem;
-  transition: border-color 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
   position: relative;
   overflow: hidden;
 }
 
+.mp-bento-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background-color: var(--uth-border);
+  opacity: 0.65;
+}
+
 .mp-bento-card:hover {
-  border-color: #94a3b8;
+  border-color: var(--uth-teal-border);
+  box-shadow: var(--uth-shadow-md);
+  transform: translateY(-1px);
 }
 
 .mp-bento-card.primary-card {
-  background-color: #e6f7f5;
-  border-color: #80cbc4;
+  background: linear-gradient(150deg, var(--uth-teal-soft) 0%, var(--uth-surface) 78%);
+  border-color: var(--uth-teal-border);
 }
 
-.mp-bento-card.fixed-card {
-  background-color: #ffffff;
-  border-color: #bae6fd;
+.mp-bento-card.primary-card::before {
+  background: linear-gradient(90deg, var(--uth-teal), #2dd4bf);
+  opacity: 1;
 }
 
-.mp-bento-card.variable-card {
-  background-color: #ffffff;
-  border-color: #a7f3d0;
+.mp-bento-card.fixed-card::before {
+  background: #0284c7;
+  opacity: 0.9;
 }
 
-.mp-bento-card.direct-card {
-  background-color: #ffffff;
-  border-color: #fde68a;
+.mp-bento-card.variable-card::before {
+  background: #059669;
+  opacity: 0.9;
+}
+
+.mp-bento-card.direct-card::before {
+  background: #d97706;
+  opacity: 0.9;
 }
 
 .mp-bento-top {
@@ -201,17 +240,17 @@
 }
 
 .mp-bento-label {
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: 0.6875rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #475569;
+  letter-spacing: 0.06em;
+  color: var(--uth-ink-muted);
 }
 
 .mp-bento-icon {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -221,12 +260,12 @@
 
 .mp-bento-amount {
   font-family: var(--font-display);
-  font-size: 1.45rem;
-  font-weight: 700;
-  color: #0f172a;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--uth-ink);
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .mp-bento-footer {
@@ -237,15 +276,15 @@
 
 .mp-progress-track {
   width: 100%;
-  height: 6px;
-  background-color: #e2e8f0;
-  border-radius: 4px;
+  height: 5px;
+  background-color: var(--uth-border-subtle);
+  border-radius: 999px;
   overflow: hidden;
 }
 
 .mp-progress-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: 999px;
   transition: width 250ms ease;
 }
 
@@ -254,14 +293,15 @@
   align-items: center;
   justify-content: space-between;
   font-size: 0.71875rem;
-  color: #475569;
+  color: var(--uth-ink-muted);
   font-weight: 600;
 }
 
 .mp-toolbar {
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: var(--uth-radius-lg);
+  box-shadow: var(--uth-shadow-xs);
   padding: 0.75rem 1.125rem;
   display: flex;
   flex-direction: column;
@@ -291,23 +331,23 @@
   border-radius: 8px;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #334155;
-  background-color: #f8fafc;
-  border: 1px solid #cbd5e1;
+  color: var(--uth-ink-secondary);
+  background-color: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border);
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
 .mp-dept-pill:hover {
-  color: #0f172a;
-  border-color: #94a3b8;
-  background-color: #f1f5f9;
+  color: var(--uth-ink);
+  border-color: var(--uth-teal-border);
+  background-color: var(--uth-surface-hover);
 }
 
 .mp-dept-pill.active {
-  background-color: #007a73;
+  background-color: var(--uth-teal);
   color: #ffffff;
-  border-color: #005f5a;
+  border-color: var(--uth-teal-dark);
 }
 
 .mp-dept-count {
@@ -315,12 +355,13 @@
   font-weight: 700;
   padding: 0.05rem 0.4rem;
   border-radius: 5px;
-  background-color: #e2e8f0;
-  color: #334155;
+  background-color: var(--uth-border-subtle);
+  color: var(--uth-ink-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .mp-dept-pill.active .mp-dept-count {
-  background-color: #005f5a;
+  background-color: rgba(0, 0, 0, 0.22);
   color: #ffffff;
 }
 
@@ -334,10 +375,10 @@
 .mp-view-switcher {
   display: inline-flex;
   align-items: center;
-  background-color: #f1f5f9;
+  background-color: var(--uth-surface-muted);
   padding: 0.2rem;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  border: 1px solid var(--uth-border);
 }
 
 .mp-view-btn {
@@ -345,11 +386,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  padding: 0.35rem 0.7rem;
-  border-radius: 6px;
+  padding: 0.35rem 0.75rem;
+  border-radius: 7px;
   font-size: 0.75rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--uth-ink-muted);
   background-color: transparent;
   border: none;
   cursor: pointer;
@@ -358,12 +399,13 @@
 }
 
 .mp-view-btn:hover {
-  color: #0f172a;
+  color: var(--uth-ink);
 }
 
 .mp-view-btn.active {
-  background-color: #007a73;
+  background-color: var(--uth-teal);
   color: #ffffff;
+  box-shadow: var(--uth-shadow-xs);
 }
 
 @media (max-width: 767px) {

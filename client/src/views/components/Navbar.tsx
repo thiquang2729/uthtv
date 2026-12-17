@@ -1,11 +1,12 @@
 import React, { useState } from "react"
-import { Eye, EyeOff, KeyRound, Loader2, Lock } from "lucide-react"
+import { Eye, EyeOff, KeyRound, Lock, Menu } from "lucide-react"
 import { toast } from "@/components/ui/toast"
 import { Spinner } from "@/components/ui/spinner"
 
 import {
   AppSidebar,
   getVisibleNavItems,
+  type NavItemConfig,
 } from "@/components/app-sidebar"
 import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
@@ -30,7 +31,12 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field"
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import {
+  SidebarInset,
+  SidebarProvider,
+  useSidebar,
+} from "@/components/ui/sidebar"
+import { cn } from "@/lib/utils"
 import { FeedbackDialog } from "./FeedbackDialog"
 import { authApi } from "../../controllers"
 import type { User } from "../../models/entities"
@@ -41,6 +47,96 @@ interface NavbarProps {
   currentUser: User | null
   onLogout?: () => void
   children?: React.ReactNode
+}
+
+function MobileBottomDock({
+  visibleItems,
+  activeTab,
+  setActiveTab,
+  role,
+}: {
+  visibleItems: NavItemConfig[]
+  activeTab: string
+  setActiveTab: (tab: string) => void
+  role?: string
+}) {
+  const { setOpenMobile } = useSidebar()
+
+  const preferredOrder =
+    role === "EMPLOYEE"
+      ? ["portal", "jobs", "devices", "leaderboard"]
+      : ["jobs", "devices", "matrix", "personnel"]
+
+  const dockItems = preferredOrder
+    .map((key) => visibleItems.find((item) => item.key === key))
+    .filter((item): item is NavItemConfig => Boolean(item))
+    .slice(0, 4)
+
+  const compactLabel = (key: string, fallback: string) => {
+    switch (key) {
+      case "jobs":
+        return "Lịch Quay"
+      case "devices":
+        return "Thiết Bị"
+      case "matrix":
+        return "Bảng Lương"
+      case "personnel":
+        return "Nhân Sự"
+      case "portal":
+        return "Cá Nhân"
+      case "leaderboard":
+        return "Leo Rank"
+      default:
+        return fallback
+    }
+  }
+
+  return (
+    <nav
+      aria-label="Điều hướng nhanh di động"
+      className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-border/80 bg-card/95 backdrop-blur-xl md:hidden pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="grid grid-cols-5 h-[58px] items-stretch px-1">
+        {dockItems.map((item) => {
+          const Icon = item.icon
+          const isActive = activeTab === item.key
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setActiveTab(item.key)}
+              className={cn(
+                "relative flex flex-col items-center justify-center gap-0.5 border-0 bg-transparent px-1 text-[10px] font-semibold transition-colors cursor-pointer",
+                isActive
+                  ? "text-primary dark:text-teal-300"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 h-[2.5px] w-8 rounded-b-full bg-primary"
+                />
+              )}
+              <Icon className={cn("size-[18px]", isActive && "stroke-[2.3]")} />
+              <span className="truncate max-w-[68px]">
+                {compactLabel(item.key, item.shortLabel)}
+              </span>
+            </button>
+          )
+        })}
+
+        <button
+          type="button"
+          onClick={() => setOpenMobile(true)}
+          className="relative flex flex-col items-center justify-center gap-0.5 border-0 bg-transparent px-1 text-[10px] font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+        >
+          <Menu className="size-[18px]" />
+          <span>Menu</span>
+        </button>
+      </div>
+    </nav>
+  )
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -130,19 +226,26 @@ export const Navbar: React.FC<NavbarProps> = ({
         onLogout={onLogout}
       />
 
-      <SidebarInset className="min-w-0 bg-white md:border md:border-solid md:border-[#cbd5e1]">
+      <SidebarInset className="min-w-0 bg-background md:rounded-2xl md:border md:border-solid md:border-border/80 md:shadow-sm">
         <SiteHeader
           currentNav={currentNav}
           currentUser={currentUser}
           setActiveTab={setActiveTab}
         />
 
-        <div className="flex flex-1 flex-col min-w-0 overflow-x-hidden">
-          <div className="w-full max-w-[1680px] mx-auto px-3.5 py-4 sm:px-5 sm:py-5 lg:px-6 lg:py-6 min-w-0">
+        <div className="flex flex-1 flex-col min-w-0 overflow-x-hidden pb-[74px] md:pb-0">
+          <div className="w-full max-w-[1660px] mx-auto px-3.5 py-4 sm:px-5 sm:py-5 lg:px-7 lg:py-6 min-w-0">
             {children}
           </div>
         </div>
       </SidebarInset>
+
+      <MobileBottomDock
+        visibleItems={visibleNavItems}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        role={currentUser?.role}
+      />
 
       <Dialog
         open={isPasswordModalVisible}
@@ -151,29 +254,29 @@ export const Navbar: React.FC<NavbarProps> = ({
           if (!open) resetPasswordForm()
         }}
       >
-        <DialogContent className="sm:max-w-[460px] rounded-xl border border-[#cbd5e1] bg-white p-6 text-[#0f172a]">
+        <DialogContent className="sm:max-w-[460px] rounded-2xl border border-border bg-card p-6 text-foreground shadow-xl">
           <DialogHeader>
-            <DialogTitle className="font-editorial-title text-base sm:text-lg text-[#0f172a]">
+            <DialogTitle className="font-editorial-title text-base sm:text-lg text-foreground">
               Đổi Mật Khẩu Tài Khoản
             </DialogTitle>
-            <DialogDescription className="text-xs text-[#64748b] pt-1">
+            <DialogDescription className="text-xs text-muted-foreground pt-1">
               Cập nhật mật khẩu bảo mật cho tài khoản UTH-TV Media của bạn.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs text-[#475569] leading-relaxed">
-            <strong>Lưu ý:</strong> Mật khẩu mới phải có tối thiểu 6 ký tự. Sau khi đổi mật khẩu, bạn sẽ sử dụng mật khẩu mới cho lần đăng nhập tiếp theo.
+          <div className="rounded-xl border border-border/80 bg-muted/60 p-3 text-xs text-muted-foreground leading-relaxed">
+            <strong className="text-foreground">Lưu ý:</strong> Mật khẩu mới phải có tối thiểu 6 ký tự. Sau khi đổi mật khẩu, bạn sẽ sử dụng mật khẩu mới cho lần đăng nhập tiếp theo.
           </div>
 
           <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="uth-current-password" className="text-xs font-bold text-[#334155]">
+                <FieldLabel htmlFor="uth-current-password" className="text-xs font-bold text-foreground">
                   Mật khẩu hiện tại
                 </FieldLabel>
-                <InputGroup className="h-10 border-[#cbd5e1]">
+                <InputGroup className="h-10 border-input">
                   <InputGroupAddon align="inline-start">
-                    <Lock className="size-4 text-[#94a3b8]" />
+                    <Lock className="size-4 text-muted-foreground" />
                   </InputGroupAddon>
                   <InputGroupInput
                     id="uth-current-password"
@@ -198,12 +301,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="uth-new-password" className="text-xs font-bold text-[#334155]">
+                <FieldLabel htmlFor="uth-new-password" className="text-xs font-bold text-foreground">
                   Mật khẩu mới
                 </FieldLabel>
-                <InputGroup className="h-10 border-[#cbd5e1]">
+                <InputGroup className="h-10 border-input">
                   <InputGroupAddon align="inline-start">
-                    <KeyRound className="size-4 text-[#94a3b8]" />
+                    <KeyRound className="size-4 text-muted-foreground" />
                   </InputGroupAddon>
                   <InputGroupInput
                     id="uth-new-password"
@@ -229,12 +332,12 @@ export const Navbar: React.FC<NavbarProps> = ({
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="uth-confirm-password" className="text-xs font-bold text-[#334155]">
+                <FieldLabel htmlFor="uth-confirm-password" className="text-xs font-bold text-foreground">
                   Xác nhận mật khẩu mới
                 </FieldLabel>
-                <InputGroup className="h-10 border-[#cbd5e1]">
+                <InputGroup className="h-10 border-input">
                   <InputGroupAddon align="inline-start">
-                    <KeyRound className="size-4 text-[#94a3b8]" />
+                    <KeyRound className="size-4 text-muted-foreground" />
                   </InputGroupAddon>
                   <InputGroupInput
                     id="uth-confirm-password"
@@ -259,7 +362,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </Field>
 
               {passwordError && (
-                <FieldError className="rounded-lg border border-[#fecaca] bg-[#fef2f2] px-3 py-2 font-semibold text-[#b91c1c]">
+                <FieldError className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 font-semibold text-destructive">
                   {passwordError}
                 </FieldError>
               )}
@@ -274,14 +377,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setIsPasswordModalVisible(false)
                   resetPasswordForm()
                 }}
-                className="rounded-lg border-[#cbd5e1] bg-white px-4 py-2 text-xs font-semibold text-[#334155] hover:bg-[#f1f5f9]"
+                className="rounded-lg px-4 py-2 text-xs font-semibold"
               >
                 Hủy
               </Button>
               <Button
                 type="submit"
                 disabled={loadingPassword}
-                className="rounded-lg bg-[#007a73] px-4 py-2 text-xs font-bold text-white hover:bg-[#005f5a]"
+                className="rounded-lg px-4 py-2 text-xs font-bold"
               >
                 {loadingPassword && <Spinner className="size-3.5" />}
                 <span>Cập Nhật Mật Khẩu</span>

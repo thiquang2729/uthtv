@@ -1,9 +1,14 @@
 import * as React from "react"
 import dayjs from "dayjs"
-import { Bell, CheckCheck } from "lucide-react"
+import { Bell, CheckCheck, Moon, Sun } from "lucide-react"
 
-import { getVisibleNavItems, type NavItemConfig } from "@/components/app-sidebar"
+import {
+  getVisibleNavItems,
+  NAV_SECTIONS,
+  type NavItemConfig,
+} from "@/components/app-sidebar"
 import { RoleBadge } from "@/components/nav-user"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import {
   Popover,
@@ -12,7 +17,14 @@ import {
 } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { useNotifications } from "@/hooks"
+import { useTheme } from "@/hooks/use-theme"
+import { getInitials } from "@/lib/utils"
 import type { NotificationItem, User } from "@/models/entities"
 
 function resolveNotificationTarget(
@@ -92,9 +104,17 @@ export function SiteHeader({
   setActiveTab,
 }: SiteHeaderProps) {
   const [isNotifOpen, setIsNotifOpen] = React.useState(false)
+  const { isDark, toggleTheme } = useTheme()
 
   const { notifications, unreadCount, markAsRead, markAllAsRead, reload } =
     useNotifications(currentUser?.id)
+
+  const sectionLabel = React.useMemo(() => {
+    const found = NAV_SECTIONS.find((s) => s.key === currentNav.section)
+    return found?.title || "Hệ Thống"
+  }, [currentNav.section])
+
+  const NavIcon = currentNav.icon
 
   const handleNotificationClick = (item: NotificationItem) => {
     if (!item.isRead) {
@@ -120,37 +140,73 @@ export function SiteHeader({
   return (
     <header
       data-uth-header="true"
-      className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#cbd5e1] bg-white/95 px-4 backdrop-blur transition-[width,height] ease-linear md:rounded-t-xl lg:px-6"
+      className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-card/85 px-3.5 backdrop-blur-md transition-[width,height,background-color] ease-linear md:rounded-t-2xl sm:px-5 lg:px-6"
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <SidebarTrigger className="-ml-1 h-8 w-8 rounded-lg text-[#334155] hover:bg-[#f1f5f9] hover:text-[#0f172a]" />
-        <Separator
-          orientation="vertical"
-          className="mx-1.5 h-4 bg-[#cbd5e1]"
-        />
-        {currentNav.key === "leaderboard" && (
-          <div className="size-8 rounded-lg bg-[#007a73] text-white flex items-center justify-center shrink-0 shadow-xs">
-            <currentNav.icon className="size-4" />
-          </div>
-        )}
+      <div className="flex min-w-0 items-center gap-2.5">
+        <SidebarTrigger className="-ml-1 size-8 rounded-lg border border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground" />
+        <Separator orientation="vertical" className="h-4 bg-border/80" />
+
+        <div className="hidden sm:flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary dark:text-teal-300">
+          <NavIcon className="size-4" />
+        </div>
+
         <div className="min-w-0">
-          <h1 className="font-editorial-title text-sm sm:text-base font-bold text-[#0f172a] truncate">
-            {currentNav.label}
-          </h1>
-          <p className="hidden lg:block text-[11px] text-[#64748b] truncate">
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="font-editorial-title text-sm sm:text-[15px] font-bold text-foreground truncate">
+              {currentNav.label}
+            </h1>
+            <span className="hidden xl:inline-flex items-center rounded-md border border-border/80 bg-muted/70 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
+              {sectionLabel}
+            </span>
+          </div>
+          <p className="hidden lg:block text-[11px] text-muted-foreground truncate mt-0.5">
             {currentNav.subtitle}
           </p>
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
+                data-testid="theme-toggle-btn"
+                className="inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg border border-border/90 bg-background text-muted-foreground shadow-xs transition-all hover:border-primary/40 hover:bg-muted hover:text-foreground"
+              />
+            }
+          >
+            {isDark ? (
+              <Sun className="size-4 text-amber-400" />
+            ) : (
+              <Moon className="size-4" />
+            )}
+          </TooltipTrigger>
+          <TooltipContent side="bottom">
+            {isDark ? "Chuyển sang chế độ Sáng" : "Chuyển sang chế độ Tối"}
+          </TooltipContent>
+        </Tooltip>
+
         {currentUser && (
-          <div className="hidden sm:flex items-center gap-2 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] px-2.5 py-1">
-            <span className="max-w-[140px] truncate text-xs font-bold text-[#0f172a]">
+          <button
+            type="button"
+            onClick={() => setActiveTab("portal")}
+            title="Mở Cổng Cá Nhân"
+            className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-border/85 bg-muted/50 pl-1.5 pr-2.5 py-1 transition-all hover:border-primary/35 hover:bg-muted"
+          >
+            <Avatar className="size-6 rounded-md border border-primary/25">
+              <AvatarImage src={currentUser.avatarUrl || undefined} alt={currentUser.name} />
+              <AvatarFallback className="rounded-md bg-primary/12 text-[10px] font-bold text-primary dark:text-teal-300">
+                {getInitials(currentUser.name)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="max-w-[132px] truncate text-xs font-semibold text-foreground">
               {currentUser.name}
             </span>
             <RoleBadge role={currentUser.role} />
-          </div>
+          </button>
         )}
 
         <Popover
@@ -168,7 +224,7 @@ export function SiteHeader({
                 type="button"
                 title="Thông báo nội bộ"
                 aria-label="Thông báo nội bộ"
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#cbd5e1] bg-white text-[#334155] transition-colors hover:bg-[#f1f5f9] hover:text-[#0f172a]"
+                className="relative inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg border border-border/90 bg-background text-muted-foreground shadow-xs transition-all hover:border-primary/40 hover:bg-muted hover:text-foreground"
               />
             }
           >
@@ -185,11 +241,11 @@ export function SiteHeader({
           <PopoverContent
             align="end"
             sideOffset={8}
-            className="w-[calc(100vw-32px)] sm:w-96 max-w-[384px] rounded-xl border border-[#cbd5e1] bg-white p-3.5 text-[#0f172a] shadow-xl"
+            className="w-[calc(100vw-32px)] sm:w-96 max-w-[384px] rounded-xl border border-border bg-popover p-3.5 text-popover-foreground shadow-xl"
           >
-            <div className="flex items-center justify-between border-b border-[#e2e8f0] pb-2.5 mb-2.5">
+            <div className="flex items-center justify-between border-b border-border/80 pb-2.5 mb-2.5">
               <div className="flex items-center gap-2">
-                <span className="font-editorial-title text-sm text-[#0f172a]">
+                <span className="font-editorial-title text-sm text-foreground">
                   Thông Báo Nội Bộ
                 </span>
                 {unreadCount > 0 && (
@@ -202,7 +258,7 @@ export function SiteHeader({
                 <button
                   type="button"
                   onClick={() => markAllAsRead()}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#007a73] hover:text-[#005f5a] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                 >
                   <CheckCheck className="size-3.5" />
                   <span>Đọc tất cả</span>
@@ -212,7 +268,7 @@ export function SiteHeader({
 
             <div className="max-h-80 overflow-y-auto space-y-1.5 pr-1">
               {notifications.length === 0 ? (
-                <div className="py-8 text-center text-xs text-[#94a3b8]">
+                <div className="py-8 text-center text-xs text-muted-foreground">
                   Chưa có thông báo mới nào
                 </div>
               ) : (
@@ -224,26 +280,26 @@ export function SiteHeader({
                       onClick={() => handleNotificationClick(item)}
                       className={`cursor-pointer rounded-lg border p-2.5 transition-colors ${
                         item.isRead
-                          ? "border-[#e2e8f0] bg-white text-[#475569] hover:bg-[#f8fafc]"
-                          : "border-[#fde68a] bg-[#fffbeb] text-[#0f172a] hover:bg-[#fef3c7]"
+                          ? "border-border/70 bg-card/60 text-muted-foreground hover:bg-muted/70"
+                          : "border-amber-300/70 bg-amber-50/80 text-foreground hover:bg-amber-50 dark:border-amber-400/35 dark:bg-amber-500/12 dark:hover:bg-amber-500/18"
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-bold leading-snug">
+                        <span className="text-xs font-bold leading-snug text-foreground">
                           {item.title}
                         </span>
                         {!item.isRead && (
-                          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#eb4d38]" />
+                          <span className="mt-1 size-2 shrink-0 rounded-full bg-rose-500" />
                         )}
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         {item.content}
                       </p>
-                      <div className="mt-1.5 flex items-center justify-between border-t border-[#f1f5f9] pt-1">
-                        <span className="text-[10px] text-[#94a3b8]">
+                      <div className="mt-1.5 flex items-center justify-between border-t border-border/60 pt-1">
+                        <span className="text-[10px] font-studio-mono text-muted-foreground">
                           {dayjs(item.createdAt).format("HH:mm · DD/MM/YYYY")}
                         </span>
-                        <span className="text-[10px] font-bold text-[#007a73]">
+                        <span className="text-[10px] font-bold text-primary">
                           → Mở {target.label}
                         </span>
                       </div>

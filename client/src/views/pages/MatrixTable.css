@@ -1,9 +1,10 @@
-
+/* Studio Broadcast Editorial — Matrix Payroll Table & Print Fidelity */
 
 .mp-board-card {
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: var(--uth-radius-lg);
+  box-shadow: var(--uth-shadow-sm);
   overflow: hidden;
   width: 100%;
 }
@@ -21,30 +22,35 @@
   align-items: center;
   gap: 0.375rem;
   padding: 0.25rem 0.6rem;
-  border-radius: 6px;
-  background-color: #f8fafc;
-  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background-color: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border);
   font-size: 0.71875rem;
-  color: #1e293b;
+  color: var(--uth-ink);
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
   max-width: 240px;
 }
 
 .mp-job-chip:hover {
-  background-color: #e6f7f5;
-  border-color: #007a73;
-  color: #005f5a;
+  background-color: var(--uth-teal-soft);
+  border-color: var(--uth-teal);
+  color: var(--uth-teal-dark);
+}
+
+html.dark[data-uth-shell="active"] .mp-job-chip:hover {
+  color: #5eead4;
 }
 
 .mp-job-chip-date {
   font-weight: 700;
   color: #ffffff;
-  background-color: #007a73;
+  background-color: var(--uth-teal);
   padding: 0.05rem 0.35rem;
   border-radius: 4px;
   font-size: 0.65rem;
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .mp-job-chip-title {
@@ -56,9 +62,13 @@
 
 .mp-job-chip-pay {
   font-weight: 700;
-  color: #047857;
+  color: #059669;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
+}
+
+html.dark[data-uth-shell="active"] .mp-job-chip-pay {
+  color: #34d399;
 }
 
 .mp-user-cell {
@@ -71,9 +81,9 @@
 .mp-user-avatar {
   width: 38px;
   height: 38px;
-  border-radius: 8px;
-  background-color: #007a73;
-  border: 1px solid #005f5a;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--uth-teal), var(--uth-teal-dark));
+  border: 1px solid var(--uth-teal-border);
   color: #ffffff;
   font-weight: 700;
   font-size: 0.8125rem;
@@ -89,30 +99,36 @@
   justify-content: flex-end;
   padding: 0.35rem 0.75rem;
   border-radius: 8px;
-  background-color: #e6f7f5;
-  border: 1px solid #80cbc4;
-  color: #005f5a;
+  background-color: var(--uth-teal-soft);
+  border: 1px solid var(--uth-teal-border);
+  color: var(--uth-teal-dark);
   font-weight: 800;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
 
+html.dark[data-uth-shell="active"] .mp-net-pill {
+  color: #5eead4;
+}
+
 .mp-board-card thead > tr > th {
-  background-color: #f1f5f9 !important;
-  color: #1e293b !important;
+  background-color: var(--uth-surface-muted) !important;
+  color: var(--uth-ink-muted) !important;
   font-weight: 700 !important;
-  font-size: 0.75rem !important;
-  border-bottom: 2px solid #cbd5e1 !important;
+  font-size: 0.7rem !important;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--uth-border) !important;
 }
 
 .mp-board-card tbody > tr > td {
   padding: 0.75rem 0.875rem !important;
-  border-bottom: 1px solid #e2e8f0 !important;
+  border-bottom: 1px solid var(--uth-border-subtle) !important;
   vertical-align: middle !important;
 }
 
 .mp-board-card tbody > tr:hover > td {
-  background-color: #f8fafc !important;
+  background-color: var(--uth-surface-muted) !important;
 }
 
 @media (max-width: 767px) {
@@ -123,25 +139,25 @@
 
 /* Chuẩn giao diện Bảng Lương Sự Kiện & Print PDF theo mẫu UTH-TV */
 .mp-pdf-printable-area {
-  background: #ffffff;
+  background: var(--uth-surface);
 }
 
 .mp-pdf-table thead > tr > th {
-  background-color: #f8fafc !important;
-  color: #0f172a !important;
+  background-color: var(--uth-surface-muted) !important;
+  color: var(--uth-ink) !important;
   font-weight: 700 !important;
-  border-color: #cbd5e1 !important;
+  border-color: var(--uth-border) !important;
   padding: 6px 8px !important;
 }
 
 .mp-pdf-table tbody > tr > td {
-  border-color: #e2e8f0 !important;
+  border-color: var(--uth-border-subtle) !important;
   padding: 6px 8px !important;
 }
 
 .mp-pdf-table tfoot > tr > td {
-  background-color: #f0fdfa !important;
-  border-color: #99f6e4 !important;
+  background-color: var(--uth-teal-soft) !important;
+  border-color: var(--uth-teal-border) !important;
   padding: 8px !important;
 }
 
@@ -194,11 +210,13 @@
   .mp-board-card {
     border: none !important;
     box-shadow: none !important;
+    background: #ffffff !important;
   }
 
   .mp-pdf-printable-area {
     padding: 0 !important;
     width: 100% !important;
+    background: #ffffff !important;
   }
 
   .mp-pdf-table thead > tr > th,
@@ -207,6 +225,7 @@
     border: 1px solid #94a3b8 !important;
     padding: 3px 4px !important;
     font-size: 8px !important;
+    color: #000000 !important;
   }
 
   .mp-pdf-table thead > tr > th {

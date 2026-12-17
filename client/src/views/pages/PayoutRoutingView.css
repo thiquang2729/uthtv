@@ -1,4 +1,4 @@
-
+/* Studio Broadcast Editorial — Payout Routing */
 
 .payout-page-container {
   width: 100%;
@@ -6,9 +6,10 @@
 }
 
 .payout-top-banner {
-  background-color: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #cbd5e1;
+  background-color: var(--uth-surface);
+  border-radius: var(--uth-radius-lg);
+  border: 1px solid var(--uth-border);
+  box-shadow: var(--uth-shadow-sm);
   padding: 1.25rem 1.5rem;
   margin-bottom: 1rem;
 }
@@ -31,21 +32,23 @@
   font-family: var(--font-display);
   font-size: 1.125rem;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--uth-ink);
   margin: 0;
   line-height: 1.3;
+  letter-spacing: -0.015em;
 }
 
 .payout-banner-subtitle {
   font-size: 0.78125rem;
-  color: #475569;
+  color: var(--uth-ink-muted);
   margin: 0.25rem 0 0 0;
 }
 
 .payout-table-card {
-  background-color: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #cbd5e1;
-  padding: 1rem;
+  background-color: var(--uth-surface);
+  border-radius: var(--uth-radius-lg);
+  border: 1px solid var(--uth-border);
+  box-shadow: var(--uth-shadow-sm);
+  padding: 1rem 1.15rem;
   overflow: hidden;
 }

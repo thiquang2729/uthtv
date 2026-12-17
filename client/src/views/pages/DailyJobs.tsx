@@ -3373,7 +3373,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       <div className="daily-jobs-card p-3 sm:p-5">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 sm:gap-4 pb-3 sm:pb-4 border-0 border-b border-solid border-slate-200">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-[#007a73] text-white flex items-center justify-center flex-shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-[#007a73] to-[#005e58] text-white flex items-center justify-center flex-shrink-0 shadow-xs">
               <Calendar className="size-4 sm:size-5" />
             </div>
             <div className="min-w-0">
@@ -3455,12 +3455,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 pt-3 sm:pt-4">
-          <div className="rounded-lg p-2.5 sm:p-3 bg-slate-50 border border-solid border-slate-200 min-w-0">
-            <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 uppercase tracking-wide truncate">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 pt-3.5 sm:pt-4">
+          <div className="relative overflow-hidden rounded-xl p-3 sm:p-3.5 bg-slate-50 border border-solid border-slate-200 min-w-0 before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-primary">
+            <div className="text-[10px] sm:text-[11px] font-bold text-slate-600 uppercase tracking-[0.06em] truncate">
               {isEmployee ? "Job Trong Tháng" : "Tổng Sự Kiện / Job"}
             </div>
-            <div className="text-sm sm:text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums truncate">
+            <div className="font-editorial-title text-sm sm:text-xl font-extrabold text-slate-900 mt-1 tabular-nums truncate">
               {jobs.length} ca quay
             </div>
             <div className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">
@@ -3469,11 +3469,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 : `Kỳ Tháng ${selectedMonth}/${selectedYear}`}
             </div>
           </div>
-          <div className="rounded-lg p-2.5 sm:p-3 bg-[#f0f9ff] border border-solid border-[#bae6fd] min-w-0">
-            <div className="text-[10px] sm:text-[11px] font-bold text-sky-800 uppercase tracking-wide truncate">
+          <div className="relative overflow-hidden rounded-xl p-3 sm:p-3.5 bg-[#f0f9ff] border border-solid border-[#bae6fd] min-w-0 before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-sky-500">
+            <div className="text-[10px] sm:text-[11px] font-bold text-sky-800 uppercase tracking-[0.06em] truncate">
               {isEmployee ? "Đã Tham Gia" : "Lượt Phân Công Ekip"}
             </div>
-            <div className="text-sm sm:text-lg font-extrabold text-sky-900 mt-0.5 tabular-nums truncate">
+            <div className="font-editorial-title text-sm sm:text-xl font-extrabold text-sky-900 mt-1 tabular-nums truncate">
               {isEmployee
                 ? `${myJobsCount} dự án`
                 : `${totalMonthCrew} lượt nhân sự`}
@@ -3482,11 +3482,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               Quay dựng, MC, Content, Hậu cần
             </div>
           </div>
-          <div className="rounded-lg p-2.5 sm:p-3 bg-[#ecfdf5] border border-solid border-[#6ee7b7] min-w-0">
-            <div className="text-[10px] sm:text-[11px] font-bold text-emerald-800 uppercase tracking-wide truncate">
+          <div className="relative overflow-hidden rounded-xl p-3 sm:p-3.5 bg-[#ecfdf5] border border-solid border-[#6ee7b7] min-w-0 before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-emerald-500">
+            <div className="text-[10px] sm:text-[11px] font-bold text-emerald-800 uppercase tracking-[0.06em] truncate">
               {isEmployee ? "Đã Hoàn Thành" : "Lượt Đã Hoàn Thành"}
             </div>
-            <div className="text-sm sm:text-lg font-extrabold text-emerald-900 mt-0.5 tabular-nums truncate">
+            <div className="font-editorial-title text-sm sm:text-xl font-extrabold text-emerald-900 mt-1 tabular-nums truncate">
               {isEmployee
                 ? `${jobs.filter((j) => j.assignments?.some((a) => a.userId === currentUser?.id && a.status === "APPROVED")).length}/${myJobsCount} ca xong`
                 : `${totalCompletedCrew}/${totalMonthCrew} lượt xong`}
@@ -3497,11 +3497,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 : "Đủ điều kiện nhập thù lao"}
             </div>
           </div>
-          <div className="rounded-lg p-2.5 sm:p-3 bg-[#fffbeb] border border-solid border-[#fcd34d] min-w-0">
-            <div className="text-[10px] sm:text-[11px] font-bold text-amber-800 uppercase tracking-wide truncate">
+          <div className="relative overflow-hidden rounded-xl p-3 sm:p-3.5 bg-[#fffbeb] border border-solid border-[#fcd34d] min-w-0 before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-amber-500">
+            <div className="text-[10px] sm:text-[11px] font-bold text-amber-800 uppercase tracking-[0.06em] truncate">
               Đã Bàn Giao
             </div>
-            <div className="text-sm sm:text-lg font-extrabold text-amber-900 mt-0.5 tabular-nums truncate">
+            <div className="font-editorial-title text-sm sm:text-xl font-extrabold text-amber-900 mt-1 tabular-nums truncate">
               {totalMonthDeliverables} ấn phẩm
             </div>
             <div className="text-[10px] sm:text-[11px] text-amber-700 mt-0.5 truncate">
@@ -3984,7 +3984,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       <div className="daily-jobs-card daily-jobs-table overflow-hidden">
         {/* Thanh phân loại chuyên môn cho Quản trị viên / Admin */}
         {!isEmployee && (
-          <div className="px-4 py-2.5 bg-slate-50/90 border-0 border-b border-solid border-slate-200 flex items-center justify-between gap-3">
+          <div className="px-4 py-2.5 bg-muted/60 border-0 border-b border-solid border-border flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1 flex items-center gap-1">
                 <Briefcase className="size-3.5 text-slate-600" />

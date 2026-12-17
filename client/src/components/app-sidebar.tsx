@@ -26,6 +26,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { User } from "@/models/entities";
@@ -184,20 +185,32 @@ function BrandButton({
         <SidebarMenuButton
           size="lg"
           type="button"
+          tooltip="UTH-TV Media Studio"
           onClick={() => {
             setActiveTab(currentUser?.role === "EMPLOYEE" ? "portal" : "jobs");
             if (isMobile) setOpenMobile(false);
           }}
-          className="h-12 gap-3 rounded-[10px] px-2.5 py-2 hover:bg-[#e2e8f0]/70 transition-colors"
+          className="h-12 gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-sidebar-accent/70"
         >
-          <img
-            src="/assets/logo-uthtv.png"
-            alt="UTH-TV"
-            className="h-9 w-9 shrink-0 rounded-lg border border-[#007a73]/30 bg-white p-1 object-contain shadow-sm"
-          />
-          <div className="grid flex-1 text-left leading-tight min-w-0">
-            <span className="font-editorial-title text-base text-[#0f172a] tracking-tight truncate">
-              UTH-TV
+          <div className="relative flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-white p-1 shadow-xs">
+            <img
+              src="/assets/logo-uthtv.png"
+              alt="UTH-TV"
+              className="size-full object-contain"
+            />
+          </div>
+          <div className="grid flex-1 text-left leading-tight min-w-0 group-data-[collapsible=icon]:hidden">
+            <div className="flex items-center gap-1.5">
+              <span className="font-editorial-title text-[15px] font-extrabold text-foreground tracking-tight truncate">
+                UTH-TV
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary dark:text-teal-300">
+                <span className="size-1.5 rounded-full bg-primary animate-pulse" />
+                OPS
+              </span>
+            </div>
+            <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-muted-foreground truncate mt-0.5">
+              Media Broadcast Studio
             </span>
           </div>
         </SidebarMenuButton>
@@ -258,8 +271,8 @@ export function AppSidebar({
   );
 
   return (
-    <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader className="px-2.5 pt-2.5 pb-1">
+    <Sidebar collapsible="icon" {...props}>
+      <SidebarHeader className="px-2.5 pt-3 pb-2 border-b border-sidebar-border/60">
         <BrandButton currentUser={currentUser} setActiveTab={setActiveTab} />
       </SidebarHeader>
       <SidebarContent className="gap-0">
@@ -278,10 +291,10 @@ export function AppSidebar({
             }
             setActiveTab(key);
           }}
-          className="mt-auto pt-2"
+          className="mt-auto"
         />
       </SidebarContent>
-      <SidebarFooter className="px-2.5 pb-2.5 pt-2">
+      <SidebarFooter className="border-t border-sidebar-border/60 px-2.5 pb-2.5 pt-2">
         <NavUser
           user={currentUser}
           onOpenProfile={() => setActiveTab("portal")}
@@ -289,6 +302,7 @@ export function AppSidebar({
           onLogout={onLogout}
         />
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   );
 }

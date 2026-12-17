@@ -461,8 +461,8 @@ const LeaderboardBarShape: React.FC<LeaderboardBarShapeProps> = ({
               title={payload.name}
               className={`${compactMobile ? "max-w-[62px] text-[9.5px]" : "max-w-[96px] text-[11px]"} truncate leading-tight text-center px-0.5 rounded ${
                 isLeader
-                  ? "font-extrabold text-slate-950"
-                  : "font-semibold text-slate-800"
+                  ? "font-extrabold text-foreground"
+                  : "font-semibold text-foreground/85"
               }`}
               style={{ fontFamily: "var(--font-display)" }}
             >
@@ -1752,7 +1752,7 @@ export const SpecializationLeaderboardView: React.FC<
                       )}
                     </CardContent>
 
-                    <CardFooter className="flex-col items-start gap-1 text-xs sm:text-sm border-0 border-t border-solid border-slate-100 px-3.5 sm:px-5 py-2.5 sm:py-3.5 bg-slate-50/40">
+                    <CardFooter className="flex-col items-start gap-1 text-xs sm:text-sm border-0 border-t border-solid border-border/80 px-3.5 sm:px-5 py-2.5 sm:py-3.5 bg-muted/40">
                       <div className="flex flex-wrap items-center gap-1.5 leading-snug font-semibold text-foreground">
                         {slide.trendDiffPercent === null ? (
                           <>

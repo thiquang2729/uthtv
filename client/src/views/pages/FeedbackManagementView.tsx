@@ -156,14 +156,14 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Thống kê nhanh */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Card className="border-[#e2e8f0] bg-white shadow-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <Card className="relative border-border bg-card shadow-[var(--uth-shadow-sm)] before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-primary">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748b] m-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground m-0">
                 Tổng Feedback
               </p>
-              <p className="text-2xl font-extrabold text-[#0f172a] mt-1 mb-0">
+              <p className="font-editorial-title text-2xl font-extrabold text-foreground mt-1 mb-0 tabular-nums">
                 {stats.total}
               </p>
             </div>
@@ -173,13 +173,13 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
           </CardContent>
         </Card>
 
-        <Card className="border-[#e2e8f0] bg-white shadow-xs">
+        <Card className="relative border-border bg-card shadow-[var(--uth-shadow-sm)] before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-amber-500">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 m-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-amber-700 m-0">
                 Đã Tiếp Nhận
               </p>
-              <p className="text-2xl font-extrabold text-amber-700 mt-1 mb-0">
+              <p className="font-editorial-title text-2xl font-extrabold text-amber-700 mt-1 mb-0 tabular-nums">
                 {stats.received}
               </p>
             </div>
@@ -189,13 +189,13 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
           </CardContent>
         </Card>
 
-        <Card className="border-[#e2e8f0] bg-white shadow-xs">
+        <Card className="relative border-border bg-card shadow-[var(--uth-shadow-sm)] before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-emerald-500">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 m-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-emerald-700 m-0">
                 Đã Xử Lý
               </p>
-              <p className="text-2xl font-extrabold text-emerald-700 mt-1 mb-0">
+              <p className="font-editorial-title text-2xl font-extrabold text-emerald-700 mt-1 mb-0 tabular-nums">
                 {stats.resolved}
               </p>
             </div>

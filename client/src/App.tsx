@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Toaster, toast } from '@/components/ui/toast';
 import { Spinner } from '@/components/ui/spinner';
 import { getVisibleNavItems } from '@/components/app-sidebar';
+import { ThemeProvider } from '@/hooks/use-theme';
 import { Navbar } from './views/components/Navbar';
 import { Login } from './views/pages/Login';
 import { User, MatrixResponse } from './models/entities';
@@ -71,9 +72,14 @@ const ResetPasswordDialog = lazy(() =>
 );
 
 const TabLoadingFallback: React.FC = () => (
-  <div className="flex flex-col items-center justify-center gap-2.5 py-20 text-slate-500">
-    <Spinner className="size-7 text-[#007a73]" />
-    <span className="text-xs font-medium">Đang tải giao diện...</span>
+  <div className="flex flex-col items-center justify-center gap-3 py-24 text-muted-foreground">
+    <div className="flex size-11 items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
+      <Spinner className="size-5 text-primary" />
+    </div>
+    <div className="text-center">
+      <p className="text-xs font-semibold text-foreground m-0">Đang tải không gian làm việc...</p>
+      <p className="text-[11px] text-muted-foreground mt-0.5 m-0">UTH-TV Media Ops Studio</p>
+    </div>
   </div>
 );
 
@@ -679,7 +685,7 @@ export const App: React.FC = () => {
   }, [isTopHonorsDialogVisible, currentUser?.id, monthlyHonors]);
 
   return (
-    <>
+    <ThemeProvider active={isAuthenticated && !error}>
       <Toaster />
 
       {error ? (
@@ -936,7 +942,7 @@ export const App: React.FC = () => {
           />
         </Suspense>
       )}
-    </>
+    </ThemeProvider>
   );
 };
 

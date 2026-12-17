@@ -1,8 +1,10 @@
 import * as React from "react"
 import {
+  ChevronsUpDown,
   KeyRound,
   LogOut,
-  MoreVertical,
+  Moon,
+  Sun,
   UserCircle,
 } from "lucide-react"
 
@@ -27,6 +29,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { useTheme } from "@/hooks/use-theme"
 import type { User } from "@/models/entities"
 import { getInitials } from "@/lib/utils"
 
@@ -53,6 +56,7 @@ export function NavUser({
   onLogout?: () => void
 }) {
   const { isMobile, setOpenMobile } = useSidebar()
+  const { isDark, toggleTheme } = useTheme()
 
   if (!user) return null
 
@@ -67,48 +71,53 @@ export function NavUser({
               <SidebarMenuButton
                 size="lg"
                 type="button"
-                className="h-12 gap-2.5 rounded-[10px] border border-[#cbd5e1] bg-white px-2.5 py-2 hover:bg-[#f8fafc] data-[popup-open]:bg-white data-[popup-open]:text-[#0f172a] shadow-sm"
+                tooltip={user.name}
+                className="h-12 gap-2.5 rounded-xl border border-sidebar-border/90 bg-card px-2.5 py-2 shadow-xs transition-all hover:border-primary/40 hover:bg-card data-[popup-open]:border-primary/50 data-[popup-open]:bg-card group-data-[collapsible=icon]:!border-transparent group-data-[collapsible=icon]:!bg-transparent group-data-[collapsible=icon]:!shadow-none"
               />
             }
           >
-            <Avatar className="size-8 rounded-lg border border-[#80cbc4]">
-              <AvatarImage src={user.avatarUrl || undefined} alt={user.name} />
-              <AvatarFallback className="rounded-lg bg-[#e6f7f5] text-xs font-bold text-[#007a73]">
-                {initials}
-              </AvatarFallback>
-            </Avatar>
-            <div className="grid flex-1 text-left text-sm leading-tight min-w-0">
-              <span className="truncate font-bold text-xs text-[#0f172a]">
+            <div className="relative shrink-0">
+              <Avatar className="size-8 rounded-lg border border-primary/25">
+                <AvatarImage src={user.avatarUrl || undefined} alt={user.name} />
+                <AvatarFallback className="rounded-lg bg-primary/12 text-xs font-bold text-primary dark:text-teal-300">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-card bg-emerald-500"
+              />
+            </div>
+            <div className="grid flex-1 text-left text-sm leading-tight min-w-0 group-data-[collapsible=icon]:hidden">
+              <span className="truncate font-bold text-xs text-foreground">
                 {user.name}
               </span>
-              <span className="truncate text-[11px] text-[#64748b]">
+              <span className="truncate text-[11px] text-muted-foreground">
                 {user.email}
               </span>
             </div>
-            <MoreVertical className="ml-auto size-4 text-[#64748b]" />
+            <ChevronsUpDown className="ml-auto size-3.5 text-muted-foreground group-data-[collapsible=icon]:hidden" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-[var(--anchor-width)] min-w-60 rounded-xl border border-[#cbd5e1] bg-white p-1.5 text-[#0f172a] shadow-lg"
+            className="w-[var(--anchor-width)] min-w-64 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
             side={isMobile ? "bottom" : "right"}
             align="end"
-            sideOffset={6}
+            sideOffset={8}
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
-                <div className="flex items-center gap-2.5 px-2 py-2 text-left text-sm">
-                  <Avatar className="size-9 rounded-lg border border-[#80cbc4]">
+                <div className="flex items-center gap-2.5 rounded-lg bg-muted/50 px-2.5 py-2.5 text-left text-sm">
+                  <Avatar className="size-9 rounded-lg border border-primary/25">
                     <AvatarImage src={user.avatarUrl || undefined} alt={user.name} />
-                    <AvatarFallback className="rounded-lg bg-[#e6f7f5] text-xs font-bold text-[#007a73]">
+                    <AvatarFallback className="rounded-lg bg-primary/12 text-xs font-bold text-primary dark:text-teal-300">
                       {initials}
                     </AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left leading-tight min-w-0 gap-0.5">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="truncate font-bold text-xs text-[#0f172a]">
-                        {user.name}
-                      </span>
-                    </div>
-                    <span className="truncate text-[11px] text-[#64748b]">
+                    <span className="truncate font-bold text-xs text-foreground">
+                      {user.name}
+                    </span>
+                    <span className="truncate text-[11px] text-muted-foreground">
                       {user.email}
                     </span>
                     <div className="pt-1">
@@ -118,16 +127,16 @@ export function NavUser({
                 </div>
               </DropdownMenuLabel>
             </DropdownMenuGroup>
-            <DropdownMenuSeparator className="bg-[#e2e8f0]" />
+            <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem
                 onClick={() => {
                   onOpenProfile()
                   if (isMobile) setOpenMobile(false)
                 }}
-                className="cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold text-[#334155] data-[highlighted]:bg-[#e6f7f5] data-[highlighted]:text-[#005f5a]"
+                className="cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold"
               >
-                <UserCircle className="text-[#007a73]" />
+                <UserCircle className="text-primary" />
                 <span>Cổng Cá Nhân</span>
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -135,15 +144,26 @@ export function NavUser({
                   onChangePassword()
                   if (isMobile) setOpenMobile(false)
                 }}
-                className="cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold text-[#334155] data-[highlighted]:bg-[#e6f7f5] data-[highlighted]:text-[#005f5a]"
+                className="cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold"
               >
-                <KeyRound className="text-[#007a73]" />
+                <KeyRound className="text-primary" />
                 <span>Đổi mật khẩu</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => toggleTheme()}
+                className="cursor-pointer rounded-lg px-2.5 py-2 text-xs font-semibold"
+              >
+                {isDark ? (
+                  <Sun className="text-amber-400" />
+                ) : (
+                  <Moon className="text-primary" />
+                )}
+                <span>{isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
             {onLogout && (
               <>
-                <DropdownMenuSeparator className="bg-[#e2e8f0]" />
+                <DropdownMenuSeparator />
                 <DropdownMenuGroup>
                   <DropdownMenuItem
                     variant="destructive"

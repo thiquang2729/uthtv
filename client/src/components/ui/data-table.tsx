@@ -282,24 +282,24 @@ function DataTableComponent<T = any>({
     <div data-slot="data-table" className={cn("relative w-full flex flex-col gap-3", className)}>
       <div
         className={cn(
-          "relative w-full overflow-auto rounded-lg border border-border bg-background",
+          "relative w-full overflow-auto rounded-xl border border-border/90 bg-card shadow-[var(--uth-shadow-xs)]",
           loading && "min-h-[160px]"
         )}
         style={maxHeightStyle}
       >
         {loading && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-background/70 backdrop-blur-[1px]">
-            <div className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2 shadow-sm">
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-card/75 backdrop-blur-[2px]">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-md">
               <Spinner className="size-4 text-primary" />
-              <span className="text-xs font-medium text-muted-foreground">Đang tải dữ liệu...</span>
+              <span className="text-xs font-semibold text-muted-foreground">Đang tải dữ liệu...</span>
             </div>
           </div>
         )}
 
         <Table style={minWidthStyle} className={cn(bordered && "[&_th]:border [&_td]:border")}>
-          <TableHeader className="bg-muted/50 sticky top-0 z-10">
+          <TableHeader className="bg-muted/65 sticky top-0 z-10 backdrop-blur-sm">
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id} className="hover:bg-muted/50">
+              <TableRow key={headerGroup.id} className="hover:bg-transparent border-b border-border/90">
                 {headerGroup.headers.map((header) => {
                   const meta = (header.column.columnDef.meta as any) || {}
                   const canSort = header.column.getCanSort()
@@ -311,7 +311,7 @@ function DataTableComponent<T = any>({
                       style={meta.width ? { width: meta.width, minWidth: meta.width } : undefined}
                       className={cn(
                         headPadding,
-                        "font-semibold text-foreground/80",
+                        "text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground",
                         alignClass(meta.align),
                         meta.className
                       )}

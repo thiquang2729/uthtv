@@ -1,4 +1,4 @@
-/* UTH-TV Media — Full-Screen Broadcast Award Celebration */
+/* UTH-TV Media — Full-Screen Broadcast Award Celebration (Light + Dark) */
 
 @keyframes honors-fs-fade-in {
   from {
@@ -54,6 +54,14 @@
     linear-gradient(180deg, #ffffff 0%, #f8fbfa 52%, #fdfcf8 100%);
 }
 
+html.dark[data-uth-shell="active"] .honors-fs-overlay {
+  background:
+    radial-gradient(circle at 14% 18%, rgba(20, 184, 166, 0.22) 0%, transparent 44%),
+    radial-gradient(circle at 86% 20%, rgba(251, 191, 36, 0.18) 0%, transparent 42%),
+    radial-gradient(circle at 50% 92%, rgba(244, 63, 94, 0.14) 0%, transparent 44%),
+    linear-gradient(180deg, #090e17 0%, #0e1624 55%, #0c121e 100%);
+}
+
 .honors-fs-rise {
   animation: honors-fs-rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -70,6 +78,10 @@
   font-family: var(--font-display);
   -webkit-text-stroke: 1.5px rgba(0, 122, 115, 0.09);
   color: transparent;
+}
+
+html.dark[data-uth-shell="active"] .honors-fs-watermark {
+  -webkit-text-stroke: 1.5px rgba(45, 212, 191, 0.12);
 }
 
 @media (prefers-reduced-motion: reduce) {

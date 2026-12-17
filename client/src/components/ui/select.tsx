@@ -81,7 +81,7 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            "pointer-events-auto relative isolate z-[1100] max-h-[min(var(--available-height),280px)] min-w-[var(--anchor-width)] origin-[var(--transform-origin)] overflow-x-hidden overflow-y-auto rounded-xl border border-solid border-slate-200/90 bg-popover text-popover-foreground shadow-lg outline-none [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent] transition-[transform,opacity] duration-100 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
+            "pointer-events-auto relative isolate z-[1100] max-h-[min(var(--available-height),280px)] min-w-[var(--anchor-width)] origin-[var(--transform-origin)] overflow-x-hidden overflow-y-auto rounded-xl border border-solid border-border bg-popover text-popover-foreground shadow-[var(--uth-shadow-lg)] outline-none [scrollbar-width:thin] transition-[transform,opacity] duration-100 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
             className
           )}
           {...props}

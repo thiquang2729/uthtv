@@ -435,7 +435,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       </Card>
 
       {/* Tổng quan so sánh nhanh 3 Ban */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
         {JOB_LEVEL_DEPARTMENTS.map((dept) => {
           const meta = JOB_LEVEL_DEPARTMENT_META[dept];
           const style = DEPT_STYLE[dept];
@@ -450,33 +450,33 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
               key={dept}
               type="button"
               onClick={() => setActiveDept(dept)}
-              className={`text-left rounded-xl border border-solid p-3.5 transition-all cursor-pointer bg-white shadow-xs hover:shadow-sm ${
+              className={`relative overflow-hidden text-left rounded-2xl border border-solid p-4 transition-all cursor-pointer bg-card shadow-[var(--uth-shadow-sm)] hover:shadow-[var(--uth-shadow-md)] hover:-translate-y-px ${
                 isSelected
-                  ? `${style.accentBorder} ${style.accentBg} ring-1 ring-inset ring-black/5`
-                  : 'border-slate-200/90 hover:border-slate-300'
+                  ? `${style.accentBorder} ${style.accentBg} ring-1 ring-inset ring-primary/15`
+                  : 'border-border hover:border-primary/40'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className={`inline-flex items-center justify-center size-7 rounded-lg bg-white border border-solid border-slate-200/80 ${style.accentText}`}
+                    className={`inline-flex items-center justify-center size-8 rounded-xl bg-card border border-solid border-border shadow-xs ${style.accentText}`}
                   >
                     <Icon className="size-4" />
                   </span>
                   <div className="min-w-0">
-                    <div className="font-bold text-slate-900 text-sm truncate">
+                    <div className="font-editorial-title font-bold text-foreground text-sm truncate">
                       {meta.label}
                     </div>
                   </div>
                 </div>
-                <Badge variant={style.badgeVariant} className="text-[10px] font-semibold shrink-0">
+                <Badge variant={style.badgeVariant} className="text-[10px] font-bold shrink-0">
                   {deptRows.length} mức
                 </Badge>
               </div>
-              <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-200/70">
-                <div className="rounded-lg bg-white/90 px-2 py-1 border border-slate-100">
-                  <div className="text-[10px] font-medium text-slate-500">Level 1</div>
-                  <div className="text-xs font-extrabold text-slate-900 tabular-nums">
+              <div className="grid grid-cols-3 gap-1.5 pt-2.5 border-t border-border/70">
+                <div className="rounded-lg bg-card/90 px-2 py-1.5 border border-border/70">
+                  <div className="text-[10px] font-semibold text-muted-foreground">Level 1</div>
+                  <div className="text-xs font-extrabold text-foreground tabular-nums">
                     {getPay('LEVEL_1').toLocaleString('vi-VN')}₫
                   </div>
                 </div>

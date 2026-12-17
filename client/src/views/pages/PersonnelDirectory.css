@@ -1,9 +1,9 @@
-
+/* Studio Broadcast Editorial — Personnel Directory */
 
 .heroHeader {
-  background: var(--uth-surface, #ffffff);
-  border-radius: var(--uth-radius-lg, 18px);
-  border: 1px solid var(--uth-border, #e4e4e7);
+  background: var(--uth-surface);
+  border-radius: var(--uth-radius-lg);
+  border: 1px solid var(--uth-border);
   box-shadow: var(--uth-shadow-sm);
   padding: 1.5rem 1.75rem;
   position: relative;
@@ -15,7 +15,7 @@
   flex-direction: column;
   gap: 1rem;
   padding-bottom: 1.125rem;
-  border-bottom: 1px solid var(--uth-border-subtle, #f1f1f4);
+  border-bottom: 1px solid var(--uth-border-subtle);
 }
 
 @media (min-width: 640px) {
@@ -37,12 +37,12 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 12px;
-  background: #e6f7f6;
-  border: 1px solid #b2ebe6;
+  background: var(--uth-teal-soft);
+  border: 1px solid var(--uth-teal-border);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #007a73;
+  color: var(--uth-teal);
   flex-shrink: 0;
 }
 
@@ -50,13 +50,13 @@
   font-family: var(--font-display);
   font-size: 1.125rem;
   font-weight: 700;
-  color: var(--uth-ink, #111215);
+  color: var(--uth-ink);
   margin: 0;
   line-height: 1.25;
 }
 
 .heroSubtitle {
-  color: var(--uth-ink-secondary, #52525b);
+  color: var(--uth-ink-secondary);
   font-size: 0.78125rem;
   margin: 0.25rem 0 0 0;
 }
@@ -72,12 +72,12 @@
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  background-color: var(--uth-surface-muted, #fafafa);
+  background-color: var(--uth-surface-muted);
   padding: 0.25rem 0.625rem;
   border-radius: 10px;
-  border: 1px solid var(--uth-border, #e4e4e7);
+  border: 1px solid var(--uth-border);
   font-size: 0.75rem;
-  color: var(--uth-ink-secondary, #52525b);
+  color: var(--uth-ink-secondary);
 }
 
 .statsGrid {
@@ -100,10 +100,10 @@
 }
 
 .statCard {
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 1rem 1.125rem;
-  background-color: var(--uth-surface-muted, #fafafa);
-  border: 1px solid var(--uth-border, #e4e4e7);
+  background-color: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border-subtle);
   min-width: 0;
 }
 
@@ -112,24 +112,24 @@
   align-items: center;
   gap: 0.375rem;
   margin-bottom: 0.375rem;
-  color: var(--uth-ink-secondary, #52525b);
+  color: var(--uth-ink-secondary);
 }
 
 .statIconSymbol {
   font-size: 1rem;
-  color: var(--uth-ink, #111215);
+  color: var(--uth-ink);
 }
 
 .statLabel {
   font-size: 0.6875rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--uth-ink-secondary, #52525b);
+  letter-spacing: 0.06em;
+  color: var(--uth-ink-muted);
 }
 
 .statValue {
-  color: var(--uth-ink, #111215);
+  color: var(--uth-ink);
   font-weight: 800;
   font-size: 1.375rem;
   line-height: 1.15;
@@ -138,7 +138,7 @@
 }
 
 .statSub {
-  color: var(--uth-ink-muted, #8e8e98);
+  color: var(--uth-ink-muted);
   font-size: 0.6875rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -146,10 +146,10 @@
 }
 
 .filterBar {
-  background: var(--uth-surface, #ffffff);
-  border-radius: var(--uth-radius-lg, 18px);
+  background: var(--uth-surface);
+  border-radius: var(--uth-radius-lg);
   box-shadow: var(--uth-shadow-sm);
-  border: 1px solid var(--uth-border, #e4e4e7);
+  border: 1px solid var(--uth-border);
   padding: 0.875rem 1.25rem;
   display: flex;
   flex-wrap: wrap;
@@ -173,12 +173,13 @@
 
 .filterCount {
   font-size: 0.75rem;
-  color: var(--uth-ink-secondary, #52525b);
+  color: var(--uth-ink-secondary);
 }
 
 .filterCountNumber {
   font-weight: 700;
-  color: var(--uth-ink, #111215);
+  color: var(--uth-ink);
+  font-variant-numeric: tabular-nums;
 }
 
 .cardGrid {
@@ -201,9 +202,9 @@
 
 .personnelCard {
   cursor: pointer;
-  border-radius: var(--uth-radius-lg, 18px);
-  background: var(--uth-surface, #ffffff);
-  border: 1px solid var(--uth-border, #e4e4e7);
+  border-radius: var(--uth-radius-lg);
+  background: var(--uth-surface);
+  border: 1px solid var(--uth-border);
   box-shadow: var(--uth-shadow-sm);
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
   overflow: hidden;
@@ -214,7 +215,7 @@
 }
 
 .personnelCard:hover {
-  border-color: var(--uth-ink, #111215);
+  border-color: var(--uth-teal);
   box-shadow: var(--uth-shadow-md);
   transform: translateY(-2px);
 }
@@ -246,9 +247,9 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 12px;
-  background: #e6f7f6;
-  border: 1px solid #b2ebe6;
-  color: #007a73;
+  background: var(--uth-teal-soft);
+  border: 1px solid var(--uth-teal-border);
+  color: var(--uth-teal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -263,8 +264,9 @@
 }
 
 .cardUserName {
+  font-family: var(--font-display);
   font-weight: 700;
-  color: var(--uth-ink, #111215);
+  color: var(--uth-ink);
   font-size: 0.9375rem;
   line-height: 1.25;
   overflow: hidden;
@@ -274,7 +276,7 @@
 
 .cardDept {
   font-size: 0.75rem;
-  color: var(--uth-ink-secondary, #52525b);
+  color: var(--uth-ink-secondary);
   margin-top: 0.125rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -287,7 +289,7 @@
   font-size: 0.625rem;
   font-weight: 700;
   padding: 0.125rem 0.5rem;
-  border-radius: 9999px;
+  border-radius: 6px;
   border: 1px solid;
   line-height: 1.2;
 }
@@ -296,32 +298,33 @@
   text-align: center;
   padding: 0.375rem 0.625rem;
   border-radius: 10px;
-  background-color: var(--uth-surface-muted, #fafafa);
-  border: 1px solid var(--uth-border, #e4e4e7);
+  background-color: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border);
   flex-shrink: 0;
 }
 
 .cardJobCount {
   font-size: 0.875rem;
   font-weight: 800;
-  color: var(--uth-ink, #111215);
+  color: var(--uth-ink);
   line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .cardJobLabel {
   font-size: 0.5625rem;
   font-weight: 600;
-  color: var(--uth-ink-muted, #8e8e98);
+  color: var(--uth-ink-muted);
   text-transform: uppercase;
   margin-top: 0.125rem;
 }
 
 .contactStrip {
-  border-radius: 12px;
+  border-radius: 11px;
   padding: 0.75rem;
   margin-bottom: 0.875rem;
-  background: var(--uth-surface-muted, #fafafa);
-  border: 1px solid var(--uth-border-subtle, #f1f1f4);
+  background: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border-subtle);
   font-size: 0.75rem;
 }
 
@@ -329,7 +332,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: var(--uth-ink-secondary, #52525b);
+  color: var(--uth-ink-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -340,7 +343,7 @@
 }
 
 .contactIcon {
-  color: var(--uth-ink-muted, #8e8e98);
+  color: var(--uth-ink-muted);
   font-size: 0.75rem;
   flex-shrink: 0;
 }
@@ -359,11 +362,11 @@
   gap: 0.25rem;
   font-size: 0.6875rem;
   font-weight: 600;
-  color: var(--uth-ink-secondary, #52525b);
-  background-color: #ffffff;
+  color: var(--uth-ink-secondary);
+  background-color: var(--uth-surface);
   padding: 0.125rem 0.5rem;
   border-radius: 6px;
-  border: 1px solid var(--uth-border, #e4e4e7);
+  border: 1px solid var(--uth-border);
 }
 
 .cardStatsRow {
@@ -374,25 +377,27 @@
 }
 
 .cardStatBox {
-  border-radius: 12px;
+  border-radius: 11px;
   padding: 0.625rem;
   text-align: center;
-  background: var(--uth-surface-muted, #fafafa);
-  border: 1px solid var(--uth-border, #e4e4e7);
+  background: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border-subtle);
   min-width: 0;
 }
 
 .cardStatLabel {
   font-size: 0.625rem;
-  font-weight: 600;
-  color: var(--uth-ink-secondary, #52525b);
-  margin-bottom: 0.125rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--uth-ink-muted);
+  margin-bottom: 0.15rem;
 }
 
 .cardStatValue {
   font-weight: 700;
-  font-size: 0.75rem;
-  color: var(--uth-ink, #111215);
+  font-size: 0.78rem;
+  color: var(--uth-ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -402,7 +407,7 @@
 .cardStatUnit {
   font-weight: 500;
   font-size: 0.6875rem;
-  color: var(--uth-ink-muted, #8e8e98);
+  color: var(--uth-ink-muted);
 }
 
 .cardCta {
@@ -413,24 +418,25 @@
   justify-content: space-between;
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--uth-ink-secondary, #52525b);
-  border-top: 1px solid var(--uth-border-subtle, #f1f1f4);
+  color: var(--uth-ink-secondary);
+  border-top: 1px solid var(--uth-border-subtle);
+  transition: color 150ms ease;
 }
 
 .personnelCard:hover .cardCta {
-  color: var(--uth-accent-coral, #eb4d38);
+  color: var(--uth-teal);
 }
 
 .tableWrapper {
-  background: var(--uth-surface, #ffffff);
-  border-radius: var(--uth-radius-lg, 18px);
+  background: var(--uth-surface);
+  border-radius: var(--uth-radius-lg);
   box-shadow: var(--uth-shadow-sm);
-  border: 1px solid var(--uth-border, #e4e4e7);
+  border: 1px solid var(--uth-border);
   overflow: hidden;
 }
 
 .jobCard {
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   border-width: 1px;
   border-style: solid;
