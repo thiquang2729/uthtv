@@ -184,9 +184,10 @@ create table if not exists public.device_categories (
 create trigger trg_update_device_categories_updated_at before update on public.device_categories
   for each row execute function public.update_updated_at_column();
 
--- 3.4. Danh mục Cấu hình Định mức Cấp Độ Job (Job Levels)
+-- 3.4. Danh mục Cấu hình Định mức Cấp Độ Job (Job Levels theo từng Ban)
 create table if not exists public.job_levels (
   id uuid not null default extensions.uuid_generate_v4(),
+  department text not null default 'TECHNICAL',
   code text not null,
   name text not null,
   description text null,
@@ -198,7 +199,8 @@ create table if not exists public.job_levels (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint job_levels_pkey primary key (id),
-  constraint job_levels_code_key unique (code),
+  constraint job_levels_department_check check (department in ('TECHNICAL', 'CONTENT', 'LOGISTICS')),
+  constraint job_levels_department_code_key unique (department, code),
   constraint job_levels_default_pay_check check (default_pay >= 0)
 );
 create trigger trg_update_job_levels_updated_at before update on public.job_levels
@@ -1405,12 +1407,18 @@ on conflict (code) do update set
   description = excluded.description,
   is_active   = excluded.is_active;
 
--- 11.4. Dữ liệu Định Mức Cấp Độ Job (Job Level Pricing)
-insert into public.job_levels (code, name, description, default_pay, color, icon, sort_order, is_active) values
-  ('LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Sự kiện lớn cấp trường, Talkshow, Hội trường A, yêu cầu kỹ thuật & độ tập trung cao', 300000, 'gold', '⭐', 1, true),
-  ('LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Chương trình định kỳ, hoạt động khoa / CLB, ca quay chụp vừa và nhỏ', 200000, 'blue', '🔷', 2, true),
-  ('OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ kỹ thuật nhanh, bàn giao tư liệu, công việc tác nghiệp ngắn hạn', 150000, 'default', '⚪', 3, true)
-on conflict (code) do update set
+-- 11.4. Dữ liệu Định Mức Cấp Độ Job (Job Level Pricing theo 3 Ban)
+insert into public.job_levels (department, code, name, description, default_pay, color, icon, sort_order, is_active) values
+  ('TECHNICAL', 'LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Sự kiện lớn cấp trường, Talkshow, Hội trường A, yêu cầu kỹ thuật & độ tập trung cao', 300000, 'gold', '⭐', 1, true),
+  ('TECHNICAL', 'LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Chương trình định kỳ, hoạt động khoa / CLB, ca quay chụp vừa và nhỏ', 200000, 'blue', '🔷', 2, true),
+  ('TECHNICAL', 'OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ kỹ thuật nhanh, bàn giao tư liệu, công việc tác nghiệp ngắn hạn', 150000, 'default', '⚪', 3, true),
+  ('CONTENT',   'LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Kịch bản, biên tập, dẫn chương trình (MC) sự kiện lớn cấp trường, Talkshow', 300000, 'gold', '⭐', 1, true),
+  ('CONTENT',   'LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Nội dung truyền thông, bài viết, kịch bản hoạt động khoa / CLB định kỳ', 200000, 'blue', '🔷', 2, true),
+  ('CONTENT',   'OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ biên tập nhanh, viết tin bài ngắn, tác nghiệp hỗ trợ nội dung', 150000, 'default', '⚪', 3, true),
+  ('LOGISTICS', 'LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Điều phối hiện trường, hậu cần sản xuất cho sự kiện quy mô lớn cấp trường', 300000, 'gold', '⭐', 1, true),
+  ('LOGISTICS', 'LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Hỗ trợ chuẩn bị đạo cụ, hậu cần chương trình định kỳ khoa / CLB', 200000, 'blue', '🔷', 2, true),
+  ('LOGISTICS', 'OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ hậu cần ngắn hạn, vận chuyển / bàn giao thiết bị & đạo cụ', 150000, 'default', '⚪', 3, true)
+on conflict (department, code) do update set
   name        = excluded.name,
   description = excluded.description,
   default_pay = excluded.default_pay,

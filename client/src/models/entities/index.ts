@@ -232,8 +232,11 @@ export interface Job {
   deliverables?: JobMediaDeliverable[];
 }
 
+export type JobLevelDepartment = 'TECHNICAL' | 'CONTENT' | 'LOGISTICS';
+
 export interface JobLevelSetting {
   id?: string;
+  department?: JobLevelDepartment;
   code: string;
   name: string;
   description?: string;

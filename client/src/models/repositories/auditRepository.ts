@@ -1,4 +1,4 @@
-import { supabase } from '../../core/supabaseClient';
+import { supabase, fetchAllSupabasePages } from '../../core/supabaseClient';
 import { mapAuditLog, normalizeRole } from '../mappers';
 import type { AuditLog } from '../entities';
 
@@ -42,17 +42,23 @@ export const auditRepository = {
     }
 
     const [
-      usersRes,
-      devicesRes,
-      jobsRes,
+      usersData,
+      devicesData,
+      jobsData,
       periodsRes,
       periodSalariesRes,
       jobAssignRes,
       devAssignRes,
     ] = await Promise.all([
-      supabase.from('users').select('id, name, email, role, department').limit(1000),
-      supabase.from('devices').select('id, code, name, category').limit(1000),
-      supabase.from('jobs').select('id, title, date').order('date', { ascending: false }).limit(1000),
+      fetchAllSupabasePages((from, to) =>
+        supabase.from('users').select('id, name, email, role, department').range(from, to)
+      ).catch(() => []),
+      fetchAllSupabasePages((from, to) =>
+        supabase.from('devices').select('id, code, name, category').range(from, to)
+      ).catch(() => []),
+      fetchAllSupabasePages((from, to) =>
+        supabase.from('jobs').select('id, title, date').order('date', { ascending: false }).range(from, to)
+      ).catch(() => []),
       supabase.from('salary_periods').select('id, title, month, year').order('year', { ascending: false }).limit(200),
       salIds.size > 0
         ? supabase
@@ -75,13 +81,13 @@ export const auditRepository = {
     ]);
 
     const userMap = new Map<string, any>();
-    (usersRes.data || []).forEach((u: any) => userMap.set(u.id, u));
+    (usersData || []).forEach((u: any) => userMap.set(u.id, u));
 
     const deviceMap = new Map<string, any>();
-    (devicesRes.data || []).forEach((d: any) => deviceMap.set(d.id, d));
+    (devicesData || []).forEach((d: any) => deviceMap.set(d.id, d));
 
     const jobMap = new Map<string, any>();
-    (jobsRes.data || []).forEach((j: any) => jobMap.set(j.id, j));
+    (jobsData || []).forEach((j: any) => jobMap.set(j.id, j));
 
     const periodMap = new Map<string, any>();
     (periodsRes.data || []).forEach((p: any) => periodMap.set(p.id, p));

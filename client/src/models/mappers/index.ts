@@ -16,6 +16,7 @@ import type {
   NotificationItem,
   AuditLog,
   JobLevelSetting,
+  JobLevelDepartment,
 } from '../entities';
 
 export const normalizeRole = (role?: string | null): UserRole => {
@@ -357,8 +358,20 @@ export const mapAuditLog = (log: any): AuditLog => ({
   createdAt: log.created_at,
 });
 
+export const normalizeJobLevelDepartment = (dept?: string | null): JobLevelDepartment => {
+  const upper = String(dept || '').trim().toUpperCase();
+  if (upper === 'CONTENT' || upper === 'MC' || upper.includes('CONTENT') || upper.includes('BIÊN TẬP') || upper.includes('BIEN TAP')) {
+    return 'CONTENT';
+  }
+  if (upper === 'LOGISTICS' || upper.includes('HẬU CẦN') || upper.includes('HAU CAN') || upper.includes('SẢN XUẤT') || upper.includes('SAN XUAT')) {
+    return 'LOGISTICS';
+  }
+  return 'TECHNICAL';
+};
+
 export const mapJobLevelSetting = (l: any): JobLevelSetting => ({
   id: l.id,
+  department: normalizeJobLevelDepartment(l.department),
   code: l.code,
   name: l.name || l.code,
   description: l.description ?? undefined,

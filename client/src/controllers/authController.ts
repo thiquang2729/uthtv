@@ -236,7 +236,10 @@ export const authController = {
     } catch {
       // ignore storage errors
     }
-    await authController.broadcastSessionSuperseded(userProfile.id, sessionToken, deviceInfo);
+    // Phát tín hiệu thu hồi phiên cũ ở nền (fire-and-forget) để không làm chậm đăng nhập 1.8s khi Realtime chậm
+    void authController
+      .broadcastSessionSuperseded(userProfile.id, sessionToken, deviceInfo)
+      .catch(() => {});
 
     return {
       access_token: sessionToken,

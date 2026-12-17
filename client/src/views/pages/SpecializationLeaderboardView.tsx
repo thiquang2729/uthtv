@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import dayjs from "dayjs";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { getInitials } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -304,20 +305,11 @@ interface LeaderboardChartDatum {
   prevMonth: number;
 }
 
-function getInitials(name?: string): string {
-  if (!name) return "U";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "U";
-  return parts
-    .slice(-2)
-    .map((p) => p[0])
-    .join("")
-    .toUpperCase();
-}
-
 function getCompactMemberName(name?: string): string {
   if (!name) return "Thành viên";
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const cleaned = name.replace(/\([^)]*\)/g, " ").replace(/\[[^\]]*\]/g, " ");
+  const parts = cleaned.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return name.trim() || "Thành viên";
   if (parts.length <= 2) return parts.join(" ");
   return parts.slice(-2).join(" ");
 }

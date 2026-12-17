@@ -19,7 +19,12 @@ import { payrollController } from './payrollController';
 import { catalogController } from './catalogController';
 import { notificationController } from './notificationController';
 import { auditController } from './auditController';
-import { jobLevelController } from './jobLevelController';
+import {
+  jobLevelController,
+  JOB_LEVEL_DEPARTMENTS,
+  JOB_LEVEL_DEPARTMENT_META,
+  resolveJobLevelDepartment,
+} from './jobLevelController';
 import {
   honorQuoteController,
   getPreviousMonthPeriod,
@@ -61,6 +66,9 @@ export {
   notificationController,
   auditController,
   jobLevelController,
+  JOB_LEVEL_DEPARTMENTS,
+  JOB_LEVEL_DEPARTMENT_META,
+  resolveJobLevelDepartment,
   honorQuoteController,
   getPreviousMonthPeriod,
   feedbackController,

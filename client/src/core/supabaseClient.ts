@@ -68,3 +68,31 @@ export const supabase = createClient(
 });
 
 export { supabaseUrl, supabaseAnonKey };
+
+export const SUPABASE_PAGE_SIZE = 1000;
+
+/** Tập cột tối giản khi join nested user để tránh tải thừa bank_qr_code / session_token */
+export const NESTED_USER_SELECT =
+  'id, name, email, role, department, phone, zalo_url, avatar_url, is_active';
+
+/**
+ * Tự động phân trang theo .range(from, to) để vượt giới hạn mặc định 1.000 dòng của Supabase PostgREST.
+ * Khi số bản ghi < 1.000 chỉ phát đúng 1 request duy nhất.
+ */
+export async function fetchAllSupabasePages<T = any>(
+  buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: any }>,
+  pageSize: number = SUPABASE_PAGE_SIZE,
+  maxPages: number = 50
+): Promise<T[]> {
+  const allRows: T[] = [];
+  for (let page = 0; page < maxPages; page++) {
+    const from = page * pageSize;
+    const to = from + pageSize - 1;
+    const { data, error } = await buildQuery(from, to);
+    if (error) throw error;
+    const batch = data || [];
+    allRows.push(...batch);
+    if (batch.length < pageSize) break;
+  }
+  return allRows;
+}

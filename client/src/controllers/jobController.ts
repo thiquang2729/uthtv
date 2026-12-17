@@ -374,6 +374,7 @@ export const jobController = {
     options?: {
       isSuperAdminOverride?: boolean;
       jobLevel?: string;
+      jobDepartment?: string;
       hasPersonalDevice?: boolean;
       skipDailyPayUpdate?: boolean;
     }
@@ -409,10 +410,15 @@ export const jobController = {
           ? Boolean(options.hasPersonalDevice)
           : checkUserUsesPersonalDevice(assignment.userId, jobDeviceAssignments);
 
-      // Tự động gán mức thù lao đúng theo Cấp Độ (Level) của Job khi hoàn thành (+15% nếu dùng thiết bị cá nhân)
+      // Tự động gán mức thù lao đúng theo Ban & Cấp Độ (Level) của Job khi hoàn thành (+15% nếu dùng thiết bị cá nhân)
       const targetLevel = options?.jobLevel || assignment.job?.level;
+      const targetDepartment = options?.jobDepartment || assignment.job?.department;
       if (targetLevel) {
-        const levelRate = jobLevelController.getRateForLevelSync(targetLevel);
+        const levelRate = jobLevelController.getRateForLevelSync(
+          targetLevel,
+          targetDepartment,
+          assignment.role
+        );
         if (levelRate > 0) {
           const finalRate = calculateJobPayWithDeviceAllowance(levelRate, hasPersonalDevice);
           if (!assignment.dailyPay || Number(assignment.dailyPay) === 0 || assignment.dailyPay === levelRate) {

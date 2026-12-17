@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getInitials } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/components/ui/toast';
@@ -86,17 +87,6 @@ const SPEC_STAGE_THEME: Record<
     orderNumber: '03',
   },
 };
-
-function getInitials(name?: string): string {
-  if (!name) return 'U';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'U';
-  return parts
-    .slice(-2)
-    .map((p) => p[0])
-    .join('')
-    .toUpperCase();
-}
 
 interface ConfettiRibbon {
   x: number;

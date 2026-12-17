@@ -2,7 +2,8 @@ import { ProofUploadField } from "../components/proof/ProofUploadField";
 import { ProofPreviewModal } from "../components/proof/ProofPreviewModal";
 import { validateEventCheckInTime, validateDeviceCheckOutDate } from "@/utils/checkInValidation";
 import { GoogleMapLocationField } from "../components/GoogleMapLocationField";
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +33,7 @@ import {
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { DatePicker, MonthPicker, TimePicker } from "@/components/ui/date-picker";
@@ -45,6 +47,7 @@ import {
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
+  Search,
   X,
   User as UserIcon,
   Video,
@@ -80,6 +83,9 @@ import {
   devicesApi,
   payrollApi,
   jobLevelsApi,
+  JOB_LEVEL_DEPARTMENTS,
+  JOB_LEVEL_DEPARTMENT_META,
+  resolveJobLevelDepartment,
   evaluateAssignmentCompletionReadiness,
   checkUserUsesPersonalDevice,
   calculateJobPayWithDeviceAllowance,
@@ -424,6 +430,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     return counts;
   }, [jobs]);
 
+  const isMobile = useIsMobile();
+  const [searchText, setSearchText] = useState<string>("");
+  const deferredSearchText = useDeferredValue(searchText);
+  const [mobilePage, setMobilePage] = useState<number>(1);
+  const MOBILE_JOBS_PAGE_SIZE = 10;
+
   const filteredJobs = useMemo(() => {
     let list = visibleBaseJobs;
     if (selectedParticipationFilter === "MINE") {
@@ -454,6 +466,25 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         return d === selectedDeptFilter || d === "ALL";
       });
     }
+    const q = deferredSearchText.trim().toLowerCase();
+    if (q) {
+      list = list.filter((j) => {
+        if ((j.title || "").toLowerCase().includes(q)) return true;
+        if ((j.location || "").toLowerCase().includes(q)) return true;
+        if ((j.campaign?.name || "").toLowerCase().includes(q)) return true;
+        if ((j.description || "").toLowerCase().includes(q)) return true;
+        if (
+          (j.assignments || []).some(
+            (a) =>
+              a.status !== "REJECTED" &&
+              (a.user?.name || "").toLowerCase().includes(q),
+          )
+        ) {
+          return true;
+        }
+        return false;
+      });
+    }
     return list;
   }, [
     visibleBaseJobs,
@@ -462,7 +493,21 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     isEmployee,
     selectedLevelFilter,
     selectedDeptFilter,
+    deferredSearchText,
     todayStr,
+  ]);
+
+  useEffect(() => {
+    setMobilePage(1);
+  }, [
+    selectedMonth,
+    selectedYear,
+    selectedParticipationFilter,
+    selectedCampaignFilter,
+    selectedDateFilter,
+    selectedDeptFilter,
+    selectedLevelFilter,
+    deferredSearchText,
   ]);
 
   const [duplicateJobWarning, setDuplicateJobWarning] = useState<Job | null>(
@@ -780,7 +825,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       });
 
       // Thêm các thành viên (bao gồm nhân viên tạo Job) vào Ekip ngay khi tạo Job
-      const defaultRate = jobLevelsApi.getRateForLevelSync(jobLevel);
       for (const member of initialCrew) {
         try {
           const targetUser = users.find((u) => u.id === member.userId);
@@ -793,6 +837,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             "TECHNICAL";
           const memberRole =
             rawRole === "ALL" ? targetPrimaryDept : parseUserDepartments(rawRole)[0] || rawRole;
+          const defaultRate = jobLevelsApi.getRateForLevelSync(
+            jobLevel,
+            resolvedJobDepartment,
+            memberRole,
+          );
           await jobsApi.assignUser(newJob.id, {
             userId: member.userId,
             role: memberRole,
@@ -1023,7 +1072,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         devices.some(
           (d) => selectedDeviceIds.includes(d.id) && d.ownership === "PERSONAL",
         );
-      const baseRate = jobLevelsApi.getRateForLevelSync(selectedJob.level);
+      const baseRate = jobLevelsApi.getRateForLevelSync(
+        selectedJob.level,
+        selectedJob.department,
+        assignedRole,
+      );
       const assignedRate = calculateJobPayWithDeviceAllowance(
         baseRate,
         hasPersonalDevice,
@@ -1342,7 +1395,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             (a) => a.userId === da.operatorId && a.status !== "REJECTED",
           );
           if (targetAssignment) {
-            const baseLevelRate = jobLevelsApi.getRateForLevelSync(job.level);
+            const baseLevelRate = jobLevelsApi.getRateForLevelSync(
+              job.level,
+              job.department,
+              targetAssignment.role,
+            );
             await jobsApi
               .updateAssignment(targetAssignment.id, {
                 dailyPay: baseLevelRate,
@@ -1376,6 +1433,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         {
           isSuperAdminOverride,
           jobLevel: job.level,
+          jobDepartment: job.department,
           skipDailyPayUpdate: isEmployee,
         },
       );
@@ -1383,7 +1441,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         assignment.userId,
         job.deviceAssignments || [],
       );
-      const levelRate = jobLevelsApi.getRateForLevelSync(job.level);
+      const levelRate = jobLevelsApi.getRateForLevelSync(
+        job.level,
+        job.department,
+        assignment.role,
+      );
       const finalRate = calculateJobPayWithDeviceAllowance(
         levelRate,
         usesPersonal,
@@ -1615,7 +1677,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         const targetAssignment = (selectedJob.assignments || []).find(
           (a) => a.userId === targetOperatorId && a.status !== "REJECTED",
         );
-        const baseLevelRate = jobLevelsApi.getRateForLevelSync(selectedJob.level);
+        const baseLevelRate = jobLevelsApi.getRateForLevelSync(
+          selectedJob.level,
+          selectedJob.department,
+          targetAssignment?.role,
+        );
         if (targetAssignment && baseLevelRate > 0) {
           if (isPersonal) {
             const boostedPay = calculateJobPayWithDeviceAllowance(baseLevelRate, true);
@@ -1919,14 +1985,27 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               })()}
               {!isEmployee &&
                 (() => {
-                  const matchedLevel = jobLevels.find(
-                    (lvl) => lvl.code === record.level,
-                  );
+                  const isAllDeptJob = String(record.department || "").toUpperCase() === "ALL";
+                  const targetDept = resolveJobLevelDepartment(record.department);
+                  const matchedLevel =
+                    jobLevels.find(
+                      (lvl) =>
+                        lvl.code === record.level &&
+                        (lvl.department || "TECHNICAL") === targetDept,
+                    ) || jobLevels.find((lvl) => lvl.code === record.level);
                   if (matchedLevel) {
                     const cleanLevelName = matchedLevel.name
                       .replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, "")
                       .split("(")[0]
                       .trim();
+                    const tooltipText = isAllDeptJob
+                      ? `Mức thù lao theo Ban: ${JOB_LEVEL_DEPARTMENTS.map(
+                          (d) =>
+                            `${JOB_LEVEL_DEPARTMENT_META[d].shortLabel} ${jobLevelsApi
+                              .getRateForLevelSync(record.level, d)
+                              .toLocaleString("vi-VN")} ₫`,
+                        ).join(" · ")}`
+                      : `Mức thù lao (${JOB_LEVEL_DEPARTMENT_META[targetDept].shortLabel}): ${matchedLevel.defaultPay.toLocaleString("vi-VN")} ₫ / người`;
                     return (
                       <Tooltip>
                         <TooltipTrigger
@@ -1939,11 +2018,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             {cleanLevelName}
                           </Badge>
                         </TooltipTrigger>
-                        <TooltipContent>
-                          Mức thù lao:{" "}
-                          {matchedLevel.defaultPay.toLocaleString("vi-VN")} ₫ /
-                          người
-                        </TooltipContent>
+                        <TooltipContent>{tooltipText}</TooltipContent>
                       </Tooltip>
                     );
                   }
@@ -3274,9 +3349,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     (!isEmployee && selectedDeptFilter !== "ALL" ? 1 : 0) +
     (!isEmployee && selectedLevelFilter !== "ALL" ? 1 : 0);
 
+  const totalMobilePages = Math.max(1, Math.ceil(filteredJobs.length / MOBILE_JOBS_PAGE_SIZE));
+  const safeMobilePage = Math.min(mobilePage, totalMobilePages);
+
   const groupedJobsByDate = useMemo(() => {
+    const start = (safeMobilePage - 1) * MOBILE_JOBS_PAGE_SIZE;
+    const pageJobs = filteredJobs.slice(start, start + MOBILE_JOBS_PAGE_SIZE);
     const map = new Map<string, Job[]>();
-    filteredJobs.forEach((job) => {
+    pageJobs.forEach((job) => {
       const key = job.date || "";
       const bucket = map.get(key);
       if (bucket) {
@@ -3286,7 +3366,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       }
     });
     return Array.from(map.entries());
-  }, [filteredJobs]);
+  }, [filteredJobs, safeMobilePage]);
 
   return (
     <div className="daily-jobs-page space-y-3 sm:space-y-4">
@@ -3432,9 +3512,32 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       </div>
 
       {/* ==================== GIAO DIỆN LỊCH AGENDA CHO MOBILE (< md) ==================== */}
-      <div className="md:hidden space-y-3">
+      {isMobile && (
+      <div className="space-y-3">
         {/* Thanh điều hướng tháng kiểu Lịch + Chip lọc nhanh */}
         <div className="daily-jobs-card p-3 space-y-2.5">
+          <InputGroup className="w-full h-9 border border-solid border-slate-200 bg-slate-50/70 focus-within:bg-white rounded-xl">
+            <InputGroupAddon align="inline-start">
+              <Search className="size-3.5 text-slate-400" />
+            </InputGroupAddon>
+            <InputGroupInput
+              placeholder="Tìm tên Job, địa điểm, ekip..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              className="text-xs"
+            />
+            {searchText && (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  aria-label="Xóa tìm kiếm"
+                  size="icon-xs"
+                  onClick={() => setSearchText("")}
+                >
+                  <X />
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
           <div className="flex items-center justify-between gap-2">
             <div className="inline-flex items-center rounded-xl border border-solid border-slate-200 bg-slate-50 p-0.5">
               <button
@@ -3624,15 +3727,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       className="w-full"
                       options={[
                         { value: "ALL", label: "Tất cả level" },
-                        ...jobLevels
-                          .filter((lvl) => lvl.isActive !== false)
-                          .map((lvl) => ({
-                            value: lvl.code,
-                            label: lvl.name
-                              .replace(/^[\s]+/, "")
-                              .split("(")[0]
-                              .trim(),
-                          })),
+                        ...Array.from(
+                          new Map(
+                            jobLevels
+                              .filter((lvl) => lvl.isActive !== false)
+                              .map((lvl) => [
+                                lvl.code,
+                                {
+                                  value: lvl.code,
+                                  label: lvl.name
+                                    .replace(/^[\s]+/, "")
+                                    .split("(")[0]
+                                    .trim(),
+                                },
+                              ]),
+                          ).values(),
+                        ),
                       ]}
                     />
                   </>
@@ -3839,12 +3949,39 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 </div>
               );
             })}
+            {totalMobilePages > 1 && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] font-semibold text-slate-500">
+                  Trang {safeMobilePage}/{totalMobilePages} ({filteredJobs.length} Job)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={safeMobilePage <= 1}
+                    onClick={() => setMobilePage((p) => Math.max(1, p - 1))}
+                  >
+                    Trước
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={safeMobilePage >= totalMobilePages}
+                    onClick={() => setMobilePage((p) => Math.min(totalMobilePages, p + 1))}
+                  >
+                    Sau
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
+      )}
 
       {/* ==================== GIAO DIỆN BẢNG ĐẦY ĐỦ CHO DESKTOP (>= md) ==================== */}
-      <div className="hidden md:block daily-jobs-card daily-jobs-table overflow-hidden">
+      {!isMobile && (
+      <div className="daily-jobs-card daily-jobs-table overflow-hidden">
         {/* Thanh phân loại chuyên môn cho Quản trị viên / Admin */}
         {!isEmployee && (
           <div className="px-4 py-2.5 bg-slate-50/90 border-0 border-b border-solid border-slate-200 flex items-center justify-between gap-3">
@@ -3960,6 +4097,29 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         )}
         <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-white border-0 border-b border-solid border-slate-200 flex flex-col sm:flex-row flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="grid grid-cols-2 sm:flex sm:flex-row sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
+            <InputGroup className="col-span-2 sm:w-64 h-9 border border-solid border-slate-200 bg-slate-50/70 focus-within:bg-white rounded-lg">
+              <InputGroupAddon align="inline-start">
+                <Search className="size-3.5 text-slate-400" />
+              </InputGroupAddon>
+              <InputGroupInput
+                placeholder="Tìm tên Job, địa điểm, ekip..."
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                className="text-xs"
+              />
+              {searchText && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    aria-label="Xóa tìm kiếm"
+                    size="icon-xs"
+                    onClick={() => setSearchText("")}
+                  >
+                    <X />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
+
             <MonthPicker
               month={selectedMonth}
               year={selectedYear}
@@ -4016,15 +4176,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   className="w-full sm:w-44"
                   options={[
                     { value: "ALL", label: "Tất cả level" },
-                    ...jobLevels
-                      .filter((lvl) => lvl.isActive !== false)
-                      .map((lvl) => ({
-                        value: lvl.code,
-                        label: lvl.name
-                          .replace(/^[\s]+/, "")
-                          .split("(")[0]
-                          .trim(),
-                      })),
+                    ...Array.from(
+                      new Map(
+                        jobLevels
+                          .filter((lvl) => lvl.isActive !== false)
+                          .map((lvl) => [
+                            lvl.code,
+                            {
+                              value: lvl.code,
+                              label: lvl.name
+                                .replace(/^[\s]+/, "")
+                                .split("(")[0]
+                                .trim(),
+                            },
+                          ]),
+                      ).values(),
+                    ),
                   ]}
                 />
               </>
@@ -4059,6 +4226,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           scroll={{ x: 1180 }}
         />
       </div>
+      )}
 
       {/* Dialog Tạo Job Mới */}
       <Dialog
@@ -4568,22 +4736,64 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
                 {!isEmployee && (
                   <Form.Item
-                    name="level"
-                    label="Phân cấp độ Job"
-                    initialValue="LEVEL_1"
-                    rules={[
-                      { required: true, message: "Vui lòng chọn cấp độ!" },
-                    ]}
+                    noStyle
+                    shouldUpdate={(prev, cur) => prev.department !== cur.department}
                   >
-                    <SelectField
-                      size="sm"
-                      options={jobLevels
-                        .filter((lvl) => lvl.isActive !== false)
-                        .map((lvl) => ({
-                          value: lvl.code,
-                          label: `${lvl.name.replace(/^[\s]+/, "")} — ${lvl.defaultPay.toLocaleString("vi-VN")} ₫/người`,
-                        }))}
-                    />
+                    {({ getFieldValue: gfv }) => {
+                      const formDept = String(
+                        gfv("department") ||
+                          parseUserDepartments(currentUser?.department)[0] ||
+                          "TECHNICAL",
+                      ).toUpperCase();
+                      const isAllDept = formDept === "ALL";
+                      const resolvedDept = resolveJobLevelDepartment(formDept);
+                      const deptOptions = isAllDept
+                        ? Array.from(
+                            new Map(
+                              jobLevels
+                                .filter((lvl) => lvl.isActive !== false)
+                                .map((lvl) => [
+                                  lvl.code,
+                                  {
+                                    value: lvl.code,
+                                    label: `${lvl.name.replace(/^[\s]+/, "").split("(")[0].trim()} — ${JOB_LEVEL_DEPARTMENTS.map(
+                                      (d) =>
+                                        `${JOB_LEVEL_DEPARTMENT_META[d].shortLabel}: ${jobLevelsApi
+                                          .getRateForLevelSync(lvl.code, d)
+                                          .toLocaleString("vi-VN")}₫`,
+                                    ).join(" · ")}`,
+                                  },
+                                ]),
+                            ).values(),
+                          )
+                        : jobLevels
+                            .filter(
+                              (lvl) =>
+                                lvl.isActive !== false &&
+                                (lvl.department || "TECHNICAL") === resolvedDept,
+                            )
+                            .map((lvl) => ({
+                              value: lvl.code,
+                              label: `${lvl.name.replace(/^[\s]+/, "")} — ${lvl.defaultPay.toLocaleString("vi-VN")} ₫/người`,
+                            }));
+
+                      return (
+                        <Form.Item
+                          name="level"
+                          label={
+                            isAllDept
+                              ? "Phân cấp độ Job (Đơn giá theo từng Ban)"
+                              : `Phân cấp độ Job (${JOB_LEVEL_DEPARTMENT_META[resolvedDept].shortLabel})`
+                          }
+                          initialValue="LEVEL_1"
+                          rules={[
+                            { required: true, message: "Vui lòng chọn cấp độ!" },
+                          ]}
+                        >
+                          <SelectField size="sm" options={deptOptions} />
+                        </Form.Item>
+                      );
+                    }}
                   </Form.Item>
                 )}
 
@@ -5194,7 +5404,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             selIds.includes(d.id) && d.ownership === "PERSONAL",
                         );
                         const baseRate = selectedJob
-                          ? jobLevelsApi.getRateForLevelSync(selectedJob.level)
+                          ? jobLevelsApi.getRateForLevelSync(
+                              selectedJob.level,
+                              selectedJob.department,
+                              curRole,
+                            )
                           : 0;
                         const finalRate = calculateJobPayWithDeviceAllowance(
                           baseRate,

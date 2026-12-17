@@ -337,4 +337,59 @@ describe('payrollController', () => {
       expect(payrollRepository.deletePayoutRoutingById).toHaveBeenCalledWith('pr1');
     });
   });
+
+  describe('High-volume getMatrix scalability', () => {
+    it('computes payroll matrix for 2000 users and 1800 assignments in O(U + J*A) under 500ms', async () => {
+      const users = Array.from({ length: 2000 }, (_, i) => ({
+        id: `u-${i}`,
+        name: `User ${i}`,
+        email: `u${i}@uth.edu.vn`,
+        role: i < 10 ? 'ADMIN' : 'EMPLOYEE',
+        department: 'TECHNICAL',
+        baseSalary: i < 10 ? 8000000 : 0,
+        isActive: true,
+      })) as any;
+
+      const jobs = Array.from({ length: 120 }, (_, j) => ({
+        id: `j-${j}`,
+        date: `2026-12-${String((j % 28) + 1).padStart(2, '0')}`,
+        title: `Event ${j}`,
+        status: 'ACTIVE',
+        isActive: true,
+        assignments: Array.from({ length: 15 }, (_, k) => ({
+          id: `ja-${j}-${k}`,
+          jobId: `j-${j}`,
+          userId: `u-${(j * 15 + k) % 2000}`,
+          role: 'TECHNICAL',
+          dailyPay: 300000,
+          status: 'APPROVED',
+          isActive: true,
+        })),
+        deviceAssignments: [],
+      })) as any;
+
+      vi.mocked(userRepository.findAllActive).mockResolvedValue(users);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue(jobs);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue({
+        id: 'p-scale',
+        month: 12,
+        year: 2026,
+        title: 'Kỳ Lương 12/2026',
+        status: 'DRAFT',
+        isLocked: false,
+      } as any);
+      vi.mocked(payrollRepository.findPeriodUserSalaries).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
+
+      const t0 = performance.now();
+      const result = await payrollController.getMatrix(12, 2026);
+      const elapsedMs = performance.now() - t0;
+
+      expect(result.rows).toHaveLength(2000);
+      expect(result.summary.totalVariableSalary).toBe(120 * 15 * 300000);
+      expect(result.summary.totalFixedSalary).toBe(10 * 8000000);
+      expect(elapsedMs).toBeLessThan(500);
+    });
+  });
 });

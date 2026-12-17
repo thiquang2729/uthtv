@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from '../../core/supabaseClient';
+import { supabase, isSupabaseConfigured, fetchAllSupabasePages } from '../../core/supabaseClient';
 import { AppError } from '../../core/errors';
 import type { FeedbackCategory, FeedbackStatus, UserFeedback } from '../entities';
 
@@ -188,18 +188,22 @@ export const feedbackRepository = {
 
   findAll: async (): Promise<UserFeedback[]> => {
     if (!isSupabaseConfigured) return [];
-    const { data, error } = await supabase
-      .from('user_feedbacks')
-      .select(
-        `
-        *,
-        user:users!user_feedbacks_user_id_fkey(id, name, email, role, avatar_url, department),
-        resolver:users!user_feedbacks_resolved_by_fkey(id, name, role)
-      `
-      )
-      .order('created_at', { ascending: false });
-
-    if (error) {
+    try {
+      const data = await fetchAllSupabasePages((from, to) =>
+        supabase
+          .from('user_feedbacks')
+          .select(
+            `
+            *,
+            user:users!user_feedbacks_user_id_fkey(id, name, email, role, avatar_url, department),
+            resolver:users!user_feedbacks_resolved_by_fkey(id, name, role)
+          `
+          )
+          .order('created_at', { ascending: false })
+          .range(from, to)
+      );
+      return (data || []).map(mapFeedbackRow);
+    } catch (error) {
       if (isMissingTableError(error)) {
         throw new AppError(
           'Chưa tạo bảng user_feedbacks trên Supabase! Vui lòng chạy file migration 001_initial_complete_schema.sql (hoặc database_complete.sql).',
@@ -209,8 +213,6 @@ export const feedbackRepository = {
       }
       throw error;
     }
-
-    return (data || []).map(mapFeedbackRow);
   },
 
   updateStatus: async (params: {

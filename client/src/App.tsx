@@ -1,25 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Toaster, toast } from '@/components/ui/toast';
 import { Spinner } from '@/components/ui/spinner';
 import { getVisibleNavItems } from '@/components/app-sidebar';
 import { Navbar } from './views/components/Navbar';
-import { FirstLoginOnboardingDialog } from './views/components/FirstLoginOnboardingDialog';
-import { MonthlyTopHonorsDialog } from './views/components/MonthlyTopHonorsDialog';
-import { MatrixPayroll } from './views/pages/MatrixPayroll';
-import { PersonnelDirectory } from './views/pages/PersonnelDirectory';
-import { DailyJobs } from './views/pages/DailyJobs';
-import { SpecializationLeaderboardView } from './views/pages/SpecializationLeaderboardView';
-import { EquipmentManagement } from './views/pages/EquipmentManagement';
-import { PayoutRoutingView } from './views/pages/PayoutRoutingView';
-import { JobLevelRatesView } from './views/pages/JobLevelRatesView';
-import { EmployeePortal } from './views/pages/EmployeePortal';
-import { AuditLogView } from './views/pages/AuditLogView';
-import { FeedbackManagementView } from './views/pages/FeedbackManagementView';
-import { UserGuideView } from './views/pages/UserGuideView';
 import { Login } from './views/pages/Login';
-import { ResetPasswordDialog } from './views/components/ResetPasswordDialog';
 import { User, MatrixResponse } from './models/entities';
 import {
   authApi,
@@ -30,6 +16,66 @@ import {
   type HonorSpecCode,
 } from './controllers';
 import { supabase, getStoredSessionToken, setStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
+
+const MatrixPayroll = lazy(() =>
+  import('./views/pages/MatrixPayroll').then((m) => ({ default: m.MatrixPayroll }))
+);
+const PersonnelDirectory = lazy(() =>
+  import('./views/pages/PersonnelDirectory').then((m) => ({ default: m.PersonnelDirectory }))
+);
+const DailyJobs = lazy(() =>
+  import('./views/pages/DailyJobs').then((m) => ({ default: m.DailyJobs }))
+);
+const SpecializationLeaderboardView = lazy(() =>
+  import('./views/pages/SpecializationLeaderboardView').then((m) => ({
+    default: m.SpecializationLeaderboardView,
+  }))
+);
+const EquipmentManagement = lazy(() =>
+  import('./views/pages/EquipmentManagement').then((m) => ({ default: m.EquipmentManagement }))
+);
+const PayoutRoutingView = lazy(() =>
+  import('./views/pages/PayoutRoutingView').then((m) => ({ default: m.PayoutRoutingView }))
+);
+const JobLevelRatesView = lazy(() =>
+  import('./views/pages/JobLevelRatesView').then((m) => ({ default: m.JobLevelRatesView }))
+);
+const EmployeePortal = lazy(() =>
+  import('./views/pages/EmployeePortal').then((m) => ({ default: m.EmployeePortal }))
+);
+const AuditLogView = lazy(() =>
+  import('./views/pages/AuditLogView').then((m) => ({ default: m.AuditLogView }))
+);
+const FeedbackManagementView = lazy(() =>
+  import('./views/pages/FeedbackManagementView').then((m) => ({
+    default: m.FeedbackManagementView,
+  }))
+);
+const UserGuideView = lazy(() =>
+  import('./views/pages/UserGuideView').then((m) => ({ default: m.UserGuideView }))
+);
+const FirstLoginOnboardingDialog = lazy(() =>
+  import('./views/components/FirstLoginOnboardingDialog').then((m) => ({
+    default: m.FirstLoginOnboardingDialog,
+  }))
+);
+const MonthlyTopHonorsDialog = lazy(() =>
+  import('./views/components/MonthlyTopHonorsDialog').then((m) => ({
+    default: m.MonthlyTopHonorsDialog,
+  }))
+);
+const ResetPasswordDialog = lazy(() =>
+  import('./views/components/ResetPasswordDialog').then((m) => ({
+    default: m.ResetPasswordDialog,
+  }))
+);
+
+const TabLoadingFallback: React.FC = () => (
+  <div className="flex flex-col items-center justify-center gap-2.5 py-20 text-slate-500">
+    <Spinner className="size-7 text-[#007a73]" />
+    <span className="text-xs font-medium">Đang tải giao diện...</span>
+  </div>
+);
 
 const seenTopHonorsMemory = new Set<string>();
 
@@ -79,6 +125,7 @@ export const App: React.FC = () => {
   const sessionCheckRef = useRef<number | null>(null);
   const currentUserRef = useRef<User | null>(null);
   const matrixRequestIdRef = useRef<number>(0);
+  const usersFetchPromiseRef = useRef<Promise<User[]> | null>(null);
 
   const isRecoveryUrl = () => {
     const hash = window.location.hash || '';
@@ -262,21 +309,35 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  const loadUsers = async () => {
-    try {
-      const userList = await authApi.getUsers();
-      setUsers(userList);
-
-      if (currentUser) {
-        const updatedCurrentUser = userList.find((u) => u.id === currentUser.id);
-        if (updatedCurrentUser) {
-          setCurrentUser(updatedCurrentUser);
-          localStorage.setItem('uth_current_user', JSON.stringify(updatedCurrentUser));
-        }
-      }
-    } catch {
-      toast.error('Không thể kết nối đến máy chủ API!');
+  const loadUsers = async (): Promise<User[]> => {
+    if (usersFetchPromiseRef.current) {
+      return usersFetchPromiseRef.current;
     }
+
+    const promise = (async () => {
+      try {
+        const userList = await authApi.getUsers();
+        setUsers(userList);
+
+        const activeCurrent = currentUserRef.current;
+        if (activeCurrent) {
+          const updatedCurrentUser = userList.find((u) => u.id === activeCurrent.id);
+          if (updatedCurrentUser) {
+            setCurrentUser(updatedCurrentUser);
+            localStorage.setItem('uth_current_user', JSON.stringify(updatedCurrentUser));
+          }
+        }
+        return userList;
+      } catch {
+        toast.error('Không thể kết nối đến máy chủ API!');
+        return [];
+      } finally {
+        usersFetchPromiseRef.current = null;
+      }
+    })();
+
+    usersFetchPromiseRef.current = promise;
+    return promise;
   };
 
   const handleLoginSuccess = (user: User) => {
@@ -542,7 +603,8 @@ export const App: React.FC = () => {
     let cancelled = false;
     const loadTopHonors = async () => {
       try {
-        const fetchedUsers = await authApi.getUsers().catch(() => []);
+        // Tái sử dụng chung 1 lượt tải danh sách nhân sự (tránh gọi trùng GET /users khi vừa đăng nhập)
+        const fetchedUsers = users.length > 0 ? users : await loadUsers().catch(() => []);
         const payload = await honorQuotesApi.getPreviousMonthTopHonors(fetchedUsers);
         if (
           !cancelled &&
@@ -656,118 +718,132 @@ export const App: React.FC = () => {
           currentUser={currentUser}
           onLogout={handleLogout}
         >
-          {activeTab === 'matrix' && currentUser?.role !== 'EMPLOYEE' && (
-            <MatrixPayroll
-              data={matrixData}
-              loading={loadingMatrix}
-              currentUser={currentUser}
-              onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
-              onSelectPeriod={handlePeriodChange}
-            />
-          )}
+          <Suspense fallback={<TabLoadingFallback />}>
+            {activeTab === 'matrix' && currentUser?.role !== 'EMPLOYEE' && (
+              <MatrixPayroll
+                data={matrixData}
+                loading={loadingMatrix}
+                currentUser={currentUser}
+                onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
+                onSelectPeriod={handlePeriodChange}
+              />
+            )}
 
-          {activeTab === 'personnel' && (
-            <PersonnelDirectory
-              users={users}
-              matrixData={matrixData}
-              onRefresh={() => {
-                loadMatrix(selectedMonth, selectedYear);
-                loadUsers();
-              }}
-              currentUser={currentUser}
-            />
-          )}
+            {activeTab === 'personnel' && (
+              <PersonnelDirectory
+                users={users}
+                matrixData={matrixData}
+                onRefresh={() => {
+                  if (matrixData) {
+                    setMatrixData(null);
+                  }
+                  loadUsers();
+                }}
+                currentUser={currentUser}
+              />
+            )}
 
-          {activeTab === 'jobs' && (
-            <DailyJobs
-              currentUser={currentUser}
-              users={users}
-              onDataChanged={() => loadMatrix(selectedMonth, selectedYear)}
-            />
-          )}
+            {activeTab === 'jobs' && (
+              <DailyJobs
+                currentUser={currentUser}
+                users={users}
+                onDataChanged={() => {
+                  if (matrixData) {
+                    setMatrixData(null);
+                  }
+                }}
+              />
+            )}
 
-          {activeTab === 'leaderboard' && (
-            <SpecializationLeaderboardView
-              currentUser={currentUser}
-              users={users}
-            />
-          )}
+            {activeTab === 'leaderboard' && (
+              <SpecializationLeaderboardView
+                currentUser={currentUser}
+                users={users}
+              />
+            )}
 
-          {activeTab === 'devices' && (
-            <EquipmentManagement
-              currentUser={currentUser}
-              users={users}
-            />
-          )}
+            {activeTab === 'devices' && (
+              <EquipmentManagement
+                currentUser={currentUser}
+                users={users}
+              />
+            )}
 
-          {activeTab === 'payout' && currentUser?.role !== 'EMPLOYEE' && (
-            <PayoutRoutingView
-              data={matrixData}
-              loading={loadingMatrix}
-              users={users}
-              currentUser={currentUser}
-              onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
-            />
-          )}
+            {activeTab === 'payout' && currentUser?.role !== 'EMPLOYEE' && (
+              <PayoutRoutingView
+                data={matrixData}
+                loading={loadingMatrix}
+                users={users}
+                currentUser={currentUser}
+                onRefresh={() => loadMatrix(selectedMonth, selectedYear)}
+              />
+            )}
 
-          {activeTab === 'job-rates' && currentUser?.role !== 'EMPLOYEE' && (
-            <JobLevelRatesView currentUser={currentUser} />
-          )}
+            {activeTab === 'job-rates' && currentUser?.role !== 'EMPLOYEE' && (
+              <JobLevelRatesView currentUser={currentUser} />
+            )}
 
-          {activeTab === 'portal' && (
-            <EmployeePortal
-              currentUser={currentUser}
-              matrixData={matrixData}
-              onRefresh={() => {
-                loadMatrix(selectedMonth, selectedYear);
-                loadUsers();
-              }}
-            />
-          )}
+            {activeTab === 'portal' && (
+              <EmployeePortal
+                currentUser={currentUser}
+                matrixData={matrixData}
+                onRefresh={() => {
+                  if (matrixData) {
+                    setMatrixData(null);
+                  }
+                  loadUsers();
+                }}
+              />
+            )}
 
-          {activeTab === 'guide' && (
-            <UserGuideView
-              currentUser={currentUser}
-              onNavigateTab={(tab) => setActiveTab(tab)}
-            />
-          )}
+            {activeTab === 'guide' && (
+              <UserGuideView
+                currentUser={currentUser}
+                onNavigateTab={(tab) => setActiveTab(tab)}
+              />
+            )}
 
-          {activeTab === 'audit' && currentUser?.role === 'SUPER_ADMIN' && (
-            <AuditLogView />
-          )}
+            {activeTab === 'audit' && currentUser?.role === 'SUPER_ADMIN' && (
+              <AuditLogView />
+            )}
 
-          {activeTab === 'feedback-manage' && currentUser?.role === 'SUPER_ADMIN' && (
-            <FeedbackManagementView currentUser={currentUser} />
-          )}
+            {activeTab === 'feedback-manage' && currentUser?.role === 'SUPER_ADMIN' && (
+              <FeedbackManagementView currentUser={currentUser} />
+            )}
+          </Suspense>
         </Navbar>
       )}
 
-      {isAuthenticated && currentUser && (
-        <FirstLoginOnboardingDialog
-          open={mustShowOnboarding}
-          currentUser={currentUser}
-          onCompleted={(updatedUser) => {
-            setCurrentUser(updatedUser);
-            localStorage.setItem('uth_current_user', JSON.stringify(updatedUser));
-            setUsers((prev) =>
-              prev.map((u) => (u.id === updatedUser.id ? updatedUser : u))
-            );
-            void loadUsers();
-          }}
-          onLogout={handleLogout}
-        />
+      {isAuthenticated && currentUser && mustShowOnboarding && (
+        <Suspense fallback={null}>
+          <FirstLoginOnboardingDialog
+            open={mustShowOnboarding}
+            currentUser={currentUser}
+            onCompleted={(updatedUser) => {
+              setCurrentUser(updatedUser);
+              localStorage.setItem('uth_current_user', JSON.stringify(updatedUser));
+              setUsers((prev) =>
+                prev.map((u) => (u.id === updatedUser.id ? updatedUser : u))
+              );
+              void loadUsers();
+            }}
+            onLogout={handleLogout}
+          />
+        </Suspense>
       )}
 
-      {isAuthenticated && monthlyHonors && monthlyHonors.honors.length > 0 && (
-        <MonthlyTopHonorsDialog
-          open={isTopHonorsDialogVisible}
-          onOpenChange={handleTopHonorsOpenChange}
-          month={monthlyHonors.month}
-          year={monthlyHonors.year}
-          honors={monthlyHonors.honors}
-          currentUser={currentUser}
-          onQuoteSaved={handleHonorQuoteSaved}
-        />
+      {isAuthenticated && monthlyHonors && monthlyHonors.honors.length > 0 && isTopHonorsDialogVisible && (
+        <Suspense fallback={null}>
+          <MonthlyTopHonorsDialog
+            open={isTopHonorsDialogVisible}
+            onOpenChange={handleTopHonorsOpenChange}
+            month={monthlyHonors.month}
+            year={monthlyHonors.year}
+            honors={monthlyHonors.honors}
+            currentUser={currentUser}
+            onQuoteSaved={handleHonorQuoteSaved}
+          />
+        </Suspense>
       )}
 
       <Dialog
@@ -829,33 +905,37 @@ export const App: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      <ResetPasswordDialog
-        open={isResetPasswordModalOpen}
-        onOpenChange={(nextOpen) => {
-          setIsResetPasswordModalOpen(nextOpen);
-          if (!nextOpen) {
-            clearRecoveryUrlParams();
-            if (!isAuthenticated) {
-              supabase.auth.signOut().catch(() => {});
-              setStoredSessionToken(null);
-            }
-          }
-        }}
-        onSuccess={() => {
-          setIsResetPasswordModalOpen(false);
-          clearRecoveryUrlParams();
-          if (sessionCheckRef.current) {
-            clearInterval(sessionCheckRef.current);
-            sessionCheckRef.current = null;
-          }
-          setUsers([]);
-          setMatrixData(null);
-          setIsAuthenticated(false);
-          setCurrentUser(null);
-          localStorage.removeItem('uth_current_user');
-          localStorage.removeItem('uth_access_token');
-        }}
-      />
+      {isResetPasswordModalOpen && (
+        <Suspense fallback={null}>
+          <ResetPasswordDialog
+            open={isResetPasswordModalOpen}
+            onOpenChange={(nextOpen) => {
+              setIsResetPasswordModalOpen(nextOpen);
+              if (!nextOpen) {
+                clearRecoveryUrlParams();
+                if (!isAuthenticated) {
+                  supabase.auth.signOut().catch(() => {});
+                  setStoredSessionToken(null);
+                }
+              }
+            }}
+            onSuccess={() => {
+              setIsResetPasswordModalOpen(false);
+              clearRecoveryUrlParams();
+              if (sessionCheckRef.current) {
+                clearInterval(sessionCheckRef.current);
+                sessionCheckRef.current = null;
+              }
+              setUsers([]);
+              setMatrixData(null);
+              setIsAuthenticated(false);
+              setCurrentUser(null);
+              localStorage.removeItem('uth_current_user');
+              localStorage.removeItem('uth_access_token');
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 };

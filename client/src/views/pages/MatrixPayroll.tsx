@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useDeferredValue } from 'react';
+import { getInitials } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
 import { Input } from '@/components/ui/input';
@@ -122,6 +123,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const [isDirectPayoutModalVisible, setIsDirectPayoutModalVisible] = useState(false);
   const [filterDepartment, setFilterDepartment] = useState<string>('ALL');
   const [searchText, setSearchText] = useState<string>('');
+  const deferredSearchText = useDeferredValue(searchText);
   const [viewMode, setViewMode] = useState<'matrix' | 'daily' | 'board' | 'grid'>(isEmployee ? 'daily' : 'matrix');
   const [filterActiveDaysOnly, setFilterActiveDaysOnly] = useState<boolean>(true);
   const [formSalary] = Form.useForm();
@@ -249,10 +251,15 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     onSelectPeriod(next.month() + 1, next.year());
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
     if (!data) return;
-    payrollApi.exportExcel(data);
-    toast.success('Đang tạo và tải file Excel bảng lương UTH-TV...');
+    toast.info('Đang tạo và tải file Excel bảng lương UTH-TV...');
+    try {
+      await payrollApi.exportExcel(data);
+      toast.success('Đã xuất file Excel bảng lương thành công!');
+    } catch (err: any) {
+      toast.error(err?.message || 'Xuất file Excel thất bại!');
+    }
   };
 
   const handleApprovePeriod = async () => {
@@ -440,6 +447,52 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     }
   };
 
+  const filteredRows = useMemo(() => {
+    const term = deferredSearchText.trim().toLowerCase();
+    return eligibleRows.filter((row) => {
+      const matchesDept =
+        filterDepartment === 'ALL' || userHasDepartment(row.department, filterDepartment);
+      if (!matchesDept) return false;
+      if (!term) return true;
+      return (
+        (row.name || '').toLowerCase().includes(term) ||
+        (row.bankNumber || '').toLowerCase().includes(term) ||
+        (row.payoutSource || '').toLowerCase().includes(term) ||
+        (row.delegateNote || '').toLowerCase().includes(term)
+      );
+    });
+  }, [eligibleRows, filterDepartment, deferredSearchText]);
+
+  const filteredSummary = useMemo(() => {
+    const rowIdSet = new Set(filteredRows.map((r) => r.userId));
+    let totalFixed = 0;
+    let totalVar = 0;
+    let totalDir = 0;
+    let totalGrandAll = 0;
+    for (const r of filteredRows) {
+      totalFixed += r.fixedSalary || 0;
+      totalVar += r.totalVariablePay || 0;
+      totalDir += r.totalDirectPayout || 0;
+      totalGrandAll += r.totalSalary || 0;
+    }
+    const jobTotals = new Map<string, number>();
+    for (const j of allJobsFlat) {
+      let sum = 0;
+      for (const a of j.assignments || []) {
+        if (a.status === 'APPROVED' && rowIdSet.has(a.userId)) {
+          sum += Number(a.dailyPay) || 0;
+        }
+      }
+      jobTotals.set(j.id, sum);
+    }
+    return {
+      totalFixed,
+      totalPhatSinh: totalVar + totalDir,
+      totalGrand: isEmployee ? totalVar + totalDir : totalGrandAll,
+      jobTotals,
+    };
+  }, [filteredRows, allJobsFlat, isEmployee]);
+
   if (!data) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-3">
@@ -469,18 +522,6 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     if (isSuperAdmin) return true;
     return row.role !== 'ADMIN' && row.role !== 'SUPER_ADMIN';
   };
-
-  const filteredRows = eligibleRows.filter((row) => {
-    const matchesDept =
-      filterDepartment === 'ALL' || userHasDepartment(row.department, filterDepartment);
-    const term = searchText.toLowerCase();
-    const matchesSearch =
-      (row.name || '').toLowerCase().includes(term) ||
-      (row.bankNumber || '').toLowerCase().includes(term) ||
-      (row.payoutSource || '').toLowerCase().includes(term) ||
-      (row.delegateNote || '').toLowerCase().includes(term);
-    return matchesDept && matchesSearch;
-  });
 
   const getRowWorkedJobs = (record: MatrixRow) => {
     const items: Array<{
@@ -678,12 +719,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       render: (name: string, record: MatrixRow) => {
         const primaryDeptCode = parseUserDepartments(record.department)[0] || 'ALL';
         const dept = DEPT_META[primaryDeptCode] || DEPT_META.ALL;
-        const initials = (name || 'U')
-          .split(' ')
-          .slice(-2)
-          .map((w) => w[0])
-          .join('')
-          .toUpperCase();
+        const initials = getInitials(name);
 
         return (
           <div className="mp-user-cell" onClick={() => setPayslipRow(record)}>
@@ -1836,7 +1872,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   variant={!filterActiveDaysOnly ? 'default' : 'outline'}
                   onClick={() => setFilterActiveDaysOnly(false)}
                 >
-                  Đủ 30 ngày
+                  Đủ {data.daysInMonth} ngày
                 </Button>
               </ButtonGroup>
             )}
@@ -1877,18 +1913,16 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               columns={eventMatrixColumns}
               rowKey="userId"
               loading={loading}
-              pagination={false}
+              pagination={{
+                pageSize: 20,
+                pageSizeOptions: ['10', '20', '50', '100'],
+                showTotal: (total, range) => `${range[0]}–${range[1]} / ${total} nhân sự`,
+              }}
               size="small"
               className="mp-pdf-table"
               scroll={{ x: 'max-content', y: 560 }}
-              summary={(pageData) => {
-                const totalFixed = pageData.reduce((s, r) => s + (r.fixedSalary || 0), 0);
-                const totalVar = pageData.reduce((s, r) => s + (r.totalVariablePay || 0), 0);
-                const totalDir = pageData.reduce((s, r) => s + (r.totalDirectPayout || 0), 0);
-                const totalPhatSinh = totalVar + totalDir;
-                const totalGrand = isEmployee
-                  ? totalPhatSinh
-                  : pageData.reduce((s, r) => s + (r.totalSalary || 0), 0);
+              summary={() => {
+                const { totalFixed, totalPhatSinh, totalGrand, jobTotals } = filteredSummary;
 
                 return (
                   <DataTable.Summary fixed>
@@ -1905,10 +1939,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         </DataTable.Summary.Cell>
                       )}
                       {allJobsFlat.map((j, idx) => {
-                        const jobSum = pageData.reduce((s, r) => {
-                          const a = (j.assignments || []).find((x: any) => x.userId === r.userId);
-                          return s + (a && a.status === 'APPROVED' ? (Number(a.dailyPay) || 0) : 0);
-                        }, 0);
+                        const jobSum = jobTotals.get(j.id) || 0;
                         return (
                           <DataTable.Summary.Cell
                             key={`sum_${j.id}`}
@@ -2102,7 +2133,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             columns={visibleBoardColumns}
             rowKey="userId"
             loading={loading}
-            pagination={false}
+            pagination={{
+              pageSize: 20,
+              pageSizeOptions: ['10', '20', '50', '100'],
+              showTotal: (total, range) => `${range[0]}–${range[1]} / ${total} nhân sự`,
+            }}
             size="middle"
             scroll={{ x: 1080 }}
             expandable={
@@ -2143,7 +2178,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             columns={visibleGridColumns}
             rowKey="userId"
             loading={loading}
-            pagination={false}
+            pagination={{
+              pageSize: 20,
+              pageSizeOptions: ['10', '20', '50', '100'],
+              showTotal: (total, range) => `${range[0]}–${range[1]} / ${total} nhân sự`,
+            }}
             size="small"
             scroll={{ x: filterActiveDaysOnly ? 1200 : 2200, y: 540 }}
           />

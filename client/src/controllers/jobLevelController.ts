@@ -1,14 +1,25 @@
-import { jobLevelRepository } from '../models/repositories/jobLevelRepository';
-import type { JobLevelSetting } from '../models/entities';
+import {
+  jobLevelRepository,
+  JOB_LEVEL_DEPARTMENTS,
+  JOB_LEVEL_DEPARTMENT_META,
+  resolveJobLevelDepartment,
+} from '../models/repositories/jobLevelRepository';
+import type { JobLevelDepartment, JobLevelSetting } from '../models/entities';
 import { AppError } from '../core/errors';
+
+export {
+  JOB_LEVEL_DEPARTMENTS,
+  JOB_LEVEL_DEPARTMENT_META,
+  resolveJobLevelDepartment,
+};
 
 export const jobLevelController = {
   getJobLevels: async (): Promise<JobLevelSetting[]> => {
     return jobLevelRepository.findJobLevels();
   },
 
-  getJobLevelsSync: (): JobLevelSetting[] => {
-    return jobLevelRepository.getJobLevelsSync();
+  getJobLevelsSync: (department?: string | null): JobLevelSetting[] => {
+    return jobLevelRepository.getJobLevelsSync(department);
   },
 
   saveJobLevel: async (setting: Partial<JobLevelSetting>): Promise<JobLevelSetting> => {
@@ -27,7 +38,10 @@ export const jobLevelController = {
       throw new AppError('Mức thù lao phải là số tiền hợp lệ (>= 0 VNĐ)!', 'INVALID_DEFAULT_PAY', 400);
     }
 
+    const department = resolveJobLevelDepartment(setting.department);
+
     const fullSetting: JobLevelSetting = {
+      department,
       code: cleanCode,
       name: cleanName,
       description: setting.description?.trim() || '',
@@ -41,20 +55,29 @@ export const jobLevelController = {
     return jobLevelRepository.upsertJobLevel(fullSetting);
   },
 
-  deleteJobLevel: async (code: string): Promise<void> => {
+  deleteJobLevel: async (code: string, department: JobLevelDepartment = 'TECHNICAL'): Promise<void> => {
     const cleanCode = (code || '').trim().toUpperCase();
     if (!cleanCode) return;
     if (cleanCode === 'LEVEL_1' || cleanCode === 'LEVEL_2' || cleanCode === 'OTHER') {
-      throw new AppError('Không thể xóa 3 cấp độ mặc định của hệ thống! Bạn có thể chỉnh sửa mức tiền hoặc tắt trạng thái kích hoạt.', 'CANNOT_DELETE_DEFAULT_LEVEL', 400);
+      throw new AppError(
+        'Không thể xóa 3 cấp độ mặc định của hệ thống! Bạn có thể chỉnh sửa mức tiền hoặc tắt trạng thái kích hoạt.',
+        'CANNOT_DELETE_DEFAULT_LEVEL',
+        400
+      );
     }
-    return jobLevelRepository.deleteJobLevel(cleanCode);
+    const resolvedDept = resolveJobLevelDepartment(department);
+    return jobLevelRepository.deleteJobLevel(cleanCode, resolvedDept);
   },
 
-  resetDefaults: async (): Promise<JobLevelSetting[]> => {
-    return jobLevelRepository.resetDefaults();
+  resetDefaults: async (department?: JobLevelDepartment): Promise<JobLevelSetting[]> => {
+    return jobLevelRepository.resetDefaults(department);
   },
 
-  getRateForLevelSync: (levelCode?: string): number => {
-    return jobLevelRepository.getRateForLevelSync(levelCode);
+  getRateForLevelSync: (
+    levelCode?: string,
+    department?: string | null,
+    fallbackRole?: string | null
+  ): number => {
+    return jobLevelRepository.getRateForLevelSync(levelCode, department, fallbackRole);
   },
 };

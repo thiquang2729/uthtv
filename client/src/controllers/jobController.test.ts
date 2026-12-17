@@ -365,6 +365,49 @@ describe('jobController', () => {
         })
       );
     });
+
+    it('applies department-specific job level rate when CONTENT and TECHNICAL have different rates', async () => {
+      const { jobLevelController } = await import('./jobLevelController');
+      const spy = vi
+        .spyOn(jobLevelController, 'getRateForLevelSync')
+        .mockImplementation((level, dept) => {
+          if (level === 'LEVEL_1' && dept === 'CONTENT') return 250000;
+          if (level === 'LEVEL_1' && dept === 'TECHNICAL') return 350000;
+          return 200000;
+        });
+
+      const contentAssign: any = {
+        id: 'assign-content',
+        jobId: 'job-content',
+        userId: 'user-c1',
+        role: 'CONTENT',
+        dailyPay: 0,
+        status: 'PENDING',
+      };
+
+      vi.mocked(jobRepository.updateAssignmentById).mockResolvedValue({
+        ...contentAssign,
+        status: 'APPROVED',
+        dailyPay: 250000,
+      });
+
+      await jobController.completeAssignment(contentAssign, [], {
+        isSuperAdminOverride: true,
+        jobLevel: 'LEVEL_1',
+        jobDepartment: 'CONTENT',
+      });
+
+      expect(spy).toHaveBeenCalledWith('LEVEL_1', 'CONTENT', 'CONTENT');
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith(
+        'assign-content',
+        expect.objectContaining({
+          status: 'APPROVED',
+          daily_pay: 250000,
+        })
+      );
+
+      spy.mockRestore();
+    });
   });
 
   describe('Personal device allowance helper logic', () => {

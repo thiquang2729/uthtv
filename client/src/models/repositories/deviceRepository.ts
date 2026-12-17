@@ -1,25 +1,29 @@
-import { supabase } from '../../core/supabaseClient';
+import {
+  supabase,
+  NESTED_USER_SELECT,
+  fetchAllSupabasePages,
+} from '../../core/supabaseClient';
 import { mapDevice, mapDeviceAssignment, mapMaintenanceLog } from '../mappers';
 import { userRepository } from './userRepository';
 import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../entities';
 
 export const deviceRepository = {
   findAllDevices: async (): Promise<Device[]> => {
-    const { data, error } = await supabase
-      .from('devices')
-      .select(`
-        *,
-        assignments:device_assignments(
+    const rows = await fetchAllSupabasePages((from, to) =>
+      supabase
+        .from('devices')
+        .select(`
           *,
-          operator:users(*),
-          job:jobs(*)
-        )
-      `)
-      .eq('is_active', true)
-      .order('code', { ascending: true });
-
-    if (error) throw error;
-    const rows = data || [];
+          assignments:device_assignments(
+            *,
+            operator:users(${NESTED_USER_SELECT}),
+            job:jobs(id, title, date, shift_time, location, level, department, status, is_active)
+          )
+        `)
+        .eq('is_active', true)
+        .order('code', { ascending: true })
+        .range(from, to)
+    );
 
     const needsDir = rows.some((d: any) =>
       d.assignments?.some((a: any) => !a.operator && a.operator_id)
@@ -67,19 +71,20 @@ export const deviceRepository = {
   },
 
   findAllAssignments: async (): Promise<DeviceAssignment[]> => {
-    const { data, error } = await supabase
-      .from('device_assignments')
-      .select(`
-        *,
-        device:devices(*),
-        operator:users(*),
-        job:jobs(*)
-      `)
-      .eq('is_active', true)
-      .order('borrow_date', { ascending: false });
+    const rows = await fetchAllSupabasePages((from, to) =>
+      supabase
+        .from('device_assignments')
+        .select(`
+          *,
+          device:devices(*),
+          operator:users(${NESTED_USER_SELECT}),
+          job:jobs(id, title, date, shift_time, location, level, department, status, is_active)
+        `)
+        .eq('is_active', true)
+        .order('borrow_date', { ascending: false })
+        .range(from, to)
+    );
 
-    if (error) throw error;
-    const rows = data || [];
     const needsDir = rows.some((da: any) => !da.operator && da.operator_id);
     const dirMap = needsDir ? await userRepository.getDirectoryMap() : new Map();
 
@@ -172,7 +177,7 @@ export const deviceRepository = {
       .select(`
         *,
         device:devices(*),
-        operator:users(*),
+        operator:users(${NESTED_USER_SELECT}),
         job:jobs(*)
       `)
       .single();
@@ -193,7 +198,7 @@ export const deviceRepository = {
       .select(`
         *,
         device:devices(*),
-        operator:users(*),
+        operator:users(${NESTED_USER_SELECT}),
         job:jobs(*)
       `)
       .eq('id', assignmentId)
@@ -257,7 +262,7 @@ export const deviceRepository = {
       .select(`
         *,
         device:devices(*),
-        operator:users(*),
+        operator:users(${NESTED_USER_SELECT}),
         job:jobs(*)
       `)
       .single();

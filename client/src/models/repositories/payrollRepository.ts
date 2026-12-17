@@ -1,4 +1,4 @@
-import { supabase } from '../../core/supabaseClient';
+import { supabase, fetchAllSupabasePages } from '../../core/supabaseClient';
 import { mapSalaryPeriod, mapPayoutRouting } from '../mappers';
 import type { SalaryPeriod, PayoutRouting } from '../entities';
 
@@ -97,14 +97,27 @@ export const payrollRepository = {
   },
 
   findPeriodUserSalaries: async (periodId: string) => {
+    return fetchAllSupabasePages((from, to) =>
+      supabase
+        .from('period_user_salaries')
+        .select('*')
+        .eq('period_id', periodId)
+        .eq('is_active', true)
+        .range(from, to)
+    );
+  },
+
+  findPeriodUserSalaryForUser: async (periodId: string, userId: string) => {
     const { data, error } = await supabase
       .from('period_user_salaries')
       .select('*')
       .eq('period_id', periodId)
-      .eq('is_active', true);
+      .eq('user_id', userId)
+      .eq('is_active', true)
+      .maybeSingle();
 
     if (error) throw error;
-    return data || [];
+    return data || null;
   },
 
   upsertPeriodUserSalary: async (payload: {
@@ -131,11 +144,24 @@ export const payrollRepository = {
   },
 
   findDirectPayouts: async (periodId: string) => {
+    return fetchAllSupabasePages((from, to) =>
+      supabase
+        .from('direct_payouts')
+        .select('*')
+        .eq('period_id', periodId)
+        .eq('is_active', true)
+        .range(from, to)
+    );
+  },
+
+  findDirectPayoutsForUser: async (periodId: string, userId: string) => {
     const { data, error } = await supabase
       .from('direct_payouts')
       .select('*')
       .eq('period_id', periodId)
-      .eq('is_active', true);
+      .eq('user_id', userId)
+      .eq('is_active', true)
+      .order('date', { ascending: false });
 
     if (error) throw error;
     return data || [];
@@ -164,14 +190,16 @@ export const payrollRepository = {
   },
 
   findPayoutRoutings: async (periodId: string): Promise<PayoutRouting[]> => {
-    const { data, error } = await supabase
-      .from('payout_routings')
-      .select('*')
-      .eq('period_id', periodId)
-      .eq('is_active', true)
-      .order('created_at', { ascending: true });
+    const data = await fetchAllSupabasePages((from, to) =>
+      supabase
+        .from('payout_routings')
+        .select('*')
+        .eq('period_id', periodId)
+        .eq('is_active', true)
+        .order('created_at', { ascending: true })
+        .range(from, to)
+    );
 
-    if (error) throw error;
     return (data || []).map(mapPayoutRouting);
   },
 

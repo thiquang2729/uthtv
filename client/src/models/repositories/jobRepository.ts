@@ -1,4 +1,9 @@
-import { supabase, isSupabaseConfigured } from '../../core/supabaseClient';
+import {
+  supabase,
+  isSupabaseConfigured,
+  NESTED_USER_SELECT,
+  fetchAllSupabasePages,
+} from '../../core/supabaseClient';
 import { mapJob, mapJobAssignment, mapJobDeliverable, mapCampaign } from '../mappers';
 import { userRepository } from './userRepository';
 import type { Job, JobAssignment, JobMediaDeliverable, Campaign } from '../entities';
@@ -56,46 +61,47 @@ export const jobRepository = {
     campaignId?: string;
     userId?: string;
   }): Promise<Job[]> => {
-    let query = supabase
-      .from('jobs')
-      .select(`
+    const selectClause = `
         *,
         campaign:campaigns(*),
         assignments:job_assignments(
           *,
-          user:users(*)
+          user:users(${NESTED_USER_SELECT})
         ),
         device_assignments(
           *,
           device:devices(*),
-          operator:users(*)
+          operator:users(${NESTED_USER_SELECT})
         ),
         deliverables:job_media_deliverables(
           *,
-          editor:users(*)
+          editor:users(${NESTED_USER_SELECT})
         )
-      `)
-      .eq('is_active', true);
+      `;
 
-    if (params?.month && params?.year) {
-      const lastDay = new Date(params.year, params.month, 0).getDate();
-      const startDate = `${params.year}-${String(params.month).padStart(2, '0')}-01`;
-      const endDate = `${params.year}-${String(params.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-      query = query.gte('date', startDate).lte('date', endDate);
-    }
+    const data = await fetchAllSupabasePages((from, to) => {
+      let query = supabase
+        .from('jobs')
+        .select(selectClause)
+        .eq('is_active', true);
 
-    if (params?.date) {
-      query = query.eq('date', params.date);
-    }
+      if (params?.month && params?.year) {
+        const lastDay = new Date(params.year, params.month, 0).getDate();
+        const startDate = `${params.year}-${String(params.month).padStart(2, '0')}-01`;
+        const endDate = `${params.year}-${String(params.month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+        query = query.gte('date', startDate).lte('date', endDate);
+      }
 
-    if (params?.campaignId) {
-      query = query.eq('campaign_id', params.campaignId);
-    }
+      if (params?.date) {
+        query = query.eq('date', params.date);
+      }
 
-    query = query.order('date', { ascending: false });
+      if (params?.campaignId) {
+        query = query.eq('campaign_id', params.campaignId);
+      }
 
-    const { data, error } = await query;
-    if (error) throw error;
+      return query.order('date', { ascending: false }).range(from, to);
+    });
 
     let jobs = data || [];
     if (params?.userId) {
@@ -212,16 +218,16 @@ export const jobRepository = {
         campaign:campaigns(*),
         assignments:job_assignments(
           *,
-          user:users(*)
+          user:users(${NESTED_USER_SELECT})
         ),
         device_assignments(
           *,
           device:devices(*),
-          operator:users(*)
+          operator:users(${NESTED_USER_SELECT})
         ),
         deliverables:job_media_deliverables(
           *,
-          editor:users(*)
+          editor:users(${NESTED_USER_SELECT})
         )
       `)
       .eq('id', id)

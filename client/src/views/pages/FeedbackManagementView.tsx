@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { getInitials } from '@/lib/utils';
 import dayjs from 'dayjs';
 import {
   Bug,
@@ -46,17 +47,6 @@ const CATEGORY_ICONS: Record<FeedbackCategory, React.ReactNode> = {
   FEATURE: <Sparkles className="size-3.5" />,
 };
 
-function getInitials(name?: string): string {
-  if (!name) return 'U';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'U';
-  return parts
-    .slice(-2)
-    .map((p) => p[0])
-    .join('')
-    .toUpperCase();
-}
-
 export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
   currentUser,
 }) => {
@@ -65,8 +55,11 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [page, setPage] = useState<number>(1);
+  const PAGE_SIZE = 12;
 
   const canView = isSuperAdmin(currentUser?.role);
 
@@ -117,7 +110,7 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
   }, [feedbacks]);
 
   const filteredFeedbacks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return feedbacks.filter((item) => {
       if (categoryFilter !== 'ALL' && item.category !== categoryFilter) {
         return false;
@@ -131,7 +124,18 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
       }
       return true;
     });
-  }, [feedbacks, categoryFilter, statusFilter, searchQuery]);
+  }, [feedbacks, categoryFilter, statusFilter, deferredSearchQuery]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [deferredSearchQuery, categoryFilter, statusFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredFeedbacks.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedFeedbacks = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredFeedbacks.slice(start, start + PAGE_SIZE);
+  }, [filteredFeedbacks, safePage]);
 
   if (!canView) {
     return (
@@ -279,7 +283,7 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
         </Card>
       ) : (
         <div className="space-y-3">
-          {filteredFeedbacks.map((item) => {
+          {paginatedFeedbacks.map((item) => {
             const catMeta = FEEDBACK_CATEGORY_META[item.category];
             const statusMeta = FEEDBACK_STATUS_META[item.status];
             const isUpdating = updatingId === item.id;
@@ -402,6 +406,46 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
               </Card>
             );
           })}
+
+          {totalPages > 1 && (
+            <Card className="border-[#e2e8f0] bg-white shadow-xs">
+              <CardContent className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-[#64748b]">
+                  Hiển thị{' '}
+                  <strong className="text-[#0f172a]">
+                    {(safePage - 1) * PAGE_SIZE + 1}–
+                    {Math.min(safePage * PAGE_SIZE, filteredFeedbacks.length)}
+                  </strong>{' '}
+                  / <strong className="text-[#0f172a]">{filteredFeedbacks.length}</strong> feedback
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="h-8 text-xs"
+                  >
+                    Trang trước
+                  </Button>
+                  <span className="px-2.5 text-xs font-bold text-[#334155] tabular-nums">
+                    {safePage} / {totalPages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="h-8 text-xs"
+                  >
+                    Trang sau
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
     </div>

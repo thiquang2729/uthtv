@@ -1,29 +1,48 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { jobLevelController } from './jobLevelController';
+import { jobLevelController, resolveJobLevelDepartment } from './jobLevelController';
 import { jobLevelRepository } from '../models/repositories/jobLevelRepository';
-import { AppError } from '../core/errors';
 
-vi.mock('../models/repositories/jobLevelRepository', () => ({
-  jobLevelRepository: {
-    findJobLevels: vi.fn(),
-    getJobLevelsSync: vi.fn(),
-    upsertJobLevel: vi.fn(),
-    deleteJobLevel: vi.fn(),
-    resetDefaults: vi.fn(),
-    getRateForLevelSync: vi.fn(),
-  },
-}));
+vi.mock('../models/repositories/jobLevelRepository', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../models/repositories/jobLevelRepository')>();
+  return {
+    ...actual,
+    jobLevelRepository: {
+      findJobLevels: vi.fn(),
+      getJobLevelsSync: vi.fn(),
+      upsertJobLevel: vi.fn(),
+      deleteJobLevel: vi.fn(),
+      resetDefaults: vi.fn(),
+      getRateForLevelSync: vi.fn(),
+    },
+  };
+});
 
 describe('jobLevelController', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
+  describe('resolveJobLevelDepartment', () => {
+    it('resolves explicit TECHNICAL, CONTENT, and LOGISTICS departments', () => {
+      expect(resolveJobLevelDepartment('TECHNICAL')).toBe('TECHNICAL');
+      expect(resolveJobLevelDepartment('CONTENT')).toBe('CONTENT');
+      expect(resolveJobLevelDepartment('LOGISTICS')).toBe('LOGISTICS');
+    });
+
+    it('falls back to assignment role when job department is ALL', () => {
+      expect(resolveJobLevelDepartment('ALL', 'CONTENT')).toBe('CONTENT');
+      expect(resolveJobLevelDepartment('ALL', 'Biên tập / MC')).toBe('CONTENT');
+      expect(resolveJobLevelDepartment('ALL', 'Hậu cần sự kiện')).toBe('LOGISTICS');
+      expect(resolveJobLevelDepartment('ALL', 'Quay phim')).toBe('TECHNICAL');
+      expect(resolveJobLevelDepartment('ALL')).toBe('TECHNICAL');
+    });
+  });
+
   describe('getJobLevels', () => {
     it('returns list of job level settings from repository', async () => {
       const mockLevels = [
-        { code: 'LEVEL_1', name: 'Level 1', defaultPay: 300000, isActive: true },
-        { code: 'LEVEL_2', name: 'Level 2', defaultPay: 200000, isActive: true },
+        { department: 'TECHNICAL', code: 'LEVEL_1', name: 'Level 1', defaultPay: 300000, isActive: true },
+        { department: 'CONTENT', code: 'LEVEL_1', name: 'Level 1', defaultPay: 250000, isActive: true },
       ];
       vi.mocked(jobLevelRepository.findJobLevels).mockResolvedValue(mockLevels as any);
 
@@ -34,23 +53,23 @@ describe('jobLevelController', () => {
   });
 
   describe('getJobLevelsSync', () => {
-    it('calls getJobLevelsSync on repository', () => {
-      const mockLevels = [{ code: 'LEVEL_1', name: 'Level 1', defaultPay: 300000 }];
+    it('calls getJobLevelsSync on repository with optional department', () => {
+      const mockLevels = [{ department: 'CONTENT', code: 'LEVEL_1', name: 'Level 1', defaultPay: 250000 }];
       vi.mocked(jobLevelRepository.getJobLevelsSync).mockReturnValue(mockLevels as any);
 
-      const result = jobLevelController.getJobLevelsSync();
+      const result = jobLevelController.getJobLevelsSync('CONTENT');
       expect(result).toEqual(mockLevels);
-      expect(jobLevelRepository.getJobLevelsSync).toHaveBeenCalledTimes(1);
+      expect(jobLevelRepository.getJobLevelsSync).toHaveBeenCalledWith('CONTENT');
     });
   });
 
   describe('getRateForLevelSync', () => {
-    it('delegates rate lookup to repository with provided code', () => {
-      vi.mocked(jobLevelRepository.getRateForLevelSync).mockReturnValue(300000);
+    it('delegates rate lookup to repository with code, department, and fallbackRole', () => {
+      vi.mocked(jobLevelRepository.getRateForLevelSync).mockReturnValue(250000);
 
-      const rate = jobLevelController.getRateForLevelSync('LEVEL_1');
-      expect(rate).toBe(300000);
-      expect(jobLevelRepository.getRateForLevelSync).toHaveBeenCalledWith('LEVEL_1');
+      const rate = jobLevelController.getRateForLevelSync('LEVEL_1', 'CONTENT', 'MC');
+      expect(rate).toBe(250000);
+      expect(jobLevelRepository.getRateForLevelSync).toHaveBeenCalledWith('LEVEL_1', 'CONTENT', 'MC');
     });
   });
 
@@ -73,26 +92,29 @@ describe('jobLevelController', () => {
       ).rejects.toThrow('Mức thù lao phải là số tiền hợp lệ');
     });
 
-    it('sanitizes code and default fields before saving', async () => {
+    it('sanitizes code, department, and default fields before saving', async () => {
       vi.mocked(jobLevelRepository.upsertJobLevel).mockImplementation(async (setting) => setting);
 
       const result = await jobLevelController.saveJobLevel({
+        department: 'CONTENT',
         code: '  level_vip  ',
-        name: '  Cấp VIP  ',
-        defaultPay: 500000,
+        name: '  Cấp VIP Content  ',
+        defaultPay: 450000,
         description: '  Mô tả VIP  ',
       });
 
+      expect(result.department).toBe('CONTENT');
       expect(result.code).toBe('LEVEL_VIP');
-      expect(result.name).toBe('Cấp VIP');
-      expect(result.defaultPay).toBe(500000);
+      expect(result.name).toBe('Cấp VIP Content');
+      expect(result.defaultPay).toBe(450000);
       expect(result.description).toBe('Mô tả VIP');
       expect(result.isActive).toBe(true);
       expect(jobLevelRepository.upsertJobLevel).toHaveBeenCalledWith(
         expect.objectContaining({
+          department: 'CONTENT',
           code: 'LEVEL_VIP',
-          name: 'Cấp VIP',
-          defaultPay: 500000,
+          name: 'Cấp VIP Content',
+          defaultPay: 450000,
         })
       );
     });
@@ -100,38 +122,38 @@ describe('jobLevelController', () => {
 
   describe('deleteJobLevel', () => {
     it('prevents deletion of default system level LEVEL_1', async () => {
-      await expect(jobLevelController.deleteJobLevel('LEVEL_1')).rejects.toThrow(
+      await expect(jobLevelController.deleteJobLevel('LEVEL_1', 'CONTENT')).rejects.toThrow(
         'Không thể xóa 3 cấp độ mặc định của hệ thống!'
       );
       expect(jobLevelRepository.deleteJobLevel).not.toHaveBeenCalled();
     });
 
     it('prevents deletion of default system level LEVEL_2', async () => {
-      await expect(jobLevelController.deleteJobLevel('LEVEL_2')).rejects.toThrow(
+      await expect(jobLevelController.deleteJobLevel('LEVEL_2', 'LOGISTICS')).rejects.toThrow(
         'Không thể xóa 3 cấp độ mặc định của hệ thống!'
       );
     });
 
     it('prevents deletion of default system level OTHER', async () => {
-      await expect(jobLevelController.deleteJobLevel('OTHER')).rejects.toThrow(
+      await expect(jobLevelController.deleteJobLevel('OTHER', 'TECHNICAL')).rejects.toThrow(
         'Không thể xóa 3 cấp độ mặc định của hệ thống!'
       );
     });
 
-    it('allows deleting custom level', async () => {
+    it('allows deleting custom level in a specific department', async () => {
       vi.mocked(jobLevelRepository.deleteJobLevel).mockResolvedValue(undefined);
 
-      await jobLevelController.deleteJobLevel('CUSTOM_LEVEL');
-      expect(jobLevelRepository.deleteJobLevel).toHaveBeenCalledWith('CUSTOM_LEVEL');
+      await jobLevelController.deleteJobLevel('CUSTOM_LEVEL', 'CONTENT');
+      expect(jobLevelRepository.deleteJobLevel).toHaveBeenCalledWith('CUSTOM_LEVEL', 'CONTENT');
     });
   });
 
   describe('resetDefaults', () => {
-    it('calls repository resetDefaults', async () => {
+    it('calls repository resetDefaults for a specific department', async () => {
       vi.mocked(jobLevelRepository.resetDefaults).mockResolvedValue([]);
 
-      await jobLevelController.resetDefaults();
-      expect(jobLevelRepository.resetDefaults).toHaveBeenCalledTimes(1);
+      await jobLevelController.resetDefaults('CONTENT');
+      expect(jobLevelRepository.resetDefaults).toHaveBeenCalledWith('CONTENT');
     });
   });
 });

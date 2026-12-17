@@ -1,6 +1,7 @@
 import { ProofUploadField } from '../components/proof/ProofUploadField';
 import { ProofPreviewModal } from '../components/proof/ProofPreviewModal';
 import React, { useState, useEffect, useRef } from 'react';
+import { getInitials } from '@/lib/utils';
 import { validateEventCheckInTime, validateDeviceCheckOutDate } from '../../utils/checkInValidation';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
@@ -172,6 +173,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     matrixData?.year || new Date().getFullYear()
   );
   const [localMatrix, setLocalMatrix] = useState<MatrixResponse | null>(matrixData);
+  const [personalPayroll, setPersonalPayroll] = useState<{
+    fixedSalary: number | null;
+    totalDirectPayout: number;
+    directPayouts: Array<{ id: string; amount: number; reason: string; date: string }>;
+    isLocked: boolean;
+  } | null>(null);
   const [isPeriodLockedRpc, setIsPeriodLockedRpc] = useState<boolean>(false);
   const [loadingPortal, setLoadingPortal] = useState<boolean>(false);
 
@@ -284,25 +291,26 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     if (!currentUser) return;
     setLoadingPortal(true);
     try {
-      const [jobs, assignments, devicesList, matrixOrLock] = await Promise.all([
+      const [jobs, assignments, devicesList, personalSummary] = await Promise.all([
         jobsApi.getJobs({ month: m, year: y }).catch(() => []),
         devicesApi.getAssignments().catch(() => []),
         devicesApi.getAll().catch(() => []),
-        isEmployee
-          ? payrollApi.isPeriodLocked(m, y).catch(() => false)
-          : payrollApi.getMatrix(m, y).catch(() => null),
+        payrollApi.getPersonalPayrollSummary(currentUser.id, m, y).catch(() => null),
+        jobLevelsApi.getJobLevels().catch(() => []),
       ]);
 
-      if (isEmployee) {
-        setLocalMatrix(null);
-        setIsPeriodLockedRpc(Boolean(matrixOrLock));
-      } else {
-        const matrixRes = matrixOrLock as MatrixResponse | null;
-        setLocalMatrix(matrixRes);
-        setIsPeriodLockedRpc(
-          Boolean(matrixRes?.period?.status === 'APPROVED' || matrixRes?.period?.isLocked)
-        );
-      }
+      setLocalMatrix(null);
+      setPersonalPayroll(
+        personalSummary
+          ? {
+              fixedSalary: personalSummary.fixedSalary,
+              totalDirectPayout: personalSummary.totalDirectPayout,
+              directPayouts: personalSummary.directPayouts,
+              isLocked: personalSummary.isLocked,
+            }
+          : null
+      );
+      setIsPeriodLockedRpc(Boolean(personalSummary?.isLocked));
 
       setAllMonthJobs(jobs);
       setAllDevices(devicesList);
@@ -556,7 +564,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       const hasPersonalDevice = !isLogistics && allDevices.some(
         (d) => selectedDeviceIds.includes(d.id) && d.ownership === 'PERSONAL'
       );
-      const basePay = jobLevelsApi.getRateForLevelSync(selectedJobForJoin.level);
+      const basePay = jobLevelsApi.getRateForLevelSync(
+        selectedJobForJoin.level,
+        selectedJobForJoin.department,
+        assignedRole
+      );
       const defaultPay = calculateJobPayWithDeviceAllowance(basePay, hasPersonalDevice);
 
       await jobsApi.assignUser(selectedJobForJoin.id, {
@@ -740,7 +752,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       // Tự động cộng 15% thù lao nếu sử dụng thiết bị cá nhân
       // (Employee được trigger DB tự động cập nhật; chỉ Admin/Lead cập nhật trực tiếp từ client)
       if (!isEmployee && selectedJobForBorrow.assignmentId) {
-        const basePay = jobLevelsApi.getRateForLevelSync(selectedJobForBorrow.level);
+        const basePay = jobLevelsApi.getRateForLevelSync(
+          selectedJobForBorrow.level,
+          selectedJobForBorrow.department,
+          selectedJobForBorrow.roleCode
+        );
         if (isPersonal) {
           const boosted = calculateJobPayWithDeviceAllowance(basePay, true);
           await jobsApi.updateAssignment(selectedJobForBorrow.assignmentId, { dailyPay: boosted });
@@ -996,7 +1012,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             (d.ownershipType === 'PERSONAL' || d.device?.ownership === 'PERSONAL')
         );
         if (remainingPersonalDevs.length === 0) {
-          const baseLevelRate = jobLevelsApi.getRateForLevelSync(jobItem.level);
+          const baseLevelRate = jobLevelsApi.getRateForLevelSync(
+            jobItem.level,
+            jobItem.department,
+            jobItem.roleCode
+          );
           await jobsApi.updateAssignment(jobItem.assignment.id, {
             dailyPay: baseLevelRate,
           });
@@ -1020,13 +1040,18 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       await jobsApi.completeAssignment(jobItem.assignment, jobItem.deviceAssignments || [], {
         isSuperAdminOverride: false,
         jobLevel: jobItem.level,
+        jobDepartment: jobItem.department,
         skipDailyPayUpdate: isEmployee,
       });
       const usesPersonal = checkUserUsesPersonalDevice(
         currentUser?.id || jobItem.assignment.userId,
         jobItem.deviceAssignments || []
       );
-      const levelRate = jobLevelsApi.getRateForLevelSync(jobItem.level);
+      const levelRate = jobLevelsApi.getRateForLevelSync(
+        jobItem.level,
+        jobItem.department,
+        jobItem.roleCode
+      );
       const finalRate = calculateJobPayWithDeviceAllowance(levelRate, usesPersonal);
       const payNotice = !isEmployee && finalRate > 0
         ? ` Đã ghi nhận mức thù lao ${finalRate.toLocaleString('vi-VN')} ₫${usesPersonal ? ' (đã bao gồm +15% máy cá nhân)' : ''}.`
@@ -1238,13 +1263,24 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       activeMatrix?.period?.isLocked
   );
 
-  const fixedSalary = isEmployee ? 0 : (userRow ? userRow.fixedSalary : currentUser?.baseSalary || 0);
+  const fixedSalary = isEmployee
+    ? 0
+    : personalPayroll?.fixedSalary !== undefined && personalPayroll?.fixedSalary !== null
+    ? personalPayroll.fixedSalary
+    : userRow
+    ? userRow.fixedSalary
+    : currentUser?.baseSalary || 0;
   const variablePay = userRow
     ? userRow.totalVariablePay
     : personalJobs
         .filter((j) => j.status === 'APPROVED')
         .reduce((s, j) => s + (j.dailyPay || 0), 0);
-  const directPayout = userRow ? userRow.totalDirectPayout : 0;
+  const directPayout =
+    personalPayroll !== null
+      ? personalPayroll.totalDirectPayout
+      : userRow
+      ? userRow.totalDirectPayout
+      : 0;
   const totalIncome = isEmployee ? (variablePay + directPayout) : (fixedSalary + variablePay + directPayout);
 
   const approvedJobCount = personalJobs.filter((j) => j.status === 'APPROVED').length;
@@ -1347,13 +1383,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   };
 
   const roleMeta = getRoleMeta(currentUser?.role);
-  const initials =
-    currentUser?.name
-      ?.split(' ')
-      .slice(-2)
-      .map((w) => w[0])
-      .join('')
-      .toUpperCase() || 'U';
+  const initials = getInitials(currentUser?.name);
 
   return (
     <div className="ep-workspace">

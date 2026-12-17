@@ -9,6 +9,19 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('xlsx-js-style') || id.includes('xlsx')) return 'vendor-xlsx';
+          if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
+          if (id.includes('@supabase')) return 'vendor-supabase';
+          if (id.includes('gsap')) return 'vendor-gsap';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

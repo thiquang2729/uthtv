@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,6 +9,7 @@ import { NumberInput } from '@/components/ui/number-input';
 import { SelectField } from '@/components/ui/select-field';
 import { Form } from '@/components/ui/form';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
@@ -29,17 +30,57 @@ import {
   Pencil,
   Trash2,
   RefreshCw,
-  CheckCircle2,
+  Video,
+  PenLine,
+  Wrench,
 } from 'lucide-react';
-import { JobLevelSetting, User } from '../../models/entities';
-import { jobLevelsApi } from '../../controllers';
+import { JobLevelDepartment, JobLevelSetting, User } from '../../models/entities';
+import {
+  jobLevelsApi,
+  JOB_LEVEL_DEPARTMENTS,
+  JOB_LEVEL_DEPARTMENT_META,
+} from '../../controllers';
 
 interface JobLevelRatesViewProps {
   currentUser: User | null;
 }
 
+const DEPT_STYLE: Record<
+  JobLevelDepartment,
+  {
+    icon: React.ComponentType<{ className?: string }>;
+    badgeVariant: 'teal' | 'purple' | 'gold';
+    accentBorder: string;
+    accentBg: string;
+    accentText: string;
+  }
+> = {
+  TECHNICAL: {
+    icon: Video,
+    badgeVariant: 'teal',
+    accentBorder: 'border-[#007a73]',
+    accentBg: 'bg-teal-50/70',
+    accentText: 'text-[#007a73]',
+  },
+  CONTENT: {
+    icon: PenLine,
+    badgeVariant: 'purple',
+    accentBorder: 'border-violet-600',
+    accentBg: 'bg-violet-50/70',
+    accentText: 'text-violet-700',
+  },
+  LOGISTICS: {
+    icon: Wrench,
+    badgeVariant: 'gold',
+    accentBorder: 'border-amber-600',
+    accentBg: 'bg-amber-50/70',
+    accentText: 'text-amber-700',
+  },
+};
+
 export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUser }) => {
   const [levels, setLevels] = useState<JobLevelSetting[]>(() => jobLevelsApi.getJobLevelsSync());
+  const [activeDept, setActiveDept] = useState<JobLevelDepartment>('TECHNICAL');
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingLevel, setEditingLevel] = useState<JobLevelSetting | null>(null);
@@ -65,16 +106,37 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
     loadData();
   }, []);
 
+  const levelsByDept = useMemo(() => {
+    const grouped: Record<JobLevelDepartment, JobLevelSetting[]> = {
+      TECHNICAL: [],
+      CONTENT: [],
+      LOGISTICS: [],
+    };
+    levels.forEach((lvl) => {
+      const dept = (lvl.department || 'TECHNICAL') as JobLevelDepartment;
+      if (grouped[dept]) {
+        grouped[dept].push(lvl);
+      } else {
+        grouped.TECHNICAL.push({ ...lvl, department: 'TECHNICAL' });
+      }
+    });
+    return grouped;
+  }, [levels]);
+
+  const activeLevels = levelsByDept[activeDept] || [];
+  const activeDeptMeta = JOB_LEVEL_DEPARTMENT_META[activeDept];
+
   const handleOpenCreate = () => {
     setEditingLevel(null);
     form.resetFields();
     form.setFieldsValue({
+      department: activeDept,
       code: '',
       name: '',
       defaultPay: 200000,
       description: '',
       isActive: true,
-      sortOrder: levels.length + 1,
+      sortOrder: activeLevels.length + 1,
     });
     setModalVisible(true);
   };
@@ -83,6 +145,7 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
     setEditingLevel(record);
     form.resetFields();
     form.setFieldsValue({
+      department: record.department || activeDept,
       code: record.code,
       name: record.name.replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, ''),
       defaultPay: record.defaultPay,
@@ -96,22 +159,27 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
   const handleSave = async () => {
     try {
       const values = await form.validateFields();
+      const targetDept = (editingLevel?.department || values.department || activeDept) as JobLevelDepartment;
       const normalizedCode = String(editingLevel ? editingLevel.code : values.code || '')
         .trim()
         .toUpperCase();
 
-      if (!editingLevel && levels.some((l) => l.code.toUpperCase() === normalizedCode)) {
-        toast.warning(`Mã cấp độ "${normalizedCode}" đã tồn tại! Vui lòng chọn mã khác hoặc sửa cấp độ hiện có.`);
+      const sameDeptLevels = levelsByDept[targetDept] || [];
+      if (!editingLevel && sameDeptLevels.some((l) => l.code.toUpperCase() === normalizedCode)) {
+        toast.warning(
+          `Mã cấp độ "${normalizedCode}" đã tồn tại trong ${JOB_LEVEL_DEPARTMENT_META[targetDept].label}! Vui lòng chọn mã khác hoặc sửa cấp độ hiện có.`
+        );
         return;
       }
 
       setIsSubmitting(true);
 
       const payload: Partial<JobLevelSetting> = {
+        department: targetDept,
         code: normalizedCode,
         name: values.name.trim(),
         defaultPay: values.defaultPay,
-        description: values.description ? values.description.trim() : null,
+        description: values.description ? values.description.trim() : '',
         color: editingLevel?.color,
         icon: editingLevel?.icon,
         isActive: values.isActive,
@@ -121,9 +189,10 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       await jobLevelsApi.saveJobLevel(payload);
       toast.success(
         editingLevel
-          ? `Đã cập nhật cấp độ "${values.name}" thành công!`
-          : `Đã thêm mới cấp độ "${values.name}" thành công!`
+          ? `Đã cập nhật "${values.name}" (${JOB_LEVEL_DEPARTMENT_META[targetDept].shortLabel}) thành công!`
+          : `Đã thêm mới "${values.name}" cho ${JOB_LEVEL_DEPARTMENT_META[targetDept].label} thành công!`
       );
+      setActiveDept(targetDept);
       setModalVisible(false);
       loadData();
     } catch (err: any) {
@@ -134,9 +203,10 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
     }
   };
 
-  const handleDelete = async (code: string) => {
+  const handleDelete = async (record: JobLevelSetting) => {
     try {
-      await jobLevelsApi.deleteJobLevel(code);
+      const targetDept = (record.department || activeDept) as JobLevelDepartment;
+      await jobLevelsApi.deleteJobLevel(record.code, targetDept);
       toast.success('Đã xóa cấp độ thành công!');
       loadData();
     } catch (err: any) {
@@ -146,8 +216,10 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
 
   const handleResetDefaults = async () => {
     try {
-      await jobLevelsApi.resetDefaults();
-      toast.success('Đã khôi phục các cấp độ tiêu chuẩn (Level 1: 300k, Level 2: 200k, Khác: 150k)!');
+      await jobLevelsApi.resetDefaults(activeDept);
+      toast.success(
+        `Đã khôi phục chuẩn mặc định cho ${activeDeptMeta.label} (Level 1: 300k, Level 2: 200k, Khác: 150k)!`
+      );
       loadData();
     } catch (err: any) {
       toast.error(err?.message || 'Không thể khôi phục mặc định!');
@@ -158,9 +230,12 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
     try {
       await jobLevelsApi.saveJobLevel({
         ...record,
+        department: (record.department || activeDept) as JobLevelDepartment,
         isActive: checked,
       });
-      toast.success(`Đã ${checked ? 'kích hoạt' : 'tạm dừng'} cấp độ "${record.name}"`);
+      toast.success(
+        `Đã ${checked ? 'kích hoạt' : 'tạm dừng'} "${record.name}" (${activeDeptMeta.shortLabel})`
+      );
       loadData();
     } catch (err: any) {
       toast.error(err?.message || 'Không thể cập nhật trạng thái!');
@@ -293,8 +368,8 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
             ) : (
               <ConfirmDialog
                 title="Xác nhận xóa cấp độ"
-                description={`Bạn có chắc muốn xóa cấp độ "${record.name}"?`}
-                onConfirm={() => handleDelete(record.code)}
+                description={`Bạn có chắc muốn xóa cấp độ "${record.name}" khỏi ${activeDeptMeta.label}?`}
+                onConfirm={() => handleDelete(record)}
                 okText="Xóa"
                 cancelText="Hủy"
                 danger
@@ -316,7 +391,8 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
       <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
         <CardContent className="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs text-slate-600 leading-relaxed">
-            Danh sách định mức thù lao áp dụng tự động khi phân công và nghiệm thu Job theo từng cấp độ.
+            Thiết lập <strong>3 bảng định mức thù lao riêng</strong> cho <strong>Ban Kỹ Thuật</strong>,{' '}
+            <strong>Ban Biên Tập / Content</strong> và <strong>Ban Hậu Cần</strong>. Hệ thống tự động áp dụng đúng bảng giá theo Ban của Job khi phân công &amp; nghiệm thu.
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -326,12 +402,12 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
               className="bg-[#007a73] hover:bg-[#005f5a] text-white font-semibold shadow-xs text-xs h-9 px-3.5"
             >
               <Plus className="size-3.5" />
-              <span>Thêm Cấp Độ Mới</span>
+              <span>Thêm Cấp Độ ({activeDeptMeta.shortLabel})</span>
             </Button>
 
             <ConfirmDialog
-              title="Khôi phục chuẩn mặc định"
-              description="Đặt lại định mức chuẩn: Level 1 (300k), Level 2 (200k), Khác (150k)?"
+              title={`Khôi phục mặc định — ${activeDeptMeta.label}`}
+              description={`Đặt lại định mức chuẩn cho ${activeDeptMeta.label}: Level 1 (300k), Level 2 (200k), Khác (150k)?`}
               onConfirm={handleResetDefaults}
               okText="Khôi phục"
               cancelText="Hủy"
@@ -358,12 +434,99 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
         </CardContent>
       </Card>
 
-      {/* Hàng 3: Bảng Dữ Liệu Cấp Độ */}
+      {/* Tổng quan so sánh nhanh 3 Ban */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {JOB_LEVEL_DEPARTMENTS.map((dept) => {
+          const meta = JOB_LEVEL_DEPARTMENT_META[dept];
+          const style = DEPT_STYLE[dept];
+          const Icon = style.icon;
+          const deptRows = levelsByDept[dept] || [];
+          const isSelected = activeDept === dept;
+          const getPay = (code: string) =>
+            deptRows.find((r) => r.code === code)?.defaultPay ?? 0;
+
+          return (
+            <button
+              key={dept}
+              type="button"
+              onClick={() => setActiveDept(dept)}
+              className={`text-left rounded-xl border border-solid p-3.5 transition-all cursor-pointer bg-white shadow-xs hover:shadow-sm ${
+                isSelected
+                  ? `${style.accentBorder} ${style.accentBg} ring-1 ring-inset ring-black/5`
+                  : 'border-slate-200/90 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`inline-flex items-center justify-center size-7 rounded-lg bg-white border border-solid border-slate-200/80 ${style.accentText}`}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 text-sm truncate">
+                      {meta.label}
+                    </div>
+                  </div>
+                </div>
+                <Badge variant={style.badgeVariant} className="text-[10px] font-semibold shrink-0">
+                  {deptRows.length} mức
+                </Badge>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-200/70">
+                <div className="rounded-lg bg-white/90 px-2 py-1 border border-slate-100">
+                  <div className="text-[10px] font-medium text-slate-500">Level 1</div>
+                  <div className="text-xs font-extrabold text-slate-900 tabular-nums">
+                    {getPay('LEVEL_1').toLocaleString('vi-VN')}₫
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white/90 px-2 py-1 border border-slate-100">
+                  <div className="text-[10px] font-medium text-slate-500">Level 2</div>
+                  <div className="text-xs font-extrabold text-slate-900 tabular-nums">
+                    {getPay('LEVEL_2').toLocaleString('vi-VN')}₫
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white/90 px-2 py-1 border border-slate-100">
+                  <div className="text-[10px] font-medium text-slate-500">Khác</div>
+                  <div className="text-xs font-extrabold text-slate-900 tabular-nums">
+                    {getPay('OTHER').toLocaleString('vi-VN')}₫
+                  </div>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Bảng Dữ Liệu Cấp Độ theo từng Ban */}
       <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs overflow-hidden gap-0">
+        <div className="px-4 pt-3 pb-2.5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/60">
+          <Tabs
+            value={activeDept}
+            onValueChange={(val) => setActiveDept(val as JobLevelDepartment)}
+          >
+            <TabsList>
+              {JOB_LEVEL_DEPARTMENTS.map((dept) => {
+                const meta = JOB_LEVEL_DEPARTMENT_META[dept];
+                const Icon = DEPT_STYLE[dept].icon;
+                return (
+                  <TabsTrigger key={dept} value={dept} className="gap-1.5 text-xs font-semibold">
+                    <Icon className="size-3.5" />
+                    <span>{meta.label}</span>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
+          <span className="text-[11px] text-slate-500">
+            {activeDeptMeta.description}
+          </span>
+        </div>
+
         <DataTable
-          dataSource={levels}
+          dataSource={activeLevels}
           columns={columns}
-          rowKey="code"
+          rowKey={(record) => `${record.department || activeDept}_${record.code}`}
           loading={loading}
           pagination={false}
           size="middle"
@@ -377,11 +540,33 @@ export const JobLevelRatesView: React.FC<JobLevelRatesViewProps> = ({ currentUse
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-bold text-slate-800">
               <Coins className="size-4 text-amber-500" />
-              {editingLevel ? `Chỉnh Sửa Cấp Độ: ${editingLevel.name}` : 'Thêm Cấp Độ Job Mới'}
+              {editingLevel
+                ? `Chỉnh Sửa: ${editingLevel.name} (${JOB_LEVEL_DEPARTMENT_META[(editingLevel.department || activeDept) as JobLevelDepartment].shortLabel})`
+                : `Thêm Cấp Độ Job Mới`}
             </DialogTitle>
           </DialogHeader>
 
           <Form form={form} layout="vertical" className="pt-1">
+            <Form.Item
+              name="department"
+              label="Bảng Định Mức Theo Ban"
+              rules={[{ required: true, message: 'Vui lòng chọn Ban áp dụng!' }]}
+              extra={
+                editingLevel
+                  ? 'Không thể đổi Ban áp dụng của cấp độ đã tạo.'
+                  : 'Mỗi Ban có bảng đơn giá độc lập (ví dụ Level 1 Kỹ Thuật khác Level 1 Content).'
+              }
+            >
+              <SelectField
+                size="sm"
+                disabled={Boolean(editingLevel)}
+                options={JOB_LEVEL_DEPARTMENTS.map((dept) => ({
+                  value: dept,
+                  label: JOB_LEVEL_DEPARTMENT_META[dept].label,
+                }))}
+              />
+            </Form.Item>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Form.Item
                 name="code"

@@ -1,9 +1,8 @@
-import XLSXStyle from 'xlsx-js-style';
 import dayjs from 'dayjs';
 import { userRepository } from '../models/repositories/userRepository';
 import { jobRepository } from '../models/repositories/jobRepository';
 import { payrollRepository } from '../models/repositories/payrollRepository';
-import { evaluateAssignmentCompletionReadiness, checkUserUsesPersonalDevice } from './jobController';
+import { evaluateAssignmentCompletionReadiness } from './jobController';
 import { AppError } from '../core/errors';
 import type { MatrixResponse, MatrixRow, SalaryPeriod, PayoutRouting } from '../models/entities';
 
@@ -121,20 +120,118 @@ export const payrollController = {
 
     const lastDay = new Date(year, month, 0).getDate();
 
+    // Pre-index theo userId trong 1 lượt duyệt duy nhất — O(U + J*(A+D)) thay vì O(U*J*A*D)
     const historicalUserIds = new Set<string>();
-    jobs.forEach((j) => {
-      (j.assignments || []).forEach((a) => {
-        if (a.status === 'APPROVED' && (a as any).isActive !== false) {
+    const assignmentsByUserId = new Map<string, any[]>();
+    const matrixJobs: NonNullable<MatrixResponse['jobs']> = [];
+
+    for (const j of jobs) {
+      const jobDevs = j.deviceAssignments || [];
+      const personalDeviceOperators = new Set<string>();
+      const devsByOperator = new Map<string, typeof jobDevs>();
+
+      for (const da of jobDevs) {
+        if (da.isActive === false) continue;
+        if (da.ownershipType === 'PERSONAL' || da.device?.ownership === 'PERSONAL') {
+          personalDeviceOperators.add(da.operatorId);
+        }
+        let opDevs = devsByOperator.get(da.operatorId);
+        if (!opDevs) {
+          opDevs = [];
+          devsByOperator.set(da.operatorId, opDevs);
+        }
+        opDevs.push(da);
+      }
+
+      const activeJobAssignments: NonNullable<MatrixResponse['jobs']>[number]['assignments'] = [];
+
+      for (const a of j.assignments || []) {
+        if (
+          a.status === 'REJECTED' ||
+          (a as any).isActive === false ||
+          (a as any).is_active === false
+        ) {
+          continue;
+        }
+
+        if (a.status === 'APPROVED') {
           historicalUserIds.add(a.userId);
         }
+
+        const opDevs = devsByOperator.get(a.userId) || [];
+        const readiness = evaluateAssignmentCompletionReadiness(a, opDevs);
+        const hasPersonalDevice = personalDeviceOperators.has(a.userId);
+
+        const enriched = {
+          ...a,
+          jobId: j.id,
+          jobTitle: j.title,
+          jobDate: j.date,
+          jobLocation: j.location,
+          jobShiftTime: j.shiftTime,
+          jobDriveUrl: j.driveFolderUrl,
+          hasPersonalDevice,
+          canComplete: readiness.canComplete,
+          missingReasons: readiness.missingReasons,
+        };
+
+        let bucket = assignmentsByUserId.get(a.userId);
+        if (!bucket) {
+          bucket = [];
+          assignmentsByUserId.set(a.userId, bucket);
+        }
+        bucket.push(enriched);
+
+        activeJobAssignments.push({
+          id: a.id,
+          assignmentId: a.id,
+          userId: a.userId,
+          dailyPay: Number(a.dailyPay) || 0,
+          roleTitle: a.roleTitle,
+          role: a.role,
+          status: a.status,
+          hasPersonalDevice,
+          checkInAt: a.checkInAt,
+          checkInLocation: a.checkInLocation,
+          checkInProofUrl: a.checkInProofUrl,
+          checkOutAt: a.checkOutAt,
+          checkOutLocation: a.checkOutLocation,
+          checkOutProofUrl: a.checkOutProofUrl,
+          completedAt: a.completedAt,
+          isSuperAdminOverride: a.isSuperAdminOverride,
+        } as any);
+      }
+
+      matrixJobs.push({
+        id: j.id,
+        title: j.title,
+        date: j.date,
+        shiftTime: j.shiftTime,
+        location: j.location,
+        assignments: activeJobAssignments,
       });
-    });
-    periodSalaries.forEach((ps: any) => {
-      if (ps.user_id) historicalUserIds.add(ps.user_id);
-    });
-    directPayouts.forEach((dp: any) => {
-      if (dp.user_id) historicalUserIds.add(dp.user_id);
-    });
+    }
+
+    const periodSalaryByUserId = new Map<string, any>();
+    for (const ps of periodSalaries as any[]) {
+      if (ps.user_id) {
+        historicalUserIds.add(ps.user_id);
+        periodSalaryByUserId.set(ps.user_id, ps);
+      }
+    }
+
+    const directPayoutsByUserId = new Map<string, any[]>();
+    for (const dp of directPayouts as any[]) {
+      if (dp.user_id) {
+        historicalUserIds.add(dp.user_id);
+        let list = directPayoutsByUserId.get(dp.user_id);
+        if (!list) {
+          list = [];
+          directPayoutsByUserId.set(dp.user_id, list);
+        }
+        list.push(dp);
+      }
+    }
 
     // Giữ lại cả nhân sự đã khóa nếu họ có phát sinh công/lương/thưởng trong kỳ lịch sử này
     const payrollUsers = users.filter(
@@ -142,65 +239,28 @@ export const payrollController = {
     );
 
     const rows = payrollUsers.map((user) => {
-      const userAssignments = jobs
-        .flatMap((j) =>
-          (j.assignments || []).map((a) => {
-            const readiness = evaluateAssignmentCompletionReadiness(a, j.deviceAssignments || []);
-            return {
-              ...a,
-              jobId: j.id,
-              jobTitle: j.title,
-              jobDate: j.date,
-              jobLocation: j.location,
-              jobShiftTime: j.shiftTime,
-              jobDriveUrl: j.driveFolderUrl,
-              hasPersonalDevice: checkUserUsesPersonalDevice(a.userId, j.deviceAssignments || []),
-              canComplete: readiness.canComplete,
-              missingReasons: readiness.missingReasons,
-            };
-          })
-        )
-        .filter(
-          (a) =>
-            a.userId === user.id &&
-            a.status !== 'REJECTED' &&
-            (a as any).isActive !== false &&
-            (a as any).is_active !== false
-        );
+      const userAssignments = assignmentsByUserId.get(user.id) || [];
 
-      const totalVariablePay = userAssignments
-        .filter((a) => a.status === 'APPROVED')
-        .reduce((sum, a) => sum + (Number(a.dailyPay) || 0), 0);
-
-      const periodSalary = periodSalaries.find((ps: any) => ps.user_id === user.id);
-      const defaultBase = user.role === 'ADMIN' ? 8000000 : 0;
-      const baseSal =
-        user.baseSalary !== undefined && user.baseSalary !== null
-          ? Number(user.baseSalary)
-          : defaultBase;
-      const fixedSalary = Number(periodSalary?.fixed_salary ?? baseSal) || 0;
-
-      const userDirectPayouts = directPayouts.filter((dp: any) => dp.user_id === user.id);
-      const totalDirectPayout = userDirectPayouts.reduce(
-        (sum: number, dp: any) => sum + (Number(dp.amount) || 0),
-        0
-      );
-
+      let totalVariablePay = 0;
       const dailyData: Record<number, { amount: number; jobs: any[] }> = {};
-      userAssignments.forEach((assignment) => {
+      for (const assignment of userAssignments) {
+        const pay = Number(assignment.dailyPay) || 0;
         const dateParts = String(assignment.jobDate || '').slice(0, 10).split('-');
         const day =
           dateParts.length === 3 ? Number(dateParts[2]) : new Date(assignment.jobDate).getDate();
 
-        if (!dailyData[day]) {
-          dailyData[day] = { amount: 0, jobs: [] };
+        let cell = dailyData[day];
+        if (!cell) {
+          cell = { amount: 0, jobs: [] };
+          dailyData[day] = cell;
         }
 
         if (assignment.status === 'APPROVED') {
-          dailyData[day].amount += Number(assignment.dailyPay) || 0;
+          totalVariablePay += pay;
+          cell.amount += pay;
         }
 
-        dailyData[day].jobs.push({
+        cell.jobs.push({
           assignmentId: assignment.id,
           jobId: assignment.jobId,
           jobTitle: assignment.jobTitle,
@@ -208,7 +268,7 @@ export const payrollController = {
           location: assignment.jobLocation || null,
           shiftTime: assignment.jobShiftTime || null,
           driveUrl: assignment.jobDriveUrl || null,
-          dailyPay: Number(assignment.dailyPay) || 0,
+          dailyPay: pay,
           role: assignment.role,
           roleTitle: assignment.roleTitle,
           status: assignment.status,
@@ -224,9 +284,37 @@ export const payrollController = {
           canComplete: assignment.canComplete,
           missingReasons: assignment.missingReasons,
         });
+      }
+
+      const periodSalary = periodSalaryByUserId.get(user.id);
+      const defaultBase = user.role === 'ADMIN' ? 8000000 : 0;
+      const baseSal =
+        user.baseSalary !== undefined && user.baseSalary !== null
+          ? Number(user.baseSalary)
+          : defaultBase;
+      const fixedSalary = Number(periodSalary?.fixed_salary ?? baseSal) || 0;
+
+      const userDirectPayouts = directPayoutsByUserId.get(user.id) || [];
+      let totalDirectPayout = 0;
+      const mappedDirectPayouts = userDirectPayouts.map((dp: any) => {
+        const amt = Number(dp.amount) || 0;
+        totalDirectPayout += amt;
+        return {
+          id: dp.id,
+          amount: amt,
+          reason: dp.reason,
+          date: dp.date,
+        };
       });
 
       const totalSalary = fixedSalary + totalVariablePay + totalDirectPayout;
+
+      let totalWorkDays = 0;
+      for (const dayKey in dailyData) {
+        if (dailyData[dayKey].jobs.some((j) => j.status === 'APPROVED')) {
+          totalWorkDays++;
+        }
+      }
 
       return {
         userId: user.id,
@@ -240,16 +328,9 @@ export const payrollController = {
         bankHolder: user.bankHolder,
         fixedSalary,
         dailyData,
-        totalWorkDays: Object.values(dailyData).filter((cell) =>
-          cell.jobs.some((j) => j.status === 'APPROVED')
-        ).length,
+        totalWorkDays,
         totalVariablePay,
-        directPayouts: userDirectPayouts.map((dp: any) => ({
-          id: dp.id,
-          amount: Number(dp.amount) || 0,
-          reason: dp.reason,
-          date: dp.date,
-        })),
+        directPayouts: mappedDirectPayouts,
         totalDirectPayout,
         totalSalary,
         totalIncome: totalSalary,
@@ -290,33 +371,73 @@ export const payrollController = {
       rows,
       summary,
       payoutRoutings,
-      jobs: jobs.map((j) => ({
-        id: j.id,
-        title: j.title,
-        date: j.date,
-        shiftTime: j.shiftTime,
-        location: j.location,
-        assignments: (j.assignments || [])
-          .filter((a) => a.status !== 'REJECTED' && (a as any).isActive !== false)
-          .map((a) => ({
-            id: a.id,
-            assignmentId: a.id,
-            userId: a.userId,
-            dailyPay: Number(a.dailyPay) || 0,
-            roleTitle: a.roleTitle,
-            role: a.role,
-            status: a.status,
-            hasPersonalDevice: checkUserUsesPersonalDevice(a.userId, j.deviceAssignments || []),
-            checkInAt: a.checkInAt,
-            checkInLocation: a.checkInLocation,
-            checkInProofUrl: a.checkInProofUrl,
-            checkOutAt: a.checkOutAt,
-            checkOutLocation: a.checkOutLocation,
-            checkOutProofUrl: a.checkOutProofUrl,
-            completedAt: a.completedAt,
-            isSuperAdminOverride: a.isSuperAdminOverride,
-          })),
-      })),
+      jobs: matrixJobs,
+    };
+  },
+
+  /**
+   * Tải dữ liệu lương cá nhân nhẹ cho 1 nhân sự (Cổng Cá Nhân) mà không cần tải toàn bộ ma trận 500+ người.
+   */
+  getPersonalPayrollSummary: async (
+    userId: string,
+    month: number,
+    year: number
+  ): Promise<{
+    period: SalaryPeriod | null;
+    isLocked: boolean;
+    fixedSalary: number | null;
+    payoutSource?: string;
+    delegateNote?: string;
+    directPayouts: Array<{ id: string; amount: number; reason: string; date: string }>;
+    totalDirectPayout: number;
+  }> => {
+    const [period, lockedRpc] = await Promise.all([
+      payrollRepository.findPeriodByMonthYear(month, year).catch(() => null),
+      payrollController.isPeriodLocked(month, year).catch(() => false),
+    ]);
+
+    const isLocked = Boolean(
+      lockedRpc ||
+        (period && (period.isLocked || period.status === 'APPROVED' || period.status === 'PAID'))
+    );
+
+    if (!period?.id) {
+      return {
+        period: null,
+        isLocked,
+        fixedSalary: null,
+        directPayouts: [],
+        totalDirectPayout: 0,
+      };
+    }
+
+    const [userSal, userDirects] = await Promise.all([
+      typeof payrollRepository.findPeriodUserSalaryForUser === 'function'
+        ? payrollRepository.findPeriodUserSalaryForUser(period.id, userId).catch(() => null)
+        : Promise.resolve(null),
+      typeof payrollRepository.findDirectPayoutsForUser === 'function'
+        ? payrollRepository.findDirectPayoutsForUser(period.id, userId).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    const mappedDirects = (userDirects || []).map((dp: any) => ({
+      id: dp.id,
+      amount: Number(dp.amount) || 0,
+      reason: dp.reason || '',
+      date: dp.date || '',
+    }));
+
+    return {
+      period,
+      isLocked,
+      fixedSalary:
+        userSal?.fixed_salary !== undefined && userSal?.fixed_salary !== null
+          ? Number(userSal.fixed_salary)
+          : null,
+      payoutSource: userSal?.payout_source,
+      delegateNote: userSal?.delegate_note,
+      directPayouts: mappedDirects,
+      totalDirectPayout: mappedDirects.reduce((sum, dp) => sum + dp.amount, 0),
     };
   },
 
@@ -442,7 +563,9 @@ export const payrollController = {
     return null;
   },
 
-  exportExcel: (data: MatrixResponse): void => {
+  exportExcel: async (data: MatrixResponse): Promise<void> => {
+    const xlsxMod = await import('xlsx-js-style');
+    const XLSXStyle: any = (xlsxMod as any).default || xlsxMod;
     const monthStr = String(data.month).padStart(2, '0');
     const periodLabel = `${monthStr}/${data.year}`;
     const exportTime = new Date().toLocaleString('vi-VN');
@@ -888,6 +1011,17 @@ export const payrollController = {
         { hpt: 36 },
       ];
 
+      // Pre-index approved pay per (job, user) để tránh O(U * J * A)
+      const jobPayMaps = sortedJobs.map((j) => {
+        const payMap = new Map<string, number>();
+        for (const a of j.assignments || []) {
+          if (a.status === 'APPROVED') {
+            payMap.set(a.userId, (payMap.get(a.userId) || 0) + (Number(a.dailyPay) || 0));
+          }
+        }
+        return payMap;
+      });
+
       eligibleRows.forEach((r, idx) => {
         const rowBg = idx % 2 === 1 ? 'F8FAFC' : 'FFFFFF';
         const cellS = (align: 'left' | 'center' | 'right' = 'center', bold = false, color = '1E293B') => ({
@@ -897,9 +1031,8 @@ export const payrollController = {
           border: thinBorder,
         });
 
-        const jobCells = sortedJobs.map((j) => {
-          const a = (j.assignments || []).find((x: any) => x.userId === r.userId);
-          const pay = a && a.status === 'APPROVED' ? Number(a.dailyPay) || 0 : 0;
+        const jobCells = jobPayMaps.map((payMap) => {
+          const pay = payMap.get(r.userId) || 0;
           if (pay === 0) {
             return { v: '', t: 's', s: cellS('center') };
           }
@@ -968,11 +1101,11 @@ export const payrollController = {
         border: thinBorder,
       });
 
-      const jobTotals = sortedJobs.map((j) => {
-        const jSum = eligibleRows.reduce((s, r) => {
-          const a = (j.assignments || []).find((x: any) => x.userId === r.userId);
-          return s + (a && a.status === 'APPROVED' ? Number(a.dailyPay) || 0 : 0);
-        }, 0);
+      const jobTotals = jobPayMaps.map((payMap) => {
+        let jSum = 0;
+        for (const r of eligibleRows) {
+          jSum += payMap.get(r.userId) || 0;
+        }
         return {
           v: jSum,
           t: 'n',

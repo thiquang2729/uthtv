@@ -1,4 +1,10 @@
-import { supabase, supabaseUrl, supabaseAnonKey, getStoredSessionToken } from '../../core/supabaseClient';
+import {
+  supabase,
+  supabaseUrl,
+  supabaseAnonKey,
+  getStoredSessionToken,
+  fetchAllSupabasePages,
+} from '../../core/supabaseClient';
 import { mapUser } from '../mappers';
 import type { User } from '../entities';
 
@@ -26,16 +32,15 @@ export const userRepository = {
   },
 
   findAllActive: async (): Promise<User[]> => {
-
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .eq('is_active', true)
-      .order('role', { ascending: true })
-      .order('name', { ascending: true });
-
-    if (error) throw error;
-    const rows = data || [];
+    const rows = await fetchAllSupabasePages((from, to) =>
+      supabase
+        .from('users')
+        .select('*')
+        .eq('is_active', true)
+        .order('role', { ascending: true })
+        .order('name', { ascending: true })
+        .range(from, to)
+    );
 
     if (rows.length <= 1) {
       const { data: dirData } = await supabase.rpc('get_user_directory');
@@ -49,15 +54,15 @@ export const userRepository = {
   },
 
   findAllIncludingInactive: async (): Promise<User[]> => {
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .order('is_active', { ascending: false })
-      .order('role', { ascending: true })
-      .order('name', { ascending: true });
-
-    if (error) throw error;
-    const rows = data || [];
+    const rows = await fetchAllSupabasePages((from, to) =>
+      supabase
+        .from('users')
+        .select('*')
+        .order('is_active', { ascending: false })
+        .order('role', { ascending: true })
+        .order('name', { ascending: true })
+        .range(from, to)
+    );
 
     if (rows.length <= 1) {
       const { data: dirData } = await supabase.rpc('get_user_directory');

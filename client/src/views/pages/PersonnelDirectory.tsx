@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
+import { getInitials } from '@/lib/utils';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
@@ -69,7 +71,7 @@ import {
   X,
 } from 'lucide-react';
 import dayjs from 'dayjs';
-import { User, Job, MatrixResponse } from '../../models/entities';
+import { User, Job, MatrixResponse, MatrixRow } from '../../models/entities';
 import { jobsApi, authApi, payrollApi, parseUserDepartments, userHasDepartment } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import { VIETNAM_BANKS } from '../../constants/banks';
@@ -286,26 +288,50 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
     return false;
   };
 
-  const activeUsersCount = users.filter((u) => u.isActive !== false).length;
-  const lockedUsersCount = users.filter((u) => u.isActive === false).length;
+  const isMobile = useIsMobile();
+  const [cardPage, setCardPage] = useState<number>(1);
+  const CARD_PAGE_SIZE = 18;
+  const deferredSearchText = useDeferredValue(searchText);
 
-  const filteredUsers = users.filter((u) => {
-    const isUserActive = u.isActive !== false;
-    if (isEmployee && !isUserActive) return false;
-    if (!isEmployee) {
-      if (filterStatus === 'ACTIVE' && !isUserActive) return false;
-      if (filterStatus === 'INACTIVE' && isUserActive) return false;
-    }
-    const matchesDept = filterDepartment === 'ALL' || userHasDepartment(u.department, filterDepartment);
-    const matchesRole = filterRole === 'ALL' || u.role === filterRole;
-    const term = searchText.toLowerCase();
-    const matchesSearch =
-      u.name.toLowerCase().includes(term) ||
-      u.email.toLowerCase().includes(term) ||
-      (u.phone && u.phone.includes(term)) ||
-      (!isEmployee && u.bankNumber && u.bankNumber.includes(term));
-    return matchesDept && matchesRole && matchesSearch;
-  });
+  const activeUsersCount = useMemo(
+    () => users.filter((u) => u.isActive !== false).length,
+    [users]
+  );
+  const lockedUsersCount = users.length - activeUsersCount;
+
+  const filteredUsers = useMemo(() => {
+    const term = deferredSearchText.trim().toLowerCase();
+    return users.filter((u) => {
+      const isUserActive = u.isActive !== false;
+      if (isEmployee && !isUserActive) return false;
+      if (!isEmployee) {
+        if (filterStatus === 'ACTIVE' && !isUserActive) return false;
+        if (filterStatus === 'INACTIVE' && isUserActive) return false;
+      }
+      const matchesDept = filterDepartment === 'ALL' || userHasDepartment(u.department, filterDepartment);
+      if (!matchesDept) return false;
+      const matchesRole = filterRole === 'ALL' || u.role === filterRole;
+      if (!matchesRole) return false;
+      if (!term) return true;
+      return (
+        u.name.toLowerCase().includes(term) ||
+        u.email.toLowerCase().includes(term) ||
+        Boolean(u.phone && u.phone.includes(term)) ||
+        Boolean(!isEmployee && u.bankNumber && u.bankNumber.includes(term))
+      );
+    });
+  }, [users, isEmployee, filterStatus, filterDepartment, filterRole, deferredSearchText]);
+
+  useEffect(() => {
+    setCardPage(1);
+  }, [deferredSearchText, filterDepartment, filterRole, filterStatus, viewMode]);
+
+  const totalCardPages = Math.max(1, Math.ceil(filteredUsers.length / CARD_PAGE_SIZE));
+  const safeCardPage = Math.min(cardPage, totalCardPages);
+  const paginatedCardUsers = useMemo(() => {
+    const start = (safeCardPage - 1) * CARD_PAGE_SIZE;
+    return filteredUsers.slice(start, start + CARD_PAGE_SIZE);
+  }, [filteredUsers, safeCardPage]);
 
   const effectiveMatrix =
     localMatrixData &&
@@ -316,24 +342,63 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       ? matrixData
       : null;
 
-  const getUserMonthStats = (userId: string) => {
-    const userJobCount = monthJobs.filter((j) =>
-      j.assignments.some((a) => a.userId === userId && a.status === 'APPROVED')
-    ).length;
-    let totalVariable = 0;
-    monthJobs.forEach((j) => {
-      j.assignments.forEach((a) => {
-        if (a.userId === userId && a.status === 'APPROVED') totalVariable += a.dailyPay;
+  const userMonthStatsMap = useMemo(() => {
+    const jobCountMap = new Map<string, number>();
+    const variablePayMap = new Map<string, number>();
+    for (const j of monthJobs) {
+      const countedUsersInJob = new Set<string>();
+      for (const a of j.assignments || []) {
+        if (a.status === 'APPROVED') {
+          variablePayMap.set(a.userId, (variablePayMap.get(a.userId) || 0) + (Number(a.dailyPay) || 0));
+          if (!countedUsersInJob.has(a.userId)) {
+            countedUsersInJob.add(a.userId);
+            jobCountMap.set(a.userId, (jobCountMap.get(a.userId) || 0) + 1);
+          }
+        }
+      }
+    }
+    const matrixRowMap = new Map<string, MatrixRow>();
+    for (const r of effectiveMatrix?.rows || []) {
+      matrixRowMap.set(r.userId, r);
+    }
+    const statsMap = new Map<
+      string,
+      {
+        userJobCount: number;
+        totalVariable: number;
+        fixedSalary: number;
+        directPayout: number;
+        totalMonthIncome: number;
+      }
+    >();
+    for (const u of users) {
+      const userJobCount = jobCountMap.get(u.id) || 0;
+      const totalVariable = variablePayMap.get(u.id) || 0;
+      const matrixRow = matrixRowMap.get(u.id);
+      const fallbackFixed = u.role !== 'SUPER_ADMIN' ? Number(u.baseSalary) || 0 : 0;
+      const fixedSalary = matrixRow ? matrixRow.fixedSalary : fallbackFixed;
+      const directPayout = matrixRow ? matrixRow.totalDirectPayout : 0;
+      statsMap.set(u.id, {
+        userJobCount,
+        totalVariable,
+        fixedSalary,
+        directPayout,
+        totalMonthIncome: fixedSalary + totalVariable + directPayout,
       });
-    });
-    const matrixRow = effectiveMatrix?.rows.find((r) => r.userId === userId);
-    const matchedUser = users.find((u) => u.id === userId);
-    const fallbackFixed =
-      matchedUser && matchedUser.role !== 'SUPER_ADMIN' ? Number(matchedUser.baseSalary) || 0 : 0;
-    const fixedSalary = matrixRow ? matrixRow.fixedSalary : fallbackFixed;
-    const directPayout = matrixRow ? matrixRow.totalDirectPayout : 0;
-    const totalMonthIncome = fixedSalary + totalVariable + directPayout;
-    return { userJobCount, totalVariable, fixedSalary, directPayout, totalMonthIncome };
+    }
+    return statsMap;
+  }, [monthJobs, effectiveMatrix, users]);
+
+  const getUserMonthStats = (userId: string) => {
+    return (
+      userMonthStatsMap.get(userId) || {
+        userJobCount: 0,
+        totalVariable: 0,
+        fixedSalary: 0,
+        directPayout: 0,
+        totalMonthIncome: 0,
+      }
+    );
   };
 
   const handleOpenJobDetails = (job: Job) => {
@@ -504,7 +569,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       title: 'Nhân Sự',
       key: 'name',
       render: (_: any, record: User) => {
-        const initials = record.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase();
+        const initials = getInitials(record.name);
         return (
           <div
             className="flex items-center gap-3 py-1 cursor-pointer"
@@ -598,7 +663,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       key: 'name',
       render: (_: any, record: User) => {
         const isLocked = record.isActive === false;
-        const initials = record.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase();
+        const initials = getInitials(record.name);
         return (
           <div className="flex items-center gap-3 cursor-pointer py-1" onClick={() => setSelectedUser(record)}>
             <Avatar
@@ -928,29 +993,44 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             </span>
           </div>
 
-          {!isEmployee && (mobileFilterOpen || filterRole !== 'ALL' || filterStatus !== 'ACTIVE') && (
+          {(mobileFilterOpen || filterDepartment !== 'ALL' || (!isEmployee && (filterRole !== 'ALL' || filterStatus !== 'ACTIVE'))) && (
             <div className="pt-2 border-0 border-t border-solid border-slate-200 grid grid-cols-2 gap-2">
               <SelectField
-                value={filterRole}
-                onChange={setFilterRole}
-                className="w-full h-8 text-xs"
+                value={filterDepartment}
+                onChange={setFilterDepartment}
+                className="w-full h-8 text-xs col-span-2"
                 options={[
-                  { value: 'ALL', label: 'Tất cả vai trò' },
-                  { value: 'ADMIN', label: 'Ban Quản Lý' },
-                  { value: 'SUPER_ADMIN', label: 'Thống Trị' },
-                  { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
+                  { value: 'ALL', label: 'Tất cả ban chuyên môn' },
+                  { value: 'TECHNICAL', label: 'Ban Kỹ Thuật' },
+                  { value: 'CONTENT', label: 'Ban Biên Tập / Content' },
+                  { value: 'LOGISTICS', label: 'Ban Hậu Cần' },
                 ]}
               />
-              <SelectField
-                value={filterStatus}
-                onChange={setFilterStatus}
-                className="w-full h-8 text-xs"
-                options={[
-                  { value: 'ACTIVE', label: `Hoạt động (${activeUsersCount})` },
-                  { value: 'INACTIVE', label: `Đã khóa (${lockedUsersCount})` },
-                  { value: 'ALL', label: `Tất cả (${users.length})` },
-                ]}
-              />
+              {!isEmployee && (
+                <>
+                  <SelectField
+                    value={filterRole}
+                    onChange={setFilterRole}
+                    className="w-full h-8 text-xs"
+                    options={[
+                      { value: 'ALL', label: 'Tất cả vai trò' },
+                      { value: 'ADMIN', label: 'Ban Quản Lý' },
+                      { value: 'SUPER_ADMIN', label: 'Thống Trị' },
+                      { value: 'EMPLOYEE', label: 'Thành viên / CTV' },
+                    ]}
+                  />
+                  <SelectField
+                    value={filterStatus}
+                    onChange={setFilterStatus}
+                    className="w-full h-8 text-xs"
+                    options={[
+                      { value: 'ACTIVE', label: `Hoạt động (${activeUsersCount})` },
+                      { value: 'INACTIVE', label: `Đã khóa (${lockedUsersCount})` },
+                      { value: 'ALL', label: `Tất cả (${users.length})` },
+                    ]}
+                  />
+                </>
+              )}
             </div>
           )}
         </CardContent>
@@ -984,6 +1064,18 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               )}
             </InputGroup>
 
+            <SelectField
+              value={filterDepartment}
+              onChange={setFilterDepartment}
+              className="w-full sm:w-44 h-9 border border-solid border-slate-200"
+              options={[
+                { value: 'ALL', label: 'Tất cả ban' },
+                { value: 'TECHNICAL', label: 'Ban Kỹ Thuật' },
+                { value: 'CONTENT', label: 'Ban Biên Tập / Content' },
+                { value: 'LOGISTICS', label: 'Ban Hậu Cần' },
+              ]}
+            />
+
             {!isEmployee && (
               <SelectField
                 value={filterRole}
@@ -1011,7 +1103,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               />
             )}
 
-            {(filterRole !== 'ALL' || filterStatus !== 'ACTIVE' || searchText) && (
+            {(filterDepartment !== 'ALL' || filterRole !== 'ALL' || filterStatus !== 'ACTIVE' || searchText) && (
               <Button
                 variant="outline"
                 size="sm"
@@ -1089,7 +1181,8 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       </Card>
 
       {/* Hàng 3A: Danh bạ siêu gọn trên Mobile (< md) */}
-      <div className="md:hidden">
+      {isMobile && (
+      <div>
         {filteredUsers.length === 0 ? (
           <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
             <CardContent className="py-10 flex flex-col items-center justify-center text-center gap-2">
@@ -1106,15 +1199,10 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           </Card>
         ) : (
           <div className="space-y-2">
-            {filteredUsers.map((user) => {
+            {paginatedCardUsers.map((user) => {
               const stats = getUserMonthStats(user.id);
               const roleInfo = getRoleInfo(user.role);
-              const initials = user.name
-                .split(' ')
-                .slice(-2)
-                .map((w: string) => w[0])
-                .join('')
-                .toUpperCase();
+              const initials = getInitials(user.name);
               const isLocked = user.isActive === false;
               const zaloHref = getZaloOpenUrl(user.zaloUrl, user.phone);
 
@@ -1222,12 +1310,39 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 </div>
               );
             })}
+            {totalCardPages > 1 && (
+              <div className="flex items-center justify-between gap-2 pt-2">
+                <span className="text-[11px] text-slate-500">
+                  Trang {safeCardPage}/{totalCardPages} ({filteredUsers.length} nhân sự)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={safeCardPage <= 1}
+                    onClick={() => setCardPage((p) => Math.max(1, p - 1))}
+                  >
+                    Trước
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={safeCardPage >= totalCardPages}
+                    onClick={() => setCardPage((p) => Math.min(totalCardPages, p + 1))}
+                  >
+                    Sau
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
+      )}
 
       {/* Hàng 3B: Danh sách nhân sự trên Desktop (>= md) */}
-      <div className="hidden md:block">
+      {!isMobile && (
+      <div>
       {viewMode === 'table' ? (
         <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs overflow-hidden gap-0">
           <DataTable
@@ -1255,11 +1370,12 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
           </CardContent>
         </Card>
       ) : (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filteredUsers.map((user) => {
+          {paginatedCardUsers.map((user) => {
             const stats = getUserMonthStats(user.id);
             const roleInfo = getRoleInfo(user.role);
-            const initials = user.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase();
+            const initials = getInitials(user.name);
             const isLocked = user.isActive === false;
             const canManage = canLockOrEditUser(user);
 
@@ -1464,8 +1580,47 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
             );
           })}
         </div>
+        {totalCardPages > 1 && (
+          <Card className="rounded-xl border border-solid border-slate-200/90 bg-white shadow-xs gap-0">
+            <CardContent className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-slate-600">
+                Hiển thị{' '}
+                <strong className="text-slate-900">
+                  {(safeCardPage - 1) * CARD_PAGE_SIZE + 1}–
+                  {Math.min(safeCardPage * CARD_PAGE_SIZE, filteredUsers.length)}
+                </strong>{' '}
+                / <strong className="text-slate-900">{filteredUsers.length}</strong> nhân sự
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={safeCardPage <= 1}
+                  onClick={() => setCardPage((p) => Math.max(1, p - 1))}
+                  className="h-8 text-xs"
+                >
+                  Trang trước
+                </Button>
+                <span className="px-2.5 text-xs font-bold text-slate-700 tabular-nums">
+                  {safeCardPage} / {totalCardPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={safeCardPage >= totalCardPages}
+                  onClick={() => setCardPage((p) => Math.min(totalCardPages, p + 1))}
+                  className="h-8 text-xs"
+                >
+                  Trang sau
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+        </div>
       )}
       </div>
+      )}
 
       <Drawer
         swipeDirection="right"
@@ -1487,7 +1642,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                 <Avatar className="size-10 border-2 border-solid border-[#007a73]/25 shrink-0">
                   <AvatarImage src={selectedUser.avatarUrl || undefined} alt={selectedUser.name} />
                   <AvatarFallback className="bg-teal-50 text-[#007a73] font-bold text-xs">
-                    {selectedUser.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase()}
+                    {getInitials(selectedUser.name)}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
@@ -1510,7 +1665,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       {selectedUser.avatarUrl ? (
                         <img src={selectedUser.avatarUrl} alt={selectedUser.name} className="size-full object-cover" />
                       ) : (
-                        selectedUser.name.split(' ').slice(-2).map((w: string) => w[0]).join('').toUpperCase()
+                        getInitials(selectedUser.name)
                       )}
                     </div>
                     <h3 className="text-lg sm:text-xl font-bold text-slate-900 mt-3 m-0" style={{ fontFamily: 'var(--font-display)' }}>
