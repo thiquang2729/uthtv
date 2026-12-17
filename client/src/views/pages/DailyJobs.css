@@ -1,11 +1,9 @@
-/* Studio Broadcast Editorial — DailyJobs (Master-Detail Production Schedule) */
-
 /* ============================================================================
-   CRITICAL: tailwind.config.js sets `corePlugins: { preflight: false }`.
-   Zero-specificity :where(...) reset ensures all Tailwind border/divide/button
-   utilities render crisply without native browser 3D button borders or missing
-   border-style, while any Tailwind class (0,1,0) always overrides cleanly.
+   UTH-TV PRODUCTION CONTROL DECK — DailyJobs
+   Broadcast Editorial Call-Sheet Grid + Interactive Month Calendar + Inspector
    ============================================================================ */
+
+/* Zero-specificity reset for Tailwind `preflight: false` safety */
 :where(.daily-jobs-page, .daily-jobs-page *) {
   border-width: 0;
   border-style: solid;
@@ -44,95 +42,846 @@
 .daily-jobs-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
-  border-radius: var(--uth-radius-lg);
+  border-radius: 16px;
   box-shadow: var(--uth-shadow-sm);
 }
 
-/* ==================== TOP HEADER & KPI STRIP ==================== */
-.dj-hero-top {
+/* ==================== 1. STUDIO BROADCAST HERO DECK ==================== */
+.dj-studio-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(680px 260px at 92% -10%, rgba(20, 184, 166, 0.28), transparent 65%),
+    radial-gradient(480px 220px at 8% 110%, rgba(14, 165, 233, 0.16), transparent 60%),
+    linear-gradient(135deg, #0b1622 0%, #0f2430 52%, #0c3538 100%);
+  border: 1px solid rgba(45, 212, 191, 0.22);
+  box-shadow: 0 10px 28px -10px rgba(8, 22, 34, 0.35), 0 2px 6px rgba(8, 22, 34, 0.12);
+  color: #f8fafc;
+}
+
+.dj-studio-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  pointer-events: none;
+}
+
+.dj-studio-hero-inner {
+  position: relative;
+  z-index: 1;
+  padding: 18px 22px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--uth-border-subtle);
+  gap: 16px;
+}
+
+.dj-studio-hero-top {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 @media (min-width: 768px) {
-  .dj-hero-top {
+  .dj-studio-hero-top {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
   }
 }
 
-.dj-hero-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: var(--uth-teal-soft);
-  border: 1px solid var(--uth-teal-border);
-  color: var(--uth-teal);
-  display: flex;
+.dj-onair-pill {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.dj-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding: 14px 20px;
-}
-
-@media (min-width: 1024px) {
-  .dj-stats-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.dj-stat-card {
-  background-color: var(--uth-surface-muted);
-  border: 1px solid var(--uth-border-subtle);
-  border-radius: 11px;
-  padding: 12px 14px;
-  min-width: 0;
-}
-
-.dj-stat-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 700;
+  gap: 7px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(20, 184, 166, 0.16);
+  border: 1px solid rgba(94, 234, 212, 0.32);
+  color: #5eead4;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--uth-ink-muted);
+  width: fit-content;
 }
 
-.dj-stat-value {
+.dj-onair-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #2dd4bf;
+  box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.28);
+}
+
+.dj-hero-title {
   font-family: var(--font-display);
   font-size: 20px;
   font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #ffffff;
+  margin-top: 6px;
+}
+
+@media (min-width: 640px) {
+  .dj-hero-title {
+    font-size: 22px;
+  }
+}
+
+.dj-hero-subtitle {
+  font-size: 12.5px;
+  color: #cbd5e1;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+.dj-hero-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f1f5f9;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.dj-hero-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.dj-hero-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%);
+  border: 1px solid rgba(153, 246, 228, 0.45);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(13, 148, 136, 0.42);
+  transition: transform 130ms ease, filter 150ms ease, box-shadow 150ms ease;
+}
+
+.dj-hero-btn-primary:hover {
+  filter: brightness(1.07);
+  box-shadow: 0 6px 18px rgba(13, 148, 136, 0.52);
+}
+
+.dj-hero-btn-primary:active {
+  transform: scale(0.985);
+}
+
+/* Sleek Glass KPI Tiles inside Studio Hero */
+.dj-hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 1024px) {
+  .dj-hero-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+.dj-metric-glass {
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 12px;
+  padding: 11px 14px;
+  backdrop-filter: blur(8px);
+  min-width: 0;
+}
+
+.dj-metric-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+
+.dj-metric-value {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: #ffffff;
   line-height: 1.2;
-  color: var(--uth-ink);
-  margin-top: 5px;
+  margin-top: 4px;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
-.dj-stat-sub {
-  font-size: 11.5px;
-  color: var(--uth-ink-muted);
-  margin-top: 2px;
+.dj-metric-sub {
+  font-size: 11px;
+  color: #cbd5e1;
+  opacity: 0.8;
+  margin-top: 3px;
 }
 
-/* ==================== DEPARTMENT TABS ==================== */
-.dj-dept-tabs {
+.dj-metric-bar {
+  margin-top: 7px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.dj-metric-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2dd4bf, #34d399);
+  transition: width 300ms ease;
+}
+
+/* ==================== 2. COMMAND TOOLBAR ==================== */
+.dj-toolbar-card {
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: 15px;
+  box-shadow: var(--uth-shadow-sm);
+  overflow: hidden;
+}
+
+.dj-dept-strip {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--uth-border-subtle);
+  background-color: var(--uth-surface-muted);
+}
+
+.dj-dept-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   overflow-x: auto;
+}
+
+.dj-dept-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--uth-ink-secondary);
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  white-space: nowrap;
+  transition: all 140ms ease;
+}
+
+.dj-dept-filter-btn:hover {
+  border-color: #94a3b8;
+  color: var(--uth-ink);
+}
+
+.dj-dept-filter-btn[data-active="true"] {
+  background-color: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+}
+
+html.dark[data-uth-shell="active"] .dj-dept-filter-btn[data-active="true"] {
+  background-color: #14b8a6;
+  border-color: #14b8a6;
+  color: #042f2e;
+}
+
+.dj-dept-filter-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 6px;
+  height: 18px;
+  line-height: 18px;
+  border-radius: 999px;
+  background-color: var(--uth-surface-muted);
+  color: var(--uth-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dj-dept-filter-btn[data-active="true"] .dj-dept-filter-count {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: inherit;
+}
+
+.dj-view-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  flex-shrink: 0;
+}
+
+.dj-view-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--uth-ink-muted);
+  transition: all 140ms ease;
+  white-space: nowrap;
+}
+
+.dj-view-btn:hover {
+  color: var(--uth-ink);
+}
+
+.dj-view-btn[data-active="true"] {
+  background-color: var(--uth-teal-soft);
+  color: var(--uth-teal-dark);
+  font-weight: 700;
+}
+
+html.dark[data-uth-shell="active"] .dj-view-btn[data-active="true"] {
+  color: #5eead4;
+}
+
+.dj-toolbar-controls {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ==================== 3. DATE TIMELINE & BENTO CALL-SHEET GRID ==================== */
+.dj-day-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dj-day-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dj-day-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 14px;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  box-shadow: var(--uth-shadow-xs);
+  flex-shrink: 0;
+}
+
+.dj-day-stamp.is-today {
+  border-color: var(--uth-teal-border);
+  background: linear-gradient(90deg, var(--uth-teal-soft) 0%, var(--uth-surface) 100%);
+}
+
+.dj-day-num-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dj-day-stamp.is-today .dj-day-num-box {
+  background: linear-gradient(135deg, #007a73 0%, #14b8a6 100%);
+}
+
+.dj-day-rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--uth-border) 0%, transparent 100%);
+}
+
+.dj-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 1180px) {
+  .dj-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+/* Creative Call-Sheet Card */
+.dj-callsheet-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--uth-surface);
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 8px 20px -12px rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 160ms ease;
+}
+
+html.dark[data-uth-shell="active"] .dj-callsheet-card {
+  border-color: var(--uth-border);
+}
+
+.dj-callsheet-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--uth-teal);
+  box-shadow: 0 12px 28px -12px rgba(0, 122, 115, 0.24), 0 4px 10px rgba(15, 23, 42, 0.06);
+}
+
+.dj-callsheet-card.is-completed {
+  opacity: 0.92;
+}
+
+/* Signature Colored Top Ribbon by Department */
+.dj-callsheet-ribbon {
+  height: 5px;
+  width: 100%;
+}
+
+.dj-callsheet-card.dj-dept-technical .dj-callsheet-ribbon {
+  background: linear-gradient(90deg, #007a73 0%, #14b8a6 100%);
+}
+
+.dj-callsheet-card.dj-dept-content .dj-callsheet-ribbon {
+  background: linear-gradient(90deg, #6d28d9 0%, #a78bfa 100%);
+}
+
+.dj-callsheet-card.dj-dept-logistics .dj-callsheet-ribbon {
+  background: linear-gradient(90deg, #d97706 0%, #fbbf24 100%);
+}
+
+.dj-callsheet-card.dj-dept-all .dj-callsheet-ribbon {
+  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
+}
+
+.dj-callsheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 18px 10px;
+  border-bottom: 1px solid var(--uth-border-subtle);
+  background-color: var(--uth-surface-muted);
+}
+
+.dj-callsheet-body {
+  padding: 15px 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.dj-callsheet-title {
+  font-family: var(--font-display);
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--uth-ink);
+  line-height: 1.35;
+  letter-spacing: -0.018em;
+}
+
+.dj-callsheet-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 13px;
+  color: var(--uth-ink-secondary);
+}
+
+.dj-time-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background-color: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--uth-ink);
+}
+
+.dj-drive-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background-color: var(--uth-teal-soft);
+  border: 1px solid var(--uth-teal-border);
+  color: var(--uth-teal-dark);
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color 140ms ease;
+}
+
+.dj-drive-link:hover {
+  background-color: rgba(0, 122, 115, 0.18);
+}
+
+html.dark[data-uth-shell="active"] .dj-drive-link {
+  color: #5eead4;
+}
+
+/* Overlapping Studio Crew Avatar Stack */
+.dj-crew-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background-color: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border-subtle);
+}
+
+.dj-avatar-stack {
+  display: flex;
+  align-items: center;
+}
+
+.dj-avatar-circle {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  border: 2px solid var(--uth-surface);
+  margin-left: -8px;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+.dj-avatar-circle:first-child {
+  margin-left: 0;
+}
+
+.dj-avatar-more {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+html.dark[data-uth-shell="active"] .dj-avatar-more {
+  background-color: #243146;
+  color: #cbd5e1;
+}
+
+/* Card Action Dock */
+.dj-callsheet-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--uth-border-subtle);
+  background-color: var(--uth-surface);
+}
+
+.dj-dock-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dj-dock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--uth-ink-secondary);
+  background-color: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border);
+  transition: all 140ms ease;
+}
+
+.dj-dock-pill:hover {
+  border-color: var(--uth-teal);
+  color: var(--uth-teal-dark);
+  background-color: var(--uth-teal-soft);
+}
+
+html.dark[data-uth-shell="active"] .dj-dock-pill:hover {
+  color: #5eead4;
+}
+
+.dj-dock-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  background-color: #0f172a;
+  color: #ffffff;
+  border: 1px solid #0f172a;
+  white-space: nowrap;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.dj-dock-cta:hover {
+  background-color: #007a73;
+  border-color: #007a73;
+}
+
+.dj-dock-cta.teal {
+  background-color: #007a73;
+  border-color: #007a73;
+}
+
+.dj-dock-cta.teal:hover {
+  background-color: #005e58;
+  border-color: #005e58;
+}
+
+html.dark[data-uth-shell="active"] .dj-dock-cta {
+  background-color: #14b8a6;
+  border-color: #14b8a6;
+  color: #042f2e;
+}
+
+html.dark[data-uth-shell="active"] .dj-dock-cta:hover {
+  background-color: #2dd4bf;
+  border-color: #2dd4bf;
+}
+
+/* ==================== 4. INTERACTIVE STUDIO MONTH CALENDAR ==================== */
+.dj-calendar-card {
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: 16px;
+  box-shadow: var(--uth-shadow-sm);
+  overflow: hidden;
+}
+
+.dj-calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background-color: var(--uth-surface-muted);
+  border-bottom: 1px solid var(--uth-border);
+}
+
+.dj-calendar-weekday {
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--uth-ink-muted);
+  text-align: center;
+}
+
+.dj-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.dj-calendar-cell {
+  min-height: 128px;
+  padding: 8px;
+  border-right: 1px solid var(--uth-border-subtle);
+  border-bottom: 1px solid var(--uth-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background-color: var(--uth-surface);
+  transition: background-color 140ms ease;
+}
+
+.dj-calendar-cell:nth-child(7n) {
+  border-right: 0;
+}
+
+.dj-calendar-cell.is-outside {
+  background-color: var(--uth-surface-muted);
+  opacity: 0.55;
+}
+
+.dj-calendar-cell.is-today {
+  background-color: rgba(0, 122, 115, 0.045);
+}
+
+.dj-calendar-day-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.dj-calendar-day-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--uth-ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.dj-calendar-cell.is-today .dj-calendar-day-num {
+  background-color: #007a73;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.dj-calendar-add-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--uth-ink-muted);
+  opacity: 0;
+  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.dj-calendar-cell:hover .dj-calendar-add-btn {
+  opacity: 1;
+}
+
+.dj-calendar-add-btn:hover {
+  background-color: var(--uth-teal-soft);
+  color: var(--uth-teal-dark);
+}
+
+.dj-cal-event {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  text-align: left;
+  padding: 5px 7px;
+  border-radius: 7px;
+  border: 1px solid var(--uth-border-subtle);
+  border-left-width: 3px;
+  background-color: var(--uth-surface-muted);
+  transition: transform 120ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.dj-cal-event:hover {
+  transform: translateY(-1px);
+  border-color: var(--uth-teal);
+  box-shadow: var(--uth-shadow-xs);
+}
+
+.dj-cal-event.dj-dept-technical {
+  border-left-color: #007a73;
+}
+
+.dj-cal-event.dj-dept-content {
+  border-left-color: #7c3aed;
+}
+
+.dj-cal-event.dj-dept-logistics {
+  border-left-color: #d97706;
+}
+
+.dj-cal-event.dj-dept-all {
+  border-left-color: #0284c7;
+}
+
+/* ==================== 5. SHARED COMPONENTS & INSPECTOR MODAL ==================== */
+.dj-dept-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border-width: 1px;
+  border-style: solid;
+  white-space: nowrap;
+}
+
+.dj-progress-track {
+  width: 68px;
+  height: 5px;
+  border-radius: 999px;
+  background-color: var(--uth-border);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.dj-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #007a73, #14b8a6);
+  transition: width 220ms ease;
+}
+
+.dj-progress-fill.full {
+  background: linear-gradient(90deg, #059669, #10b981);
+}
+
+.dj-inspector-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--uth-border-subtle);
+  background-color: var(--uth-surface-muted);
 }
 
 .dj-dept-tab {
@@ -140,7 +889,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 11px 14px;
+  padding: 12px 14px;
   font-size: 13px;
   font-weight: 600;
   color: var(--uth-ink-muted);
@@ -177,7 +926,7 @@
   font-variant-numeric: tabular-nums;
   padding: 1px 7px;
   border-radius: 999px;
-  background-color: var(--uth-surface-muted);
+  background-color: var(--uth-surface);
   color: var(--uth-ink-muted);
   border: 1px solid var(--uth-border-subtle);
 }
@@ -192,268 +941,10 @@ html.dark[data-uth-shell="active"] .dj-dept-tab[data-active="true"] .dj-dept-tab
   color: #5eead4;
 }
 
-/* ==================== MASTER-DETAIL SPLIT WORKSPACE ==================== */
-.dj-split-workspace {
-  display: grid;
-  grid-template-columns: 380px minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
-}
-
-@media (min-width: 1280px) {
-  .dj-split-workspace {
-    grid-template-columns: 430px minmax(0, 1fr);
-    gap: 20px;
-  }
-}
-
-/* LEFT PANE: Distinct soft-tinted rail so every white Job card pops clearly */
-.dj-master-pane {
-  background-color: #edf1f6;
-  border: 1px solid var(--uth-border);
-  border-radius: var(--uth-radius-lg);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-html.dark[data-uth-shell="active"] .dj-master-pane {
-  background-color: #0b111c;
-  border-color: var(--uth-border);
-}
-
-.dj-master-date-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 4px 6px;
-}
-
-.dj-master-date-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--uth-ink-secondary);
-}
-
-.dj-master-date-count {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--uth-ink-muted);
-  background-color: var(--uth-surface);
-  border: 1px solid var(--uth-border);
-  border-radius: 999px;
-  padding: 1px 8px;
-}
-
-/* Individual Master Job Card — crystal-clear border, shadow & gap */
-.dj-master-card {
-  position: relative;
-  display: block;
-  width: 100%;
-  text-align: left;
-  background-color: var(--uth-surface);
-  border: 1px solid #cbd5e1;
-  border-left-width: 4px;
-  border-radius: 12px;
-  padding: 13px 14px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
-  cursor: pointer;
-  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease, transform 120ms ease;
-}
-
-html.dark[data-uth-shell="active"] .dj-master-card {
-  border-color: var(--uth-border);
-}
-
-.dj-master-card:hover {
-  border-color: #94a3b8;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
-}
-
-.dj-master-card.is-selected {
-  background-color: #f0fdfa;
-  border-color: var(--uth-teal);
-  box-shadow: 0 0 0 2px rgba(0, 122, 115, 0.16), 0 4px 12px rgba(0, 122, 115, 0.08);
-}
-
-html.dark[data-uth-shell="active"] .dj-master-card.is-selected {
-  background-color: rgba(20, 184, 166, 0.12);
-  border-color: #14b8a6;
-  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.22);
-}
-
-.dj-master-card.dj-dept-technical {
-  border-left-color: #007a73;
-}
-
-.dj-master-card.dj-dept-content {
-  border-left-color: #7c3aed;
-}
-
-.dj-master-card.dj-dept-logistics {
-  border-left-color: #d97706;
-}
-
-.dj-master-card.dj-dept-all {
-  border-left-color: #0284c7;
-}
-
-html.dark[data-uth-shell="active"] .dj-master-card.dj-dept-technical {
-  border-left-color: #2dd4bf;
-}
-
-html.dark[data-uth-shell="active"] .dj-master-card.dj-dept-content {
-  border-left-color: #a78bfa;
-}
-
-html.dark[data-uth-shell="active"] .dj-master-card.dj-dept-logistics {
-  border-left-color: #fbbf24;
-}
-
-html.dark[data-uth-shell="active"] .dj-master-card.dj-dept-all {
-  border-left-color: #38bdf8;
-}
-
-.dj-master-title {
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--uth-ink);
-  line-height: 1.38;
-  margin-top: 7px;
-  letter-spacing: -0.01em;
-}
-
-.dj-master-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--uth-ink-secondary);
-}
-
-.dj-master-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 9px;
-  border-top: 1px solid var(--uth-border-subtle);
-  font-size: 11.5px;
-  color: var(--uth-ink-muted);
-}
-
-/* RIGHT PANE: Spacious Sticky Job Workspace */
-.dj-detail-pane {
-  position: sticky;
-  top: 16px;
-  background-color: var(--uth-surface);
-  border: 1px solid var(--uth-border);
-  border-radius: var(--uth-radius-lg);
-  box-shadow: var(--uth-shadow-md);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.dj-detail-accent-bar {
-  height: 4px;
-  width: 100%;
-}
-
-.dj-detail-accent-bar.dj-dept-technical {
-  background-color: #007a73;
-}
-
-.dj-detail-accent-bar.dj-dept-content {
-  background-color: #7c3aed;
-}
-
-.dj-detail-accent-bar.dj-dept-logistics {
-  background-color: #d97706;
-}
-
-.dj-detail-accent-bar.dj-dept-all {
-  background-color: #0284c7;
-}
-
-.dj-detail-header {
-  padding: 20px 24px 16px;
-  border-bottom: 1px solid var(--uth-border-subtle);
-  background-color: var(--uth-surface);
-}
-
-.dj-detail-title {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 800;
-  color: var(--uth-ink);
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  margin-top: 10px;
-}
-
-.dj-detail-meta-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--uth-ink-secondary);
-}
-
-.dj-detail-desc {
-  margin-top: 12px;
-  padding: 10px 12px;
-  border-radius: 9px;
-  background-color: var(--uth-surface-muted);
-  border: 1px solid var(--uth-border-subtle);
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--uth-ink-secondary);
-}
-
-.dj-detail-tabs-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--uth-border-subtle);
-  background-color: var(--uth-surface-muted);
-}
-
-.dj-detail-body {
-  padding: 18px 24px 24px;
-  min-height: 360px;
-  max-height: calc(100vh - 290px);
-  overflow-y: auto;
-}
-
-.dj-detail-body::-webkit-scrollbar {
-  width: 6px;
-}
-
-.dj-detail-body::-webkit-scrollbar-thumb {
-  background-color: var(--uth-border);
-  border-radius: 999px;
-}
-
-/* ==================== SECTION CARDS (CREW / DEVICE / DELIVERABLE) ==================== */
 .dj-section-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
-  border-radius: 11px;
+  border-radius: 12px;
   padding: 13px 15px;
   box-shadow: var(--uth-shadow-xs);
   transition: border-color 140ms ease, background-color 140ms ease;
@@ -476,49 +967,13 @@ html.dark[data-uth-shell="active"] .dj-master-card.dj-dept-all {
   gap: 8px;
   padding: 32px 18px;
   border: 1px dashed var(--uth-border);
-  border-radius: 11px;
+  border-radius: 12px;
   background-color: var(--uth-surface-muted);
   color: var(--uth-ink-muted);
   font-size: 13px;
   text-align: center;
 }
 
-/* Department pill */
-.dj-dept-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 6px;
-  border-width: 1px;
-  border-style: solid;
-  white-space: nowrap;
-}
-
-/* Progress bar */
-.dj-progress-track {
-  width: 56px;
-  height: 5px;
-  border-radius: 999px;
-  background-color: var(--uth-border);
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.dj-progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background-color: var(--uth-teal);
-  transition: width 200ms ease;
-}
-
-.dj-progress-fill.full {
-  background-color: #059669;
-}
-
-/* Mobile job title */
 .dj-job-title {
   font-family: var(--font-display);
   font-size: 14.5px;
