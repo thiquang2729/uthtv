@@ -5253,7 +5253,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         </div>
       )}
 
-      {/* Dialog Chi Tiết Job — Bảng Lệnh Sản Xuất (UTH-TV Film Slate & Call Sheet) */}
+      {/* Dialog Chi Tiết Job — Bố cục sáng gọn, dễ nhìn & dễ thao tác */}
       <Dialog
         open={Boolean(activeDetailJob)}
         onOpenChange={(open) => {
@@ -5262,7 +5262,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       >
         <DialogContent
           data-dj-dialog="true"
-          className="sm:max-w-[960px] rounded-[24px] p-0 gap-0 overflow-hidden block border-[#2a3140]/20 dark:border-border shadow-2xl"
+          className="sm:max-w-[960px] rounded-[20px] p-0 gap-0 overflow-hidden block border-slate-200/90 dark:border-border shadow-xl"
         >
           {activeDetailJob && (() => {
             const deptMeta = getDeptMeta(activeDetailJob.department);
@@ -5355,41 +5355,37 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               activeDetailJob.endDate &&
                 activeDetailJob.endDate !== activeDetailJob.date,
             );
-            const tallyClass = isJobCompleted
-              ? "is-done"
+            const statusText = isJobCompleted
+              ? "Đã xong"
               : isPastJob
-                ? "is-past"
-                : "is-live";
-            const tallyText = isJobCompleted
-              ? "WRAPPED · ĐÃ XONG JOB"
+                ? "Đã qua ngày"
+                : "Đang triển khai";
+            const statusDotClass = isJobCompleted
+              ? "bg-emerald-500"
               : isPastJob
-                ? "ARCHIVE · ĐÃ QUA NGÀY"
-                : "ON AIR · ĐANG TRIỂN KHAI";
+                ? "bg-slate-400"
+                : "bg-[#007a73]";
 
             return (
               <div className="dj-slate-shell">
-                {/* ==================== ZONE 1: BROADCAST FILM SLATE HEADER ==================== */}
+                {/* ==================== ZONE 1: HEADER TRẮNG SÁNG GỌN GÀNG ==================== */}
                 <header className="dj-slate-header">
                   <div className="dj-slate-top">
-                    {/* Dòng metadata kiểu bảng Slate điện ảnh (không pill pastel) */}
-                    <div className="flex items-center gap-2 flex-wrap pr-10 font-mono text-[11.5px] tracking-wider uppercase text-slate-400">
-                      <span className="inline-flex items-center gap-2 text-white font-bold">
-                        <span className={`dj-tally-dot ${tallyClass}`} />
-                        <span>{tallyText}</span>
-                      </span>
-                      <span className="text-slate-600">/</span>
-                      <span className="inline-flex items-center gap-1.5 text-slate-200 font-semibold">
+                    <div className="flex items-center gap-2 flex-wrap pr-10 text-[13px] text-slate-500 dark:text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-foreground">
                         {deptMeta.icon}
                         <span>{deptMeta.fullLabel}</span>
                       </span>
                       {levelInfo && (
                         <>
-                          <span className="text-slate-600">/</span>
+                          <span className="text-slate-300 dark:text-slate-600">
+                            ·
+                          </span>
                           {levelInfo.tooltip ? (
                             <Tooltip>
                               <TooltipTrigger
                                 render={
-                                  <span className="text-slate-300 font-semibold underline decoration-dotted underline-offset-4 cursor-help">
+                                  <span className="font-medium text-slate-600 dark:text-muted-foreground cursor-help">
                                     {levelInfo.label}
                                   </span>
                                 }
@@ -5399,54 +5395,65 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               </TooltipContent>
                             </Tooltip>
                           ) : (
-                            <span className="text-slate-300 font-semibold">
+                            <span className="font-medium text-slate-600 dark:text-muted-foreground">
                               {levelInfo.label}
                             </span>
                           )}
                         </>
                       )}
+                      <span className="text-slate-300 dark:text-slate-600">
+                        ·
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-foreground">
+                        <span
+                          className={`size-2 rounded-full ${statusDotClass}`}
+                        />
+                        <span>{statusText}</span>
+                      </span>
                       {activeDetailJob.campaign && (
                         <>
-                          <span className="text-slate-600">/</span>
-                          <span className="inline-flex items-center gap-1 text-teal-300 font-semibold normal-case tracking-normal">
-                            <Flag className="size-3" />
+                          <span className="text-slate-300 dark:text-slate-600">
+                            ·
+                          </span>
+                          <span className="inline-flex items-center gap-1 font-medium text-[#007a73] dark:text-teal-400">
+                            <Flag className="size-3.5" />
                             <span>{activeDetailJob.campaign.name}</span>
                           </span>
                         </>
                       )}
                     </div>
 
-                    {/* Tiêu đề sự kiện + Khối Timecode điện ảnh */}
-                    <div className="mt-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                      <DialogHeader className="gap-1.5 min-w-0 flex-1">
+                    <div className="mt-2.5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                      <DialogHeader className="gap-1 min-w-0 flex-1">
                         <DialogTitle
-                          className="text-[21px] sm:text-[23px] font-extrabold text-white leading-tight tracking-tight"
+                          className="text-[20px] sm:text-[22px] font-bold text-slate-900 dark:text-foreground leading-snug tracking-tight"
                           style={{ fontFamily: "var(--font-display)" }}
                         >
                           {activeDetailJob.title}
                         </DialogTitle>
                         {activeDetailJob.description && (
-                          <p className="text-[13.5px] text-slate-400 leading-relaxed max-w-2xl">
+                          <p className="text-[13.5px] text-slate-500 dark:text-muted-foreground leading-relaxed max-w-2xl">
                             {activeDetailJob.description}
                           </p>
                         )}
                       </DialogHeader>
 
-                      <div className="dj-slate-timecode">
-                        <div className="font-mono text-[17px] font-bold text-white tracking-tight tabular-nums leading-none">
-                          {activeDetailJob.shiftTime || "CẢ NGÀY"}
-                        </div>
-                        <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-slate-400 mt-1.5 tabular-nums">
-                          {fullWeekday} · {d.format("DD/MM/YYYY")}
+                      <div className="dj-slate-schedule">
+                        <div className="text-[14.5px] font-bold text-slate-900 dark:text-foreground tabular-nums leading-snug">
+                          {fullWeekday}, {d.format("DD/MM/YYYY")}
                           {hasDateRange
                             ? ` → ${dayjs(activeDetailJob.endDate).format("DD/MM")}`
                             : ""}
+                        </div>
+                        <div className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 dark:text-muted-foreground mt-0.5 tabular-nums">
+                          <Clock className="size-3.5 text-slate-400" />
+                          <span>{activeDetailJob.shiftTime || "Cả ngày"}</span>
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Thanh thông tin tác nghiệp 1 dòng: Địa điểm · Drive · Tiến độ */}
+                  {/* Hàng thông tin ngắn: Địa điểm · Drive · Tiến độ */}
                   <div className="dj-slate-strip">
                     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 min-w-0">
                       {activeDetailJob.location && (
@@ -5454,10 +5461,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           href={getGoogleMapsUrl(activeDetailJob.location)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-slate-200 hover:text-white transition-colors min-w-0"
+                          className="inline-flex items-center gap-1.5 text-slate-600 dark:text-muted-foreground hover:text-slate-900 dark:hover:text-foreground hover:underline focus:outline-none focus-visible:underline transition-colors min-w-0"
                         >
                           <MapPin className="size-3.5 text-slate-400 shrink-0" />
-                          <span className="truncate max-w-[340px] font-medium">
+                          <span className="truncate max-w-[360px] font-medium">
                             {formatLocationDisplay(activeDetailJob.location)}
                           </span>
                         </a>
@@ -5468,7 +5475,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           href={activeDetailJob.driveFolderUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 font-semibold text-teal-300 hover:text-teal-200 transition-colors shrink-0"
+                          className="inline-flex items-center gap-1.5 font-semibold text-[#007a73] dark:text-teal-400 hover:underline focus:outline-none focus-visible:underline transition-colors shrink-0"
                         >
                           <FolderOpen className="size-3.5 shrink-0" />
                           <span>Thư mục Google Drive</span>
@@ -5477,48 +5484,41 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2 font-mono text-[12px] tabular-nums shrink-0">
-                      <span className="text-slate-400 uppercase tracking-wider">
+                    <div className="flex items-center gap-2.5 text-[13px] tabular-nums shrink-0">
+                      <span className="text-slate-500 dark:text-muted-foreground">
                         Tiến độ
                       </span>
-                      <span className="text-white font-bold">
-                        {completedCount}/{totalCrew}
-                      </span>
-                      <span className="text-teal-300 font-bold">
-                        ({crewPct}%)
+                      <Progress
+                        value={crewPct}
+                        indicatorClassName={
+                          totalCrew === 0 ? "bg-slate-300" : "bg-[#007a73]"
+                        }
+                        className="w-20"
+                      />
+                      <span className="font-bold text-slate-800 dark:text-foreground">
+                        {completedCount}/{totalCrew} ({crewPct}%)
                       </span>
                     </div>
                   </div>
-
-                  {/* Đường kẻ tiến độ mảnh chạy sát mép ngăn giữa Slate và Giấy Call Sheet */}
-                  <div className="dj-slate-progress-track">
-                    <div
-                      className="dj-slate-progress-fill"
-                      style={{ width: `${crewPct}%` }}
-                    />
-                  </div>
                 </header>
 
-                {/* ==================== ZONE 2: THANH CHỈ MỤC ĐÁNH SỐ (01 / 02 / 03) ==================== */}
+                {/* ==================== ZONE 2: THANH TAB ĐIỀU PHỐI ==================== */}
                 <div className="dj-cs-nav">
                   <div className="flex items-center overflow-x-auto no-scrollbar">
                     {(
                       [
                         {
                           key: "crew",
-                          num: "01",
                           label: "Ekip nhân sự",
                           count: `${totalCrew}${maxCrew ? `/${maxCrew}` : ""}`,
                         },
                         {
                           key: "devices",
-                          num: "02",
                           label: "Thiết bị",
                           count: String(devList.length),
                         },
                         {
                           key: "deliverables",
-                          num: "03",
                           label: "Sản phẩm",
                           count: String(delivList.length),
                         },
@@ -5531,7 +5531,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         onClick={() => setDetailJobTab(t.key)}
                         className="dj-cs-tab"
                       >
-                        <span className="dj-cs-tab-num">{t.num}</span>
                         <span>{t.label}</span>
                         <span className="dj-cs-tab-count">{t.count}</span>
                       </button>
@@ -5548,7 +5547,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           variant="default"
                           icon={<Plus />}
                           onClick={() => openAssignModalForJob(activeDetailJob)}
-                          className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#13161c] hover:bg-[#007a73] text-white dark:bg-[#007a73] dark:hover:bg-[#005e58]"
+                          className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white"
                         >
                           {maxCrew && isFull
                             ? "Điều chỉnh Ekip"
@@ -5568,7 +5567,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           variant="default"
                           icon={<Plus />}
                           onClick={() => openEmployeeJoinModal(activeDetailJob)}
-                          className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#13161c] hover:bg-[#007a73] text-white dark:bg-[#007a73] dark:hover:bg-[#005e58]"
+                          className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white"
                         >
                           Tham gia dự án
                         </Button>
@@ -5580,7 +5579,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         variant="default"
                         icon={<Video />}
                         onClick={() => openDeviceModalForJob(activeDetailJob)}
-                        className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#13161c] hover:bg-[#007a73] text-white dark:bg-[#007a73] dark:hover:bg-[#005e58]"
+                        className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white"
                       >
                         {isEmployee ? "Mượn thiết bị" : "Gán thiết bị"}
                       </Button>
@@ -5594,7 +5593,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         onClick={() =>
                           openDeliverableModalForJob(activeDetailJob)
                         }
-                        className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#13161c] hover:bg-[#007a73] text-white dark:bg-[#007a73] dark:hover:bg-[#005e58]"
+                        className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white"
                       >
                         Nộp sản phẩm
                       </Button>
@@ -5608,7 +5607,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   {detailJobTab === "crew" &&
                     (allAssignments.length > 0 ? (
                       <div className="flex flex-col gap-3">
-                        {allAssignments.map((a, index) => {
+                        {allAssignments.map((a) => {
                           const isMe = a.userId === currentUser?.id;
                           const memberObj = a.user || usersMap.get(a.userId);
                           const memberName = memberObj?.name || "Thành viên";
@@ -5646,34 +5645,31 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               data-state={rowState}
                               className={`dj-cs-row ${isMe ? "is-me" : ""}`}
                             >
-                              {/* Cột A: Thứ tự + Chân dung + Tên & Vai trò */}
-                              <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                                <span className="hidden sm:inline-block w-5 font-mono text-[11px] font-bold text-[#a9a295] tabular-nums shrink-0">
-                                  {String(index + 1).padStart(2, "0")}
-                                </span>
+                              {/* Cột A: Chân dung + Tên & Vai trò */}
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
                                 <MemberAvatar
                                   src={memberAvatar}
                                   name={memberName}
-                                  className="size-11 rounded-xl shrink-0"
-                                  fallbackClassName="dj-cs-avatar rounded-xl text-xs font-extrabold"
+                                  className="size-10 rounded-full shrink-0"
+                                  fallbackClassName="dj-cs-avatar text-xs font-bold"
                                 />
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-bold text-[#13161c] dark:text-foreground text-[15px] leading-tight truncate">
+                                    <span className="font-bold text-slate-900 dark:text-foreground text-[14.5px] leading-tight truncate">
                                       {memberName}
                                     </span>
                                     {isMe && (
-                                      <span className="font-mono px-1.5 py-0.5 rounded bg-[#007a73] text-white text-[10px] font-bold uppercase tracking-wider">
+                                      <span className="px-2 py-0.5 rounded-full bg-[#007a73] text-white text-[10.5px] font-semibold">
                                         Bạn
                                       </span>
                                     )}
                                     {usesPersonal && (
-                                      <span className="font-mono text-[11px] font-semibold text-[#007a73] dark:text-teal-400">
+                                      <span className="text-[11.5px] font-semibold text-[#007a73] dark:text-teal-400">
                                         +15% máy cá nhân
                                       </span>
                                     )}
                                   </div>
-                                  <div className="flex items-center gap-2 flex-wrap text-[12.5px] text-[#706b61] dark:text-muted-foreground mt-0.5">
+                                  <div className="flex items-center gap-2 flex-wrap text-[12.5px] text-slate-500 dark:text-muted-foreground mt-0.5">
                                     <span className="truncate">
                                       {a.roleTitle || a.role}
                                     </span>
@@ -5931,25 +5927,25 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 <div className="flex items-center gap-2">
                                   {a.status === "APPROVED" ? (
                                     <div className="text-right">
-                                      <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#007a73] dark:text-teal-400">
+                                      <div className="text-xs font-bold text-[#007a73] dark:text-teal-400">
                                         {a.isSuperAdminOverride
-                                          ? "Đã đặc cách"
+                                          ? "Đã duyệt đặc cách"
                                           : "Đã hoàn thành"}
                                       </div>
                                       {!isEmployee &&
                                         (a.dailyPay > 0 ? (
-                                          <div className="font-mono font-extrabold text-[#13161c] dark:text-foreground text-[13.5px] tabular-nums">
+                                          <div className="font-bold text-slate-900 dark:text-foreground text-[13.5px] tabular-nums">
                                             +{formatVND(a.dailyPay)}
                                           </div>
                                         ) : (
-                                          <div className="text-[11.5px] text-[#9b9589]">
+                                          <div className="text-[11.5px] text-slate-400">
                                             Chờ nhập lương
                                           </div>
                                         ))}
                                     </div>
                                   ) : a.status === "REJECTED" ? (
-                                    <span className="font-mono text-xs font-bold uppercase text-rose-600">
-                                      Từ chối
+                                    <span className="text-xs font-semibold text-rose-600">
+                                      Đã từ chối
                                     </span>
                                   ) : canClickComplete &&
                                     readiness.canComplete ? (
@@ -6112,7 +6108,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   {detailJobTab === "devices" &&
                     (devList.length > 0 ? (
                       <div className="flex flex-col gap-3">
-                        {devList.map((da, index) => {
+                        {devList.map((da) => {
                           const isMyDevice = da.operatorId === currentUser?.id;
                           const isOperatorAssignmentDone = activeCrew.some(
                             (a) =>
@@ -6165,29 +6161,26 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               data-state={devState}
                               className="dj-cs-row"
                             >
-                              <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                                <span className="hidden sm:inline-block w-5 font-mono text-[11px] font-bold text-[#a9a295] tabular-nums shrink-0">
-                                  {String(index + 1).padStart(2, "0")}
-                                </span>
-                                <div className="size-11 rounded-xl dj-cs-avatar flex items-center justify-center shrink-0">
-                                  <Video className="size-5" />
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div className="size-10 rounded-xl dj-cs-avatar flex items-center justify-center shrink-0">
+                                  <Video className="size-4" />
                                 </div>
                                 <div className="min-w-0">
-                                  <div className="font-bold text-[#13161c] dark:text-foreground text-[15px] leading-tight truncate">
+                                  <div className="font-bold text-slate-900 dark:text-foreground text-[14.5px] leading-tight truncate">
                                     {da.device?.name}
                                   </div>
-                                  <div className="flex items-center gap-1.5 text-[12.5px] text-[#706b61] dark:text-muted-foreground mt-0.5 truncate">
+                                  <div className="flex items-center gap-1.5 text-[12.5px] text-slate-500 dark:text-muted-foreground mt-0.5 truncate">
                                     <MemberAvatar
                                       src={operatorAvatar}
                                       name={operatorName}
-                                      className="size-5 rounded-md shrink-0"
-                                      fallbackClassName="dj-cs-avatar rounded-md text-[9px] font-bold"
+                                      className="size-5 rounded-full shrink-0"
+                                      fallbackClassName="dj-cs-avatar text-[9px] font-bold"
                                     />
-                                    <span className="truncate font-medium text-[#13161c] dark:text-foreground/85">
+                                    <span className="truncate font-medium text-slate-700 dark:text-foreground/85">
                                       {operatorName}
                                     </span>
-                                    <span className="text-[#cfc9bc]">·</span>
-                                    <span className="font-mono text-[11.5px] shrink-0">
+                                    <span className="text-slate-300">·</span>
+                                    <span className="text-xs shrink-0">
                                       {isPersonal ? "Cá nhân +15%" : "Kho UTH"}
                                     </span>
                                   </div>
@@ -6360,12 +6353,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
                               <div className="flex items-center justify-between md:justify-end gap-2.5 shrink-0 md:min-w-[150px]">
                                 <span
-                                  className={`font-mono text-[11.5px] font-bold uppercase tracking-wider ${
+                                  className={`text-xs font-semibold ${
                                     da.status === "RETURNED"
                                       ? "text-[#007a73] dark:text-teal-400"
                                       : da.status === "ISSUE"
                                         ? "text-rose-600"
-                                        : "text-[#706b61] dark:text-muted-foreground"
+                                        : "text-slate-600 dark:text-muted-foreground"
                                   }`}
                                 >
                                   {da.status === "RETURNED"
@@ -6450,7 +6443,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   {detailJobTab === "deliverables" &&
                     (delivList.length > 0 ? (
                       <div className="flex flex-col gap-3">
-                        {delivList.map((deliv, index) => {
+                        {delivList.map((deliv) => {
                           const meta = getDeliverableStatusMeta(deliv.status);
                           const editorName =
                             deliv.editor?.name ||
@@ -6476,22 +6469,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               data-state={delivState}
                               className="dj-cs-row"
                             >
-                              <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                                <span className="hidden sm:inline-block w-5 font-mono text-[11px] font-bold text-[#a9a295] tabular-nums shrink-0">
-                                  {String(index + 1).padStart(2, "0")}
-                                </span>
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
                                 <div className="min-w-0">
-                                  <div className="font-bold text-[#13161c] dark:text-foreground text-[15px] leading-snug">
+                                  <div className="font-bold text-slate-900 dark:text-foreground text-[14.5px] leading-snug">
                                     {deliv.title}
                                   </div>
-                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[12.5px] text-[#706b61] dark:text-muted-foreground">
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[12.5px] text-slate-500 dark:text-muted-foreground">
                                     {editorName && (
                                       <span className="inline-flex items-center gap-1.5">
                                         <MemberAvatar
                                           src={editorAvatar}
                                           name={editorName}
-                                          className="size-5 rounded-md shrink-0"
-                                          fallbackClassName="dj-cs-avatar rounded-md text-[9px] font-bold"
+                                          className="size-5 rounded-full shrink-0"
+                                          fallbackClassName="dj-cs-avatar text-[9px] font-bold"
                                         />
                                         <span>{editorName}</span>
                                       </span>
@@ -6552,7 +6542,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     ]}
                                   />
                                 ) : (
-                                  <span className="font-mono text-xs font-bold uppercase tracking-wider text-[#007a73] dark:text-teal-400">
+                                  <span className="text-xs font-semibold text-[#007a73] dark:text-teal-400">
                                     {meta.label}
                                   </span>
                                 )}
@@ -6600,29 +6590,29 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     ))}
                 </div>
 
-                {/* ==================== ZONE 4: STUDIO COMMAND FOOTER ==================== */}
+                {/* ==================== ZONE 4: CHÂN TRANG ĐIỀU PHỐI ==================== */}
                 <footer className="dj-cs-footer">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[12px] text-[#706b61] dark:text-muted-foreground tabular-nums">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500 dark:text-muted-foreground tabular-nums">
                     <span>
-                      <strong className="text-[#13161c] dark:text-foreground">
+                      <strong className="text-slate-800 dark:text-foreground">
                         {totalCrew}
                         {maxCrew ? `/${maxCrew}` : ""}
                       </strong>{" "}
-                      EKIP
+                      nhân sự
                     </span>
-                    <span className="text-[#cfc9bc]">·</span>
+                    <span className="text-slate-300 dark:text-slate-600">·</span>
                     <span>
-                      <strong className="text-[#13161c] dark:text-foreground">
+                      <strong className="text-slate-800 dark:text-foreground">
                         {devList.length}
                       </strong>{" "}
-                      THIẾT BỊ
+                      thiết bị
                     </span>
-                    <span className="text-[#cfc9bc]">·</span>
+                    <span className="text-slate-300 dark:text-slate-600">·</span>
                     <span>
-                      <strong className="text-[#13161c] dark:text-foreground">
+                      <strong className="text-slate-800 dark:text-foreground">
                         {delivList.length}
                       </strong>{" "}
-                      ẤN PHẨM
+                      ấn phẩm
                     </span>
                   </div>
 
