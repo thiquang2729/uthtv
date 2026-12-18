@@ -1,4 +1,4 @@
-/* DailyJobs — Calm Neutral Typography-First Studio UI (Zero Gradients) */
+/* DailyJobs — Official UTH-TV Brand Palette (UTH Teal #007a73 + Daylight White, Zero Gradients) */
 
 /* Zero-specificity reset for Tailwind `preflight: false` safety (page + job detail dialog) */
 :where(.daily-jobs-page, .daily-jobs-page *, [data-dj-dialog="true"], [data-dj-dialog="true"] *) {
@@ -50,8 +50,8 @@
 .daily-jobs-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
-  border-radius: 12px;
-  box-shadow: var(--uth-shadow-xs);
+  border-radius: var(--uth-radius-lg);
+  box-shadow: var(--uth-shadow-sm);
 }
 
 .dj-job-title {
@@ -62,11 +62,48 @@
   line-height: 1.4;
 }
 
-/* Crisp DataTable row separation & readable header sizing */
+/* Signature UTH Teal Soft Surfaces (matches Equipment .eq-code-pill, Personnel .heroIcon, Portal .ep-avatar-box) */
+.dj-teal-tile {
+  background-color: var(--uth-teal-soft);
+  color: var(--uth-teal-dark);
+  border: 1px solid var(--uth-teal-border);
+}
+
+html.dark[data-uth-shell="active"] .dj-teal-tile {
+  color: #5eead4;
+}
+
+.dj-teal-tile-solid {
+  background-color: var(--uth-teal);
+  color: #ffffff;
+  border: 1px solid var(--uth-teal-dark);
+}
+
+.dj-teal-pill {
+  background-color: var(--uth-teal-soft);
+  color: var(--uth-teal-dark);
+  border: 1px solid var(--uth-teal-border);
+}
+
+html.dark[data-uth-shell="active"] .dj-teal-pill {
+  color: #5eead4;
+}
+
+.dj-teal-avatar-fallback {
+  background-color: var(--uth-teal-soft);
+  color: var(--uth-teal-dark);
+}
+
+html.dark[data-uth-shell="active"] .dj-teal-avatar-fallback {
+  color: #5eead4;
+}
+
+/* Crisp DataTable styling matching EquipmentManagement & PersonnelDirectory */
 .daily-jobs-page [data-slot="table-head"] {
   font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
+  color: var(--uth-ink-secondary);
 }
 
 .daily-jobs-page [data-slot="table-row"] {
@@ -81,6 +118,48 @@
   background-color: var(--uth-surface-muted);
 }
 
+/* Card hover matching global .atrium-card:hover */
+.dj-job-card {
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: var(--uth-radius-lg);
+  box-shadow: var(--uth-shadow-sm);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.dj-job-card:hover {
+  border-color: var(--uth-teal-border);
+  box-shadow: var(--uth-shadow-md);
+}
+
+/* Dialog stat tiles */
+.dj-stat-tile {
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  border-radius: 12px;
+  padding: 14px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.dj-stat-tile:hover {
+  border-color: var(--uth-teal-border);
+}
+
+.dj-stat-tile[data-active="true"] {
+  background-color: var(--uth-teal-soft);
+  border-color: var(--uth-teal-border);
+}
+
+.dj-stat-tile[data-active="true"] .dj-stat-num,
+.dj-stat-tile[data-active="true"] .dj-stat-lbl {
+  color: var(--uth-teal-dark);
+}
+
+html.dark[data-uth-shell="active"] .dj-stat-tile[data-active="true"] .dj-stat-num,
+html.dark[data-uth-shell="active"] .dj-stat-tile[data-active="true"] .dj-stat-lbl {
+  color: #5eead4;
+}
+
 /* Shared mobile & dialog section cards */
 .dj-crew-grid {
   display: grid;
@@ -93,20 +172,16 @@
   border: 1px solid var(--uth-border);
   border-radius: 12px;
   padding: 14px 16px;
-  transition: border-color 140ms ease;
+  transition: border-color 150ms ease;
 }
 
 .dj-section-card:hover {
-  border-color: #cbd5e1;
-}
-
-html.dark[data-uth-shell="active"] .dj-section-card:hover {
-  border-color: var(--uth-border-strong);
+  border-color: var(--uth-teal-border);
 }
 
 .dj-section-card.is-me {
-  background-color: var(--uth-surface-muted);
-  border-color: #94a3b8;
+  background-color: var(--uth-teal-soft);
+  border-color: var(--uth-teal-border);
 }
 
 .dj-empty-state {
