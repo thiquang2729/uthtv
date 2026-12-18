@@ -1,4 +1,4 @@
-/* DailyJobs — Cohesive UTH Studio UI matching Top Tháng (Zero Gradients) */
+/* DailyJobs — Calm Neutral Typography-First Studio UI (Zero Gradients) */
 
 /* Zero-specificity reset for Tailwind `preflight: false` safety (page + job detail dialog) */
 :where(.daily-jobs-page, .daily-jobs-page *, [data-dj-dialog="true"], [data-dj-dialog="true"] *) {
@@ -56,13 +56,19 @@
 
 .dj-job-title {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--uth-ink);
-  line-height: 1.35;
+  line-height: 1.4;
 }
 
-/* Crisp DataTable row separation & hover (matches Top Tháng table feel) */
+/* Crisp DataTable row separation & readable header sizing */
+.daily-jobs-page [data-slot="table-head"] {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
 .daily-jobs-page [data-slot="table-row"] {
   border-bottom: 1px solid var(--uth-border-subtle);
 }
@@ -79,28 +85,28 @@
 .dj-crew-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 8px;
+  gap: 10px;
 }
 
 .dj-section-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
   border-radius: 12px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   transition: border-color 140ms ease;
 }
 
 .dj-section-card:hover {
-  border-color: #99f6e4;
+  border-color: #cbd5e1;
 }
 
 html.dark[data-uth-shell="active"] .dj-section-card:hover {
-  border-color: rgba(45, 212, 191, 0.45);
+  border-color: var(--uth-border-strong);
 }
 
 .dj-section-card.is-me {
-  background-color: var(--uth-teal-soft);
-  border-color: var(--uth-teal-border);
+  background-color: var(--uth-surface-muted);
+  border-color: #94a3b8;
 }
 
 .dj-empty-state {
@@ -109,41 +115,20 @@ html.dark[data-uth-shell="active"] .dj-section-card:hover {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 24px 16px;
+  padding: 28px 16px;
   border: 1px dashed var(--uth-border);
   border-radius: 12px;
   background-color: var(--uth-surface);
   color: var(--uth-ink-muted);
-  font-size: 12px;
+  font-size: 13.5px;
   text-align: center;
 }
 
 .dj-inline-empty {
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px dashed var(--uth-border);
   border-radius: 10px;
   color: var(--uth-ink-muted);
-  font-size: 12px;
+  font-size: 13.5px;
   text-align: center;
-}
-
-/* Department solid badge accents matching Top Tháng */
-.dj-dept-pill-technical {
-  background-color: #007a73;
-  color: #ffffff;
-}
-
-.dj-dept-pill-content {
-  background-color: #7c3aed;
-  color: #ffffff;
-}
-
-.dj-dept-pill-logistics {
-  background-color: #ea580c;
-  color: #ffffff;
-}
-
-.dj-dept-pill-all {
-  background-color: #0284c7;
-  color: #ffffff;
 }
