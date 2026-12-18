@@ -5,7 +5,6 @@ import { GoogleMapLocationField } from "../components/GoogleMapLocationField";
 import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -2170,7 +2169,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     const isPastDate = (record.endDate || record.date) < todayStr;
     return (
       <span
-        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold shrink-0 whitespace-nowrap ${
+        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap ${
           isCompleted
             ? "dj-teal-tile-solid"
             : isPastDate
@@ -2214,7 +2213,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             type="button"
             onClick={(e) => e.stopPropagation()}
             title="Đánh dấu Xong Job (đóng tham gia)"
-            className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-[13.5px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white transition-colors cursor-pointer border-0"
+            className="inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-full text-[13.5px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white transition-colors cursor-pointer border-0"
           >
             <CheckCircle2 className="size-3.5" />
             <span>{compact ? "Xong Job" : "Xác nhận Xong Job"}</span>
@@ -2234,7 +2233,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           type="button"
           onClick={(e) => e.stopPropagation()}
           title="Mở lại trạng thái Đang triển khai"
-          className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl text-[13.5px] font-semibold bg-white dark:bg-card text-slate-700 dark:text-foreground border border-solid border-slate-200 dark:border-border hover:bg-slate-50 transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 h-10 px-5 rounded-full text-[13.5px] font-semibold bg-white dark:bg-card text-slate-700 dark:text-foreground border border-solid border-slate-200 dark:border-border hover:bg-slate-50 transition-colors cursor-pointer"
         >
           <RotateCcw className="size-3.5" />
           <span>{compact ? "Mở lại" : "Mở lại Job"}</span>
@@ -2255,7 +2254,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               disabled
               onClick={(e) => e.stopPropagation()}
               aria-label="Không thể xóa Job"
-              className="inline-flex items-center justify-center size-10 rounded-xl border border-solid border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed"
+              className="inline-flex items-center justify-center size-10 rounded-full border border-solid border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed"
             >
               <Trash2 className="size-4" />
             </button>
@@ -2280,7 +2279,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           onClick={(e) => e.stopPropagation()}
           title="Xóa Job"
           aria-label="Xóa Job"
-          className="inline-flex items-center justify-center size-10 rounded-xl border border-solid border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center size-10 rounded-full border border-solid border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
         >
           <Trash2 className="size-4" />
         </button>
@@ -2339,7 +2338,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 variant="default"
                 icon={<Plus />}
                 onClick={() => openAssignModalForJob(record)}
-                className="h-9 px-3.5 text-[13px] font-semibold"
+                className="h-9 px-4 rounded-full text-[13px] font-semibold"
               >
                 {!maxCrew
                   ? "Phân công Ekip"
@@ -2375,7 +2374,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 variant="default"
                 icon={<Plus />}
                 onClick={() => openEmployeeJoinModal(record)}
-                className="h-9 px-3.5 text-[13px] font-semibold"
+                className="h-9 px-4 rounded-full text-[13px] font-semibold"
               >
                 Tham gia dự án
               </Button>
@@ -2893,7 +2892,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 variant="default"
                 icon={<Video />}
                 onClick={() => openDeviceModalForJob(record)}
-                className="h-9 px-3.5 text-[13px] font-semibold"
+                className="h-9 px-4 rounded-full text-[13px] font-semibold"
               >
                 {isEmployee ? "Chọn / Mượn thiết bị" : "Chọn / Gán thiết bị"}
               </Button>
@@ -3243,7 +3242,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               variant="default"
               icon={<CloudUpload />}
               onClick={() => openDeliverableModalForJob(record)}
-              className="h-9 px-3.5 text-[13px] font-semibold"
+              className="h-9 px-4 rounded-full text-[13px] font-semibold"
             >
               Nộp sản phẩm Media
             </Button>
@@ -3585,7 +3584,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           return (
             <div className="flex items-center gap-3 whitespace-nowrap">
               <div
-                className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center shrink-0 ${
+                className={`w-11 h-11 rounded-2xl flex flex-col items-center justify-center shrink-0 ${
                   isToday ? "dj-teal-tile-solid" : "dj-teal-tile"
                 }`}
               >
@@ -3689,7 +3688,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           const levelInfo = !isEmployee ? getLevelInfo(record) : null;
           return (
             <div className="flex flex-col items-center gap-1">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white dark:bg-card text-slate-800 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[13px] font-semibold whitespace-nowrap [&_svg]:text-[#007a73] dark:[&_svg]:text-teal-400">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-card text-slate-800 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[13px] font-semibold whitespace-nowrap [&_svg]:text-[#007a73] dark:[&_svg]:text-teal-400">
                 {deptMeta.icon}
                 <span>{deptMeta.label}</span>
               </span>
@@ -3906,7 +3905,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   size="sm"
                   variant="ghost"
                   onClick={() => openJobDetail(record.id, "crew")}
-                  className="h-8 px-2.5 text-[13px] font-semibold text-[#007a73] dark:text-teal-400 hover:bg-[var(--uth-teal-soft)]"
+                  className="h-8 px-3 rounded-full text-[13px] font-semibold text-[#007a73] dark:text-teal-400 hover:bg-[var(--uth-teal-soft)]"
                 >
                   <Eye className="size-3.5" />
                   <span>Chi tiết</span>
@@ -4414,89 +4413,92 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       {!isMobile && (
         <div className="flex flex-col gap-3.5">
           {/* Tầng 1: Thanh chuyển Ban nhanh + Tổng quan + Hành động */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-card px-4 py-3 rounded-xl border border-solid border-slate-200 dark:border-border shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-card px-4 py-3 rounded-2xl border border-solid border-slate-200/80 dark:border-border shadow-xs">
             {!isEmployee ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <ButtonGroup>
-                  {[
-                    { key: "ALL", label: "Tất cả", count: deptCounts.ALL },
-                    {
-                      key: "TECHNICAL",
-                      label: "Ban Kỹ Thuật",
-                      count: deptCounts.TECHNICAL,
-                    },
-                    {
-                      key: "CONTENT",
-                      label: "Ban Biên Tập",
-                      count: deptCounts.CONTENT,
-                    },
-                    {
-                      key: "LOGISTICS",
-                      label: "Ban Hậu Cần",
-                      count: deptCounts.LOGISTICS,
-                    },
-                    ...(deptCounts.SHARED > 0
-                      ? [
-                          {
-                            key: "SHARED",
-                            label: "Toàn Đội",
-                            count: deptCounts.SHARED,
-                          },
-                        ]
-                      : []),
-                  ].map((tab) => {
-                    const active = selectedDeptFilter === tab.key;
-                    return (
-                      <Button
-                        key={tab.key}
-                        size="sm"
-                        variant={active ? "default" : "outline"}
-                        onClick={() => setSelectedDeptFilter(tab.key)}
-                        className="h-9 px-3 text-[13.5px] font-semibold gap-1.5"
+              <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-slate-100/90 dark:bg-muted/70">
+                {[
+                  { key: "ALL", label: "Tất cả", count: deptCounts.ALL },
+                  {
+                    key: "TECHNICAL",
+                    label: "Ban Kỹ Thuật",
+                    count: deptCounts.TECHNICAL,
+                  },
+                  {
+                    key: "CONTENT",
+                    label: "Ban Biên Tập",
+                    count: deptCounts.CONTENT,
+                  },
+                  {
+                    key: "LOGISTICS",
+                    label: "Ban Hậu Cần",
+                    count: deptCounts.LOGISTICS,
+                  },
+                  ...(deptCounts.SHARED > 0
+                    ? [
+                        {
+                          key: "SHARED",
+                          label: "Toàn Đội",
+                          count: deptCounts.SHARED,
+                        },
+                      ]
+                    : []),
+                ].map((tab) => {
+                  const active = selectedDeptFilter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setSelectedDeptFilter(tab.key)}
+                      className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[13.5px] font-semibold transition-colors ${
+                        active
+                          ? "bg-[#007a73] text-white shadow-xs"
+                          : "text-slate-600 dark:text-muted-foreground hover:bg-white/80 dark:hover:bg-card hover:text-slate-900 dark:hover:text-foreground"
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={
+                          active
+                            ? "text-white/85 tabular-nums font-bold"
+                            : "text-slate-400 tabular-nums font-semibold"
+                        }
                       >
-                        <span>{tab.label}</span>
-                        <span
-                          className={
-                            active
-                              ? "text-white/85 tabular-nums font-bold"
-                              : "text-slate-400 tabular-nums font-semibold"
-                          }
-                        >
-                          {tab.count}
-                        </span>
-                      </Button>
-                    );
-                  })}
-                </ButtonGroup>
+                        {tab.count}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             ) : (
-              <ButtonGroup>
+              <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-slate-100/90 dark:bg-muted/70">
                 {(
                   [
                     { key: "ALL", label: `Tất cả (${visibleBaseJobs.length})` },
                     { key: "OPEN", label: `Còn chỗ (${openJobsCount})` },
                     { key: "MINE", label: `Của tôi (${myJobsCount})` },
                   ] as const
-                ).map((seg) => (
-                  <Button
-                    key={seg.key}
-                    size="sm"
-                    variant={
-                      selectedParticipationFilter === seg.key
-                        ? "default"
-                        : "outline"
-                    }
-                    onClick={() => setSelectedParticipationFilter(seg.key)}
-                    className="h-9 px-3.5 text-[13.5px] font-semibold"
-                  >
-                    {seg.label}
-                  </Button>
-                ))}
-              </ButtonGroup>
+                ).map((seg) => {
+                  const active = selectedParticipationFilter === seg.key;
+                  return (
+                    <button
+                      key={seg.key}
+                      type="button"
+                      onClick={() => setSelectedParticipationFilter(seg.key)}
+                      className={`inline-flex items-center h-8 px-3.5 rounded-full text-[13.5px] font-semibold transition-colors ${
+                        active
+                          ? "bg-[#007a73] text-white shadow-xs"
+                          : "text-slate-600 dark:text-muted-foreground hover:bg-white/80 dark:hover:bg-card hover:text-slate-900 dark:hover:text-foreground"
+                      }`}
+                    >
+                      {seg.label}
+                    </button>
+                  );
+                })}
+              </div>
             )}
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="hidden xl:flex items-center gap-2.5 text-[13px] bg-slate-50 dark:bg-muted/60 px-3.5 py-1.5 rounded-lg border border-solid border-slate-200 dark:border-border text-slate-600 dark:text-muted-foreground font-medium">
+              <div className="hidden xl:flex items-center gap-2.5 text-[13px] bg-slate-50 dark:bg-muted/60 px-4 py-1.5 rounded-full border border-solid border-slate-200/80 dark:border-border text-slate-600 dark:text-muted-foreground font-medium">
                 <span>
                   Tổng Job:{" "}
                   <strong className="text-slate-900 dark:text-foreground tabular-nums">
@@ -4524,7 +4526,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   variant="outline"
                   size="sm"
                   onClick={() => setIsCampaignModalVisible(true)}
-                  className="h-9 px-3 text-[13.5px] font-semibold border border-solid border-slate-200"
+                  className="h-9 px-3.5 rounded-full text-[13.5px] font-semibold border border-solid border-slate-200"
                 >
                   <Flag className="size-4" />
                   <span>Chiến dịch ({campaigns.length})</span>
@@ -4535,7 +4537,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 variant="outline"
                 size="sm"
                 onClick={() => void loadData()}
-                className="h-9 px-2.5 text-[13.5px] font-semibold border border-solid border-slate-200"
+                className="h-9 px-3 rounded-full text-[13.5px] font-semibold border border-solid border-slate-200"
                 title="Làm mới dữ liệu"
               >
                 <RefreshCw
@@ -4549,13 +4551,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   variant="default"
                   size="sm"
                   onClick={() => openCreateJobModal()}
-                  className="h-9 px-3.5 text-[13.5px] font-semibold"
+                  className="h-9 px-4 rounded-full text-[13.5px] font-semibold"
                 >
                   <Plus className="size-4" />
                   <span>{isEmployee ? "Đề xuất Job mới" : "Tạo Job mới"}</span>
                 </Button>
               ) : (
-                <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-slate-100 text-slate-700 border border-solid border-slate-200 text-[13px] font-semibold">
+                <span className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-slate-100 text-slate-700 border border-solid border-slate-200 text-[13px] font-semibold">
                   <Lock className="size-3.5" />
                   <span>
                     Khóa T{selectedMonth}/{selectedYear}
@@ -4566,15 +4568,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </div>
 
           {/* Tầng 2: Thanh lọc chữ rõ ràng + Chuyển chế độ Bảng / Thẻ theo ngày */}
-          <Card className="rounded-xl border border-solid border-slate-200 dark:border-border shadow-xs py-2.5 px-3.5 gap-2.5">
+          <Card className="rounded-2xl border border-solid border-slate-200/80 dark:border-border shadow-xs py-2.5 px-4 gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center h-9 rounded-lg border border-solid border-slate-200 dark:border-border bg-background px-0.5">
+                <div className="inline-flex items-center h-9 rounded-full border border-solid border-slate-200 dark:border-border bg-background px-1">
                   <button
                     type="button"
                     onClick={() => stepMonth(-1)}
                     aria-label="Tháng trước"
-                    className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-muted transition-colors"
+                    className="inline-flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-muted transition-colors"
                   >
                     <ChevronLeft className="size-4" />
                   </button>
@@ -4587,13 +4589,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     }}
                     variant="ghost"
                     size="sm"
-                    className="h-8 w-[162px] font-semibold text-[13.5px] text-slate-900 dark:text-foreground"
+                    className="h-8 w-[162px] rounded-full font-semibold text-[13.5px] text-slate-900 dark:text-foreground"
                   />
                   <button
                     type="button"
                     onClick={() => stepMonth(1)}
                     aria-label="Tháng sau"
-                    className="inline-flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-muted transition-colors"
+                    className="inline-flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-muted transition-colors"
                   >
                     <ChevronRight className="size-4" />
                   </button>
@@ -4608,22 +4610,22 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       )
                     }
                   >
-                    <TabsList className="h-9 p-0.5">
+                    <TabsList className="h-9 p-1 rounded-full">
                       <TabsTrigger
                         value="ALL"
-                        className="h-8 px-3 text-[13px] font-medium"
+                        className="h-7 px-3.5 rounded-full text-[13px] font-medium"
                       >
                         Tất cả
                       </TabsTrigger>
                       <TabsTrigger
                         value="OPEN"
-                        className="h-8 px-3 text-[13px] font-medium"
+                        className="h-7 px-3.5 rounded-full text-[13px] font-medium"
                       >
                         Còn chỗ ({openJobsCount})
                       </TabsTrigger>
                       <TabsTrigger
                         value="MINE"
-                        className="h-8 px-3 text-[13px] font-medium"
+                        className="h-7 px-3.5 rounded-full text-[13px] font-medium"
                       >
                         Của tôi ({myJobsCount})
                       </TabsTrigger>
@@ -4635,7 +4637,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   size="sm"
                   value={selectedStatusFilter}
                   onChange={(v) => setSelectedStatusFilter(v as any)}
-                  className="h-9 w-[162px] text-[13.5px]"
+                  className="h-9 w-[166px] rounded-full px-3.5 text-[13.5px]"
                   options={[
                     { value: "ALL", label: "Tất cả trạng thái" },
                     { value: "ACTIVE", label: "Đang triển khai" },
@@ -4658,7 +4660,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             : "outline"
                         }
                         size="sm"
-                        className="h-9 px-3 text-[13.5px] font-semibold border border-solid border-slate-200"
+                        className="h-9 px-3.5 rounded-full text-[13.5px] font-semibold border border-solid border-slate-200"
                       />
                     }
                   >
@@ -4670,7 +4672,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       </span>
                     )}
                   </PopoverTrigger>
-                  <PopoverContent align="start" className="w-80 p-4 space-y-3">
+                  <PopoverContent align="start" className="w-80 rounded-2xl p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-bold text-slate-900 dark:text-foreground">
                         Bộ lọc nâng cao
@@ -4749,7 +4751,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <InputGroup className="h-9 w-[220px] xl:w-[250px] bg-background">
+                <InputGroup className="h-9 w-[220px] xl:w-[250px] rounded-full bg-background">
                   <InputGroupAddon align="inline-start">
                     <Search className="size-4 text-muted-foreground" />
                   </InputGroupAddon>
@@ -4765,6 +4767,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         size="icon-xs"
                         onClick={() => setSearchText("")}
                         aria-label="Xóa tìm kiếm"
+                        className="rounded-full"
                       >
                         <X />
                       </InputGroupButton>
@@ -4778,16 +4781,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     setDesktopViewMode(val as "TABLE" | "CARDS")
                   }
                 >
-                  <TabsList className="h-9 p-0.5">
+                  <TabsList className="h-9 p-1 rounded-full">
                     <TabsTrigger
                       value="TABLE"
-                      className="h-8 px-3 text-[13px] font-semibold"
+                      className="h-7 px-3.5 rounded-full text-[13px] font-semibold"
                     >
                       Bảng
                     </TabsTrigger>
                     <TabsTrigger
                       value="CARDS"
-                      className="h-8 px-3 text-[13px] font-semibold"
+                      className="h-7 px-3.5 rounded-full text-[13px] font-semibold"
                     >
                       Thẻ theo ngày
                     </TabsTrigger>
@@ -4801,7 +4804,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               Boolean(selectedDateFilter)) && (
               <div className="flex flex-wrap items-center gap-2 pt-2 border-0 border-t border-solid border-slate-100 dark:border-border text-[13px] text-slate-600">
                 {selectedCampaignFilter !== "ALL" && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-solid border-slate-200 text-slate-700 font-medium">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-solid border-slate-200 text-slate-700 font-medium">
                     Chiến dịch:{" "}
                     {campaigns.find((c) => c.id === selectedCampaignFilter)
                       ?.name || selectedCampaignFilter}
@@ -4815,7 +4818,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   </span>
                 )}
                 {!isEmployee && selectedLevelFilter !== "ALL" && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-solid border-slate-200 text-slate-700 font-medium">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-solid border-slate-200 text-slate-700 font-medium">
                     Level:{" "}
                     {activeLevelOptions.find(
                       (o) => o.value === selectedLevelFilter,
@@ -4830,7 +4833,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   </span>
                 )}
                 {selectedDateFilter && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-100 border border-solid border-slate-200 text-slate-700 font-medium">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-solid border-slate-200 text-slate-700 font-medium">
                     Ngày: {dayjs(selectedDateFilter).format("DD/MM/YYYY")}
                     <button
                       type="button"
@@ -4858,7 +4861,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
           {/* Tầng 3A: Chế độ Bảng (Trung tính, chữ lớn thoáng, không màu mè) */}
           {desktopViewMode === "TABLE" && (
-            <Card className="rounded-xl border border-solid border-slate-200 dark:border-border shadow-xs overflow-hidden p-0 gap-0">
+            <Card className="rounded-2xl border border-solid border-slate-200/80 dark:border-border shadow-xs overflow-hidden p-0 gap-0">
               <div className="bg-slate-50/80 dark:bg-muted/40 border-0 border-b border-solid border-slate-200 dark:border-border px-4 py-2.5 flex items-center justify-between text-[13px] text-slate-600 dark:text-muted-foreground gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-2">
                   <CalendarDays className="size-4 text-[#007a73] dark:text-teal-400 shrink-0" />
@@ -4925,14 +4928,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           {desktopViewMode === "CARDS" && (
             <div className="flex flex-col gap-7">
               {loading ? (
-                <Card className="rounded-xl border border-solid border-slate-200 dark:border-border py-14 flex flex-col items-center justify-center gap-2.5">
+                <Card className="rounded-2xl border border-solid border-slate-200/80 dark:border-border py-14 flex flex-col items-center justify-center gap-2.5">
                   <Spinner className="size-6 text-[#007a73]" />
                   <span className="text-sm font-medium text-slate-500">
                     Đang tải lịch sản xuất...
                   </span>
                 </Card>
               ) : groupedJobsByDate.length === 0 ? (
-                <Card className="rounded-xl border border-solid border-slate-200 dark:border-border p-8">
+                <Card className="rounded-2xl border border-solid border-slate-200/80 dark:border-border p-8">
                   <Empty className="border-0 py-4">
                     <EmptyHeader>
                       <EmptyMedia variant="icon">
@@ -4962,7 +4965,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       <section key={dateKey} className="space-y-4">
                         <div className="flex items-center gap-3">
                           <div
-                            className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center shrink-0 ${
+                            className={`w-11 h-11 rounded-2xl flex flex-col items-center justify-center shrink-0 ${
                               isToday ? "dj-teal-tile-solid" : "dj-teal-tile"
                             }`}
                           >
@@ -4985,7 +4988,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               {fullWeekday}, {d.format("DD/MM/YYYY")}
                             </h3>
                             {isToday && (
-                              <span className="px-2 py-0.5 rounded-md bg-[#007a73] text-white text-xs font-semibold">
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#007a73] text-white text-xs font-semibold">
                                 Hôm nay
                               </span>
                             )}
@@ -5033,7 +5036,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 <div className="space-y-2.5">
                                   <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white dark:bg-card text-slate-800 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[12.5px] font-semibold [&_svg]:text-[#007a73] dark:[&_svg]:text-teal-400">
+                                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-card text-slate-800 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[12.5px] font-semibold [&_svg]:text-[#007a73] dark:[&_svg]:text-teal-400">
                                         {deptMeta.icon}
                                         <span>{deptMeta.fullLabel}</span>
                                       </span>
@@ -5169,7 +5172,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   })}
 
                   {totalMobilePages > 1 && (
-                    <Card className="rounded-xl border border-solid border-slate-200 dark:border-border shadow-xs px-4 py-3 flex-row items-center justify-between gap-2 text-[13px] text-slate-600">
+                    <Card className="rounded-2xl border border-solid border-slate-200/80 dark:border-border shadow-xs px-4 py-3 flex-row items-center justify-between gap-2 text-[13px] text-slate-600">
                       <span className="tabular-nums">
                         Hiển thị{" "}
                         <strong className="text-slate-900 dark:text-foreground">
@@ -5190,7 +5193,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             setMobilePage((p) => Math.max(1, p - 1));
                             window.scrollTo({ top: 0, behavior: "smooth" });
                           }}
-                          className="h-9 px-3.5 text-[13px] font-semibold"
+                          className="h-9 px-4 rounded-full text-[13px] font-semibold"
                         >
                           Trước
                         </Button>
@@ -5207,7 +5210,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             );
                             window.scrollTo({ top: 0, behavior: "smooth" });
                           }}
-                          className="h-9 px-3.5 text-[13px] font-semibold"
+                          className="h-9 px-4 rounded-full text-[13px] font-semibold"
                         >
                           Sau
                         </Button>
@@ -5230,7 +5233,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       >
         <DialogContent
           data-dj-dialog="true"
-          className="sm:max-w-[1060px] p-0 gap-0 overflow-hidden block"
+          className="sm:max-w-[1060px] rounded-[28px] p-0 gap-0 overflow-hidden block border-slate-200/90"
         >
           {activeDetailJob && (() => {
             const deptMeta = getDeptMeta(activeDetailJob.department);
@@ -5331,7 +5334,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   {/* Phần đỉnh màu phẳng UTH Teal (#007a73) tạo điểm nhấn thương hiệu rõ nét */}
                   <div className="dj-split-left-hero">
                     <div className="flex items-center gap-1.5 flex-wrap pr-8 lg:pr-0">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white/15 text-white text-xs font-semibold">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-semibold">
                         {deptMeta.icon}
                         <span>{deptMeta.fullLabel}</span>
                       </span>
@@ -5340,7 +5343,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           <Tooltip>
                             <TooltipTrigger
                               render={
-                                <span className="inline-flex px-2 py-0.5 rounded-md bg-white/15 text-white/95 text-xs font-semibold cursor-help">
+                                <span className="inline-flex px-2.5 py-1 rounded-full bg-white/15 text-white/95 text-xs font-semibold cursor-help">
                                   {levelInfo.label}
                                 </span>
                               }
@@ -5348,11 +5351,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             <TooltipContent>{levelInfo.tooltip}</TooltipContent>
                           </Tooltip>
                         ) : (
-                          <span className="inline-flex px-2 py-0.5 rounded-md bg-white/15 text-white/95 text-xs font-semibold">
+                          <span className="inline-flex px-2.5 py-1 rounded-full bg-white/15 text-white/95 text-xs font-semibold">
                             {levelInfo.label}
                           </span>
                         ))}
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white text-[#005e58] text-xs font-bold">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#005e58] text-xs font-bold">
                         <span className="size-1.5 rounded-full bg-[#007a73]" />
                         <span>
                           {isJobCompleted
@@ -5380,7 +5383,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     )}
 
                     {activeDetailJob.campaign && (
-                      <div className="mt-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/15 text-white/95 text-xs font-medium">
+                      <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/15 text-white/95 text-xs font-medium">
                         <Flag className="size-3" />
                         <span>{activeDetailJob.campaign.name}</span>
                       </div>
@@ -5391,7 +5394,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   <div className="dj-split-left-body">
                     <div className="space-y-3.5">
                       <div className="flex items-start gap-3">
-                        <div className="size-9 rounded-xl bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground flex items-center justify-center shrink-0">
+                        <div className="size-9 rounded-full bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground flex items-center justify-center shrink-0">
                           <Calendar className="size-4" />
                         </div>
                         <div className="min-w-0">
@@ -5417,7 +5420,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           rel="noopener noreferrer"
                           className="group flex items-start gap-3"
                         >
-                          <div className="size-9 rounded-xl bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground group-hover:bg-[var(--uth-teal-soft)] group-hover:text-[#007a73] flex items-center justify-center shrink-0 transition-colors">
+                          <div className="size-9 rounded-full bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground group-hover:bg-[var(--uth-teal-soft)] group-hover:text-[#007a73] flex items-center justify-center shrink-0 transition-colors">
                             <MapPin className="size-4" />
                           </div>
                           <div className="min-w-0">
@@ -5436,9 +5439,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           href={activeDetailJob.driveFolderUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="group flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 dark:bg-muted/50 border border-solid border-slate-200 dark:border-border hover:border-[var(--uth-teal-border)] hover:bg-[var(--uth-teal-soft)] transition-colors"
+                          className="group flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-muted/50 border border-solid border-slate-200/80 dark:border-border hover:border-[var(--uth-teal-border)] hover:bg-[var(--uth-teal-soft)] transition-colors"
                         >
-                          <div className="size-8 rounded-lg bg-white dark:bg-card text-[#007a73] border border-solid border-slate-200 dark:border-border flex items-center justify-center shrink-0">
+                          <div className="size-9 rounded-full bg-white dark:bg-card text-[#007a73] border border-solid border-slate-200/80 dark:border-border flex items-center justify-center shrink-0">
                             <FolderOpen className="size-4" />
                           </div>
                           <div className="min-w-0 flex-1">
@@ -5515,8 +5518,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 {/* ==================== CỘT PHẢI: 1 THANH TAB + LƯỚI 2 CỘT THẺ CÂN ĐỐI ==================== */}
                 <section className="dj-split-right">
                   {/* Một thanh Header duy nhất: Tab bên trái + Nút hành động chính bên phải */}
-                  <div className="px-6 pr-14 bg-card border-0 border-b border-solid border-slate-200 dark:border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
-                    <div className="flex items-center gap-1 -mb-px overflow-x-auto no-scrollbar">
+                  <div className="px-5 py-3 pr-14 bg-card border-0 border-b border-solid border-slate-200/80 dark:border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                       {(
                         [
                           {
@@ -5549,7 +5552,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       ))}
                     </div>
 
-                    <div className="py-2 flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                       {detailJobTab === "crew" &&
                         canEditPayrollJobs &&
                         !isJobCompleted &&
@@ -5561,7 +5564,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             onClick={() =>
                               openAssignModalForJob(activeDetailJob)
                             }
-                            className="h-9 px-3.5 text-[13px] font-semibold"
+                            className="h-9 px-4 rounded-full text-[13px] font-semibold"
                           >
                             {maxCrew && isFull
                               ? "Điều chỉnh Ekip"
@@ -5583,7 +5586,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             onClick={() =>
                               openEmployeeJoinModal(activeDetailJob)
                             }
-                            className="h-9 px-3.5 text-[13px] font-semibold"
+                            className="h-9 px-4 rounded-full text-[13px] font-semibold"
                           >
                             Tham gia dự án
                           </Button>
@@ -5595,7 +5598,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           variant="default"
                           icon={<Video />}
                           onClick={() => openDeviceModalForJob(activeDetailJob)}
-                          className="h-9 px-3.5 text-[13px] font-semibold"
+                          className="h-9 px-4 rounded-full text-[13px] font-semibold"
                         >
                           {isEmployee ? "Mượn thiết bị" : "Gán thiết bị"}
                         </Button>
@@ -5609,7 +5612,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           onClick={() =>
                             openDeliverableModalForJob(activeDetailJob)
                           }
-                          className="h-9 px-3.5 text-[13px] font-semibold"
+                          className="h-9 px-4 rounded-full text-[13px] font-semibold"
                         >
                           Nộp sản phẩm
                         </Button>
@@ -5665,7 +5668,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                             {memberName}
                                           </span>
                                           {isMe && (
-                                            <span className="px-1.5 py-0.5 rounded bg-[#007a73] text-white text-[10.5px] font-bold">
+                                            <span className="px-2 py-0.5 rounded-full bg-[#007a73] text-white text-[10.5px] font-bold">
                                               Bạn
                                             </span>
                                           )}
@@ -5706,7 +5709,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         <button
                                           type="button"
                                           aria-label="Xóa phân công"
-                                          className="inline-flex items-center justify-center size-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 transition-colors"
+                                          className="inline-flex items-center justify-center size-7 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 transition-colors"
                                         >
                                           <Trash2 className="size-3.5" />
                                         </button>
@@ -5731,7 +5734,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                             type="button"
                                             title="Rời khỏi vai trò này"
                                             aria-label="Rời khỏi vai trò này"
-                                            className="inline-flex items-center justify-center size-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 transition-colors"
+                                            className="inline-flex items-center justify-center size-7 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 transition-colors"
                                           >
                                             <Trash2 className="size-3.5" />
                                           </button>
@@ -6038,7 +6041,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           size="sm"
                                           variant="default"
                                           icon={<CheckCircle2 />}
-                                          className="h-8 px-3 text-[12.5px] font-semibold bg-[#007a73] hover:bg-[#005e58]"
+                                          className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#007a73] hover:bg-[#005e58]"
                                           onClick={() =>
                                             handleCompleteJobAssignment(
                                               activeDetailJob,
@@ -6066,7 +6069,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           <button
                                             type="button"
                                             title="Quyền Thống Trị: Duyệt đặc cách nếu quên chụp Timemark"
-                                            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white dark:bg-card text-slate-700 dark:text-foreground border border-solid border-slate-300 dark:border-border hover:border-[#007a73] hover:text-[#007a73] text-xs font-semibold transition-colors"
+                                            className="inline-flex items-center gap-1 h-8 px-3 rounded-full bg-white dark:bg-card text-slate-700 dark:text-foreground border border-solid border-slate-300 dark:border-border hover:border-[#007a73] hover:text-[#007a73] text-xs font-semibold transition-colors"
                                           >
                                             <Zap className="size-3.5" />
                                             <span>Đặc cách</span>
@@ -6081,7 +6084,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         </div>
                       ) : (
                         <div className="h-full min-h-[260px] flex items-center justify-center">
-                          <Empty className="border-dashed bg-card py-10 max-w-md">
+                          <Empty className="rounded-3xl border-dashed bg-card py-10 max-w-md">
                             <EmptyHeader>
                               <EmptyMedia variant="icon">
                                 <Users />
@@ -6137,7 +6140,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 <div>
                                   <div className="flex items-start justify-between gap-2">
                                     <div className="flex items-center gap-3 min-w-0">
-                                      <div className="size-10 rounded-xl bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground flex items-center justify-center shrink-0">
+                                      <div className="size-10 rounded-full bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground flex items-center justify-center shrink-0">
                                         <Video className="size-4" />
                                       </div>
                                       <div className="min-w-0">
@@ -6184,7 +6187,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           <button
                                             type="button"
                                             aria-label="Gỡ thiết bị"
-                                            className="inline-flex items-center justify-center size-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0"
+                                            className="inline-flex items-center justify-center size-7 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0"
                                           >
                                             <Trash2 className="size-3.5" />
                                           </button>
@@ -6206,7 +6209,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           <button
                                             type="button"
                                             aria-label="Duyệt gỡ máy"
-                                            className="inline-flex items-center justify-center size-7 rounded-lg text-amber-600 hover:text-rose-600 hover:bg-rose-50 shrink-0"
+                                            className="inline-flex items-center justify-center size-7 rounded-full text-amber-600 hover:text-rose-600 hover:bg-rose-50 shrink-0"
                                           >
                                             <Trash2 className="size-3.5" />
                                           </button>
@@ -6390,7 +6393,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         </div>
                       ) : (
                         <div className="h-full min-h-[260px] flex items-center justify-center">
-                          <Empty className="border-dashed bg-card py-10 max-w-md">
+                          <Empty className="rounded-3xl border-dashed bg-card py-10 max-w-md">
                             <EmptyHeader>
                               <EmptyMedia variant="icon">
                                 <Video />
@@ -6454,7 +6457,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                             val,
                                           )
                                         }
-                                        className="h-8 w-[136px] px-2 text-xs font-semibold"
+                                        className="h-8 w-[140px] rounded-full px-3 text-xs font-semibold"
                                         options={[
                                           {
                                             value: "RAW",
@@ -6475,7 +6478,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         ]}
                                       />
                                     ) : (
-                                      <span className="px-2.5 py-1 rounded-md dj-teal-pill text-xs font-semibold">
+                                      <span className="px-3 py-1 rounded-full dj-teal-pill text-xs font-semibold">
                                         {meta.label}
                                       </span>
                                     )}
@@ -6494,7 +6497,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         <button
                                           type="button"
                                           aria-label="Xóa sản phẩm"
-                                          className="inline-flex items-center justify-center size-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                          className="inline-flex items-center justify-center size-8 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                                         >
                                           <Trash2 className="size-4" />
                                         </button>
@@ -6531,7 +6534,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         </div>
                       ) : (
                         <div className="h-full min-h-[260px] flex items-center justify-center">
-                          <Empty className="border-dashed bg-card py-10 max-w-md">
+                          <Empty className="rounded-3xl border-dashed bg-card py-10 max-w-md">
                             <EmptyHeader>
                               <EmptyMedia variant="icon">
                                 <CloudUpload />
