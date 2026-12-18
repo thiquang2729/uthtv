@@ -2254,7 +2254,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 variant="default"
                 icon={<Plus />}
                 onClick={() => openAssignModalForJob(record)}
-                className="h-8 text-xs font-semibold"
+                className="h-7 px-2.5 text-[11.5px] font-semibold"
               >
                 {!maxCrew
                   ? "Phân công Ekip"
@@ -2313,7 +2313,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               return (
                 <div
                   key={a.id}
-                  className={`dj-section-card space-y-2.5 ${isMe ? "is-me" : ""}`}
+                  className={`dj-section-card space-y-1.5 ${isMe ? "is-me" : ""}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -2421,7 +2421,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   </div>
 
                   {/* Timemark Check-in / Check-out & Hoàn thành */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1.5 border-t border-slate-100">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {readiness.hasEventCheckIn ? (
                         <Tooltip>
@@ -2795,7 +2795,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 variant="outline"
                 icon={<Video />}
                 onClick={() => openDeviceModalForJob(record)}
-                className="h-8 text-xs font-semibold text-sky-700 border-sky-200 bg-sky-50/70 hover:bg-sky-100"
+                className="h-7 px-2.5 text-[11.5px] font-semibold text-sky-700 border-sky-200 bg-sky-50/70 hover:bg-sky-100"
               >
                 {isEmployee ? "Chọn / Mượn thiết bị" : "Chọn / Gán thiết bị"}
               </Button>
@@ -3132,7 +3132,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               variant="outline"
               icon={<CloudUpload />}
               onClick={() => openDeliverableModalForJob(record)}
-              className="h-8 text-xs font-semibold text-emerald-700 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100"
+              className="h-7 px-2.5 text-[11.5px] font-semibold text-emerald-700 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100"
             >
               Nộp sản phẩm Media
             </Button>
@@ -3483,63 +3483,19 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   );
 
   return (
-    <div className="daily-jobs-page space-y-3 sm:space-y-4">
-      {/* Đầu trang Editorial + Thanh KPI có biểu đồ tỷ trọng màu phẳng */}
-      <div className="space-y-3">
-        <div className="dj-page-header">
-          <div className="min-w-0">
-            <div className="dj-eyebrow-row">
-              <span>
-                LỊCH SẢN XUẤT · T{String(selectedMonth).padStart(2, "0")}/
+    <div className="daily-jobs-page space-y-2.5">
+      {/* Thanh KPI & hành động gộp gọn 1 dòng */}
+      <div className="dj-top-bar">
+        <div className="dj-kpi-inline">
+          <div className="dj-kpi-item">
+            <div className="dj-kpi-row">
+              <span className="dj-kpi-num">{jobs.length}</span>
+              <span className="dj-kpi-lbl">
+                ca quay · T{String(selectedMonth).padStart(2, "0")}/
                 {selectedYear}
               </span>
             </div>
-            <h2 className="dj-page-title">
-              {isEmployee
-                ? "Lịch Tác Nghiệp & Dự Án"
-                : "Bảng Điều Phối Job Theo Ngày"}
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {isLeadOrAdmin && (
-              <Button
-                variant="outline"
-                icon={<Flag />}
-                onClick={() => setIsCampaignModalVisible(true)}
-                className="h-9 text-xs font-semibold"
-              >
-                Chiến dịch ({campaigns.length})
-              </Button>
-            )}
-            {!isMonthLocked ? (
-              <Button
-                variant="default"
-                icon={<Plus />}
-                onClick={() => openCreateJobModal()}
-                className="h-9 text-xs sm:text-sm font-semibold"
-              >
-                {isEmployee ? "Đề xuất Job mới" : "Tạo Job mới"}
-              </Button>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
-                <Lock className="size-3.5" /> Đã khóa bảng lương T{selectedMonth}/
-                {selectedYear}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="dj-summary-strip">
-          <div className="dj-summary-cell">
-            <div className="dj-summary-label">
-              <span>{isEmployee ? "Job trong tháng" : "Tổng ca quay"}</span>
-              <span className="text-[11px] font-medium text-slate-400">
-                {openJobsCount} đang mở
-              </span>
-            </div>
-            <div className="dj-summary-value">{jobs.length}</div>
-            {!isEmployee && jobs.length > 0 ? (
+            {!isEmployee && jobs.length > 0 && (
               <div
                 className="dj-seg-bar"
                 title={`Kỹ Thuật: ${deptCounts.TECHNICAL} · Biên Tập: ${deptCounts.CONTENT} · Hậu Cần: ${deptCounts.LOGISTICS} · Toàn Đội: ${deptCounts.SHARED}`}
@@ -3581,40 +3537,37 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   />
                 )}
               </div>
-            ) : (
-              <div className="dj-summary-note">
-                Tháng {String(selectedMonth).padStart(2, "0")}/{selectedYear}
-              </div>
             )}
           </div>
 
-          <div className="dj-summary-cell">
-            <div className="dj-summary-label">
-              <span>{isEmployee ? "Đã tham gia" : "Lượt phân công Ekip"}</span>
+          <span className="dj-kpi-divider" />
+
+          <div className="dj-kpi-item">
+            <div className="dj-kpi-row">
+              <span className="dj-kpi-num">
+                {isEmployee ? myJobsCount : totalMonthCrew}
+              </span>
+              <span className="dj-kpi-lbl">
+                {isEmployee ? "dự án tham gia" : "lượt Ekip"}
+              </span>
             </div>
-            <div className="dj-summary-value">
-              {isEmployee ? myJobsCount : totalMonthCrew}
-            </div>
-            <div className="dj-summary-note">
-              {isEmployee
-                ? "Dự án bạn đăng ký"
-                : "Quay dựng, MC, Content, Hậu cần"}
-            </div>
+            <span className="text-[10.5px] text-slate-400">
+              {openJobsCount} Job còn chỗ
+            </span>
           </div>
 
-          <div className="dj-summary-cell">
-            <div className="dj-summary-label">
-              <span>Tiến độ hoàn thành</span>
-              {!isEmployee && (
-                <span className="font-bold text-[#007a73] tabular-nums">
-                  {completionPct}%
-                </span>
-              )}
-            </div>
-            <div className="dj-summary-value">
-              {isEmployee
-                ? `${jobs.filter((j) => j.assignments?.some((a) => a.userId === currentUser?.id && a.status === "APPROVED")).length}/${myJobsCount}`
-                : `${totalCompletedCrew}/${totalMonthCrew}`}
+          <span className="dj-kpi-divider" />
+
+          <div className="dj-kpi-item">
+            <div className="dj-kpi-row">
+              <span className="dj-kpi-num">
+                {isEmployee
+                  ? `${jobs.filter((j) => j.assignments?.some((a) => a.userId === currentUser?.id && a.status === "APPROVED")).length}/${myJobsCount}`
+                  : `${totalCompletedCrew}/${totalMonthCrew}`}
+              </span>
+              <span className="dj-kpi-lbl">
+                xong{!isEmployee ? ` (${completionPct}%)` : ""}
+              </span>
             </div>
             <div className="dj-flat-progress">
               <div
@@ -3642,13 +3595,41 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             </div>
           </div>
 
-          <div className="dj-summary-cell">
-            <div className="dj-summary-label">
-              <span>Sản phẩm bàn giao</span>
+          <span className="dj-kpi-divider" />
+
+          <div className="dj-kpi-item">
+            <div className="dj-kpi-row">
+              <span className="dj-kpi-num">{totalMonthDeliverables}</span>
+              <span className="dj-kpi-lbl">ấn phẩm bàn giao</span>
             </div>
-            <div className="dj-summary-value">{totalMonthDeliverables}</div>
-            <div className="dj-summary-note">Link Drive & bài truyền thông</div>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isLeadOrAdmin && (
+            <Button
+              variant="outline"
+              icon={<Flag />}
+              onClick={() => setIsCampaignModalVisible(true)}
+              className="h-8 text-xs font-semibold"
+            >
+              Chiến dịch ({campaigns.length})
+            </Button>
+          )}
+          {!isMonthLocked ? (
+            <Button
+              variant="default"
+              icon={<Plus />}
+              onClick={() => openCreateJobModal()}
+              className="h-8 text-xs font-semibold"
+            >
+              {isEmployee ? "Đề xuất Job mới" : "Tạo Job mới"}
+            </Button>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md">
+              <Lock className="size-3.5" /> Khóa T{selectedMonth}/{selectedYear}
+            </span>
+          )}
         </div>
       </div>
 
@@ -4087,7 +4068,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       {/* ==================== GIAO DIỆN DESKTOP: DẢI NGÀY TƯƠNG TÁC + RUNDOWN TIMELINE ==================== */}
       {!isMobile && (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           {/* Thanh lọc Ban & Công cụ */}
           <div className="dj-toolbar-card">
             {!isEmployee && (
@@ -4432,61 +4413,55 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 </div>
               )}
             </div>
-          </div>
+            {/* Dải ngày gọn 1 dòng tích hợp ngay đáy thanh lọc */}
+            {!loading && ribbonDays.length > 1 && (
+              <div className="dj-date-ribbon-row">
+                <button
+                  type="button"
+                  data-active={!selectedRibbonDate}
+                  onClick={() => setSelectedRibbonDate("")}
+                  className="dj-ribbon-all"
+                >
+                  <span>Cả tháng ({ribbonDays.length})</span>
+                </button>
 
-          {/* Dải ngày trong tháng tương tác (1 chạm lọc nhanh theo ngày + chấm màu Ban) */}
-          {!loading && ribbonDays.length > 1 && (
-            <div className="dj-date-ribbon-wrap">
-              <button
-                type="button"
-                data-active={!selectedRibbonDate}
-                onClick={() => setSelectedRibbonDate("")}
-                className="dj-ribbon-all"
-              >
-                <span className="text-[10px] font-bold uppercase opacity-75">
-                  Cả tháng
-                </span>
-                <span className="text-sm font-extrabold tabular-nums">
-                  {ribbonDays.length} ngày
-                </span>
-              </button>
-
-              <div className="dj-ribbon-scroll no-scrollbar">
-                {ribbonDays.map((item) => {
-                  const d = dayjs(item.key);
-                  const wd = d.day() === 0 ? "CN" : `T${d.day() + 1}`;
-                  const active = selectedRibbonDate === item.key;
-                  const isToday = item.key === todayStr;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      data-active={active}
-                      onClick={() =>
-                        setSelectedRibbonDate(active ? "" : item.key)
-                      }
-                      title={`${d.format("DD/MM/YYYY")} · ${item.count} công việc`}
-                      className={`dj-ribbon-day ${isToday ? "is-today" : ""}`}
-                    >
-                      <span className="dj-ribbon-wd">{wd}</span>
-                      <span className="dj-ribbon-num">{d.format("DD")}</span>
-                      <div className="dj-ribbon-dots">
-                        {Array.from(item.depts)
-                          .slice(0, 4)
-                          .map((code) => (
-                            <span
-                              key={code}
-                              className="dj-ribbon-dot"
-                              style={{ backgroundColor: deptDotColor(code) }}
-                            />
-                          ))}
-                      </div>
-                    </button>
-                  );
-                })}
+                <div className="dj-ribbon-scroll no-scrollbar">
+                  {ribbonDays.map((item) => {
+                    const d = dayjs(item.key);
+                    const wd = d.day() === 0 ? "CN" : `T${d.day() + 1}`;
+                    const active = selectedRibbonDate === item.key;
+                    const isToday = item.key === todayStr;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        data-active={active}
+                        onClick={() =>
+                          setSelectedRibbonDate(active ? "" : item.key)
+                        }
+                        title={`${d.format("DD/MM/YYYY")} · ${item.count} công việc`}
+                        className={`dj-ribbon-day ${isToday ? "is-today" : ""}`}
+                      >
+                        <span className="dj-ribbon-num">{d.format("DD")}</span>
+                        <span className="dj-ribbon-wd">{wd}</span>
+                        <div className="dj-ribbon-dots">
+                          {Array.from(item.depts)
+                            .slice(0, 4)
+                            .map((code) => (
+                              <span
+                                key={code}
+                                className="dj-ribbon-dot"
+                                style={{ backgroundColor: deptDotColor(code) }}
+                              />
+                            ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Danh sách Broadcast Rundown Timeline */}
           {loading ? (
@@ -4623,32 +4598,36 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 <span className="dj-rc-timecode">
                                   {record.shiftTime || "Cả ngày"}
                                 </span>
-                                <span className="dj-rc-dept-line">
-                                  <span className="dj-rc-dept-dot" />
-                                  <span>{deptMeta.label}</span>
-                                </span>
-                                {levelInfo &&
-                                  (levelInfo.tooltip ? (
-                                    <Tooltip>
-                                      <TooltipTrigger
-                                        render={
-                                          <span
-                                            onClick={(e) => e.stopPropagation()}
-                                            className="text-[11px] text-slate-400 cursor-help w-fit"
-                                          />
-                                        }
-                                      >
-                                        {levelInfo.label}
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                        {levelInfo.tooltip}
-                                      </TooltipContent>
-                                    </Tooltip>
-                                  ) : (
-                                    <span className="text-[11px] text-slate-400">
-                                      {levelInfo.label}
-                                    </span>
-                                  ))}
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <span className="dj-rc-dept-line">
+                                    <span className="dj-rc-dept-dot" />
+                                    <span>{deptMeta.label}</span>
+                                  </span>
+                                  {levelInfo &&
+                                    (levelInfo.tooltip ? (
+                                      <Tooltip>
+                                        <TooltipTrigger
+                                          render={
+                                            <span
+                                              onClick={(e) =>
+                                                e.stopPropagation()
+                                              }
+                                              className="text-[10.5px] text-slate-400 cursor-help truncate"
+                                            />
+                                          }
+                                        >
+                                          · {levelInfo.label}
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                          {levelInfo.tooltip}
+                                        </TooltipContent>
+                                      </Tooltip>
+                                    ) : (
+                                      <span className="text-[10.5px] text-slate-400 truncate">
+                                        · {levelInfo.label}
+                                      </span>
+                                    ))}
+                                </div>
                               </div>
 
                               {/* Vùng 2: Tên Job, Trạng thái, Địa điểm, Drive */}
