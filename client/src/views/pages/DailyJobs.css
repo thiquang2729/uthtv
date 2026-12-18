@@ -766,50 +766,81 @@ html.dark[data-uth-shell="active"] .dj-slot-sq {
   background-color: #005e58;
 }
 
-/* ==================== 5. INLINE EXPANDED WORKSPACE ==================== */
+/* ==================== 5. INLINE EXPANDED 2-COLUMN WORKSPACE ==================== */
 .dj-rc-expand {
   border-top: 1px solid var(--uth-border);
+  background-color: #fafaf8;
+}
+
+html.dark[data-uth-shell="active"] .dj-rc-expand {
   background-color: var(--uth-surface-muted);
 }
 
-.dj-rc-expand-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 18px;
-  background-color: var(--uth-surface);
-  border-bottom: 1px solid var(--uth-border-subtle);
-}
-
-.dj-dl {
+.dj-expand-split {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
-  gap: 6px 12px;
-  font-size: 13px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .dj-expand-split {
+    grid-template-columns: minmax(0, 1.7fr) minmax(310px, 1fr);
+  }
+}
+
+.dj-expand-crew {
+  padding: 14px 16px 16px;
   min-width: 0;
 }
 
-.dj-dl dt {
-  color: var(--uth-ink-muted);
-}
-
-.dj-dl dd {
-  color: var(--uth-ink);
-  min-width: 0;
-}
-
-.dj-rc-expand-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--uth-border-subtle);
+.dj-expand-side {
+  border-top: 1px solid var(--uth-border-subtle);
   background-color: var(--uth-surface);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.dj-rc-expand-body {
-  padding: 14px 18px 18px;
+@media (min-width: 1024px) {
+  .dj-expand-side {
+    border-top: 0;
+    border-left: 1px solid var(--uth-border);
+  }
+}
+
+.dj-side-block {
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--uth-border-subtle);
+}
+
+.dj-side-block:last-child {
+  border-bottom: 0;
+  margin-top: auto;
+}
+
+.dj-side-block.actions {
+  background-color: var(--uth-surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 2-column compact crew grid inside desktop expanded panel */
+.dj-crew-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+@media (min-width: 1200px) {
+  .dj-expand-crew .dj-crew-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.dj-inline-empty {
+  font-size: 12px;
+  color: var(--uth-ink-muted);
+  padding: 6px 0 2px;
 }
 
 /* ==================== 6. SHARED SECTION CARDS & PAGINATION ==================== */

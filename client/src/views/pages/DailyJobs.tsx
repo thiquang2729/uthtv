@@ -2298,7 +2298,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         </div>
 
         {totalCrew > 0 ? (
-          <div className="space-y-2">
+          <div className="dj-crew-grid">
             {record.assignments.map((a) => {
               const isMe = a.userId === currentUser?.id;
               const readiness = evaluateAssignmentCompletionReadiness(
@@ -2717,7 +2717,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     );
   };
 
-  const renderDevicesSection = (record: Job) => {
+  const renderDevicesSection = (record: Job, compact = false) => {
     const devList = record.deviceAssignments || [];
     const isMyJoinedJob = (record.assignments || []).some(
       (a) => a.userId === currentUser?.id && a.status !== "REJECTED",
@@ -3083,6 +3083,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               );
             })}
           </div>
+        ) : compact ? (
+          <div className="dj-inline-empty">
+            {isEmployee && !isMyJoinedJob
+              ? "Tham gia Ekip để chọn thiết bị"
+              : "Chưa gắn thiết bị cho Job này"}
+          </div>
         ) : (
           <div className="dj-empty-state">
             <Video className="size-5 text-slate-300" />
@@ -3097,7 +3103,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     );
   };
 
-  const renderDeliverablesSection = (record: Job) => {
+  const renderDeliverablesSection = (record: Job, compact = false) => {
     const list: JobMediaDeliverable[] = record.deliverables || [];
     const isMyAssignedJob = record.assignments.some(
       (a) => a.userId === currentUser?.id,
@@ -3215,6 +3221,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               );
             })}
           </div>
+        ) : compact ? (
+          <div className="dj-inline-empty">Chưa nộp sản phẩm Media</div>
         ) : (
           <div className="dj-empty-state">
             <CloudUpload className="size-5 text-slate-300" />
@@ -4721,7 +4729,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    toggleCardAccordion(record.id, "crew")
+                                    toggleCardAccordion(record.id)
                                   }
                                   title={`Ekip: ${totalCrew}${maxCrew ? `/${maxCrew}` : ""} người · ${completedCount} hoàn thành`}
                                   className="dj-slot-widget"
@@ -4753,9 +4761,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    toggleCardAccordion(record.id, "devices")
-                                  }
+                                  onClick={() => toggleCardAccordion(record.id)}
                                   className="dj-mini-stat-btn"
                                 >
                                   <span className="dj-mini-stat-val">
@@ -4766,12 +4772,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    toggleCardAccordion(
-                                      record.id,
-                                      "deliverables",
-                                    )
-                                  }
+                                  onClick={() => toggleCardAccordion(record.id)}
                                   className="dj-mini-stat-btn"
                                 >
                                   <span className="dj-mini-stat-val">
@@ -4803,125 +4804,50 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                               </div>
                             </div>
 
-                            {/* Khu vực mở rộng trực tiếp ngay trong thẻ */}
-                            {isOpen && activeTab && (
+                            {/* Khu vực mở rộng 2 cột gọn gàng: Trái = Lưới Ekip 2 cột | Phải = Thiết bị, Sản phẩm & Thao tác */}
+                            {isOpen && (
                               <div className="dj-rc-expand">
-                                <div className="dj-rc-expand-head">
-                                  <dl className="dj-dl">
-                                    <dt>Thời gian</dt>
-                                    <dd>
-                                      {hasDateRange
-                                        ? `${dayjs(record.date).format("DD/MM/YYYY")} – ${dayjs(record.endDate).format("DD/MM/YYYY")}`
-                                        : `${fullWeekday}, ${d.format("DD/MM/YYYY")}`}
-                                      {record.shiftTime
-                                        ? ` · ${record.shiftTime}`
-                                        : ""}
-                                    </dd>
-
-                                    {record.location && (
-                                      <>
-                                        <dt>Địa điểm</dt>
-                                        <dd>
-                                          <a
-                                            href={getGoogleMapsUrl(
-                                              record.location,
-                                            )}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="dj-rc-link"
-                                          >
-                                            {formatLocationDisplay(
-                                              record.location,
-                                            )}
-                                          </a>
-                                        </dd>
-                                      </>
-                                    )}
-
-                                    {record.driveFolderUrl && (
-                                      <>
-                                        <dt>Thư mục</dt>
-                                        <dd>
-                                          <a
-                                            href={record.driveFolderUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="dj-rc-link font-semibold text-[#007a73]"
-                                          >
-                                            Mở Google Drive Job
-                                          </a>
-                                        </dd>
-                                      </>
-                                    )}
-
-                                    {record.campaign && (
-                                      <>
-                                        <dt>Chiến dịch</dt>
-                                        <dd>{record.campaign.name}</dd>
-                                      </>
-                                    )}
-
-                                    {record.description && (
-                                      <>
-                                        <dt>Ghi chú</dt>
-                                        <dd>{record.description}</dd>
-                                      </>
-                                    )}
-                                  </dl>
-
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    {renderJobStatusToggle(record, false)}
-                                    {renderDeleteJobButton(record)}
+                                <div className="dj-expand-split">
+                                  <div className="dj-expand-crew">
+                                    {renderCrewSection(record)}
                                   </div>
-                                </div>
 
-                                <div className="dj-rc-expand-tabs">
-                                  {(
-                                    [
-                                      {
-                                        key: "crew",
-                                        label: "Ekip nhân sự",
-                                        count: `${totalCrew}${maxCrew ? `/${maxCrew}` : ""}`,
-                                      },
-                                      {
-                                        key: "devices",
-                                        label: "Thiết bị",
-                                        count: String(devCount),
-                                      },
-                                      {
-                                        key: "deliverables",
-                                        label: "Sản phẩm bàn giao",
-                                        count: String(delivCount),
-                                      },
-                                    ] as const
-                                  ).map((t) => (
-                                    <button
-                                      key={t.key}
-                                      type="button"
-                                      data-active={activeTab === t.key}
-                                      onClick={() =>
-                                        setExpandedJobTabs((prev) => ({
-                                          ...prev,
-                                          [record.id]: t.key,
-                                        }))
-                                      }
-                                      className="dj-dept-tab"
-                                    >
-                                      <span>{t.label}</span>
-                                      <span className="dj-dept-tab-count">
-                                        {t.count}
-                                      </span>
-                                    </button>
-                                  ))}
-                                </div>
+                                  <div className="dj-expand-side">
+                                    <div className="dj-side-block">
+                                      {renderDevicesSection(record, true)}
+                                    </div>
 
-                                <div className="dj-rc-expand-body">
-                                  {activeTab === "crew" &&
-                                    renderCrewSection(record)}
-                                  {activeTab === "devices" &&
-                                    renderDevicesSection(record)}
-                                  {activeTab === "deliverables" &&
-                                    renderDeliverablesSection(record)}
+                                    <div className="dj-side-block">
+                                      {renderDeliverablesSection(record, true)}
+                                    </div>
+
+                                    {(record.description ||
+                                      isLeadOrAdmin ||
+                                      canEditPayrollJobs) && (
+                                      <div className="dj-side-block actions">
+                                        {record.description && (
+                                          <p className="text-xs text-slate-600 leading-relaxed">
+                                            <span className="font-semibold text-slate-800">
+                                              Ghi chú:{" "}
+                                            </span>
+                                            {record.description}
+                                          </p>
+                                        )}
+                                        {(isLeadOrAdmin ||
+                                          canEditPayrollJobs) && (
+                                          <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                              {renderJobStatusToggle(
+                                                record,
+                                                false,
+                                              )}
+                                              {renderDeleteJobButton(record)}
+                                            </div>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
                             )}
