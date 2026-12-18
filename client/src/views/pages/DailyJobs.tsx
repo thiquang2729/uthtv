@@ -4245,7 +4245,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               )}
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-6">
               {groupedJobsByDate.map(([dateKey, dayJobs]) => {
                 const d = dayjs(dateKey);
                 const isToday = dateKey === todayStr;
@@ -4254,7 +4254,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   d.day() === 0 ? "Chủ Nhật" : `Thứ ${d.day() + 1}`;
 
                 return (
-                  <div key={dateKey} className="space-y-2.5">
+                  <div key={dateKey} className="space-y-3.5">
                     <div className="flex items-center justify-between px-1">
                       <div className="flex items-center gap-2.5">
                         <div
@@ -4293,7 +4293,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       </div>
                     </div>
 
-                    <div className="space-y-2.5">
+                    <div className="space-y-4">
                       {dayJobs.map((record) => {
                         const deptMeta = getDeptMeta(record.department);
                         const activeSubTab =
@@ -4886,7 +4886,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   onClick: () => openJobDetail(record.id, "crew"),
                   className: "cursor-pointer",
                 })}
-                className="[&>div:first-child]:rounded-none [&>div:first-child]:border-0 [&>div:first-child]:shadow-none [&>div:last-child]:px-4 [&>div:last-child]:pb-3.5"
+                className="dj-spaced-table [&>div:first-child]:rounded-none [&>div:first-child]:border-0 [&>div:first-child]:shadow-none [&>div:last-child]:px-4 [&>div:last-child]:py-3"
                 pagination={{
                   pageSize: 10,
                   showSizeChanger: true,
@@ -4923,7 +4923,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
           {/* Tầng 3B: Chế độ Thẻ Theo Ngày (Trung tính, chữ to rõ, không màu mè) */}
           {desktopViewMode === "CARDS" && (
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-7">
               {loading ? (
                 <Card className="rounded-xl border border-solid border-slate-200 dark:border-border py-14 flex flex-col items-center justify-center gap-2.5">
                   <Spinner className="size-6 text-[#007a73]" />
@@ -4959,7 +4959,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                       d.day() === 0 ? "Chủ Nhật" : `Thứ ${d.day() + 1}`;
 
                     return (
-                      <section key={dateKey} className="space-y-3">
+                      <section key={dateKey} className="space-y-4">
                         <div className="flex items-center gap-3">
                           <div
                             className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center shrink-0 ${
@@ -4996,7 +4996,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           <div className="flex-1 h-px bg-slate-200/80 dark:bg-border" />
                         </div>
 
-                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
                           {dayJobs.map((record) => {
                             const deptMeta = getDeptMeta(record.department);
                             const levelInfo = !isEmployee

@@ -98,24 +98,88 @@ html.dark[data-uth-shell="active"] .dj-teal-avatar-fallback {
   color: #5eead4;
 }
 
-/* Crisp DataTable styling matching EquipmentManagement & PersonnelDirectory */
-.daily-jobs-page [data-slot="table-head"] {
+/* Separated Card-Rows DataTable — Clear breathing gap between every Job */
+.daily-jobs-page .dj-spaced-table > div:first-child {
+  background-color: var(--uth-bg);
+}
+
+.daily-jobs-page .dj-spaced-table [data-slot="table-container"] {
+  background-color: var(--uth-bg);
+  padding: 6px 16px 14px;
+}
+
+.daily-jobs-page .dj-spaced-table [data-slot="table"] {
+  border-collapse: separate;
+  border-spacing: 0 14px;
+}
+
+.daily-jobs-page .dj-spaced-table > div:last-child:not(:first-child) {
+  background-color: var(--uth-surface);
+  border-top: 1px solid var(--uth-border-subtle);
+  margin-top: -12px;
+}
+
+.daily-jobs-page .dj-spaced-table [data-slot="table-header"] {
+  position: static;
+  background-color: transparent;
+  backdrop-filter: none;
+}
+
+.daily-jobs-page .dj-spaced-table [data-slot="table-header"] [data-slot="table-row"] {
+  border-bottom: 0;
+  background-color: transparent;
+}
+
+.daily-jobs-page .dj-spaced-table [data-slot="table-head"] {
+  height: auto;
+  padding-top: 6px;
+  padding-bottom: 2px;
+  background-color: transparent;
+  border: 0;
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.03em;
   color: var(--uth-ink-secondary);
 }
 
-.daily-jobs-page [data-slot="table-row"] {
-  border-bottom: 1px solid var(--uth-border-subtle);
+.daily-jobs-page .dj-spaced-table [data-slot="table-body"] [data-slot="table-row"] {
+  border: 0;
+  background-color: transparent;
 }
 
-.daily-jobs-page [data-slot="table-body"] [data-slot="table-row"]:last-child {
-  border-bottom: 0;
+.daily-jobs-page .dj-spaced-table [data-slot="table-body"] [data-slot="table-cell"] {
+  background-color: var(--uth-surface);
+  border-top: 1px solid var(--uth-border);
+  border-bottom: 1px solid var(--uth-border);
+  padding-top: 16px;
+  padding-bottom: 16px;
+  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-.daily-jobs-page [data-slot="table-body"] [data-slot="table-row"]:hover {
-  background-color: var(--uth-surface-muted);
+.daily-jobs-page .dj-spaced-table [data-slot="table-body"] [data-slot="table-cell"]:first-child {
+  border-left: 1px solid var(--uth-border);
+  border-top-left-radius: 12px;
+  border-bottom-left-radius: 12px;
+}
+
+.daily-jobs-page .dj-spaced-table [data-slot="table-body"] [data-slot="table-cell"]:last-child {
+  border-right: 1px solid var(--uth-border);
+  border-top-right-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+
+.daily-jobs-page .dj-spaced-table [data-slot="table-body"] [data-slot="table-row"]:hover [data-slot="table-cell"] {
+  border-top-color: var(--uth-teal-border);
+  border-bottom-color: var(--uth-teal-border);
+  background-color: var(--uth-surface);
+}
+
+.daily-jobs-page .dj-spaced-table [data-slot="table-body"] [data-slot="table-row"]:hover [data-slot="table-cell"]:first-child {
+  border-left-color: var(--uth-teal-border);
+}
+
+.daily-jobs-page .dj-spaced-table [data-slot="table-body"] [data-slot="table-row"]:hover [data-slot="table-cell"]:last-child {
+  border-right-color: var(--uth-teal-border);
 }
 
 /* Card hover matching global .atrium-card:hover */
@@ -164,7 +228,7 @@ html.dark[data-uth-shell="active"] .dj-stat-tile[data-active="true"] .dj-stat-lb
 .dj-crew-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 
 .dj-section-card {
