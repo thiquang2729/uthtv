@@ -170,17 +170,36 @@ const JobPrefixInput: React.FC<JobPrefixInputProps> = ({
   </InputGroup>
 );
 
+const SOFT_AVATAR_TINTS = [
+  "bg-sky-100/80 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300",
+  "bg-violet-100/80 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300",
+  "bg-emerald-100/80 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300",
+  "bg-amber-100/80 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+  "bg-rose-100/80 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
+] as const;
+
+function getSoftAvatarTint(name?: string): string {
+  if (!name) return "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300";
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  }
+  return SOFT_AVATAR_TINTS[hash % SOFT_AVATAR_TINTS.length];
+}
+
 function MemberAvatar({
   src,
   name,
   className = "size-8",
-  fallbackClassName = "dj-teal-avatar-fallback text-[11px] font-bold",
+  fallbackClassName,
 }: {
   src?: string;
   name?: string;
   className?: string;
   fallbackClassName?: string;
 }) {
+  const resolvedFallback =
+    fallbackClassName || `${getSoftAvatarTint(name)} text-[11px] font-bold`;
   return (
     <Avatar className={className}>
       <AvatarImage
@@ -188,7 +207,7 @@ function MemberAvatar({
         alt={name || "Thành viên"}
         className="object-cover"
       />
-      <AvatarFallback className={fallbackClassName}>
+      <AvatarFallback className={resolvedFallback}>
         {name ? getInitials(name) : <UserIcon className="size-3.5" />}
       </AvatarFallback>
     </Avatar>
@@ -2005,6 +2024,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         fullLabel: "Ban Hậu Cần",
         badgeVariant: "warning" as BadgeVariant,
         solidPillClass: "dj-dept-pill-logistics",
+        softChipClass:
+          "bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60",
         icon: <Wrench className="size-3" />,
         dotClass: "bg-[#ea580c]",
         textClass: "text-[#c2410c]",
@@ -2019,6 +2040,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         fullLabel: "Ban Biên Tập",
         badgeVariant: "purple" as BadgeVariant,
         solidPillClass: "dj-dept-pill-content",
+        softChipClass:
+          "bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800/60",
         icon: <PenLine className="size-3" />,
         dotClass: "bg-[#7c3aed]",
         textClass: "text-[#6d28d9]",
@@ -2033,6 +2056,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         fullLabel: "Toàn Đội",
         badgeVariant: "info" as BadgeVariant,
         solidPillClass: "dj-dept-pill-all",
+        softChipClass:
+          "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60",
         icon: <Users className="size-3" />,
         dotClass: "bg-[#0284c7]",
         textClass: "text-[#0284c7]",
@@ -2046,6 +2071,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       fullLabel: "Ban Kỹ Thuật",
       badgeVariant: "teal" as BadgeVariant,
       solidPillClass: "dj-dept-pill-technical",
+      softChipClass:
+        "bg-teal-50 text-teal-800 border-teal-200/80 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/60",
       icon: <Video className="size-3" />,
       dotClass: "bg-[#007a73]",
       textClass: "text-[#007a73]",
@@ -2169,12 +2196,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     const isPastDate = (record.endDate || record.date) < todayStr;
     return (
       <span
-        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap ${
+        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold shrink-0 whitespace-nowrap border border-solid ${
           isCompleted
-            ? "dj-teal-tile-solid"
+            ? "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60"
             : isPastDate
-              ? "bg-slate-100 text-slate-500 border border-solid border-slate-200 dark:bg-muted dark:text-muted-foreground dark:border-border"
-              : "dj-teal-pill"
+              ? "bg-slate-100 text-slate-500 border-slate-200/80 dark:bg-muted dark:text-muted-foreground dark:border-border"
+              : "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60"
         }`}
       >
         {isCompleted ? (
@@ -2182,7 +2209,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         ) : (
           <span
             className={`size-1.5 rounded-full ${
-              isPastDate ? "bg-slate-400" : "bg-[#007a73] dark:bg-teal-400"
+              isPastDate ? "bg-slate-400" : "bg-sky-500 dark:bg-sky-400"
             }`}
           />
         )}
@@ -3688,7 +3715,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           const levelInfo = !isEmployee ? getLevelInfo(record) : null;
           return (
             <div className="flex flex-col items-center gap-1">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-card text-slate-800 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[13px] font-semibold whitespace-nowrap [&_svg]:text-[#007a73] dark:[&_svg]:text-teal-400">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-solid text-[13px] font-semibold whitespace-nowrap ${deptMeta.softChipClass}`}
+              >
                 {deptMeta.icon}
                 <span>{deptMeta.label}</span>
               </span>
@@ -3768,8 +3797,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             <MemberAvatar
                               src={memberAvatar}
                               name={memberName}
-                              className="size-8 border border-solid border-slate-200"
-                              fallbackClassName="dj-teal-avatar-fallback text-[11px] font-bold"
+                              className="size-8 border border-solid border-white dark:border-card"
                             />
                           </span>
                         }
@@ -3828,7 +3856,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 <Progress
                   value={pct}
                   indicatorClassName={
-                    totalCrew === 0 ? "bg-slate-300" : "bg-[#007a73]"
+                    totalCrew === 0 ? "bg-slate-300" : "bg-emerald-500"
                   }
                   className="flex-1"
                 />
@@ -5036,7 +5064,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 <div className="space-y-2.5">
                                   <div className="flex items-center justify-between gap-2 flex-wrap">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-card text-slate-800 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[12.5px] font-semibold [&_svg]:text-[#007a73] dark:[&_svg]:text-teal-400">
+                                      <span
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-solid text-[12.5px] font-semibold ${deptMeta.softChipClass}`}
+                                      >
                                         {deptMeta.icon}
                                         <span>{deptMeta.fullLabel}</span>
                                       </span>
@@ -5114,8 +5144,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                               <MemberAvatar
                                                 src={memberAvatar}
                                                 name={memberName}
-                                                className="size-8 border border-solid border-slate-200"
-                                                fallbackClassName="dj-teal-avatar-fallback text-[11px] font-bold"
+                                                className="size-8 border border-solid border-white dark:border-card"
                                               />
                                             </span>
                                           );
@@ -5142,7 +5171,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           indicatorClassName={
                                             totalCrew === 0
                                               ? "bg-slate-300"
-                                              : "bg-[#007a73]"
+                                              : "bg-emerald-500"
                                           }
                                           className="w-16"
                                         />
@@ -5329,12 +5358,13 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
             return (
               <div className="dj-split-dialog">
-                {/* ==================== CỘT TRÁI: HERO UTH TEAL + THÔNG TIN JOB ==================== */}
+                {/* ==================== CỘT TRÁI: THÔNG TIN JOB NỀN TRẮNG THOÁNG ==================== */}
                 <aside className="dj-split-left no-scrollbar">
-                  {/* Phần đỉnh màu phẳng UTH Teal (#007a73) tạo điểm nhấn thương hiệu rõ nét */}
                   <div className="dj-split-left-hero">
                     <div className="flex items-center gap-1.5 flex-wrap pr-8 lg:pr-0">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-white text-xs font-semibold">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-solid text-xs font-semibold ${deptMeta.softChipClass}`}
+                      >
                         {deptMeta.icon}
                         <span>{deptMeta.fullLabel}</span>
                       </span>
@@ -5343,7 +5373,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           <Tooltip>
                             <TooltipTrigger
                               render={
-                                <span className="inline-flex px-2.5 py-1 rounded-full bg-white/15 text-white/95 text-xs font-semibold cursor-help">
+                                <span className="inline-flex px-2.5 py-1 rounded-full bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground text-xs font-semibold cursor-help">
                                   {levelInfo.label}
                                 </span>
                               }
@@ -5351,25 +5381,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             <TooltipContent>{levelInfo.tooltip}</TooltipContent>
                           </Tooltip>
                         ) : (
-                          <span className="inline-flex px-2.5 py-1 rounded-full bg-white/15 text-white/95 text-xs font-semibold">
+                          <span className="inline-flex px-2.5 py-1 rounded-full bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground text-xs font-semibold">
                             {levelInfo.label}
                           </span>
                         ))}
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#005e58] text-xs font-bold">
-                        <span className="size-1.5 rounded-full bg-[#007a73]" />
-                        <span>
-                          {isJobCompleted
-                            ? "Đã xong"
-                            : isPastJob
-                              ? "Đã qua ngày"
-                              : "Đang triển khai"}
-                        </span>
-                      </span>
+                      {renderJobStatusBadge(activeDetailJob)}
                     </div>
 
-                    <DialogHeader className="mt-3 gap-0">
+                    <DialogHeader className="mt-3.5 gap-0">
                       <DialogTitle
-                        className="text-[19px] font-extrabold text-white leading-snug tracking-tight"
+                        className="text-[19px] font-extrabold text-slate-900 dark:text-foreground leading-snug tracking-tight"
                         style={{ fontFamily: "var(--font-display)" }}
                       >
                         {activeDetailJob.title}
@@ -5377,14 +5398,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     </DialogHeader>
 
                     {activeDetailJob.description && (
-                      <p className="text-[13px] text-white/80 leading-relaxed mt-2">
+                      <p className="text-[13.5px] text-slate-500 dark:text-muted-foreground leading-relaxed mt-2">
                         {activeDetailJob.description}
                       </p>
                     )}
 
                     {activeDetailJob.campaign && (
-                      <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/15 text-white/95 text-xs font-medium">
-                        <Flag className="size-3" />
+                      <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground text-xs font-medium">
+                        <Flag className="size-3 text-slate-500" />
                         <span>{activeDetailJob.campaign.name}</span>
                       </div>
                     )}
@@ -5394,7 +5415,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   <div className="dj-split-left-body">
                     <div className="space-y-3.5">
                       <div className="flex items-start gap-3">
-                        <div className="size-9 rounded-full bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground flex items-center justify-center shrink-0">
+                        <div className="size-9 rounded-full bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground flex items-center justify-center shrink-0">
                           <Calendar className="size-4" />
                         </div>
                         <div className="min-w-0">
@@ -5420,14 +5441,14 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           rel="noopener noreferrer"
                           className="group flex items-start gap-3"
                         >
-                          <div className="size-9 rounded-full bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground group-hover:bg-[var(--uth-teal-soft)] group-hover:text-[#007a73] flex items-center justify-center shrink-0 transition-colors">
+                          <div className="size-9 rounded-full bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground group-hover:bg-sky-50 group-hover:text-sky-600 flex items-center justify-center shrink-0 transition-colors">
                             <MapPin className="size-4" />
                           </div>
                           <div className="min-w-0">
                             <div className="text-[12px] font-medium text-slate-500">
                               Địa điểm
                             </div>
-                            <div className="text-[13.5px] font-semibold text-slate-900 dark:text-foreground group-hover:text-[#007a73] leading-snug mt-0.5 transition-colors">
+                            <div className="text-[13.5px] font-semibold text-slate-900 dark:text-foreground group-hover:text-sky-700 leading-snug mt-0.5 transition-colors">
                               {formatLocationDisplay(activeDetailJob.location)}
                             </div>
                           </div>
@@ -5439,26 +5460,26 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           href={activeDetailJob.driveFolderUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="group flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-muted/50 border border-solid border-slate-200/80 dark:border-border hover:border-[var(--uth-teal-border)] hover:bg-[var(--uth-teal-soft)] transition-colors"
+                          className="group flex items-center gap-3 p-3 rounded-2xl bg-slate-50/80 dark:bg-muted/50 border border-solid border-slate-200/80 dark:border-border hover:border-sky-200 hover:bg-sky-50/60 transition-colors"
                         >
-                          <div className="size-9 rounded-full bg-white dark:bg-card text-[#007a73] border border-solid border-slate-200/80 dark:border-border flex items-center justify-center shrink-0">
+                          <div className="size-9 rounded-full bg-white dark:bg-card text-sky-600 border border-solid border-slate-200/80 dark:border-border flex items-center justify-center shrink-0">
                             <FolderOpen className="size-4" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="text-[13.5px] font-bold text-slate-900 dark:text-foreground group-hover:text-[#007a73]">
+                            <div className="text-[13.5px] font-bold text-slate-900 dark:text-foreground group-hover:text-sky-700">
                               Google Drive Job
                             </div>
                             <div className="text-[11.5px] text-slate-500">
                               Mở thư mục source & ấn phẩm
                             </div>
                           </div>
-                          <ArrowRight className="size-4 text-slate-400 group-hover:text-[#007a73] shrink-0" />
+                          <ArrowRight className="size-4 text-slate-400 group-hover:text-sky-600 shrink-0" />
                         </a>
                       )}
                     </div>
 
                     {/* Tiến độ & chỉ số gọn sạch */}
-                    <div className="pt-4 border-0 border-t border-solid border-slate-200/80 dark:border-border space-y-3">
+                    <div className="pt-4 border-0 border-t border-solid border-slate-100 dark:border-border space-y-3">
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-[13px]">
                           <span className="font-semibold text-slate-600 dark:text-muted-foreground">
@@ -5471,7 +5492,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         <Progress
                           value={crewPct}
                           indicatorClassName={
-                            totalCrew === 0 ? "bg-slate-300" : "bg-[#007a73]"
+                            totalCrew === 0 ? "bg-slate-300" : "bg-emerald-500"
                           }
                         />
                       </div>
@@ -5517,9 +5538,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
                 {/* ==================== CỘT PHẢI: 1 THANH TAB + LƯỚI 2 CỘT THẺ CÂN ĐỐI ==================== */}
                 <section className="dj-split-right">
-                  {/* Một thanh Header duy nhất: Tab bên trái + Nút hành động chính bên phải */}
-                  <div className="px-5 py-3 pr-14 bg-card border-0 border-b border-solid border-slate-200/80 dark:border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {/* Một thanh Header duy nhất: Tab segmented sạch bên trái + Nút hành động chính bên phải */}
+                  <div className="px-5 py-3 pr-14 bg-card border-0 border-b border-solid border-slate-100 dark:border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div className="dj-dlg-tab-track overflow-x-auto no-scrollbar">
                       {(
                         [
                           {
@@ -5659,8 +5680,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                       <MemberAvatar
                                         src={memberAvatar}
                                         name={memberName}
-                                        className="size-10 border border-solid border-slate-200 shrink-0"
-                                        fallbackClassName="bg-slate-900 text-white dark:bg-slate-700 text-xs font-bold"
+                                        className="size-10 border border-solid border-white dark:border-card shadow-2xs shrink-0"
+                                        fallbackClassName={`${getSoftAvatarTint(memberName)} text-xs font-bold`}
                                       />
                                       <div className="min-w-0">
                                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -5668,7 +5689,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                             {memberName}
                                           </span>
                                           {isMe && (
-                                            <span className="px-2 py-0.5 rounded-full bg-[#007a73] text-white text-[10.5px] font-bold">
+                                            <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 text-[10.5px] font-bold">
                                               Bạn
                                             </span>
                                           )}
@@ -5977,7 +5998,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                 <div className="mt-3.5 pt-3 border-0 border-t border-solid border-slate-100 dark:border-border/70 flex items-center justify-between gap-2">
                                   <div>
                                     {a.status === "APPROVED" ? (
-                                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#007a73] dark:text-teal-400">
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                                         <CheckCircle2 className="size-3.5" />
                                         <span>
                                           {a.isSuperAdminOverride
@@ -5990,15 +6011,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         Đã từ chối
                                       </span>
                                     ) : readiness.canComplete ? (
-                                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#007a73] dark:text-teal-400">
-                                        <span className="size-1.5 rounded-full bg-[#007a73]" />
+                                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                        <span className="size-1.5 rounded-full bg-emerald-500" />
                                         <span>Đủ điều kiện duyệt</span>
                                       </span>
                                     ) : (
                                       <Tooltip>
                                         <TooltipTrigger
                                           render={
-                                            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 cursor-help">
+                                            <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400 cursor-help">
                                               <Lock className="size-3 text-slate-400" />
                                               <span>Đang làm</span>
                                             </span>
@@ -6041,7 +6062,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           size="sm"
                                           variant="default"
                                           icon={<CheckCircle2 />}
-                                          className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-[#007a73] hover:bg-[#005e58]"
+                                          className="h-8 px-3.5 rounded-full text-[12.5px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
                                           onClick={() =>
                                             handleCompleteJobAssignment(
                                               activeDetailJob,
@@ -6069,7 +6090,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           <button
                                             type="button"
                                             title="Quyền Thống Trị: Duyệt đặc cách nếu quên chụp Timemark"
-                                            className="inline-flex items-center gap-1 h-8 px-3 rounded-full bg-white dark:bg-card text-slate-700 dark:text-foreground border border-solid border-slate-300 dark:border-border hover:border-[#007a73] hover:text-[#007a73] text-xs font-semibold transition-colors"
+                                            className="inline-flex items-center gap-1 h-8 px-3 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-solid border-amber-200/90 dark:border-amber-800/60 hover:bg-amber-100/80 hover:border-amber-300 text-xs font-semibold transition-colors"
                                           >
                                             <Zap className="size-3.5" />
                                             <span>Đặc cách</span>
@@ -6151,8 +6172,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                           <MemberAvatar
                                             src={operatorAvatar}
                                             name={operatorName}
-                                            className="size-4.5 border border-solid border-slate-200 shrink-0"
-                                            fallbackClassName="bg-slate-800 text-white text-[9px] font-bold"
+                                            className="size-4.5 border border-solid border-white dark:border-card shrink-0"
+                                            fallbackClassName={`${getSoftAvatarTint(operatorName)} text-[9px] font-bold`}
                                           />
                                           <span className="truncate font-medium text-slate-700 dark:text-foreground/80">
                                             {operatorName}
@@ -6374,10 +6395,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                   <span
                                     className={`font-bold ${
                                       da.status === "RETURNED"
-                                        ? "text-[#007a73]"
+                                        ? "text-emerald-600 dark:text-emerald-400"
                                         : da.status === "ISSUE"
                                           ? "text-rose-600"
-                                          : "text-slate-800 dark:text-foreground"
+                                          : "text-slate-700 dark:text-foreground"
                                     }`}
                                   >
                                     {da.status === "RETURNED"
@@ -6438,8 +6459,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         <MemberAvatar
                                           src={editorAvatar}
                                           name={editorName}
-                                          className="size-5 border border-solid border-slate-200 shrink-0"
-                                          fallbackClassName="bg-slate-800 text-white text-[9px] font-bold"
+                                          className="size-5 border border-solid border-white dark:border-card shrink-0"
+                                          fallbackClassName={`${getSoftAvatarTint(editorName)} text-[9px] font-bold`}
                                         />
                                         <span>{editorName}</span>
                                       </div>
@@ -6511,7 +6532,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                     href={deliv.driveUrl}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#007a73] hover:underline"
+                                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-sky-600 hover:text-sky-700 hover:underline"
                                   >
                                     <Link2 className="size-3.5" />
                                     <span>Link Google Drive</span>
