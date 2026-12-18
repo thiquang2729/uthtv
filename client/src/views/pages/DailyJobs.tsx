@@ -5221,7 +5221,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         </div>
       )}
 
-      {/* Dialog Chi Tiết & Điều Phối Job (Trung tính, chữ rõ ràng) */}
+      {/* Dialog Chi Tiết & Điều Phối Job — Gọn, Trực Quan, 1 Hàng Thẳng Cột */}
       <Dialog
         open={Boolean(activeDetailJob)}
         onOpenChange={(open) => {
@@ -5230,14 +5230,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       >
         <DialogContent
           data-dj-dialog="true"
-          className="sm:max-w-[880px] max-h-[90vh] overflow-y-auto no-scrollbar p-5 sm:p-6"
+          className="sm:max-w-[920px] max-h-[88vh] p-0 gap-0 overflow-hidden flex flex-col"
         >
           {activeDetailJob && (() => {
             const deptMeta = getDeptMeta(activeDetailJob.department);
             const levelInfo = !isEmployee
               ? getLevelInfo(activeDetailJob)
               : null;
-            const activeCrew = (activeDetailJob.assignments || []).filter(
+            const allAssignments = activeDetailJob.assignments || [];
+            const activeCrew = allAssignments.filter(
               (a) => a.status !== "REJECTED",
             );
             const totalCrew = activeCrew.length;
@@ -5246,14 +5247,75 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             const completedCount = activeCrew.filter(
               (a) => a.status === "APPROVED",
             ).length;
+            const crewPct =
+              totalCrew > 0
+                ? Math.round((completedCount / totalCrew) * 100)
+                : 0;
             const devList = activeDetailJob.deviceAssignments || [];
-            const returnedDevCount = devList.filter(
-              (da) => da.status === "RETURNED",
-            ).length;
             const delivList = activeDetailJob.deliverables || [];
-            const approvedDelivCount = delivList.filter(
-              (d) => d.status === "APPROVED" || d.status === "PUBLISHED",
-            ).length;
+            const isJobCompleted = activeDetailJob.status === "COMPLETED";
+            const isPastJob =
+              (activeDetailJob.endDate || activeDetailJob.date) < todayStr;
+            const myAssignments = activeCrew.filter(
+              (a) => a.userId === currentUser?.id,
+            );
+            const isMyJoined = myAssignments.length > 0;
+            const isMyOnlyLogistics =
+              isEmployee &&
+              myAssignments.length > 0 &&
+              myAssignments.every(
+                (a) =>
+                  isLogisticsRole(a.role) || isLogisticsRole(a.roleTitle),
+              );
+            const isMyCrewDone =
+              myAssignments.length > 0 &&
+              (myAssignments.some(
+                (a) =>
+                  a.status === "APPROVED" ||
+                  Boolean(a.completedAt) ||
+                  isAssignmentCompleted(a),
+              ) ||
+                isOperatorDoneInJob(
+                  activeDetailJob.assignments,
+                  currentUser?.id,
+                ) ||
+                isUserLockedInJob(
+                  activeDetailJob.assignments,
+                  currentUser?.id,
+                ));
+            const hasEligibleCrewForDevice = activeCrew.some(
+              (a) =>
+                a.status !== "APPROVED" &&
+                !a.completedAt &&
+                !isAssignmentCompleted(a) &&
+                !isLogisticsRole(a.role) &&
+                !isLogisticsRole(a.roleTitle),
+            );
+            const employeeBorrowedDevice = isEmployee
+              ? devList.find(
+                  (da) =>
+                    da.operatorId === currentUser?.id &&
+                    da.isActive !== false &&
+                    da.status !== "RETURNED",
+                )
+              : undefined;
+            const canSelectOrAssignDevice =
+              !isMonthLocked &&
+              !isPastJob &&
+              !isJobCompleted &&
+              !employeeBorrowedDevice &&
+              (isLeadOrAdmin
+                ? hasEligibleCrewForDevice
+                : isMyJoined && !isMyOnlyLogistics && !isMyCrewDone);
+            const isMyCrewDoneForSubmit =
+              isEmployee &&
+              myAssignments.length > 0 &&
+              myAssignments.every(
+                (a) => a.status === "APPROVED" || Boolean(a.completedAt),
+              );
+            const canSubmitDeliv =
+              isLeadOrAdmin || (isMyJoined && !isMyCrewDoneForSubmit);
+
             const d = dayjs(activeDetailJob.date);
             const fullWeekday =
               d.day() === 0 ? "Chủ Nhật" : `Thứ ${d.day() + 1}`;
@@ -5264,231 +5326,1163 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
             return (
               <>
-                <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2.5 text-slate-900 dark:text-foreground font-bold text-base pr-8">
-                    <span>Chi Tiết & Điều Phối Công Việc</span>
-                    {renderJobStatusBadge(activeDetailJob)}
-                  </DialogTitle>
-                </DialogHeader>
-
-                <div className="flex flex-col gap-4">
-                  {/* Khối tóm tắt sự kiện */}
-                  <div className="relative overflow-hidden p-4 sm:p-5 bg-slate-50 dark:bg-muted/40 rounded-2xl border border-solid border-slate-200 dark:border-border before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-[#007a73] flex flex-col gap-3">
-                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md dj-teal-pill text-[13px] font-semibold">
-                            {deptMeta.icon}
-                            <span>{deptMeta.fullLabel}</span>
-                          </span>
-                          {levelInfo &&
-                            (levelInfo.tooltip ? (
-                              <Tooltip>
-                                <TooltipTrigger
-                                  render={
-                                    <span className="inline-flex px-2.5 py-0.5 rounded-md bg-white dark:bg-card text-slate-700 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[13px] font-semibold cursor-help">
-                                      {levelInfo.label}
-                                    </span>
-                                  }
-                                />
-                                <TooltipContent>
-                                  {levelInfo.tooltip}
-                                </TooltipContent>
-                              </Tooltip>
-                            ) : (
-                              <span className="inline-flex px-2.5 py-0.5 rounded-md bg-white dark:bg-card text-slate-700 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[13px] font-semibold">
+                {/* 1. Header Trực Tiếp (Không lồng khung hộp thừa) */}
+                <div className="px-6 pt-5 pb-4 bg-card border-0 border-b border-solid border-slate-200 dark:border-border shrink-0">
+                  <div className="flex items-center gap-2 flex-wrap pr-9">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md dj-teal-pill text-[12.5px] font-semibold">
+                      {deptMeta.icon}
+                      <span>{deptMeta.fullLabel}</span>
+                    </span>
+                    {levelInfo &&
+                      (levelInfo.tooltip ? (
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <span className="inline-flex px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[12.5px] font-semibold cursor-help">
                                 {levelInfo.label}
                               </span>
-                            ))}
-                          {activeDetailJob.campaign && (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-white dark:bg-card text-slate-700 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[13px] font-medium">
-                              <Flag className="size-3 text-slate-400" />
-                              <span>{activeDetailJob.campaign.name}</span>
-                            </span>
-                          )}
-                        </div>
+                            }
+                          />
+                          <TooltipContent>{levelInfo.tooltip}</TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <span className="inline-flex px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[12.5px] font-semibold">
+                          {levelInfo.label}
+                        </span>
+                      ))}
+                    {renderJobStatusBadge(activeDetailJob)}
+                    {activeDetailJob.campaign && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-muted text-slate-700 dark:text-foreground border border-solid border-slate-200 dark:border-border text-[12.5px] font-medium">
+                        <Flag className="size-3 text-slate-400" />
+                        <span>{activeDetailJob.campaign.name}</span>
+                      </span>
+                    )}
+                  </div>
 
-                        <h3
-                          className="font-extrabold text-slate-900 dark:text-foreground text-lg sm:text-xl leading-snug m-0"
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mt-2.5">
+                    <div className="min-w-0 flex-1">
+                      <DialogHeader className="gap-1">
+                        <DialogTitle
+                          className="text-xl sm:text-[21px] font-extrabold text-slate-900 dark:text-foreground leading-snug tracking-tight"
                           style={{ fontFamily: "var(--font-display)" }}
                         >
                           {activeDetailJob.title}
-                        </h3>
-
-                        {activeDetailJob.description && (
-                          <p className="text-sm text-slate-600 dark:text-muted-foreground leading-relaxed m-0">
-                            {activeDetailJob.description}
-                          </p>
-                        )}
-                      </div>
-
-                      {(isLeadOrAdmin || canEditPayrollJobs) && (
-                        <div className="flex items-center gap-2 shrink-0">
-                          {renderJobStatusToggle(activeDetailJob, false)}
-                          {renderDeleteJobButton(activeDetailJob)}
-                        </div>
+                        </DialogTitle>
+                      </DialogHeader>
+                      {activeDetailJob.description && (
+                        <p className="text-[13.5px] text-slate-500 dark:text-muted-foreground leading-relaxed mt-1">
+                          {activeDetailJob.description}
+                        </p>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-0 border-t border-solid border-slate-200/80 dark:border-border text-sm text-slate-700 dark:text-muted-foreground">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-foreground">
-                        <Calendar className="size-4 text-[#007a73]" />
+                    {(isLeadOrAdmin || canEditPayrollJobs) && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        {renderJobStatusToggle(activeDetailJob, false)}
+                        {renderDeleteJobButton(activeDetailJob)}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-3.5 text-[13.5px] text-slate-600 dark:text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-foreground">
+                      <Calendar className="size-4 text-[#007a73]" />
+                      <span>
+                        {fullWeekday}, {d.format("DD/MM/YYYY")}
+                        {hasDateRange
+                          ? ` → ${dayjs(activeDetailJob.endDate).format("DD/MM/YYYY")}`
+                          : ""}
+                      </span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 tabular-nums">
+                      <Clock className="size-4 text-slate-400" />
+                      <span>{activeDetailJob.shiftTime || "Cả ngày"}</span>
+                    </span>
+                    {activeDetailJob.location && (
+                      <a
+                        href={getGoogleMapsUrl(activeDetailJob.location)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-slate-700 dark:text-foreground hover:text-[#007a73] hover:underline"
+                      >
+                        <MapPin className="size-4 text-slate-400 shrink-0" />
                         <span>
-                          {fullWeekday}, {d.format("DD/MM/YYYY")}
-                          {hasDateRange
-                            ? ` → ${dayjs(activeDetailJob.endDate).format("DD/MM/YYYY")}`
-                            : ""}
+                          {formatLocationDisplay(activeDetailJob.location)}
                         </span>
-                      </span>
-
-                      <span className="inline-flex items-center gap-1.5 tabular-nums">
-                        <Clock className="size-4 text-slate-400" />
-                        <span>{activeDetailJob.shiftTime || "Cả ngày"}</span>
-                      </span>
-
-                      {activeDetailJob.location && (
-                        <a
-                          href={getGoogleMapsUrl(activeDetailJob.location)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-slate-700 dark:text-foreground hover:text-[#007a73] hover:underline"
-                        >
-                          <MapPin className="size-4 text-slate-400 shrink-0" />
-                          <span>
-                            {formatLocationDisplay(activeDetailJob.location)}
-                          </span>
-                        </a>
-                      )}
-
-                      {activeDetailJob.driveFolderUrl && (
-                        <a
-                          href={activeDetailJob.driveFolderUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 font-semibold text-[#007a73] hover:underline"
-                        >
-                          <FolderOpen className="size-4" />
-                          <span>Mở Google Drive Job</span>
-                        </a>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 3 Ô Thống Kê theo tông chủ đạo UTH Teal */}
-                  <div className="grid grid-cols-3 gap-3 text-center">
-                    <button
-                      type="button"
-                      data-active={detailJobTab === "crew"}
-                      onClick={() => setDetailJobTab("crew")}
-                      className="dj-stat-tile cursor-pointer"
-                    >
-                      <div className="dj-stat-lbl text-[13px] text-slate-500 font-semibold">
-                        Ekip hoàn thành
-                      </div>
-                      <div className="dj-stat-num text-2xl font-black text-slate-900 dark:text-foreground mt-1 tabular-nums">
-                        {completedCount}/{totalCrew}
-                      </div>
-                      <div className="text-[12.5px] text-slate-500 font-medium mt-0.5 tabular-nums">
-                        {maxCrew
-                          ? isFull
-                            ? `Đủ ${maxCrew} người`
-                            : `Còn ${maxCrew - totalCrew} chỗ`
-                          : "Không giới hạn"}
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-active={detailJobTab === "devices"}
-                      onClick={() => setDetailJobTab("devices")}
-                      className="dj-stat-tile cursor-pointer"
-                    >
-                      <div className="dj-stat-lbl text-[13px] text-slate-500 font-semibold">
-                        Thiết bị bàn giao
-                      </div>
-                      <div className="dj-stat-num text-2xl font-black text-slate-900 dark:text-foreground mt-1 tabular-nums">
-                        {devList.length} máy
-                      </div>
-                      <div className="text-[12.5px] text-slate-500 font-medium mt-0.5 tabular-nums">
-                        {devList.length > 0
-                          ? `${returnedDevCount} đã hoàn trả`
-                          : "Chưa gắn máy"}
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      data-active={detailJobTab === "deliverables"}
-                      onClick={() => setDetailJobTab("deliverables")}
-                      className="dj-stat-tile cursor-pointer"
-                    >
-                      <div className="dj-stat-lbl text-[13px] text-slate-500 font-semibold">
-                        Sản phẩm Media
-                      </div>
-                      <div className="dj-stat-num text-2xl font-black text-slate-900 dark:text-foreground mt-1 tabular-nums">
-                        {delivList.length} ấn phẩm
-                      </div>
-                      <div className="text-[12.5px] text-slate-500 font-medium mt-0.5 tabular-nums">
-                        {delivList.length > 0
-                          ? `${approvedDelivCount} đã duyệt/đăng`
-                          : "Chưa nộp link"}
-                      </div>
-                    </button>
-                  </div>
-
-                  {/* Thanh Tab Chuyên Mục */}
-                  <div className="flex flex-col gap-3.5">
-                    <Tabs
-                      value={detailJobTab}
-                      onValueChange={(val) =>
-                        setDetailJobTab(
-                          val as "crew" | "devices" | "deliverables",
-                        )
-                      }
-                    >
-                      <TabsList className="h-10 p-1 w-full sm:w-auto grid grid-cols-3 sm:inline-flex">
-                        <TabsTrigger
-                          value="crew"
-                          className="h-8 px-3.5 text-[13.5px] font-semibold"
-                        >
-                          Ekip nhân sự ({totalCrew}
-                          {maxCrew ? `/${maxCrew}` : ""})
-                        </TabsTrigger>
-                        <TabsTrigger
-                          value="devices"
-                          className="h-8 px-3.5 text-[13.5px] font-semibold"
-                        >
-                          Thiết bị ({devList.length})
-                        </TabsTrigger>
-                        <TabsTrigger
-                          value="deliverables"
-                          className="h-8 px-3.5 text-[13.5px] font-semibold"
-                        >
-                          Sản phẩm ({delivList.length})
-                        </TabsTrigger>
-                      </TabsList>
-                    </Tabs>
-
-                    <div className="max-h-[44vh] overflow-y-auto no-scrollbar pr-0.5">
-                      {detailJobTab === "crew" &&
-                        renderCrewSection(activeDetailJob)}
-                      {detailJobTab === "devices" &&
-                        renderDevicesSection(activeDetailJob)}
-                      {detailJobTab === "deliverables" &&
-                        renderDeliverablesSection(activeDetailJob)}
-                    </div>
+                      </a>
+                    )}
+                    {activeDetailJob.driveFolderUrl && (
+                      <a
+                        href={activeDetailJob.driveFolderUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 font-semibold text-[#007a73] hover:underline"
+                      >
+                        <FolderOpen className="size-4" />
+                        <span>Google Drive</span>
+                      </a>
+                    )}
                   </div>
                 </div>
 
-                <DialogFooter>
+                {/* 2. Một Thanh Tab + Nút Thao Tác Chính Duy Nhất (Bỏ hoàn toàn 3 ô trùng lặp) */}
+                <div className="px-6 bg-slate-50/90 dark:bg-muted/40 border-0 border-b border-solid border-slate-200 dark:border-border flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-1 -mb-px overflow-x-auto no-scrollbar">
+                    {(
+                      [
+                        {
+                          key: "crew",
+                          label: "Ekip nhân sự",
+                          count: `${totalCrew}${maxCrew ? `/${maxCrew}` : ""}`,
+                        },
+                        {
+                          key: "devices",
+                          label: "Thiết bị",
+                          count: String(devList.length),
+                        },
+                        {
+                          key: "deliverables",
+                          label: "Sản phẩm",
+                          count: String(delivList.length),
+                        },
+                      ] as const
+                    ).map((t) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        data-active={detailJobTab === t.key}
+                        onClick={() => setDetailJobTab(t.key)}
+                        className="dj-dlg-tab"
+                      >
+                        <span>{t.label}</span>
+                        <span className="dj-dlg-tab-badge">{t.count}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="py-2 flex items-center gap-2">
+                    {detailJobTab === "crew" &&
+                      canEditPayrollJobs &&
+                      (isJobCompleted ? (
+                        <span className="text-xs font-semibold text-slate-500">
+                          Đã đóng phân công
+                        </span>
+                      ) : isPastJob ? (
+                        <span className="text-xs font-semibold text-slate-500">
+                          Đã qua ngày
+                        </span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          icon={<Plus />}
+                          onClick={() => openAssignModalForJob(activeDetailJob)}
+                          className="h-9 px-3.5 text-[13px] font-semibold"
+                        >
+                          {maxCrew && isFull
+                            ? "Điều chỉnh Ekip"
+                            : "Phân công Ekip"}
+                        </Button>
+                      ))}
+
+                    {detailJobTab === "crew" &&
+                      isEmployee &&
+                      !isMonthLocked &&
+                      (isJobCompleted || isPastJob ? null : isMyJoined ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold dj-teal-pill px-2.5 py-1 rounded-md">
+                          <CheckCircle2 className="size-3.5" /> Bạn đã tham gia
+                        </span>
+                      ) : isFull ? (
+                        <span className="text-xs font-semibold text-slate-500">
+                          Đã đủ người ({totalCrew}/{maxCrew})
+                        </span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="default"
+                          icon={<Plus />}
+                          onClick={() => openEmployeeJoinModal(activeDetailJob)}
+                          className="h-9 px-3.5 text-[13px] font-semibold"
+                        >
+                          Tham gia dự án
+                        </Button>
+                      ))}
+
+                    {detailJobTab === "devices" &&
+                      (employeeBorrowedDevice ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold dj-teal-pill px-2.5 py-1 rounded-md">
+                          <Video className="size-3.5" />
+                          {employeeBorrowedDevice.ownershipType === "PERSONAL"
+                            ? "Đã chọn máy cá nhân"
+                            : "Đã chọn máy Media UTH"}
+                        </span>
+                      ) : (
+                        canSelectOrAssignDevice && (
+                          <Button
+                            size="sm"
+                            variant="default"
+                            icon={<Video />}
+                            onClick={() =>
+                              openDeviceModalForJob(activeDetailJob)
+                            }
+                            className="h-9 px-3.5 text-[13px] font-semibold"
+                          >
+                            {isEmployee
+                              ? "Chọn / Mượn thiết bị"
+                              : "Chọn / Gán thiết bị"}
+                          </Button>
+                        )
+                      ))}
+
+                    {detailJobTab === "deliverables" && canSubmitDeliv && (
+                      <Button
+                        size="sm"
+                        variant="default"
+                        icon={<CloudUpload />}
+                        onClick={() =>
+                          openDeliverableModalForJob(activeDetailJob)
+                        }
+                        className="h-9 px-3.5 text-[13px] font-semibold"
+                      >
+                        Nộp sản phẩm Media
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3. Nội dung chính — Danh sách 1 hàng thẳng cột gọn gàng, không khoảng trống thừa */}
+                <div className="px-6 py-4 bg-[var(--uth-bg)] flex-1 overflow-y-auto no-scrollbar min-h-[220px]">
+                  {detailJobTab === "crew" &&
+                    (allAssignments.length > 0 ? (
+                      <div className="dj-dlg-list">
+                        <div className="dj-dlg-list-head">
+                          <div className="flex-1 min-w-0">Thành viên</div>
+                          <div className="w-[255px] shrink-0">
+                            Chấm công Timemark
+                          </div>
+                          <div className="w-[225px] shrink-0 text-right">
+                            Trạng thái & Duyệt
+                          </div>
+                        </div>
+
+                        {allAssignments.map((a) => {
+                          const isMe = a.userId === currentUser?.id;
+                          const memberObj = a.user || usersMap.get(a.userId);
+                          const memberName = memberObj?.name || "Thành viên";
+                          const memberAvatar =
+                            a.user?.avatarUrl ||
+                            usersMap.get(a.userId)?.avatarUrl;
+                          const readiness =
+                            evaluateAssignmentCompletionReadiness(
+                              a,
+                              devList,
+                            );
+                          const canActOnCheckInOut =
+                            !isMonthLocked && (isMe || isLeadOrAdmin);
+                          const canClickComplete =
+                            !isMonthLocked && (isMe || canEditPayrollJobs);
+                          const usesPersonal = checkUserUsesPersonalDevice(
+                            a.userId,
+                            devList,
+                          );
+
+                          return (
+                            <div
+                              key={a.id}
+                              className={`dj-dlg-row ${isMe ? "is-me" : ""}`}
+                            >
+                              {/* Cột 1: Avatar + Tên & Vai trò */}
+                              <div className="flex items-center gap-3 flex-1 min-w-0">
+                                <MemberAvatar
+                                  src={memberAvatar}
+                                  name={memberName}
+                                  className="size-10 border border-solid border-slate-200 shrink-0"
+                                  fallbackClassName="dj-teal-avatar-fallback text-xs font-bold"
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-bold text-slate-900 dark:text-foreground text-[14.5px] truncate">
+                                      {memberName}
+                                    </span>
+                                    {isMe && (
+                                      <span className="px-1.5 py-0.5 rounded dj-teal-pill text-[11px] font-bold">
+                                        Bạn
+                                      </span>
+                                    )}
+                                    {usesPersonal && (
+                                      <Tooltip>
+                                        <TooltipTrigger
+                                          render={
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-solid border-slate-200 text-[11px] font-semibold cursor-help">
+                                              <Laptop className="size-3" />
+                                              <span>+15%</span>
+                                            </span>
+                                          }
+                                        />
+                                        <TooltipContent>
+                                          Sử dụng thiết bị cá nhân: cộng thêm
+                                          +15% thù lao
+                                        </TooltipContent>
+                                      </Tooltip>
+                                    )}
+                                  </div>
+                                  <div className="text-[13px] text-slate-500 dark:text-muted-foreground truncate mt-0.5">
+                                    {a.roleTitle || a.role}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Cột 2: Timemark Check-in / Check-out thẳng hàng dọc */}
+                              <div className="flex flex-wrap items-center gap-2 sm:w-[255px] shrink-0">
+                                {readiness.hasEventCheckIn ? (
+                                  <Tooltip>
+                                    <TooltipTrigger
+                                      render={
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            openProofPreviewModal({
+                                              url: a.checkInProofUrl,
+                                              title: `Minh chứng Check-in: ${memberName}`,
+                                              operatorName: memberName,
+                                              location: a.checkInLocation,
+                                              timestamp: a.checkInAt,
+                                              type: "EVENT_CHECKIN",
+                                              canManageProof:
+                                                canActOnCheckInOut &&
+                                                a.status !== "APPROVED",
+                                              onEditProof: () =>
+                                                openCheckInOutModal(
+                                                  "EVENT_CHECKIN",
+                                                  activeDetailJob,
+                                                  { assignment: a },
+                                                ),
+                                              onDeleteProof: () =>
+                                                handleDeleteProof(
+                                                  "EVENT_CHECKIN",
+                                                  { assignment: a },
+                                                ),
+                                            })
+                                          }
+                                          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg dj-teal-pill text-[12.5px] font-semibold cursor-pointer"
+                                        />
+                                      }
+                                    >
+                                      <MapPin className="size-3.5" />
+                                      <span>Đã vào</span>
+                                    </TooltipTrigger>
+                                    <TooltipContent className="flex-col items-start gap-0.5">
+                                      <div>
+                                        <strong>Check-in:</strong>{" "}
+                                        {a.checkInAt
+                                          ? dayjs(a.checkInAt).format(
+                                              "HH:mm DD/MM/YYYY",
+                                            )
+                                          : "Đã ghi nhận"}
+                                      </div>
+                                      {a.checkInLocation && (
+                                        <div>
+                                          <strong>Vị trí:</strong>{" "}
+                                          {a.checkInLocation}
+                                        </div>
+                                      )}
+                                      <div className="text-emerald-300 font-semibold">
+                                        Bấm xem ảnh hoặc đổi ảnh
+                                      </div>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                ) : canActOnCheckInOut &&
+                                  a.status === "PENDING" ? (
+                                  (() => {
+                                    const timeCheck = validateEventCheckInTime(
+                                      activeDetailJob.date,
+                                      activeDetailJob.shiftTime,
+                                    );
+                                    return (
+                                      <Tooltip>
+                                        <TooltipTrigger
+                                          render={
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const liveCheck =
+                                                  validateEventCheckInTime(
+                                                    activeDetailJob.date,
+                                                    activeDetailJob.shiftTime,
+                                                  );
+                                                if (!liveCheck.arrived) {
+                                                  toast.warning(
+                                                    liveCheck.errorMessage ||
+                                                      "Chưa đến thời gian diễn ra sự kiện!",
+                                                  );
+                                                  return;
+                                                }
+                                                openCheckInOutModal(
+                                                  "EVENT_CHECKIN",
+                                                  activeDetailJob,
+                                                  { assignment: a },
+                                                );
+                                              }}
+                                              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-solid text-[12.5px] font-semibold transition-colors ${
+                                                timeCheck.arrived
+                                                  ? "bg-white text-slate-800 border-slate-300 hover:border-[#007a73] hover:text-[#007a73]"
+                                                  : "bg-slate-50 text-slate-400 border-slate-200"
+                                              }`}
+                                            />
+                                          }
+                                        >
+                                          <Crosshair className="size-3.5" />
+                                          <span>
+                                            {timeCheck.arrived
+                                              ? "Check-in"
+                                              : "Chưa tới giờ"}
+                                          </span>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                          {timeCheck.arrived
+                                            ? "Check-in có mặt tại sự kiện (Timemark)"
+                                            : `Bắt đầu lúc ${timeCheck.formattedStart}. Chỉ Check-in khi tới giờ.`}
+                                        </TooltipContent>
+                                      </Tooltip>
+                                    );
+                                  })()
+                                ) : (
+                                  <span className="text-[12.5px] text-slate-400">
+                                    Chưa vào
+                                  </span>
+                                )}
+
+                                {readiness.hasEventCheckOut ? (
+                                  <Tooltip>
+                                    <TooltipTrigger
+                                      render={
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            openProofPreviewModal({
+                                              url: a.checkOutProofUrl,
+                                              title: `Minh chứng Check-out: ${memberName}`,
+                                              operatorName: memberName,
+                                              location: a.checkOutLocation,
+                                              timestamp: a.checkOutAt,
+                                              type: "EVENT_CHECKOUT",
+                                              canManageProof:
+                                                canActOnCheckInOut &&
+                                                a.status !== "APPROVED",
+                                              onEditProof: () =>
+                                                openCheckInOutModal(
+                                                  "EVENT_CHECKOUT",
+                                                  activeDetailJob,
+                                                  { assignment: a },
+                                                ),
+                                              onDeleteProof: () =>
+                                                handleDeleteProof(
+                                                  "EVENT_CHECKOUT",
+                                                  { assignment: a },
+                                                ),
+                                            })
+                                          }
+                                          className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg dj-teal-pill text-[12.5px] font-semibold cursor-pointer"
+                                        />
+                                      }
+                                    >
+                                      <CheckCircle2 className="size-3.5" />
+                                      <span>Đã ra</span>
+                                    </TooltipTrigger>
+                                    <TooltipContent className="flex-col items-start gap-0.5">
+                                      <div>
+                                        <strong>Check-out:</strong>{" "}
+                                        {a.checkOutAt
+                                          ? dayjs(a.checkOutAt).format(
+                                              "HH:mm DD/MM/YYYY",
+                                            )
+                                          : "Đã ghi nhận"}
+                                      </div>
+                                      {a.checkOutLocation && (
+                                        <div>
+                                          <strong>Vị trí:</strong>{" "}
+                                          {a.checkOutLocation}
+                                        </div>
+                                      )}
+                                      <div className="text-emerald-300 font-semibold">
+                                        Bấm xem ảnh hoặc đổi ảnh
+                                      </div>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                ) : canActOnCheckInOut &&
+                                  readiness.hasEventCheckIn &&
+                                  a.status === "PENDING" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openCheckInOutModal(
+                                        "EVENT_CHECKOUT",
+                                        activeDetailJob,
+                                        { assignment: a },
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-white text-slate-800 border border-solid border-slate-300 hover:border-[#007a73] hover:text-[#007a73] text-[12.5px] font-semibold transition-colors"
+                                  >
+                                    <Flag className="size-3.5" />
+                                    <span>Check-out</span>
+                                  </button>
+                                ) : (
+                                  <span className="text-[12.5px] text-slate-400">
+                                    · Chưa ra
+                                  </span>
+                                )}
+
+                                {readiness.userDevices.length > 0 && (
+                                  <Tooltip>
+                                    <TooltipTrigger
+                                      render={
+                                        <span
+                                          className={`text-[11.5px] font-semibold cursor-help ${
+                                            readiness.allDevicesReady
+                                              ? "text-[#007a73]"
+                                              : "text-rose-600"
+                                          }`}
+                                        />
+                                      }
+                                    >
+                                      · TB{" "}
+                                      {readiness.allDevicesReady
+                                        ? "đủ"
+                                        : "thiếu"}
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      {readiness.allDevicesReady
+                                        ? `Đã Check-in & Check-out đủ ${readiness.userDevices.length} thiết bị`
+                                        : `Thiếu Timemark nhận/trả máy ở tab Thiết bị (${readiness.userDevices.length} máy)`}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                              </div>
+
+                              {/* Cột 3: Trạng thái + Duyệt gọn gàng trên 1 hàng */}
+                              <div className="flex items-center sm:justify-end gap-2 sm:w-[225px] shrink-0">
+                                {a.status === "APPROVED" ? (
+                                  <>
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md dj-teal-pill text-xs font-semibold">
+                                      <CheckCircle2 className="size-3.5" />
+                                      <span>
+                                        {a.isSuperAdminOverride
+                                          ? "Đặc cách"
+                                          : "Đã xong"}
+                                      </span>
+                                    </span>
+                                    {!isEmployee &&
+                                      (a.dailyPay > 0 ? (
+                                        <span className="font-bold text-slate-900 dark:text-foreground text-[13px] tabular-nums">
+                                          +{formatVND(a.dailyPay)}
+                                        </span>
+                                      ) : (
+                                        <span className="text-xs text-slate-500">
+                                          Chờ lương
+                                        </span>
+                                      ))}
+                                  </>
+                                ) : a.status === "REJECTED" ? (
+                                  <span className="px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-solid border-rose-200 text-xs font-semibold">
+                                    Từ chối
+                                  </span>
+                                ) : canClickComplete &&
+                                  readiness.canComplete ? (
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    icon={<CheckCircle2 />}
+                                    className="h-8 px-3 text-[12.5px] font-semibold bg-[#007a73] hover:bg-[#005e58]"
+                                    onClick={() =>
+                                      handleCompleteJobAssignment(
+                                        activeDetailJob,
+                                        a,
+                                        false,
+                                      )
+                                    }
+                                  >
+                                    Hoàn thành
+                                  </Button>
+                                ) : (
+                                  <>
+                                    <Tooltip>
+                                      <TooltipTrigger
+                                        render={
+                                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground border border-solid border-slate-200 dark:border-border text-xs font-semibold cursor-help">
+                                            <Lock className="size-3 text-slate-400" />
+                                            <span>Đang làm</span>
+                                          </span>
+                                        }
+                                      />
+                                      <TooltipContent className="flex-col items-start gap-1">
+                                        <div className="font-bold text-teal-300">
+                                          Cần hoàn tất để duyệt:
+                                        </div>
+                                        {readiness.missingReasons.map(
+                                          (reason, idx) => (
+                                            <div key={idx}>• {reason}</div>
+                                          ),
+                                        )}
+                                      </TooltipContent>
+                                    </Tooltip>
+
+                                    {isSuperAdmin &&
+                                      canClickComplete &&
+                                      !readiness.canComplete && (
+                                        <ConfirmDialog
+                                          title="Duyệt đặc cách hoàn thành Job?"
+                                          description="Nhân sự này chưa đủ Check-in/Check-out Timemark. Thống Trị xác nhận mở khóa để điền mức lương?"
+                                          onConfirm={() =>
+                                            handleCompleteJobAssignment(
+                                              activeDetailJob,
+                                              a,
+                                              true,
+                                            )
+                                          }
+                                          okText="Duyệt đặc cách"
+                                          cancelText="Hủy"
+                                        >
+                                          <button
+                                            type="button"
+                                            title="Quyền Thống Trị: Duyệt đặc cách nếu quên chụp Timemark"
+                                            className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white dark:bg-card text-slate-700 dark:text-foreground border border-solid border-slate-300 dark:border-border hover:border-[#007a73] hover:text-[#007a73] text-[12.5px] font-semibold transition-colors"
+                                          >
+                                            <Zap className="size-3.5" />
+                                            <span>Đặc cách</span>
+                                          </button>
+                                        </ConfirmDialog>
+                                      )}
+                                  </>
+                                )}
+
+                                {canEditPayrollJobs && (
+                                  <ConfirmDialog
+                                    title="Xóa phân công này?"
+                                    danger
+                                    onConfirm={() =>
+                                      handleDeleteAssignment(a.id)
+                                    }
+                                    okText="Xóa"
+                                    cancelText="Hủy"
+                                  >
+                                    <button
+                                      type="button"
+                                      aria-label="Xóa phân công"
+                                      className="inline-flex items-center justify-center size-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                    >
+                                      <Trash2 className="size-4" />
+                                    </button>
+                                  </ConfirmDialog>
+                                )}
+
+                                {isEmployee &&
+                                  !isMonthLocked &&
+                                  !isPastJob &&
+                                  isMe &&
+                                  a.status !== "APPROVED" && (
+                                    <ConfirmDialog
+                                      title="Hủy tham gia vai trò này trong dự án?"
+                                      danger
+                                      onConfirm={() =>
+                                        handleDeleteAssignment(a.id, true)
+                                      }
+                                      okText="Rời dự án"
+                                      cancelText="Giữ lại"
+                                    >
+                                      <button
+                                        type="button"
+                                        title="Rời khỏi vai trò này"
+                                        aria-label="Rời khỏi vai trò này"
+                                        className="inline-flex items-center justify-center size-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                      >
+                                        <Trash2 className="size-4" />
+                                      </button>
+                                    </ConfirmDialog>
+                                  )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="dj-empty-state">
+                        <UserIcon className="size-6 text-slate-300" />
+                        <span>
+                          {isEmployee
+                            ? "Chưa có thành viên tham gia · Bạn có thể đăng ký ngay"
+                            : "Chưa có nhân sự nào được phân công cho Job này"}
+                        </span>
+                      </div>
+                    ))}
+
+                  {detailJobTab === "devices" &&
+                    (devList.length > 0 ? (
+                      <div className="dj-dlg-list">
+                        <div className="dj-dlg-list-head">
+                          <div className="flex-1 min-w-0">
+                            Thiết bị & Phụ trách
+                          </div>
+                          <div className="w-[265px] shrink-0">
+                            Timemark Nhận / Trả
+                          </div>
+                          <div className="w-[140px] shrink-0 text-right">
+                            Trạng thái
+                          </div>
+                        </div>
+
+                        {devList.map((da) => {
+                          const isMyDevice = da.operatorId === currentUser?.id;
+                          const isOperatorAssignmentDone = activeCrew.some(
+                            (a) =>
+                              a.userId === da.operatorId &&
+                              a.isActive !== false &&
+                              (a.status === "APPROVED" ||
+                                Boolean(a.completedAt)),
+                          );
+                          const isDeviceLockedForOperator =
+                            !isLeadOrAdmin && isOperatorAssignmentDone;
+                          const canActDevice =
+                            !isMonthLocked && (isMyDevice || isLeadOrAdmin);
+                          const hasDeviceCheckIn = Boolean(
+                            da.checkInAt && da.checkInProofUrl?.trim(),
+                          );
+                          const hasDeviceCheckOut =
+                            (da.status === "RETURNED" ||
+                              da.status === "ISSUE") &&
+                            Boolean(da.checkOutProofUrl?.trim());
+                          const operatorObj =
+                            da.operator || usersMap.get(da.operatorId);
+                          const operatorName = operatorObj?.name || "Nhân sự";
+                          const operatorAvatar =
+                            da.operator?.avatarUrl ||
+                            usersMap.get(da.operatorId)?.avatarUrl;
+                          const isPersonal =
+                            da.ownershipType === "PERSONAL" ||
+                            da.device?.ownership === "PERSONAL";
+
+                          return (
+                            <div key={da.id} className="dj-dlg-row">
+                              <div className="flex items-center gap-3 flex-1 min-w-0">
+                                <div className="size-10 rounded-xl dj-teal-tile flex items-center justify-center shrink-0">
+                                  <Video className="size-4" />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-900 dark:text-foreground text-[14.5px] truncate">
+                                    {da.device?.name}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 text-[13px] text-slate-500 mt-0.5 flex-wrap">
+                                    <MemberAvatar
+                                      src={operatorAvatar}
+                                      name={operatorName}
+                                      className="size-5 border border-solid border-slate-200 shrink-0"
+                                      fallbackClassName="dj-teal-avatar-fallback text-[9px] font-bold"
+                                    />
+                                    <span className="font-medium text-slate-700 dark:text-foreground/80">
+                                      {operatorName}
+                                    </span>
+                                    <span className="text-slate-300">·</span>
+                                    <span>
+                                      {isPersonal
+                                        ? "Cá nhân (+15%)"
+                                        : "Kho Media UTH"}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 sm:w-[265px] shrink-0">
+                                {hasDeviceCheckIn ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openProofPreviewModal({
+                                        url: da.checkInProofUrl,
+                                        title: `Nhận thiết bị: ${da.device?.name || "Thiết bị"}`,
+                                        deviceName: da.device?.name,
+                                        operatorName,
+                                        timestamp: da.checkInAt,
+                                        type: "DEVICE_CHECKIN",
+                                        canManageProof:
+                                          canActDevice &&
+                                          !isMonthLocked &&
+                                          !isDeviceLockedForOperator,
+                                        onEditProof: () =>
+                                          openCheckInOutModal(
+                                            "DEVICE_CHECKIN",
+                                            activeDetailJob,
+                                            { deviceAssignment: da },
+                                          ),
+                                        onDeleteProof: isLeadOrAdmin
+                                          ? () =>
+                                              handleDeleteProof(
+                                                "DEVICE_CHECKIN",
+                                                { deviceAssignment: da },
+                                              )
+                                          : undefined,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg dj-teal-pill text-[12.5px] font-semibold"
+                                  >
+                                    <Camera className="size-3.5" />
+                                    <span>Đã nhận</span>
+                                  </button>
+                                ) : canActDevice &&
+                                  !isDeviceLockedForOperator ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openCheckInOutModal(
+                                        "DEVICE_CHECKIN",
+                                        activeDetailJob,
+                                        { deviceAssignment: da },
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-white text-slate-800 border border-solid border-slate-300 hover:border-[#007a73] hover:text-[#007a73] text-[12.5px] font-semibold"
+                                  >
+                                    <Camera className="size-3.5" />
+                                    <span>Nhận máy</span>
+                                  </button>
+                                ) : (
+                                  <span className="text-[12.5px] text-slate-400">
+                                    Chưa nhận
+                                  </span>
+                                )}
+
+                                {hasDeviceCheckOut ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openProofPreviewModal({
+                                        url: da.checkOutProofUrl,
+                                        title: `Trả thiết bị: ${da.device?.name || "Thiết bị"}`,
+                                        deviceName: da.device?.name,
+                                        operatorName,
+                                        timestamp:
+                                          da.checkOutAt || da.returnDate,
+                                        type: "DEVICE_CHECKOUT",
+                                        canManageProof:
+                                          canActDevice &&
+                                          !isMonthLocked &&
+                                          !isDeviceLockedForOperator,
+                                        onEditProof: () =>
+                                          openCheckInOutModal(
+                                            "DEVICE_CHECKOUT",
+                                            activeDetailJob,
+                                            { deviceAssignment: da },
+                                          ),
+                                        onDeleteProof: () =>
+                                          handleDeleteProof(
+                                            "DEVICE_CHECKOUT",
+                                            { deviceAssignment: da },
+                                          ),
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg dj-teal-pill text-[12.5px] font-semibold"
+                                  >
+                                    <CheckCircle2 className="size-3.5" />
+                                    <span>Đã trả</span>
+                                  </button>
+                                ) : canActDevice &&
+                                  !isDeviceLockedForOperator ? (
+                                  (() => {
+                                    const dateCheck =
+                                      validateDeviceCheckOutDate(
+                                        activeDetailJob.date,
+                                      );
+                                    return (
+                                      <Tooltip>
+                                        <TooltipTrigger
+                                          render={
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                if (!dateCheck.arrived) {
+                                                  toast.warning(
+                                                    dateCheck.errorMessage ||
+                                                      "Chưa đến ngày diễn ra sự kiện để trả máy!",
+                                                  );
+                                                  return;
+                                                }
+                                                openCheckInOutModal(
+                                                  "DEVICE_CHECKOUT",
+                                                  activeDetailJob,
+                                                  { deviceAssignment: da },
+                                                );
+                                              }}
+                                              className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-solid text-[12.5px] font-semibold ${
+                                                dateCheck.arrived
+                                                  ? "bg-white text-slate-800 border-slate-300 hover:border-[#007a73] hover:text-[#007a73]"
+                                                  : "bg-slate-50 text-slate-400 border-slate-200"
+                                              }`}
+                                            />
+                                          }
+                                        >
+                                          <CheckCircle2 className="size-3.5" />
+                                          <span>
+                                            {dateCheck.arrived
+                                              ? "Trả máy"
+                                              : "Chưa tới ngày"}
+                                          </span>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                          {dateCheck.arrived
+                                            ? "Check-out hoàn trả thiết bị (Timemark)"
+                                            : `Chỉ được trả máy từ ngày ${dateCheck.formattedDate}`}
+                                        </TooltipContent>
+                                      </Tooltip>
+                                    );
+                                  })()
+                                ) : (
+                                  <span className="text-[12.5px] text-slate-400">
+                                    · Chưa trả
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center sm:justify-end gap-1.5 sm:w-[140px] shrink-0">
+                                <span
+                                  className={`px-2.5 py-1 rounded-md text-xs font-semibold ${
+                                    da.status === "RETURNED"
+                                      ? "dj-teal-pill"
+                                      : da.status === "ISSUE"
+                                        ? "bg-rose-50 text-rose-700 border border-solid border-rose-200"
+                                        : "bg-slate-100 text-slate-700 border border-solid border-slate-200"
+                                  }`}
+                                >
+                                  {da.status === "RETURNED"
+                                    ? "Đã trả"
+                                    : da.status === "ISSUE"
+                                      ? "Báo hỏng"
+                                      : "Đang mượn"}
+                                </span>
+
+                                {canActDevice &&
+                                  da.status === "BORROWED" &&
+                                  !isDeviceLockedForOperator &&
+                                  (!hasDeviceCheckIn ? (
+                                    <ConfirmDialog
+                                      title="Gỡ thiết bị này khỏi Job?"
+                                      description="Thiết bị sẽ được đưa lại về kho Media UTH (hoặc hủy máy cá nhân)."
+                                      danger
+                                      onConfirm={() =>
+                                        handleUnassignDevice(
+                                          activeDetailJob,
+                                          da,
+                                        )
+                                      }
+                                      okText="Gỡ thiết bị"
+                                      cancelText="Hủy"
+                                    >
+                                      <button
+                                        type="button"
+                                        aria-label="Gỡ thiết bị"
+                                        className="inline-flex items-center justify-center size-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                      >
+                                        <Trash2 className="size-4" />
+                                      </button>
+                                    </ConfirmDialog>
+                                  ) : isLeadOrAdmin ? (
+                                    <ConfirmDialog
+                                      title="Duyệt gỡ nóng thiết bị đã Check-in?"
+                                      description="Thiết bị này đã Check-in nhận máy. Xác nhận máy đã đặt lại tủ để trả về kho?"
+                                      danger
+                                      onConfirm={() =>
+                                        handleUnassignDevice(
+                                          activeDetailJob,
+                                          da,
+                                        )
+                                      }
+                                      okText="Duyệt gỡ máy"
+                                      cancelText="Hủy"
+                                    >
+                                      <button
+                                        type="button"
+                                        aria-label="Duyệt gỡ máy"
+                                        className="inline-flex items-center justify-center size-8 rounded-lg text-amber-600 hover:text-rose-600 hover:bg-rose-50"
+                                      >
+                                        <Trash2 className="size-4" />
+                                      </button>
+                                    </ConfirmDialog>
+                                  ) : null)}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="dj-empty-state">
+                        <Video className="size-6 text-slate-300" />
+                        <span>
+                          {isEmployee && !isMyJoined
+                            ? "Tham gia vào Ekip của Job này để tự chọn thiết bị"
+                            : "Chưa có máy móc / thiết bị nào được gắn cho Job này"}
+                        </span>
+                      </div>
+                    ))}
+
+                  {detailJobTab === "deliverables" &&
+                    (delivList.length > 0 ? (
+                      <div className="dj-dlg-list">
+                        <div className="dj-dlg-list-head">
+                          <div className="flex-1 min-w-0">
+                            Sản phẩm & Người dựng
+                          </div>
+                          <div className="w-[180px] shrink-0">Liên kết</div>
+                          <div className="w-[185px] shrink-0 text-right">
+                            Trạng thái
+                          </div>
+                        </div>
+
+                        {delivList.map((deliv) => {
+                          const meta = getDeliverableStatusMeta(deliv.status);
+                          const editorName =
+                            deliv.editor?.name ||
+                            (deliv.editorId
+                              ? usersMap.get(deliv.editorId)?.name
+                              : "");
+                          const editorAvatar =
+                            deliv.editor?.avatarUrl ||
+                            (deliv.editorId
+                              ? usersMap.get(deliv.editorId)?.avatarUrl
+                              : undefined);
+
+                          return (
+                            <div key={deliv.id} className="dj-dlg-row">
+                              <div className="flex-1 min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-foreground text-[14.5px] leading-snug">
+                                  {deliv.title}
+                                </div>
+                                {editorName && (
+                                  <div className="flex items-center gap-1.5 text-[13px] text-slate-500 mt-1">
+                                    <MemberAvatar
+                                      src={editorAvatar}
+                                      name={editorName}
+                                      className="size-5 border border-solid border-slate-200 shrink-0"
+                                      fallbackClassName="dj-teal-avatar-fallback text-[9px] font-bold"
+                                    />
+                                    <span>{editorName}</span>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-3.5 sm:w-[180px] shrink-0">
+                                <a
+                                  href={deliv.driveUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#007a73] hover:underline"
+                                >
+                                  <Link2 className="size-3.5" />
+                                  <span>Link Drive</span>
+                                </a>
+                                {deliv.publishedUrl && (
+                                  <a
+                                    href={deliv.publishedUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-700 hover:text-[#007a73] hover:underline"
+                                  >
+                                    <Globe className="size-3.5" />
+                                    <span>Bài đăng</span>
+                                  </a>
+                                )}
+                              </div>
+
+                              <div className="flex items-center sm:justify-end gap-1.5 sm:w-[185px] shrink-0">
+                                {isLeadOrAdmin ? (
+                                  <SelectField
+                                    size="sm"
+                                    value={deliv.status}
+                                    onChange={(val) =>
+                                      handleUpdateDeliverableStatus(
+                                        deliv.id,
+                                        val,
+                                      )
+                                    }
+                                    className="h-8 w-[136px] px-2 text-xs font-semibold"
+                                    options={[
+                                      { value: "RAW", label: "File thô (RAW)" },
+                                      { value: "EDITING", label: "Đang dựng" },
+                                      { value: "APPROVED", label: "Đã duyệt" },
+                                      {
+                                        value: "PUBLISHED",
+                                        label: "Đã đăng bài",
+                                      },
+                                    ]}
+                                  />
+                                ) : (
+                                  <span className="px-2.5 py-1 rounded-md dj-teal-pill text-xs font-semibold">
+                                    {meta.label}
+                                  </span>
+                                )}
+
+                                {(isLeadOrAdmin ||
+                                  deliv.editorId === currentUser?.id) && (
+                                  <ConfirmDialog
+                                    title="Xóa sản phẩm bàn giao này?"
+                                    danger
+                                    onConfirm={() =>
+                                      handleDeleteDeliverable(deliv.id)
+                                    }
+                                    okText="Xóa"
+                                    cancelText="Hủy"
+                                  >
+                                    <button
+                                      type="button"
+                                      aria-label="Xóa sản phẩm"
+                                      className="inline-flex items-center justify-center size-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                    >
+                                      <Trash2 className="size-4" />
+                                    </button>
+                                  </ConfirmDialog>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="dj-empty-state">
+                        <CloudUpload className="size-6 text-slate-300" />
+                        <span>
+                          Chưa có sản phẩm / link source nào được nộp cho Job
+                          này
+                        </span>
+                      </div>
+                    ))}
+                </div>
+
+                {/* 4. Footer gọn — Thanh tiến độ tổng quát + Nút Đóng */}
+                <div className="px-6 py-3.5 bg-card border-0 border-t border-solid border-slate-200 dark:border-border flex flex-wrap items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center gap-3 text-[13px] text-slate-600 dark:text-muted-foreground tabular-nums">
+                    <Progress
+                      value={crewPct}
+                      indicatorClassName={
+                        totalCrew === 0 ? "bg-slate-300" : "bg-[#007a73]"
+                      }
+                      className="w-24"
+                    />
+                    <span>
+                      <strong className="text-slate-900 dark:text-foreground">
+                        {completedCount}/{totalCrew}
+                      </strong>{" "}
+                      hoàn thành ({crewPct}%)
+                      {maxCrew && !isJobCompleted && !isPastJob
+                        ? isFull
+                          ? " · Đủ người"
+                          : ` · Còn ${maxCrew - totalCrew} chỗ`
+                        : ""}
+                    </span>
+                  </div>
+
                   <Button
-                    variant="default"
+                    variant="outline"
                     onClick={() => setDetailJobId(null)}
-                    className="h-9 px-5 text-[13.5px] font-semibold bg-[#007a73] hover:bg-[#005e58]"
+                    className="h-9 px-5 text-[13.5px] font-semibold"
                   >
                     Đóng
                   </Button>
-                </DialogFooter>
+                </div>
               </>
             );
           })()}
