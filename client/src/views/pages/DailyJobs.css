@@ -195,234 +195,413 @@ html.dark[data-uth-shell="active"] .dj-teal-avatar-fallback {
   box-shadow: var(--uth-shadow-md);
 }
 
-/* 2-Column Split Job Detail Dialog — Soft Curves & Gentle Separation */
-.dj-split-dialog {
+/* ==================== UTH-TV FILM SLATE & PRODUCTION CALL SHEET DIALOG ==================== */
+[data-dj-dialog="true"] [data-slot="dialog-close"] {
+  top: 16px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9999px;
+  color: rgba(255, 255, 255, 0.72);
+  background-color: rgba(255, 255, 255, 0.08);
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+[data-dj-dialog="true"] [data-slot="dialog-close"]:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.dj-slate-shell {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: 90vh;
-  overflow-y: auto;
-  background-color: var(--uth-surface);
+  max-height: 88vh;
+  overflow: hidden;
+  background-color: #faf9f6;
+  color: #13161c;
 }
 
-[data-dj-dialog="true"] [data-slot="dialog-close"] {
-  border-radius: 9999px;
-}
-
-.dj-split-left {
-  display: flex;
-  flex-direction: column;
-  padding: 24px 22px 20px;
-  gap: 18px;
-  background-color: var(--uth-surface);
-  border-bottom: 1px solid var(--uth-border-subtle);
-}
-
-.dj-split-left-hero {
-  background-color: transparent;
+html.dark[data-uth-shell="active"] .dj-slate-shell {
+  background-color: #0e131d;
   color: var(--uth-ink);
-  padding: 0 0 18px;
-  border-bottom: 1px solid var(--uth-border-subtle);
 }
 
-.dj-split-left-body {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  gap: 18px;
-  padding: 0;
-  background-color: var(--uth-surface);
+/* Zone 1: Matte Charcoal Broadcast Film Slate Header (Zero Gradients) */
+.dj-slate-header {
+  background-color: #13161c;
+  color: #f8fafc;
+  flex-shrink: 0;
 }
 
-.dj-split-right {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  background-color: #f6f8fb;
+.dj-slate-top {
+  padding: 20px 26px 18px;
 }
 
-html.dark[data-uth-shell="active"] .dj-split-right {
-  background-color: var(--uth-bg);
-}
-
-@media (min-width: 1024px) {
-  .dj-split-dialog {
-    flex-direction: row;
-    height: min(82vh, 690px);
-    overflow: hidden;
-  }
-
-  .dj-split-left {
-    width: 360px;
-    flex-shrink: 0;
-    border-bottom: 0;
-    border-right: 1px solid var(--uth-border-subtle);
-    overflow-y: auto;
-  }
-
-  .dj-split-right {
-    overflow: hidden;
-  }
-}
-
-.dj-dlg-tab-track {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 4px;
+.dj-tally-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
   border-radius: 9999px;
-  background-color: #f1f5f9;
+  flex-shrink: 0;
 }
 
-html.dark[data-uth-shell="active"] .dj-dlg-tab-track {
-  background-color: var(--uth-surface-muted);
+.dj-tally-dot.is-live {
+  background-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.24);
 }
 
-.dj-dlg-tab {
+.dj-tally-dot.is-done {
+  background-color: #14b8a6;
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.24);
+}
+
+.dj-tally-dot.is-past {
+  background-color: #64748b;
+}
+
+.dj-slate-timecode {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background-color: #1b2029;
+  border: 1px solid #2a3140;
+  flex-shrink: 0;
+}
+
+.dj-slate-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 11px 26px;
+  background-color: #191d26;
+  border-top: 1px solid #252c39;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.dj-slate-progress-track {
+  width: 100%;
+  height: 3px;
+  background-color: #252c39;
+  overflow: hidden;
+}
+
+.dj-slate-progress-fill {
+  height: 100%;
+  background-color: #14b8a6;
+  transition: width 260ms ease;
+}
+
+/* Zone 2: Warm Editorial Numbered Index Bar */
+.dj-cs-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 26px;
+  background-color: #f3f0e9;
+  border-bottom: 1px solid #e5e0d5;
+  flex-shrink: 0;
+}
+
+html.dark[data-uth-shell="active"] .dj-cs-nav {
+  background-color: #131a27;
+  border-bottom-color: var(--uth-border-subtle);
+}
+
+.dj-cs-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 13px;
-  border-radius: 9999px;
-  font-size: 13px;
+  gap: 8px;
+  padding: 13px 4px;
+  margin-right: 22px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--uth-ink-muted);
+  color: #706b61;
   white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition: color 140ms ease;
 }
 
-.dj-dlg-tab:hover {
+html.dark[data-uth-shell="active"] .dj-cs-tab {
+  color: var(--uth-ink-muted);
+}
+
+.dj-cs-tab:hover {
+  color: #13161c;
+}
+
+html.dark[data-uth-shell="active"] .dj-cs-tab:hover {
   color: var(--uth-ink);
 }
 
-.dj-dlg-tab[data-active="true"] {
-  background-color: var(--uth-surface);
-  color: var(--uth-ink);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+.dj-cs-tab[data-active="true"] {
+  color: #13161c;
 }
 
-.dj-dlg-tab-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 19px;
-  padding: 0 6px;
-  border-radius: 9999px;
+html.dark[data-uth-shell="active"] .dj-cs-tab[data-active="true"] {
+  color: #ffffff;
+}
+
+.dj-cs-tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2.5px;
+  background-color: #007a73;
+  border-radius: 2px 2px 0 0;
+}
+
+.dj-cs-tab-num {
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
+  color: #a39d91;
+}
+
+.dj-cs-tab[data-active="true"] .dj-cs-tab-num {
+  color: #007a73;
+}
+
+html.dark[data-uth-shell="active"] .dj-cs-tab[data-active="true"] .dj-cs-tab-num {
+  color: #2dd4bf;
+}
+
+.dj-cs-tab-count {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background-color: #e9e4da;
+  color: #5b564d;
   font-variant-numeric: tabular-nums;
-  background-color: transparent;
-  color: var(--uth-ink-muted);
 }
 
-.dj-dlg-tab[data-active="true"] .dj-dlg-tab-badge {
-  background-color: #f1f5f9;
-  color: var(--uth-ink);
+html.dark[data-uth-shell="active"] .dj-cs-tab-count {
+  background-color: #1e283b;
+  color: #94a3b8;
 }
 
-html.dark[data-uth-shell="active"] .dj-dlg-tab[data-active="true"] .dj-dlg-tab-badge {
-  background-color: var(--uth-surface-hover);
-  color: var(--uth-ink);
+.dj-cs-tab[data-active="true"] .dj-cs-tab-count {
+  background-color: #13161c;
+  color: #ffffff;
 }
 
-.dj-split-item {
+html.dark[data-uth-shell="active"] .dj-cs-tab[data-active="true"] .dj-cs-tab-count {
+  background-color: #007a73;
+  color: #ffffff;
+}
+
+/* Zone 3: Warm Studio Paper Call Sheet Stage & Roster Strips */
+.dj-cs-stage {
+  flex: 1;
+  min-height: 280px;
+  overflow-y: auto;
+  padding: 20px 26px;
+  background-color: #faf9f6;
+}
+
+html.dark[data-uth-shell="active"] .dj-cs-stage {
+  background-color: #0b1019;
+}
+
+.dj-cs-row {
+  position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  background-color: var(--uth-surface);
-  border: 1px solid #e8edf3;
-  border-radius: 20px;
-  padding: 16px 18px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.035);
+  gap: 12px;
+  background-color: #ffffff;
+  border: 1px solid #e7e2d8;
+  border-radius: 16px;
+  padding: 14px 18px 14px 22px;
+  overflow: hidden;
   transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-html.dark[data-uth-shell="active"] .dj-split-item {
+@media (min-width: 768px) {
+  .dj-cs-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+}
+
+html.dark[data-uth-shell="active"] .dj-cs-row {
+  background-color: var(--uth-surface);
   border-color: var(--uth-border-subtle);
 }
 
-.dj-split-item:hover {
-  border-color: #cbd5e1;
-  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.07);
+.dj-cs-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: #d8d3c8;
 }
 
-html.dark[data-uth-shell="active"] .dj-split-item:hover {
+.dj-cs-row[data-state="active"]::before {
+  background-color: #e07a22;
+}
+
+.dj-cs-row[data-state="done"]::before {
+  background-color: #007a73;
+}
+
+.dj-cs-row[data-state="rejected"]::before {
+  background-color: #e11d48;
+}
+
+.dj-cs-row:hover {
+  border-color: #cfc8ba;
+  box-shadow: 0 4px 14px -6px rgba(19, 22, 28, 0.08);
+}
+
+html.dark[data-uth-shell="active"] .dj-cs-row:hover {
   border-color: var(--uth-border);
 }
 
-.dj-split-item.is-me {
-  border-color: #7dd3fc;
-  box-shadow: 0 0 0 1px #e0f2fe;
+.dj-cs-row.is-me {
+  border-color: #007a73;
+  box-shadow: 0 0 0 1px rgba(0, 122, 115, 0.14);
 }
 
-html.dark[data-uth-shell="active"] .dj-split-item.is-me {
-  border-color: rgba(56, 189, 248, 0.45);
-  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.16);
+.dj-cs-avatar {
+  background-color: #f3f0e9;
+  color: #13161c;
+  border: 1px solid #e3ddd1;
 }
 
-.dj-tm-slot {
+.dj-cs-row [data-slot="avatar-image"] {
+  border-radius: inherit;
+}
+
+html.dark[data-uth-shell="active"] .dj-cs-avatar {
+  background-color: #1c2536;
+  color: #f1f5f9;
+  border-color: #2b3850;
+}
+
+/* Connected 2-Step Production Timeclock (Vào ─── Ra) */
+.dj-clock-track {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-shrink: 0;
+}
+
+.dj-clock-wire {
+  width: 18px;
+  height: 1.5px;
+  background-color: #ddd8ce;
+  flex-shrink: 0;
+}
+
+.dj-clock-wire.is-lit {
+  background-color: #007a73;
+}
+
+html.dark[data-uth-shell="active"] .dj-clock-wire {
+  background-color: #2b3850;
+}
+
+html.dark[data-uth-shell="active"] .dj-clock-wire.is-lit {
+  background-color: #14b8a6;
+}
+
+.dj-clock-node {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
+  height: 34px;
+  min-width: 122px;
   padding: 0 12px;
-  border-radius: 9999px;
+  border-radius: 10px;
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
-  width: 100%;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.dj-tm-slot.is-done {
-  background-color: #ecfdf5;
-  color: #047857;
-  border: 1px solid #a7f3d0;
+.dj-clock-node.is-done {
+  background-color: #ecf7f5;
+  color: #005e58;
+  border: 1px solid #b5dfd9;
 }
 
-.dj-tm-slot.is-done:hover {
-  background-color: #d1fae5;
+.dj-clock-node.is-done:hover {
+  background-color: #ddf1ee;
 }
 
-html.dark[data-uth-shell="active"] .dj-tm-slot.is-done {
-  background-color: rgba(16, 185, 129, 0.14);
-  color: #6ee7b7;
-  border-color: rgba(52, 211, 153, 0.3);
+html.dark[data-uth-shell="active"] .dj-clock-node.is-done {
+  background-color: rgba(20, 184, 166, 0.14);
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.34);
 }
 
-.dj-tm-slot.is-action {
-  background-color: #f0f9ff;
-  color: #0369a1;
-  border: 1px solid #bae6fd;
+.dj-clock-node.is-action {
+  background-color: #ffffff;
+  color: #13161c;
+  border: 1.5px solid #13161c;
 }
 
-.dj-tm-slot.is-action:hover {
-  background-color: #e0f2fe;
-  border-color: #7dd3fc;
-  color: #075985;
+.dj-clock-node.is-action:hover {
+  background-color: #13161c;
+  color: #ffffff;
 }
 
-html.dark[data-uth-shell="active"] .dj-tm-slot.is-action {
-  background-color: rgba(14, 165, 233, 0.14);
-  color: #7dd3fc;
-  border-color: rgba(56, 189, 248, 0.32);
+html.dark[data-uth-shell="active"] .dj-clock-node.is-action {
+  background-color: #1a2333;
+  color: #f8fafc;
+  border-color: #94a3b8;
 }
 
-.dj-tm-slot.is-muted {
+html.dark[data-uth-shell="active"] .dj-clock-node.is-action:hover {
   background-color: #f8fafc;
-  color: #94a3b8;
-  border: 1px solid #e9eef5;
+  color: #0f172a;
 }
 
-html.dark[data-uth-shell="active"] .dj-tm-slot.is-muted {
-  background-color: var(--uth-surface-muted);
-  color: var(--uth-ink-muted);
-  border-color: var(--uth-border-subtle);
+.dj-clock-node.is-muted {
+  background-color: #faf9f6;
+  color: #9b9589;
+  border: 1px dashed #dcd7cc;
+}
+
+html.dark[data-uth-shell="active"] .dj-clock-node.is-muted {
+  background-color: #111824;
+  color: #64748b;
+  border-color: #253147;
+}
+
+/* Zone 4: Pinned Studio Command Footer */
+.dj-cs-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 26px;
+  background-color: #ffffff;
+  border-top: 1px solid #e5e0d5;
+  flex-shrink: 0;
+}
+
+html.dark[data-uth-shell="active"] .dj-cs-footer {
+  background-color: var(--uth-surface);
+  border-top-color: var(--uth-border-subtle);
 }
 
 /* Shared mobile & dialog section cards */
