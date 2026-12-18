@@ -1,4 +1,4 @@
-/* DailyJobs — Clean Native Workspace Layout (Light & Dark Mode) */
+/* DailyJobs — Flat Solid-Color Kanban Board with Inline Card Accordion */
 
 /* Zero-specificity reset for Tailwind `preflight: false` safety */
 :where(.daily-jobs-page, .daily-jobs-page *) {
@@ -39,10 +39,10 @@
 .daily-jobs-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
-/* ==================== 1. CLEAN PAGE HEADER & SUMMARY STRIP ==================== */
+/* ==================== 1. FLAT PAGE HEADER & SUMMARY STRIP ==================== */
 .dj-page-header {
   display: flex;
   flex-direction: column;
@@ -113,14 +113,14 @@
 
 .dj-summary-label {
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--uth-ink-muted);
 }
 
 .dj-summary-value {
   font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 20px;
+  font-weight: 800;
   color: var(--uth-ink);
   margin-top: 2px;
   font-variant-numeric: tabular-nums;
@@ -134,7 +134,7 @@
   margin-top: 2px;
 }
 
-/* ==================== 2. CLEAN TOOLBAR & TABS ==================== */
+/* ==================== 2. FLAT TOOLBAR & DEPARTMENT TABS ==================== */
 .dj-toolbar-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
@@ -162,7 +162,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   padding: 10px 12px;
   font-size: 13px;
   font-weight: 500;
@@ -177,7 +177,7 @@
 
 .dj-dept-tab[data-active="true"] {
   color: var(--uth-ink);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .dj-dept-tab[data-active="true"]::after {
@@ -186,64 +186,59 @@
   left: 10px;
   right: 10px;
   bottom: 0;
-  height: 2px;
-  background-color: var(--uth-teal);
+  height: 2.5px;
+  background-color: #007a73;
 }
 
 .dj-dept-tab-count {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   padding: 0 6px;
   line-height: 18px;
-  border-radius: 999px;
+  border-radius: 4px;
   background-color: var(--uth-surface-muted);
   color: var(--uth-ink-muted);
 }
 
 .dj-dept-tab[data-active="true"] .dj-dept-tab-count {
-  background-color: var(--uth-teal-soft);
-  color: var(--uth-teal-dark);
+  background-color: #007a73;
+  color: #ffffff;
 }
 
-html.dark[data-uth-shell="active"] .dj-dept-tab[data-active="true"] .dj-dept-tab-count {
-  color: #5eead4;
-}
-
-.dj-view-switcher {
+.dj-group-switcher {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: 7px;
   background-color: var(--uth-surface-muted);
-  border: 1px solid var(--uth-border-subtle);
+  border: 1px solid var(--uth-border);
   flex-shrink: 0;
 }
 
-.dj-view-btn {
+.dj-group-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 26px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: 5px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--uth-ink-muted);
   white-space: nowrap;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.dj-view-btn:hover {
+.dj-group-btn:hover {
   color: var(--uth-ink);
 }
 
-.dj-view-btn[data-active="true"] {
+.dj-group-btn[data-active="true"] {
   background-color: var(--uth-surface);
   color: var(--uth-ink);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .dj-toolbar-controls {
@@ -253,364 +248,400 @@ html.dark[data-uth-shell="active"] .dj-dept-tab[data-active="true"] .dj-dept-tab
   gap: 8px;
 }
 
-/* ==================== 3. DAY-GROUPED SCHEDULE LIST ==================== */
-.dj-day-group {
-  background-color: #f3f5f8;
-  border: 1px solid var(--uth-border);
-  border-radius: 12px;
-  padding: 10px 12px 12px;
+/* ==================== 3. FLAT SOLID-COLOR KANBAN BOARD ==================== */
+.dj-kanban-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.dj-kanban-board {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+
+.dj-kanban-board.cols-3 {
+  grid-template-columns: repeat(3, minmax(320px, 1fr));
+}
+
+.dj-kanban-board.cols-4 {
+  grid-template-columns: repeat(4, minmax(305px, 1fr));
+}
+
+/* Individual Kanban Column */
+.dj-kanban-col {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-html.dark[data-uth-shell="active"] .dj-day-group {
-  background-color: #0c1320;
-  border-color: var(--uth-border);
-}
-
-.dj-day-group-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 2px 4px;
-}
-
-.dj-day-group-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--uth-ink);
-}
-
-.dj-day-group-count {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--uth-ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Individual Job Row Card — crisp white block on #f3f5f8 day tray */
-.dj-job-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  background-color: var(--uth-surface);
+  background-color: #eef2f6;
   border: 1px solid #d5dde7;
-  border-left-width: 3px;
-  border-radius: 9px;
-  padding: 13px 16px;
-  cursor: pointer;
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-html.dark[data-uth-shell="active"] .dj-job-row {
-  border-color: var(--uth-border);
-}
-
-.dj-job-row:hover {
-  border-color: #94a3b8;
-  background-color: #fcfdfe;
-}
-
-html.dark[data-uth-shell="active"] .dj-job-row:hover {
-  border-color: #3b4f6e;
-  background-color: var(--uth-surface-elevated);
-}
-
-.dj-job-row.dj-dept-technical {
-  border-left-color: #007a73;
-}
-
-.dj-job-row.dj-dept-content {
-  border-left-color: #7c3aed;
-}
-
-.dj-job-row.dj-dept-logistics {
-  border-left-color: #d97706;
-}
-
-.dj-job-row.dj-dept-all {
-  border-left-color: #0284c7;
-}
-
-.dj-job-time-col {
-  width: 112px;
-  flex-shrink: 0;
-  padding-right: 12px;
-  border-right: 1px solid var(--uth-border-subtle);
-}
-
-.dj-job-time-val {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--uth-ink);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.3;
-}
-
-.dj-job-dept-sub {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--uth-ink-muted);
-  margin-top: 3px;
-}
-
-.dj-job-main-col {
-  flex: 1;
+  border-radius: 12px;
+  overflow: hidden;
   min-width: 0;
 }
 
-.dj-job-row-title {
-  font-family: var(--font-display);
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--uth-ink);
-  line-height: 1.35;
-}
-
-.dj-job-row-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  margin-top: 5px;
-  font-size: 12.5px;
-  color: var(--uth-ink-secondary);
-}
-
-.dj-job-metrics-col {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.dj-metric-trigger {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  min-width: 78px;
-  padding: 5px 10px;
-  border-radius: 7px;
-  border: 1px solid transparent;
-  text-align: left;
-  transition: background-color 120ms ease, border-color 120ms ease;
-}
-
-.dj-metric-trigger:hover {
-  background-color: var(--uth-surface-muted);
+html.dark[data-uth-shell="active"] .dj-kanban-col {
+  background-color: #0d1422;
   border-color: var(--uth-border);
 }
 
-.dj-metric-trigger.crew {
-  min-width: 158px;
-}
-
-.dj-job-actions-col {
+.dj-kanban-col-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  padding-left: 10px;
-  border-left: 1px solid var(--uth-border-subtle);
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  background-color: var(--uth-surface);
+  border-bottom: 1px solid var(--uth-border);
+  border-top: 4px solid var(--col-accent, #007a73);
 }
 
-.dj-outline-btn {
+.dj-kanban-col-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--uth-ink);
+  min-width: 0;
+}
+
+.dj-kanban-col-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background-color: var(--col-accent, #007a73);
+  flex-shrink: 0;
+}
+
+.dj-kanban-col-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background-color: var(--col-accent, #007a73);
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.dj-kanban-col-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dj-kanban-empty {
+  padding: 28px 14px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--uth-ink-muted);
+  border: 1px dashed #cbd5e1;
+  border-radius: 8px;
+  background-color: var(--uth-surface);
+}
+
+html.dark[data-uth-shell="active"] .dj-kanban-empty {
+  border-color: var(--uth-border);
+}
+
+.dj-kanban-more-btn {
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background-color: var(--uth-surface);
+  color: var(--uth-ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: 7px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--uth-ink-secondary);
-  background-color: var(--uth-surface);
-  border: 1px solid var(--uth-border);
-  white-space: nowrap;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  gap: 6px;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
-.dj-outline-btn:hover {
-  background-color: var(--uth-surface-muted);
+.dj-kanban-more-btn:hover {
+  background-color: var(--uth-surface-hover);
   color: var(--uth-ink);
   border-color: #94a3b8;
 }
 
-.dj-outline-btn.primary {
-  background-color: var(--uth-teal);
-  border-color: var(--uth-teal);
-  color: #ffffff;
-}
-
-.dj-outline-btn.primary:hover {
-  background-color: var(--uth-teal-dark);
-  border-color: var(--uth-teal-dark);
-  color: #ffffff;
-}
-
-/* ==================== 4. CLEAN MONTH CALENDAR ==================== */
-.dj-calendar-card {
+/* ==================== 4. FLAT KANBAN JOB CARD + INLINE ACCORDION ==================== */
+.dj-kcard {
   background-color: var(--uth-surface);
-  border: 1px solid var(--uth-border);
-  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid var(--card-accent, #007a73);
+  border-radius: 9px;
   overflow: hidden;
+  transition: border-color 120ms ease;
 }
 
-.dj-calendar-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  background-color: var(--uth-surface-muted);
-  border-bottom: 1px solid var(--uth-border);
+html.dark[data-uth-shell="active"] .dj-kcard {
+  border-color: var(--uth-border);
+  border-left-color: var(--card-accent, #14b8a6);
 }
 
-.dj-calendar-weekday {
-  padding: 8px 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--uth-ink-muted);
-  text-align: center;
+.dj-kcard:hover {
+  border-color: #94a3b8;
+  border-left-color: var(--card-accent, #007a73);
 }
 
-.dj-calendar-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+.dj-kcard.is-expanded {
+  border-color: var(--card-accent, #007a73);
 }
 
-.dj-calendar-cell {
-  min-height: 120px;
-  padding: 7px;
-  border-right: 1px solid var(--uth-border-subtle);
-  border-bottom: 1px solid var(--uth-border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  background-color: var(--uth-surface);
+/* Solid Department Accent Variables (NO gradients, NO pastel soup) */
+.dj-accent-technical {
+  --col-accent: #007a73;
+  --card-accent: #007a73;
 }
 
-.dj-calendar-cell:nth-child(7n) {
-  border-right: 0;
+.dj-accent-content {
+  --col-accent: #6d28d9;
+  --card-accent: #6d28d9;
 }
 
-.dj-calendar-cell.is-outside {
-  background-color: var(--uth-surface-muted);
-  opacity: 0.55;
+.dj-accent-logistics {
+  --col-accent: #c2410c;
+  --card-accent: #c2410c;
 }
 
-.dj-calendar-cell.is-today {
-  background-color: var(--uth-teal-soft);
+.dj-accent-all {
+  --col-accent: #0369a1;
+  --card-accent: #0369a1;
 }
 
-.dj-calendar-day-top {
+.dj-accent-status-active {
+  --col-accent: #007a73;
+}
+
+.dj-accent-status-done {
+  --col-accent: #15803d;
+}
+
+.dj-accent-status-past {
+  --col-accent: #475569;
+}
+
+.dj-kcard-main {
+  padding: 12px 13px 11px;
+  cursor: pointer;
+}
+
+.dj-kcard-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 2px;
+  gap: 8px;
 }
 
-.dj-calendar-day-num {
-  width: 24px;
-  height: 24px;
-  border-radius: 999px;
+.dj-kcard-date {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  font-size: 12px;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background-color: var(--uth-surface-muted);
+  border: 1px solid var(--uth-border);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--uth-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dj-kcard-date.is-today {
+  background-color: #007a73;
+  border-color: #007a73;
+  color: #ffffff;
+}
+
+.dj-kcard-dept-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: var(--card-accent, #007a73);
+  white-space: nowrap;
+}
+
+.dj-kcard-level {
+  font-size: 11px;
   font-weight: 600;
   color: var(--uth-ink-secondary);
-  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--uth-border);
+  background-color: var(--uth-surface);
+  white-space: nowrap;
 }
 
-.dj-calendar-cell.is-today .dj-calendar-day-num {
-  background-color: var(--uth-teal);
-  color: #ffffff;
+.dj-kcard-title {
+  font-family: var(--font-display);
+  font-size: 14px;
   font-weight: 700;
+  color: var(--uth-ink);
+  line-height: 1.38;
+  margin-top: 8px;
 }
 
-.dj-calendar-add-btn {
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
+.dj-kcard-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--uth-ink-secondary);
+}
+
+.dj-kcard-desc {
+  font-size: 12px;
+  color: var(--uth-ink-muted);
+  margin-top: 6px;
+  line-height: 1.45;
+}
+
+/* Card Footer Trigger Bar for Accordion */
+.dj-kcard-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--uth-border-subtle);
+  background-color: var(--uth-surface-muted);
+}
+
+.dj-kcard-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.dj-kcard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--uth-ink-secondary);
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  font-variant-numeric: tabular-nums;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.dj-kcard-pill:hover {
+  border-color: #94a3b8;
+  color: var(--uth-ink);
+}
+
+.dj-kcard-pill[data-active="true"] {
+  background-color: var(--card-accent, #007a73);
+  border-color: var(--card-accent, #007a73);
+  color: #ffffff;
+}
+
+.dj-kcard-expand-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--uth-ink-muted);
-  opacity: 0;
-  transition: opacity 120ms ease, background-color 120ms ease;
+  gap: 3px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--uth-ink-secondary);
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  flex-shrink: 0;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
-.dj-calendar-cell:hover .dj-calendar-add-btn {
-  opacity: 1;
-}
-
-.dj-calendar-add-btn:hover {
+.dj-kcard-expand-btn:hover {
   background-color: var(--uth-surface-hover);
   color: var(--uth-ink);
 }
 
-.dj-cal-event {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  width: 100%;
-  text-align: left;
-  padding: 4px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--uth-border-subtle);
-  border-left-width: 3px;
-  background-color: var(--uth-surface);
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-.dj-cal-event:hover {
-  border-color: #94a3b8;
-  background-color: var(--uth-surface-muted);
-}
-
-.dj-cal-event.dj-dept-technical {
-  border-left-color: #007a73;
-}
-
-.dj-cal-event.dj-dept-content {
-  border-left-color: #7c3aed;
-}
-
-.dj-cal-event.dj-dept-logistics {
-  border-left-color: #d97706;
-}
-
-.dj-cal-event.dj-dept-all {
-  border-left-color: #0284c7;
-}
-
-/* ==================== 5. SHARED MODAL & SECTION CARDS ==================== */
-.dj-inspector-tabs {
-  display: flex;
+.dj-kcard-join-btn {
+  display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--uth-border-subtle);
-  background-color: var(--uth-surface-muted);
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background-color: #007a73;
+  color: #ffffff;
+  border: 1px solid #007a73;
+  flex-shrink: 0;
 }
 
+.dj-kcard-join-btn:hover {
+  background-color: #005e58;
+  border-color: #005e58;
+}
+
+/* Inline Accordion Panel (Directly inside Card — NO modal!) */
+.dj-kcard-accordion {
+  border-top: 1px solid var(--uth-border);
+  background-color: var(--uth-surface-muted);
+  padding: 10px 12px 12px;
+}
+
+.dj-acc-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 7px;
+  background-color: var(--uth-surface);
+  border: 1px solid var(--uth-border);
+  margin-bottom: 10px;
+}
+
+.dj-acc-tab {
+  height: 28px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--uth-ink-muted);
+  transition: background-color 120ms ease, color 120ms ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 6px;
+}
+
+.dj-acc-tab:hover {
+  color: var(--uth-ink);
+}
+
+.dj-acc-tab[data-active="true"] {
+  background-color: var(--card-accent, #007a73);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* ==================== 5. SHARED SECTION CARDS (INSIDE ACCORDION & MOBILE) ==================== */
 .dj-section-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
-  border-radius: 9px;
-  padding: 12px 14px;
-  transition: border-color 120ms ease;
-}
-
-.dj-section-card:hover {
-  border-color: #94a3b8;
+  border-radius: 8px;
+  padding: 10px 12px;
 }
 
 .dj-section-card.is-me {
@@ -624,12 +655,12 @@ html.dark[data-uth-shell="active"] .dj-job-row:hover {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 28px 16px;
+  padding: 20px 14px;
   border: 1px dashed var(--uth-border);
-  border-radius: 9px;
-  background-color: var(--uth-surface-muted);
+  border-radius: 8px;
+  background-color: var(--uth-surface);
   color: var(--uth-ink-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   text-align: center;
 }
 
