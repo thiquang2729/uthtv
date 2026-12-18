@@ -1,13 +1,13 @@
-/* DailyJobs — Clean, Balanced, Disciplined Palette (Zero Gradients) */
+/* DailyJobs — Cohesive UTH Studio UI matching Top Tháng (Zero Gradients) */
 
-/* Zero-specificity reset for Tailwind `preflight: false` safety */
-:where(.daily-jobs-page, .daily-jobs-page *) {
+/* Zero-specificity reset for Tailwind `preflight: false` safety (page + job detail dialog) */
+:where(.daily-jobs-page, .daily-jobs-page *, [data-dj-dialog="true"], [data-dj-dialog="true"] *) {
   border-width: 0;
   border-style: solid;
   border-color: var(--uth-border);
 }
 
-:where(.daily-jobs-page button) {
+:where(.daily-jobs-page button, [data-dj-dialog="true"] button) {
   appearance: none;
   background-color: transparent;
   background-image: none;
@@ -22,12 +22,23 @@
   cursor: pointer;
 }
 
-:where(.daily-jobs-page a) {
+:where(.daily-jobs-page a, [data-dj-dialog="true"] a) {
   color: inherit;
   text-decoration: none;
 }
 
-:where(.daily-jobs-page h1, .daily-jobs-page h2, .daily-jobs-page h3, .daily-jobs-page h4, .daily-jobs-page p) {
+:where(
+  .daily-jobs-page h1,
+  .daily-jobs-page h2,
+  .daily-jobs-page h3,
+  .daily-jobs-page h4,
+  .daily-jobs-page p,
+  [data-dj-dialog="true"] h1,
+  [data-dj-dialog="true"] h2,
+  [data-dj-dialog="true"] h3,
+  [data-dj-dialog="true"] h4,
+  [data-dj-dialog="true"] p
+) {
   margin: 0;
 }
 
@@ -39,721 +50,52 @@
 .daily-jobs-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
-  border-radius: 10px;
+  border-radius: 12px;
+  box-shadow: var(--uth-shadow-xs);
 }
 
-/* ==================== 1. ALIGNED TOP BAR (4 UNIFORM KPIS + ACTIONS) ==================== */
-.dj-top-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  background-color: var(--uth-surface);
-  border: 1px solid var(--uth-border);
-  border-radius: 10px;
-  padding: 11px 16px;
-}
-
-@media (min-width: 1024px) {
-  .dj-top-bar {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-  }
-}
-
-.dj-kpi-inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 22px;
-  min-width: 0;
-}
-
-.dj-kpi-item {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  min-width: 0;
-}
-
-.dj-kpi-divider {
-  width: 1px;
-  height: 30px;
-  background-color: var(--uth-border-subtle);
-  flex-shrink: 0;
-  display: none;
-}
-
-@media (min-width: 640px) {
-  .dj-kpi-divider {
-    display: block;
-  }
-}
-
-.dj-kpi-row {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-}
-
-.dj-kpi-num {
-  font-family: var(--font-display);
-  font-size: 16.5px;
-  font-weight: 700;
-  color: var(--uth-ink);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.dj-kpi-lbl {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--uth-ink-secondary);
-  white-space: nowrap;
-}
-
-.dj-kpi-sub {
-  font-size: 11px;
-  color: var(--uth-ink-muted);
-  white-space: nowrap;
-  line-height: 1.2;
-}
-
-/* ==================== 2. CLEAN 2-ROW FILTER BAR ==================== */
-.dj-toolbar-card {
-  background-color: var(--uth-surface);
-  border: 1px solid var(--uth-border);
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.dj-tabs-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--uth-border-subtle);
-}
-
-.dj-dept-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow-x: auto;
-}
-
-.dj-dept-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 10px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--uth-ink-muted);
-  white-space: nowrap;
-}
-
-.dj-dept-tab:hover {
-  color: var(--uth-ink);
-}
-
-.dj-dept-tab[data-active="true"] {
-  color: var(--uth-ink);
-  font-weight: 600;
-}
-
-.dj-dept-tab[data-active="true"]::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 2px;
-  background-color: #007a73;
-}
-
-.dj-dept-tab-count {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--uth-ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.dj-toolbar-controls {
-  padding: 9px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-/* ==================== 3. CLEAN DAY-GROUPED JOB LIST (NO DOUBLE TRAY) ==================== */
-.dj-rundown-list {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.dj-rundown-day {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
-}
-
-.dj-day-anchor {
-  padding-top: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  white-space: nowrap;
-}
-
-.dj-day-big-num {
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 800;
-  line-height: 1.15;
-  color: var(--uth-ink);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.dj-day-anchor.is-today .dj-day-big-num {
-  color: #007a73;
-}
-
-.dj-day-wd-line {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--uth-ink-secondary);
-  white-space: nowrap;
-}
-
-.dj-day-sub-line {
-  font-size: 11px;
-  color: var(--uth-ink-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.dj-day-today-tag {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 3px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background-color: #007a73;
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-/* Direct vertical stack of white Job cards — NO extra outer tray box */
-.dj-day-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.dj-rundown-card {
-  background-color: var(--uth-surface);
-  border: 1px solid #d5dde7;
-  border-left: 3px solid var(--dept-color, #007a73);
-  border-radius: 8px;
-  overflow: hidden;
-  transition: border-color 120ms ease;
-}
-
-html.dark[data-uth-shell="active"] .dj-rundown-card {
-  border-color: var(--uth-border);
-  border-left-color: var(--dept-color, #14b8a6);
-}
-
-.dj-rundown-card:hover {
-  border-color: #94a3b8;
-  border-left-color: var(--dept-color, #007a73);
-}
-
-.dj-rundown-card.is-open {
-  border-color: #94a3b8;
-  border-left-color: var(--dept-color, #007a73);
-}
-
-/* Restrained Solid Department Left-Bar Accents */
-.dj-accent-technical {
-  --dept-color: #007a73;
-}
-
-.dj-accent-content {
-  --dept-color: #6d28d9;
-}
-
-.dj-accent-logistics {
-  --dept-color: #c2410c;
-}
-
-.dj-accent-all {
-  --dept-color: #0369a1;
-}
-
-html.dark[data-uth-shell="active"] .dj-accent-technical {
-  --dept-color: #2dd4bf;
-}
-
-html.dark[data-uth-shell="active"] .dj-accent-content {
-  --dept-color: #a78bfa;
-}
-
-html.dark[data-uth-shell="active"] .dj-accent-logistics {
-  --dept-color: #fbbf24;
-}
-
-html.dark[data-uth-shell="active"] .dj-accent-all {
-  --dept-color: #38bdf8;
-}
-
-.dj-rc-row {
-  display: grid;
-  grid-template-columns: 118px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  cursor: pointer;
-}
-
-.dj-rc-time-col {
-  padding-right: 12px;
-  border-right: 1px solid var(--uth-border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.dj-rc-timecode {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--uth-ink);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.dj-rc-dept-line {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--uth-ink-muted);
-  white-space: nowrap;
-}
-
-.dj-rc-main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.dj-rc-title-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.dj-rc-title {
+.dj-job-title {
   font-family: var(--font-display);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--uth-ink);
   line-height: 1.35;
 }
 
-.dj-rc-status {
-  font-size: 11.5px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.dj-rc-status.active {
-  color: #007a73;
-}
-
-.dj-rc-status.done {
-  color: #15803d;
-}
-
-.dj-rc-status.past {
-  color: var(--uth-ink-muted);
-}
-
-html.dark[data-uth-shell="active"] .dj-rc-status.active {
-  color: #2dd4bf;
-}
-
-html.dark[data-uth-shell="active"] .dj-rc-status.done {
-  color: #4ade80;
-}
-
-.dj-rc-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  font-size: 12px;
-  color: var(--uth-ink-muted);
-}
-
-.dj-rc-link {
-  color: var(--uth-ink-secondary);
-}
-
-.dj-rc-link:hover {
-  color: #007a73;
-  text-decoration: underline;
-}
-
-/* Right Zone: Clean Progress Bar + Quiet Counters + Neutral Chevron */
-.dj-rc-right {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-shrink: 0;
-}
-
-.dj-crew-meter {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  min-width: 110px;
-}
-
-.dj-crew-meter-text {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--uth-ink);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.dj-crew-meter-sub {
-  font-weight: 400;
-  color: var(--uth-ink-muted);
-}
-
-.dj-crew-bar {
-  width: 84px;
-  height: 4px;
-  border-radius: 2px;
-  background-color: var(--uth-border-subtle);
-  overflow: hidden;
-  display: flex;
-}
-
-.dj-crew-bar-done {
-  height: 100%;
-  background-color: #007a73;
-}
-
-.dj-crew-bar-filled {
-  height: 100%;
-  background-color: #94a3b8;
-}
-
-.dj-rc-counts {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--uth-ink-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.dj-rc-count-link {
-  color: var(--uth-ink-muted);
-  padding: 2px 5px;
-  border-radius: 5px;
-}
-
-.dj-rc-count-link:hover {
-  background-color: var(--uth-surface-muted);
-  color: var(--uth-ink);
-}
-
-.dj-rc-count-link.has-val {
-  color: var(--uth-ink);
-  font-weight: 600;
-}
-
-@media (max-width: 1179px) {
-  .dj-rc-counts {
-    display: none;
-  }
-}
-
-@media (max-width: 959px) {
-  .dj-rundown-day {
-    grid-template-columns: 78px minmax(0, 1fr);
-    gap: 10px;
-  }
-  .dj-crew-meter {
-    display: none;
-  }
-}
-
-.dj-rc-chev-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  color: var(--uth-ink-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
-}
-
-.dj-rc-chev-btn:hover {
-  background-color: var(--uth-surface-muted);
-  color: var(--uth-ink);
-}
-
-.dj-rundown-card.is-open .dj-rc-chev-btn {
-  background-color: var(--uth-surface-muted);
-  color: var(--uth-ink);
-}
-
-.dj-rundown-card.is-open .dj-rc-chev-btn svg {
-  transform: rotate(90deg);
-}
-
-.dj-join-btn {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 11px;
-  border-radius: 6px;
-  background-color: #007a73;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.dj-join-btn:hover {
-  background-color: #005e58;
-}
-
-/* ==================== 4. EXPANDED PANEL (CALM 2-COLOR DISCIPLINE) ==================== */
-.dj-rc-expand {
-  border-top: 1px solid var(--uth-border);
-  background-color: var(--uth-surface);
-}
-
-.dj-expand-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-  padding: 0 14px;
-  background-color: var(--uth-surface-muted);
+/* Crisp DataTable row separation & hover (matches Top Tháng table feel) */
+.daily-jobs-page [data-slot="table-row"] {
   border-bottom: 1px solid var(--uth-border-subtle);
 }
 
-.dj-expand-tabs {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.dj-expand-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 10px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--uth-ink-muted);
-  white-space: nowrap;
-}
-
-.dj-expand-tab:hover {
-  color: var(--uth-ink);
-}
-
-.dj-expand-tab[data-active="true"] {
-  color: var(--uth-ink);
-  font-weight: 600;
-}
-
-.dj-expand-tab[data-active="true"]::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 0;
-  height: 2px;
-  background-color: #007a73;
-}
-
-.dj-expand-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 0;
-}
-
-/* Evenly Balanced Inner Table */
-.dj-inner-tbl-wrap {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.dj-inner-tbl {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  font-size: 12.5px;
-}
-
-.dj-inner-tbl th {
-  text-align: left;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--uth-ink-muted);
-  padding: 7px 14px;
-  border-bottom: 1px solid var(--uth-border-subtle);
-  background-color: var(--uth-surface);
-  white-space: nowrap;
-}
-
-.dj-inner-tbl td {
-  padding: 8px 14px;
-  vertical-align: middle;
-  border-bottom: 1px solid var(--uth-border-subtle);
-  color: var(--uth-ink);
-}
-
-.dj-inner-tbl tbody tr:last-child td {
+.daily-jobs-page [data-slot="table-body"] [data-slot="table-row"]:last-child {
   border-bottom: 0;
 }
 
-.dj-inner-tbl tbody tr:hover td {
+.daily-jobs-page [data-slot="table-body"] [data-slot="table-row"]:hover {
   background-color: var(--uth-surface-muted);
 }
 
-.dj-inner-tbl tbody tr.is-me td {
-  background-color: var(--uth-teal-soft);
+/* Shared mobile & dialog section cards */
+.dj-crew-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
 }
 
-.dj-inner-empty-row {
-  padding: 14px 16px;
-  font-size: 12.5px;
-  color: var(--uth-ink-muted);
-}
-
-.dj-expand-note {
-  padding: 8px 14px;
-  font-size: 12px;
-  color: var(--uth-ink-muted);
-  background-color: var(--uth-surface-muted);
-  border-top: 1px solid var(--uth-border-subtle);
-}
-
-/* Calm, restrained action buttons (NO rainbow yellow/mint boxes) */
-.dj-act-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 5px;
-  font-size: 11.5px;
-  font-weight: 500;
-  border: 1px solid var(--uth-border);
-  background-color: var(--uth-surface);
-  color: var(--uth-ink-secondary);
-  white-space: nowrap;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.dj-act-btn:hover {
-  background-color: var(--uth-surface-muted);
-  color: var(--uth-ink);
-  border-color: #94a3b8;
-}
-
-.dj-act-btn.solid {
-  background-color: #007a73;
-  border-color: #007a73;
-  color: #ffffff;
-  font-weight: 600;
-}
-
-.dj-act-btn.solid:hover {
-  background-color: #005e58;
-  border-color: #005e58;
-}
-
-.dj-act-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #007a73;
-  padding: 2px 5px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
-
-.dj-act-link:hover {
-  background-color: var(--uth-teal-soft);
-}
-
-html.dark[data-uth-shell="active"] .dj-act-link {
-  color: #2dd4bf;
-}
-
-.dj-act-subtle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 25px;
-  padding: 0 8px;
-  border-radius: 5px;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--uth-ink-muted);
-  border: 1px solid var(--uth-border-subtle);
-  background-color: var(--uth-surface);
-  white-space: nowrap;
-}
-
-.dj-act-subtle:hover {
-  color: #b45309;
-  border-color: #fcd34d;
-  background-color: #fffbeb;
-}
-
-html.dark[data-uth-shell="active"] .dj-act-subtle:hover {
-  color: #fbbf24;
-  background-color: rgba(245, 158, 11, 0.14);
-  border-color: rgba(251, 191, 36, 0.35);
-}
-
-/* ==================== 5. SHARED MOBILE CARDS & PAGINATION ==================== */
 .dj-section-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
-  border-radius: 7px;
-  padding: 8px 10px;
+  border-radius: 12px;
+  padding: 12px 14px;
+  transition: border-color 140ms ease;
+}
+
+.dj-section-card:hover {
+  border-color: #99f6e4;
+}
+
+html.dark[data-uth-shell="active"] .dj-section-card:hover {
+  border-color: rgba(45, 212, 191, 0.45);
 }
 
 .dj-section-card.is-me {
@@ -766,33 +108,42 @@ html.dark[data-uth-shell="active"] .dj-act-subtle:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 16px 12px;
+  gap: 6px;
+  padding: 24px 16px;
   border: 1px dashed var(--uth-border);
-  border-radius: 7px;
+  border-radius: 12px;
   background-color: var(--uth-surface);
   color: var(--uth-ink-muted);
   font-size: 12px;
   text-align: center;
 }
 
-.dj-pagination-bar {
-  background-color: var(--uth-surface);
-  border: 1px solid var(--uth-border);
-  border-radius: 9px;
-  padding: 8px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 12.5px;
+.dj-inline-empty {
+  padding: 12px 14px;
+  border: 1px dashed var(--uth-border);
+  border-radius: 10px;
   color: var(--uth-ink-muted);
+  font-size: 12px;
+  text-align: center;
 }
 
-.dj-job-title {
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--uth-ink);
-  line-height: 1.35;
+/* Department solid badge accents matching Top Tháng */
+.dj-dept-pill-technical {
+  background-color: #007a73;
+  color: #ffffff;
+}
+
+.dj-dept-pill-content {
+  background-color: #7c3aed;
+  color: #ffffff;
+}
+
+.dj-dept-pill-logistics {
+  background-color: #ea580c;
+  color: #ffffff;
+}
+
+.dj-dept-pill-all {
+  background-color: #0284c7;
+  color: #ffffff;
 }
