@@ -1,4 +1,4 @@
-/* DailyJobs — Compact Editorial Broadcast Rundown (100% Flat Solid Colors, Zero Gradients) */
+/* DailyJobs — Streamlined Editorial Schedule + Aligned Inline Detail Tables (Zero Gradients) */
 
 /* Zero-specificity reset for Tailwind `preflight: false` safety */
 :where(.daily-jobs-page, .daily-jobs-page *) {
@@ -27,7 +27,7 @@
   text-decoration: none;
 }
 
-:where(.daily-jobs-page h1, .daily-jobs-page h2, .daily-jobs-page h3, .daily-jobs-page h4, .daily-jobs-page p, .daily-jobs-page dl, .daily-jobs-page dd) {
+:where(.daily-jobs-page h1, .daily-jobs-page h2, .daily-jobs-page h3, .daily-jobs-page h4, .daily-jobs-page p) {
   margin: 0;
 }
 
@@ -42,7 +42,7 @@
   border-radius: 9px;
 }
 
-/* ==================== 1. SINGLE COMPACT TOP KPI + ACTION BAR ==================== */
+/* ==================== 1. COMPACT TOP BAR (KPI + PRIMARY ACTIONS) ==================== */
 .dj-top-bar {
   display: flex;
   flex-direction: column;
@@ -66,7 +66,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 20px;
+  gap: 8px 18px;
   min-width: 0;
 }
 
@@ -79,7 +79,7 @@
 
 .dj-kpi-divider {
   width: 1px;
-  height: 28px;
+  height: 26px;
   background-color: var(--uth-border-subtle);
   flex-shrink: 0;
   display: none;
@@ -94,7 +94,7 @@
 .dj-kpi-row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
 }
 
 .dj-kpi-num {
@@ -118,7 +118,7 @@
   align-items: stretch;
   gap: 1.5px;
   height: 3.5px;
-  width: 108px;
+  width: 100px;
   border-radius: 2px;
   overflow: hidden;
   background-color: var(--uth-surface-muted);
@@ -131,7 +131,7 @@
 
 .dj-flat-progress {
   height: 3.5px;
-  width: 108px;
+  width: 100px;
   border-radius: 2px;
   background-color: var(--uth-surface-muted);
   overflow: hidden;
@@ -143,7 +143,7 @@
   transition: width 220ms ease;
 }
 
-/* ==================== 2. UNIFIED COMPACT FILTER + DATE RIBBON CARD ==================== */
+/* ==================== 2. CLEAN 2-ROW FILTER BAR ==================== */
 .dj-toolbar-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
@@ -207,128 +207,13 @@
 }
 
 .dj-toolbar-controls {
-  padding: 7px 12px;
+  padding: 8px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-/* Compact 1-line Date Ribbon integrated at bottom of toolbar */
-.dj-date-ribbon-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-top: 1px solid var(--uth-border-subtle);
-  background-color: var(--uth-surface-muted);
-}
-
-.dj-ribbon-scroll {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  overflow-x: auto;
-  flex: 1;
-  min-width: 0;
-}
-
-.dj-ribbon-all {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 6px;
-  border: 1px solid var(--uth-border);
-  background-color: var(--uth-surface);
-  color: var(--uth-ink-secondary);
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-}
-
-.dj-ribbon-all:hover {
-  border-color: #94a3b8;
-  color: var(--uth-ink);
-}
-
-.dj-ribbon-all[data-active="true"] {
-  background-color: #111827;
-  border-color: #111827;
-  color: #ffffff;
-}
-
-html.dark[data-uth-shell="active"] .dj-ribbon-all[data-active="true"] {
-  background-color: #14b8a6;
-  border-color: #14b8a6;
-  color: #042f2e;
-}
-
-.dj-ribbon-day {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 6px;
-  border: 1px solid var(--uth-border-subtle);
-  background-color: var(--uth-surface);
-  color: var(--uth-ink);
-  flex-shrink: 0;
-  transition: border-color 120ms ease, background-color 120ms ease;
-}
-
-.dj-ribbon-day:hover {
-  border-color: #94a3b8;
-}
-
-.dj-ribbon-day.is-today {
-  border-color: #007a73;
-}
-
-.dj-ribbon-day[data-active="true"] {
-  background-color: #007a73;
-  border-color: #007a73;
-  color: #ffffff;
-}
-
-.dj-ribbon-wd {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--uth-ink-muted);
-}
-
-.dj-ribbon-day[data-active="true"] .dj-ribbon-wd {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.dj-ribbon-num {
-  font-family: var(--font-display);
-  font-size: 12.5px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.dj-ribbon-dots {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.dj-ribbon-dot {
-  width: 4.5px;
-  height: 4.5px;
-  border-radius: 999px;
-}
-
-.dj-ribbon-day[data-active="true"] .dj-ribbon-dot {
-  background-color: #ffffff !important;
-  opacity: 0.9;
-}
-
-/* ==================== 3. COMPACT EDITORIAL RUNDOWN TIMELINE ==================== */
+/* ==================== 3. DAY-GROUPED SCHEDULE LIST ==================== */
 .dj-rundown-list {
   display: flex;
   flex-direction: column;
@@ -337,13 +222,13 @@ html.dark[data-uth-shell="active"] .dj-ribbon-all[data-active="true"] {
 
 .dj-rundown-day {
   display: grid;
-  grid-template-columns: 78px minmax(0, 1fr);
+  grid-template-columns: 76px minmax(0, 1fr);
   gap: 10px;
   align-items: start;
 }
 
 .dj-day-anchor {
-  padding-top: 4px;
+  padding-top: 5px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -389,7 +274,6 @@ html.dark[data-uth-shell="active"] .dj-ribbon-all[data-active="true"] {
   text-transform: uppercase;
 }
 
-/* Tight architectural day tray */
 .dj-day-tray {
   background-color: #f4f3ef;
   border: 1px solid #e2e0d8;
@@ -406,7 +290,6 @@ html.dark[data-uth-shell="active"] .dj-day-tray {
   border-color: var(--uth-border);
 }
 
-/* Compact Rundown Block */
 .dj-rundown-card {
   background-color: var(--uth-surface);
   border: 1px solid #d5d3cb;
@@ -430,7 +313,7 @@ html.dark[data-uth-shell="active"] .dj-rundown-card {
   border-color: var(--dept-color, #007a73);
 }
 
-/* Solid Flat Editorial Department Palette (ZERO gradients) */
+/* Solid Flat Editorial Department Palette */
 .dj-accent-technical {
   --dept-color: #007a73;
 }
@@ -572,7 +455,7 @@ html.dark[data-uth-shell="active"] .dj-rc-status.done {
   text-decoration: underline;
 }
 
-/* Right Zone: Compact Ekip Slot Squares + Counters */
+/* Right Zone: Ekip Slot Squares + Counters */
 .dj-rc-right {
   display: flex;
   align-items: center;
@@ -670,7 +553,7 @@ html.dark[data-uth-shell="active"] .dj-slot-sq {
 
 @media (max-width: 959px) {
   .dj-rundown-day {
-    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-columns: 62px minmax(0, 1fr);
     gap: 8px;
   }
   .dj-slot-widget {
@@ -723,89 +606,197 @@ html.dark[data-uth-shell="active"] .dj-slot-sq {
   background-color: #005e58;
 }
 
-/* ==================== 4. COMPACT EXPANDED 2-COLUMN WORKSPACE ==================== */
+/* ==================== 4. LOGICAL COMPACT EXPANDED PANEL (ALIGNED INNER TABLE) ==================== */
 .dj-rc-expand {
   border-top: 1px solid var(--uth-border);
-  background-color: #fafaf8;
-}
-
-html.dark[data-uth-shell="active"] .dj-rc-expand {
-  background-color: var(--uth-surface-muted);
-}
-
-.dj-expand-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (min-width: 1024px) {
-  .dj-expand-split {
-    grid-template-columns: minmax(0, 1.75fr) minmax(270px, 0.9fr);
-  }
-}
-
-.dj-expand-crew {
-  padding: 10px 12px;
-  min-width: 0;
-}
-
-.dj-expand-side {
-  border-top: 1px solid var(--uth-border-subtle);
   background-color: var(--uth-surface);
+}
+
+/* Single unified bar: Tabs on left | Contextual action + Xong Job + Xóa on right */
+.dj-expand-bar {
   display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-@media (min-width: 1024px) {
-  .dj-expand-side {
-    border-top: 0;
-    border-left: 1px solid var(--uth-border);
-  }
-}
-
-.dj-side-block {
-  padding: 9px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 0 12px;
+  background-color: var(--uth-surface-muted);
   border-bottom: 1px solid var(--uth-border-subtle);
 }
 
-.dj-side-block:last-child {
-  border-bottom: 0;
-  margin-top: auto;
-}
-
-.dj-side-block.actions {
-  background-color: var(--uth-surface-muted);
+.dj-expand-tabs {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.dj-expand-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--uth-ink-muted);
+  white-space: nowrap;
+}
+
+.dj-expand-tab:hover {
+  color: var(--uth-ink);
+}
+
+.dj-expand-tab[data-active="true"] {
+  color: var(--uth-ink);
+  font-weight: 700;
+}
+
+.dj-expand-tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--dept-color, #007a73);
+}
+
+.dj-expand-actions {
+  display: flex;
+  align-items: center;
   gap: 6px;
+  padding: 5px 0;
 }
 
-/* Tight 2-column crew grid */
-.dj-crew-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+/* Clean Aligned Inner Table — ZERO nested sub-cards, ZERO dead void */
+.dj-inner-tbl-wrap {
+  width: 100%;
+  overflow-x: auto;
 }
 
-@media (min-width: 1160px) {
-  .dj-expand-crew .dj-crew-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.dj-inner-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
 }
 
-.dj-inline-empty {
+.dj-inner-tbl th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--uth-ink-muted);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--uth-border-subtle);
+  background-color: var(--uth-surface);
+  white-space: nowrap;
+}
+
+.dj-inner-tbl td {
+  padding: 7px 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--uth-border-subtle);
+  color: var(--uth-ink);
+}
+
+.dj-inner-tbl tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dj-inner-tbl tbody tr:hover td {
+  background-color: var(--uth-surface-muted);
+}
+
+.dj-inner-tbl tbody tr.is-me td {
+  background-color: var(--uth-teal-soft);
+}
+
+.dj-inner-empty-row {
+  padding: 14px 16px;
+  font-size: 12px;
+  color: var(--uth-ink-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dj-expand-note {
+  padding: 7px 12px;
   font-size: 11.5px;
   color: var(--uth-ink-muted);
-  padding: 2px 0;
+  background-color: var(--uth-surface-muted);
+  border-top: 1px solid var(--uth-border-subtle);
 }
 
-/* ==================== 5. COMPACT SECTION CARDS & PAGINATION ==================== */
+/* Clean quiet inline action buttons inside inner table */
+.dj-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border: 1px solid var(--uth-border);
+  background-color: var(--uth-surface);
+  color: var(--uth-ink-secondary);
+  white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.dj-act-btn:hover {
+  background-color: var(--uth-surface-hover);
+  color: var(--uth-ink);
+  border-color: #94a3b8;
+}
+
+.dj-act-btn.teal {
+  color: #007a73;
+  border-color: var(--uth-teal-border);
+  background-color: var(--uth-teal-soft);
+}
+
+.dj-act-btn.teal:hover {
+  background-color: rgba(0, 122, 115, 0.16);
+}
+
+.dj-act-btn.solid {
+  background-color: #007a73;
+  border-color: #007a73;
+  color: #ffffff;
+}
+
+.dj-act-btn.solid:hover {
+  background-color: #005e58;
+}
+
+.dj-act-btn.amber {
+  color: #b45309;
+  border-color: #fcd34d;
+  background-color: #fffbeb;
+}
+
+.dj-act-btn.amber:hover {
+  background-color: #fef3c7;
+}
+
+html.dark[data-uth-shell="active"] .dj-act-btn.teal {
+  color: #5eead4;
+}
+
+html.dark[data-uth-shell="active"] .dj-act-btn.amber {
+  color: #fbbf24;
+  background-color: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+/* ==================== 5. SHARED MOBILE CARDS & PAGINATION ==================== */
 .dj-section-card {
   background-color: var(--uth-surface);
   border: 1px solid var(--uth-border);
   border-radius: 7px;
-  padding: 7px 10px;
+  padding: 8px 10px;
 }
 
 .dj-section-card.is-me {
