@@ -71,6 +71,7 @@ import {
   checkUserUsesPersonalDevice,
   calculateJobPayWithDeviceAllowance,
   isLogisticsRole,
+  isJobPastDate,
   isAssignmentCompleted,
   isUserLockedInJob,
 } from '../../controllers';
@@ -469,8 +470,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       toast.warning('Dự án này đã được xác nhận Xong Job, không thể đăng ký tham gia nữa!');
       return;
     }
-    const effectiveEndDate = job.endDate || job.date;
-    if (effectiveEndDate < todayStr) {
+    if (isJobPastDate(job)) {
       toast.warning('Dự án này đã qua ngày thực hiện, không thể đăng ký tham gia nữa!');
       return;
     }
@@ -511,8 +511,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       toast.warning('Dự án này đã được xác nhận Xong Job, không thể đăng ký tham gia nữa!');
       return;
     }
-    const effectiveEndDate = selectedJobForJoin.endDate || selectedJobForJoin.date;
-    if (effectiveEndDate < todayStr) {
+    if (isJobPastDate(selectedJobForJoin)) {
       toast.warning('Dự án này đã qua ngày thực hiện, không thể đăng ký tham gia nữa!');
       return;
     }

@@ -7,6 +7,7 @@ import {
   PERSONAL_DEVICE_BONUS_RATE,
   isLogisticsRole,
   hasJobCompletedCrew,
+  isJobPastDate,
 } from './jobController';
 import { jobRepository } from '../models/repositories/jobRepository';
 import { AppError } from '../core/errors';
@@ -602,6 +603,48 @@ describe('jobController', () => {
       await expect(
         jobController.assignUser('job-past', { userId: 'u-1', role: 'TECHNICAL' })
       ).rejects.toThrow('Job này đã qua ngày thực hiện, không thể nhận thêm nhân sự tham gia!');
+    });
+
+    it('assignUser throws when Job date is an expired ISO timestamp string', async () => {
+      vi.mocked(jobRepository.findJobById).mockResolvedValue({
+        id: 'job-past-iso',
+        title: 'Sự kiện cũ dạng ISO',
+        status: 'PUBLISHED',
+        date: '2020-05-10T00:00:00.000Z',
+      } as any);
+
+      await expect(
+        jobController.assignUser('job-past-iso', { userId: 'u-1', role: 'TECHNICAL' })
+      ).rejects.toThrow('Job này đã qua ngày thực hiện, không thể nhận thêm nhân sự tham gia!');
+    });
+
+    it('assignUser fails closed when target Job cannot be found or is inactive', async () => {
+      vi.mocked(jobRepository.findJobById).mockResolvedValue(null);
+
+      await expect(
+        jobController.assignUser('job-missing', { userId: 'u-1', role: 'TECHNICAL' })
+      ).rejects.toThrow('Job không tồn tại hoặc đã bị xóa, không thể nhận thêm nhân sự tham gia!');
+
+      vi.mocked(jobRepository.findJobById).mockResolvedValue({
+        id: 'job-inactive',
+        title: 'Sự kiện đã xóa',
+        status: 'PUBLISHED',
+        date: '2099-12-31',
+        isActive: false,
+      } as any);
+
+      await expect(
+        jobController.assignUser('job-inactive', { userId: 'u-1', role: 'TECHNICAL' })
+      ).rejects.toThrow('Job không tồn tại hoặc đã bị xóa, không thể nhận thêm nhân sự tham gia!');
+      expect(jobRepository.insertAssignment).not.toHaveBeenCalled();
+    });
+
+    it('isJobPastDate handles same-day, past-day, and multi-day jobs accurately', () => {
+      expect(isJobPastDate({ date: '2026-12-18' }, '2026-12-19')).toBe(true);
+      expect(isJobPastDate({ date: '2026-12-19' }, '2026-12-19')).toBe(false);
+      expect(isJobPastDate({ date: '2026-12-18', endDate: '2026-12-19' }, '2026-12-19')).toBe(false);
+      expect(isJobPastDate({ date: '2026-12-17', endDate: '2026-12-18' }, '2026-12-19')).toBe(true);
+      expect(isJobPastDate({ date: '2026-12-18T17:00:00.000Z' }, '2026-12-19')).toBe(true);
     });
 
     it('assignUser succeeds when Job is active and not expired', async () => {

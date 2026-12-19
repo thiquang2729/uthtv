@@ -13,6 +13,8 @@ import {
   calculateJobPayWithDeviceAllowance,
   isLogisticsRole,
   hasJobCompletedCrew,
+  getJobEffectiveEndDate,
+  isJobPastDate,
 } from './jobController';
 import { deviceController } from './deviceController';
 import { payrollController } from './payrollController';
@@ -60,6 +62,8 @@ export {
   calculateJobPayWithDeviceAllowance,
   isLogisticsRole,
   hasJobCompletedCrew,
+  getJobEffectiveEndDate,
+  isJobPastDate,
   deviceController,
   payrollController,
   catalogController,

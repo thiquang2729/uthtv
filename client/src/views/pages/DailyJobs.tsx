@@ -117,6 +117,7 @@ import {
   calculateJobPayWithDeviceAllowance,
   isLogisticsRole,
   hasJobCompletedCrew,
+  isJobPastDate,
   isAssignmentCompleted,
   isUserLockedInJob,
   isOperatorDoneInJob,
@@ -1034,8 +1035,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       );
       return;
     }
-    const effectiveEndDate = job.endDate || job.date;
-    if (effectiveEndDate < todayStr) {
+    if (isJobPastDate(job)) {
       toast.warning(
         "Job này đã qua ngày thực hiện, không thể đăng ký tham gia nữa!",
       );
@@ -1087,8 +1087,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       );
       return;
     }
-    const effectiveEndDate = selectedJob.endDate || selectedJob.date;
-    if (effectiveEndDate < todayStr) {
+    if (isJobPastDate(selectedJob)) {
       toast.warning(
         "Job này đã qua ngày thực hiện, không thể nhận thêm nhân sự tham gia!",
       );
@@ -2114,6 +2113,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   };
 
   const openAssignModalForJob = (record: Job) => {
+    if (record.status === "COMPLETED") {
+      toast.warning(
+        "Job này đã được xác nhận Xong Job (hoàn thành), không thể phân công thêm nhân sự!",
+      );
+      return;
+    }
+    if (isJobPastDate(record)) {
+      toast.warning(
+        "Job này đã qua ngày thực hiện, không thể phân công thêm nhân sự!",
+      );
+      return;
+    }
     setSelectedJob(record);
     formAssign.setFieldsValue({
       role: "TECHNICAL",
@@ -5539,9 +5550,17 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
                   <div className="py-2 flex items-center gap-2 shrink-0">
                     {detailJobTab === "crew" &&
-                      canEditPayrollJobs &&
-                      !isJobCompleted &&
-                      !isPastJob && (
+                      (isJobCompleted ? (
+                        <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground text-xs font-semibold">
+                          <Lock className="size-3.5" />
+                          <span>Đã xong Job · Đóng tham gia</span>
+                        </span>
+                      ) : isPastJob ? (
+                        <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground text-xs font-semibold">
+                          <Lock className="size-3.5" />
+                          <span>Đã qua ngày · Không thể tham gia</span>
+                        </span>
+                      ) : canEditPayrollJobs ? (
                         <Button
                           size="sm"
                           variant="default"
@@ -5553,15 +5572,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                             ? "Điều chỉnh Ekip"
                             : "Phân công Ekip"}
                         </Button>
-                      )}
-
-                    {detailJobTab === "crew" &&
-                      isEmployee &&
-                      !isMonthLocked &&
-                      !isJobCompleted &&
-                      !isPastJob &&
-                      !isMyJoined &&
-                      !isFull && (
+                      ) : isEmployee &&
+                        !isMonthLocked &&
+                        !isMyJoined &&
+                        !isFull ? (
                         <Button
                           size="sm"
                           variant="default"
@@ -5571,7 +5585,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         >
                           Tham gia dự án
                         </Button>
-                      )}
+                      ) : null)}
 
                     {detailJobTab === "devices" && canSelectOrAssignDevice && (
                       <Button
@@ -6768,39 +6782,34 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     </div>
                     <div className="pt-1.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-rose-700 font-semibold">
-                        Hệ thống khóa nút tạo để tránh trùng lặp. Vui lòng tham
-                        gia dự án hiện có!
+                        {duplicateJobWarning.status === "COMPLETED"
+                          ? "Hệ thống khóa nút tạo để tránh trùng lặp. Dự án hiện có đã hoàn thành (Xong Job)."
+                          : isJobPastDate(duplicateJobWarning)
+                            ? "Hệ thống khóa nút tạo để tránh trùng lặp. Dự án hiện có đã qua ngày thực hiện, không thể tham gia thêm."
+                            : "Hệ thống khóa nút tạo để tránh trùng lặp. Vui lòng tham gia dự án hiện có!"}
                       </span>
-                      {(!duplicateJobWarning.maxParticipants ||
-                        (duplicateJobWarning.assignments || []).length <
-                          duplicateJobWarning.maxParticipants) && (
-                        <Button
-                          size="sm"
-                          variant="default"
-                          onClick={() => {
-                            const targetJob = duplicateJobWarning;
-                            setIsModalVisible(false);
-                            setDuplicateJobWarning(null);
-                            if (isEmployee) {
-                              openEmployeeJoinModal(targetJob);
-                            } else {
-                              setSelectedJob(targetJob);
-                              formAssign.setFieldsValue({
-                                role: "TECHNICAL",
-                                maxParticipants:
-                                  targetJob.maxParticipants ||
-                                  Math.max(
-                                    1,
-                                    (targetJob.assignments || []).length + 1,
-                                  ),
-                              });
-                              setIsAssignModalVisible(true);
-                            }
-                          }}
-                        >
-                          Tham gia ngay dự án này
-                        </Button>
-                      )}
+                      {duplicateJobWarning.status !== "COMPLETED" &&
+                        !isJobPastDate(duplicateJobWarning) &&
+                        (!duplicateJobWarning.maxParticipants ||
+                          (duplicateJobWarning.assignments || []).length <
+                            duplicateJobWarning.maxParticipants) && (
+                          <Button
+                            size="sm"
+                            variant="default"
+                            onClick={() => {
+                              const targetJob = duplicateJobWarning;
+                              setIsModalVisible(false);
+                              setDuplicateJobWarning(null);
+                              if (isEmployee) {
+                                openEmployeeJoinModal(targetJob);
+                              } else {
+                                openAssignModalForJob(targetJob);
+                              }
+                            }}
+                          >
+                            Tham gia ngay dự án này
+                          </Button>
+                        )}
                     </div>
                   </div>
                 </div>

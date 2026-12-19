@@ -76,6 +76,34 @@ export const evaluateAssignmentCompletionReadiness = (
   };
 };
 
+export const normalizeJobDateStr = (raw?: string | null): string => {
+  if (!raw) return '';
+  const str = String(raw).trim();
+  const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(str);
+  if (isoMatch) return isoMatch[1];
+  const parsed = dayjs(str);
+  return parsed.isValid() ? parsed.format('YYYY-MM-DD') : '';
+};
+
+export const getJobEffectiveEndDate = (
+  job?: Pick<Job, 'date' | 'endDate'> | null
+): string => {
+  if (!job) return '';
+  return normalizeJobDateStr(job.endDate) || normalizeJobDateStr(job.date);
+};
+
+export const isJobPastDate = (
+  job?: Pick<Job, 'date' | 'endDate'> | null,
+  referenceDateStr?: string
+): boolean => {
+  const effectiveEndDate = getJobEffectiveEndDate(job);
+  if (!effectiveEndDate) return false;
+  const todayStr = referenceDateStr
+    ? normalizeJobDateStr(referenceDateStr)
+    : dayjs().format('YYYY-MM-DD');
+  return Boolean(todayStr) && effectiveEndDate < todayStr;
+};
+
 export const normalizeJobTitle = (str: string = ''): string => {
   return str
     .normalize('NFD')
@@ -261,24 +289,29 @@ export const jobController = {
   },
 
   assignUser: async (jobId: string, assignmentData: any): Promise<JobAssignment> => {
-    const targetJob = await jobRepository.findJobById(jobId).catch(() => null);
-    if (targetJob) {
-      if (targetJob.status === 'COMPLETED') {
-        throw new AppError(
-          'Job này đã hoàn thành (Xong Job), không thể nhận thêm nhân sự tham gia!',
-          'JOB_ALREADY_COMPLETED',
-          400
-        );
-      }
-      const todayStr = dayjs().format('YYYY-MM-DD');
-      const effectiveEndDate = targetJob.endDate || targetJob.date;
-      if (effectiveEndDate && effectiveEndDate < todayStr) {
-        throw new AppError(
-          'Job này đã qua ngày thực hiện, không thể nhận thêm nhân sự tham gia!',
-          'JOB_EXPIRED_DATE',
-          400
-        );
-      }
+    const targetJob = await jobRepository.findJobById(jobId);
+    if (!targetJob || targetJob.isActive === false) {
+      throw new AppError(
+        'Job không tồn tại hoặc đã bị xóa, không thể nhận thêm nhân sự tham gia!',
+        'JOB_NOT_FOUND',
+        404
+      );
+    }
+
+    if (targetJob.status === 'COMPLETED') {
+      throw new AppError(
+        'Job này đã hoàn thành (Xong Job), không thể nhận thêm nhân sự tham gia!',
+        'JOB_ALREADY_COMPLETED',
+        400
+      );
+    }
+
+    if (isJobPastDate(targetJob)) {
+      throw new AppError(
+        'Job này đã qua ngày thực hiện, không thể nhận thêm nhân sự tham gia!',
+        'JOB_EXPIRED_DATE',
+        400
+      );
     }
 
     return jobRepository.insertAssignment({
