@@ -334,3 +334,26 @@ export interface UserFeedback {
   user?: Pick<User, 'id' | 'name' | 'email' | 'role' | 'avatarUrl' | 'department'>;
   resolver?: Pick<User, 'id' | 'name' | 'role'>;
 }
+
+export type AnnouncementCategory = 'GENERAL' | 'APP_UPDATE';
+export type AnnouncementTargetScope = 'ALL' | 'DEPARTMENTS';
+export type AnnouncementStatus = 'ACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'INACTIVE';
+
+export interface SystemAnnouncement {
+  id: string;
+  title: string;
+  content: string;
+  category: AnnouncementCategory;
+  appVersion?: string | null;
+  targetScope: AnnouncementTargetScope;
+  targetDepartments: string[];
+  publishAt: string;
+  expiresAt?: string | null;
+  isActive: boolean;
+  createdBy?: string | null;
+  createdByName?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  isRead?: boolean;
+  readCount?: number;
+}

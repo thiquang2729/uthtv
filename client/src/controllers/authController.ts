@@ -348,7 +348,7 @@ export const authController = {
     }
     if (!cleanZaloUrl || !isValidZaloUrl(params.zaloUrl)) {
       throw new AppError(
-        'Vui lòng tải ảnh Mã QR cá nhân Zalo hợp lệ để hệ thống giải mã lấy link!'
+        'Vui lòng nhập số điện thoại Zalo hợp lệ (9–11 chữ số, VD: 0901234567)!'
       );
     }
     if (newPassword.length < 6) {

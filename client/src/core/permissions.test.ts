@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   canAssignRole,
+  canManageAnnouncements,
+  canManageAppUpdates,
   canManageFeedbackStatus,
   canManageSystem,
   canViewFeedbacks,
@@ -47,5 +49,13 @@ describe('permissions', () => {
     expect(canViewSystemAudit('ADMIN')).toBe(false);
     expect(canViewSystemAudit('EMPLOYEE')).toBe(false);
     expect(canViewSystemAudit(null)).toBe(false);
+
+    expect(canManageAnnouncements('SUPER_ADMIN')).toBe(true);
+    expect(canManageAnnouncements('ADMIN')).toBe(true);
+    expect(canManageAnnouncements('EMPLOYEE')).toBe(false);
+
+    expect(canManageAppUpdates('SUPER_ADMIN')).toBe(true);
+    expect(canManageAppUpdates('ADMIN')).toBe(false);
+    expect(canManageAppUpdates('EMPLOYEE')).toBe(false);
   });
 });

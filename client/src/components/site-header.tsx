@@ -1,6 +1,6 @@
 import * as React from "react"
 import dayjs from "dayjs"
-import { Bell, CheckCheck, Moon, Sun } from "lucide-react"
+import { Bell, CheckCheck, Megaphone, Moon, Sparkles, Sun } from "lucide-react"
 
 import {
   getVisibleNavItems,
@@ -22,10 +22,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { useNotifications } from "@/hooks"
+import { useAnnouncements, useNotifications } from "@/hooks"
 import { useTheme } from "@/hooks/use-theme"
 import { getInitials } from "@/lib/utils"
-import type { NotificationItem, User } from "@/models/entities"
+import { formatAnnouncementTargetLabel } from "@/controllers"
+import { AnnouncementPopupDialog } from "@/views/components/AnnouncementPopupDialog"
+import type { NotificationItem, SystemAnnouncement, User } from "@/models/entities"
 
 function resolveNotificationTarget(
   item: NotificationItem,
@@ -104,10 +106,57 @@ export function SiteHeader({
   setActiveTab,
 }: SiteHeaderProps) {
   const [isNotifOpen, setIsNotifOpen] = React.useState(false)
+  const [selectedAnnouncement, setSelectedAnnouncement] =
+    React.useState<SystemAnnouncement | null>(null)
   const { isDark, toggleTheme } = useTheme()
 
-  const { notifications, unreadCount, markAsRead, markAllAsRead, reload } =
+  const { notifications, unreadCount: notifUnreadCount, markAsRead, markAllAsRead, reload } =
     useNotifications(currentUser?.id)
+  const {
+    announcements,
+    unreadCount: announcementUnreadCount,
+    markAsRead: markAnnouncementAsRead,
+    markAllAsRead: markAllAnnouncementsAsRead,
+    reload: reloadAnnouncements,
+  } = useAnnouncements(currentUser)
+
+  const unreadCount = notifUnreadCount + announcementUnreadCount
+
+  const unifiedFeed = React.useMemo(() => {
+    const items: Array<
+      | { kind: "announcement"; sortTime: number; data: SystemAnnouncement }
+      | { kind: "notification"; sortTime: number; data: NotificationItem }
+    > = [
+      ...announcements.map((a) => ({
+        kind: "announcement" as const,
+        sortTime: new Date(a.publishAt || a.createdAt).getTime() || 0,
+        data: a,
+      })),
+      ...notifications.map((n) => ({
+        kind: "notification" as const,
+        sortTime: new Date(n.createdAt).getTime() || 0,
+        data: n,
+      })),
+    ]
+    return items.sort((a, b) => b.sortTime - a.sortTime)
+  }, [announcements, notifications])
+
+  const handleMarkAllRead = () => {
+    if (notifUnreadCount > 0) {
+      void markAllAsRead()
+    }
+    if (announcementUnreadCount > 0) {
+      void markAllAnnouncementsAsRead()
+    }
+  }
+
+  const handleAnnouncementClick = (item: SystemAnnouncement) => {
+    if (!item.isRead) {
+      void markAnnouncementAsRead(item.id)
+    }
+    setIsNotifOpen(false)
+    setSelectedAnnouncement(item)
+  }
 
   const sectionLabel = React.useMemo(() => {
     const found = NAV_SECTIONS.find((s) => s.key === currentNav.section)
@@ -218,6 +267,7 @@ export function SiteHeader({
             setIsNotifOpen(nextOpen)
             if (nextOpen) {
               void reload()
+              void reloadAnnouncements()
             }
           }}
         >
@@ -260,7 +310,7 @@ export function SiteHeader({
               {unreadCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => markAllAsRead()}
+                  onClick={handleMarkAllRead}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                 >
                   <CheckCheck className="size-3.5" />
@@ -270,16 +320,86 @@ export function SiteHeader({
             </div>
 
             <div className="max-h-80 overflow-y-auto space-y-1.5 pr-1">
-              {notifications.length === 0 ? (
+              {unifiedFeed.length === 0 ? (
                 <div className="py-8 text-center text-xs text-muted-foreground">
                   Chưa có thông báo mới nào
                 </div>
               ) : (
-                notifications.map((item) => {
+                unifiedFeed.map((entry) => {
+                  if (entry.kind === "announcement") {
+                    const ann = entry.data
+                    const isAppUpdate = ann.category === "APP_UPDATE"
+                    const targetLabel = formatAnnouncementTargetLabel(
+                      ann.targetScope,
+                      ann.targetDepartments
+                    )
+                    return (
+                      <div
+                        key={`ann-${ann.id}`}
+                        onClick={() => handleAnnouncementClick(ann)}
+                        className={`cursor-pointer rounded-lg border p-2.5 transition-colors ${
+                          ann.isRead
+                            ? "border-border/70 bg-card/60 text-muted-foreground hover:bg-muted/70"
+                            : isAppUpdate
+                            ? "border-indigo-300/80 bg-indigo-50/80 text-foreground hover:bg-indigo-50 dark:border-indigo-400/40 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/20"
+                            : "border-teal-300/80 bg-teal-50/80 text-foreground hover:bg-teal-50 dark:border-teal-400/40 dark:bg-teal-500/15 dark:hover:bg-teal-500/20"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                                isAppUpdate
+                                  ? "bg-indigo-600 text-white"
+                                  : "bg-[#007a73] text-white"
+                              }`}
+                            >
+                              {isAppUpdate ? (
+                                <Sparkles className="size-2.5" />
+                              ) : (
+                                <Megaphone className="size-2.5" />
+                              )}
+                              <span>
+                                {isAppUpdate
+                                  ? `Cập nhật${ann.appVersion ? ` ${ann.appVersion}` : ""}`
+                                  : "Thông báo"}
+                              </span>
+                            </span>
+                            <span className="text-[10px] font-medium text-muted-foreground truncate">
+                              {targetLabel}
+                            </span>
+                          </div>
+                          {!ann.isRead && (
+                            <span className="size-2 shrink-0 rounded-full bg-rose-500" />
+                          )}
+                        </div>
+                        <div className="text-xs font-bold leading-snug text-foreground">
+                          {ann.title}
+                        </div>
+                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground line-clamp-2 whitespace-pre-wrap">
+                          {ann.content}
+                        </p>
+                        <div className="mt-1.5 flex items-center justify-between border-t border-border/60 pt-1">
+                          <span className="text-[10px] font-studio-mono text-muted-foreground">
+                            {dayjs(ann.publishAt).format("HH:mm · DD/MM/YYYY")}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold ${
+                              isAppUpdate ? "text-indigo-600 dark:text-indigo-300" : "text-primary"
+                            }`}
+                          >
+                            → Xem chi tiết
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  }
+
+                  const item = entry.data
                   const target = resolveNotificationTarget(item, currentUser?.role)
                   return (
                     <div
-                      key={item.id}
+                      key={`notif-${item.id}`}
                       onClick={() => handleNotificationClick(item)}
                       className={`cursor-pointer rounded-lg border p-2.5 transition-colors ${
                         item.isRead
@@ -314,6 +434,13 @@ export function SiteHeader({
           </PopoverContent>
         </Popover>
       </div>
+
+      <AnnouncementPopupDialog
+        open={Boolean(selectedAnnouncement)}
+        announcements={selectedAnnouncement ? [selectedAnnouncement] : []}
+        mode="preview"
+        onClose={() => setSelectedAnnouncement(null)}
+      />
     </header>
   )
 }

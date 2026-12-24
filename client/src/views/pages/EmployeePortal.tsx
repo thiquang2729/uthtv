@@ -78,9 +78,9 @@ import {
 import { useCatalogs } from '../../hooks';
 import { parseUserDepartments, userHasDepartment, formatUserDepartmentsLabel } from '../../controllers';
 import { VIETNAM_BANKS } from '../../constants/banks';
-import { isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
+import { extractZaloPhone, isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
 import { getGoogleMapsUrl, formatLocationDisplay } from '../../utils/locationHelper';
-import { ZaloQrDecodeField } from '../components/ZaloQrDecodeField';
+import { ZaloPhoneField } from '../components/ZaloPhoneField';
 import './EmployeePortal.css';
 
 interface PortalPasswordInputProps {
@@ -434,7 +434,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     formBank.setFieldsValue({
       name: currentUser.name,
       phone: currentUser.phone,
-      zaloUrl: currentUser.zaloUrl || '',
+      zaloUrl: extractZaloPhone(currentUser.zaloUrl),
       bankName: currentUser.bankName,
       bankNumber: currentUser.bankNumber,
       bankHolder: currentUser.bankHolder || currentUser.name?.toUpperCase(),
@@ -3340,20 +3340,20 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
                 <Form.Item
                   name="zaloUrl"
-                  label="Mã QR Trang Cá Nhân Zalo (Tự giải mã lấy link)"
+                  label="Số Điện Thoại Zalo"
                   className="sm:col-span-2"
                   rules={[
-                    { required: true, message: 'Vui lòng tải ảnh QR Zalo cá nhân để giải mã lấy link!' },
+                    { required: true, message: 'Vui lòng nhập số điện thoại Zalo!' },
                     {
                       validator: async (_, val) => {
                         if (val && String(val).trim() && !isValidZaloUrl(String(val))) {
-                          throw new Error('Link Zalo không hợp lệ, vui lòng tải lại ảnh QR Zalo cá nhân!');
+                          throw new Error('Số điện thoại Zalo không hợp lệ (VD: 0901234567)!');
                         }
                       },
                     },
                   ]}
                 >
-                  <ZaloQrDecodeField />
+                  <ZaloPhoneField placeholder="VD: 0901234567" />
                 </Form.Item>
 
                 <Form.Item

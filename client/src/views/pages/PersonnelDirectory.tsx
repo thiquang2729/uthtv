@@ -76,8 +76,8 @@ import { User, Job, MatrixResponse, MatrixRow } from '../../models/entities';
 import { jobsApi, authApi, payrollApi, parseUserDepartments, userHasDepartment } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import { VIETNAM_BANKS } from '../../constants/banks';
-import { getZaloOpenUrl, isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
-import { ZaloQrDecodeField } from '../components/ZaloQrDecodeField';
+import { extractZaloPhone, getZaloOpenUrl, isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
+import { ZaloPhoneField } from '../components/ZaloPhoneField';
 import './PersonnelDirectory.css';
 import './PersonnelDirectory-override.css';
 
@@ -465,7 +465,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       name: targetUser.name,
       email: targetUser.email,
       phone: targetUser.phone || '',
-      zaloUrl: targetUser.zaloUrl || '',
+      zaloUrl: extractZaloPhone(targetUser.zaloUrl),
       role: targetUser.role,
       department: parseUserDepartments(targetUser.department),
       baseSalary: targetUser.baseSalary || 0,
@@ -610,7 +610,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       key: 'phone',
       width: 240,
       render: (phone: string, record: User) => {
-        const zaloHref = getZaloOpenUrl(record.zaloUrl, record.phone);
+        const zaloHref = getZaloOpenUrl(record.zaloUrl);
         return (
           <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
             {phone ? (
@@ -763,7 +763,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
       render: (_: any, record: User) => {
         const isLocked = record.isActive === false;
         const canManage = canLockOrEditUser(record);
-        const zaloHref = getZaloOpenUrl(record.zaloUrl, record.phone);
+        const zaloHref = getZaloOpenUrl(record.zaloUrl);
         return (
           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
             {zaloHref && (
@@ -1208,7 +1208,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
               const roleInfo = getRoleInfo(user.role);
               const initials = getInitials(user.name);
               const isLocked = user.isActive === false;
-              const zaloHref = getZaloOpenUrl(user.zaloUrl, user.phone);
+              const zaloHref = getZaloOpenUrl(user.zaloUrl);
 
               return (
                 <div
@@ -1516,9 +1516,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                             <Phone className="size-3" /> Gọi
                           </a>
                         )}
-                        {getZaloOpenUrl(user.zaloUrl, user.phone) && (
+                        {getZaloOpenUrl(user.zaloUrl) && (
                           <a
-                            href={getZaloOpenUrl(user.zaloUrl, user.phone)!}
+                            href={getZaloOpenUrl(user.zaloUrl)!}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
@@ -1749,9 +1749,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                         </div>
                       )}
 
-                      {getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone) ? (
+                      {getZaloOpenUrl(selectedUser.zaloUrl) ? (
                         <a
-                          href={getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone)!}
+                          href={getZaloOpenUrl(selectedUser.zaloUrl)!}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="no-underline hover:no-underline inline-flex items-center justify-center gap-2 w-full py-2.5 sm:py-3.5 px-4 rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white font-bold text-sm sm:text-base border border-solid border-[#0052cc] shadow-sm transition-all active:scale-98"
@@ -1761,7 +1761,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => toast.info('Nhân sự này chưa cập nhật link trang cá nhân Zalo!')}
+                          onClick={() => toast.info('Nhân sự này chưa cập nhật số điện thoại Zalo!')}
                           className="inline-flex items-center justify-center gap-2 w-full py-2.5 sm:py-3.5 px-4 rounded-xl bg-[#0068ff] hover:bg-[#0052cc] !text-white font-bold text-sm sm:text-base border border-solid border-[#0052cc] shadow-sm transition-all cursor-pointer"
                         >
                           <ZaloBadgeIcon className="size-4 sm:size-5" /> Mở Trang Cá Nhân Zalo
@@ -1844,33 +1844,19 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       </span>
                       <span className="inline-flex items-center gap-2">
                         {(() => {
-                          const primaryHref = getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone);
-                          const qrHref = selectedUser.zaloUrl ? normalizeZaloUrl(selectedUser.zaloUrl) : '';
+                          const primaryHref = getZaloOpenUrl(selectedUser.zaloUrl);
                           if (!primaryHref) {
                             return <span className="text-slate-400">Chưa cập nhật</span>;
                           }
                           return (
-                            <>
-                              <a
-                                href={primaryHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 font-bold text-[#0068ff] hover:underline"
-                              >
-                                <ZaloBadgeIcon className="size-3.5" /> Mở Zalo
-                              </a>
-                              {qrHref && qrHref !== primaryHref && (
-                                <a
-                                  href={qrHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 hover:text-[#0068ff] hover:underline"
-                                  title="Mở link mã QR Zalo (dùng khi quét bằng điện thoại)"
-                                >
-                                  <QrCode className="size-3" /> QR
-                                </a>
-                              )}
-                            </>
+                            <a
+                              href={primaryHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-bold text-[#0068ff] hover:underline"
+                            >
+                              <ZaloBadgeIcon className="size-3.5" /> Mở Zalo
+                            </a>
                           );
                         })()}
                       </span>
@@ -1992,9 +1978,9 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                                   <Phone className="size-3" /> {selectedUser.phone}
                                 </a>
                               )}
-                              {getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone) && (
+                              {getZaloOpenUrl(selectedUser.zaloUrl) && (
                                 <a
-                                  href={getZaloOpenUrl(selectedUser.zaloUrl, selectedUser.phone)!}
+                                  href={getZaloOpenUrl(selectedUser.zaloUrl)!}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="no-underline hover:no-underline inline-flex items-center gap-1 text-[11px] font-bold !text-white bg-[#0068ff] hover:bg-[#0052cc] px-2.5 py-0.5 rounded-md border border-solid border-[#0052cc] shadow-sm transition-colors"
@@ -2643,19 +2629,19 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
 
               <Form.Item
                 name="zaloUrl"
-                label="Mã QR Trang Cá Nhân Zalo (Tự giải mã lấy link)"
+                label="Số Điện Thoại Zalo"
                 className="sm:col-span-2"
                 rules={[
                   {
                     validator: async (_, val) => {
                       if (val && String(val).trim() && !isValidZaloUrl(String(val))) {
-                        throw new Error('Link Zalo không hợp lệ, vui lòng tải lại ảnh QR Zalo cá nhân!');
+                        throw new Error('Số điện thoại Zalo không hợp lệ (VD: 0901234567)!');
                       }
                     },
                   },
                 ]}
               >
-                <ZaloQrDecodeField allowClear />
+                <ZaloPhoneField compact placeholder="VD: 0901234567" />
               </Form.Item>
 
               <Form.Item name="email" label="Email Công Vụ (Cố định)">

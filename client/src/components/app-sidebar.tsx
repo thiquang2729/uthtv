@@ -5,6 +5,7 @@ import {
   CircleDollarSign,
   Coins,
   History,
+  Megaphone,
   MessageSquarePlus,
   MessageSquareText,
   ShieldCheck,
@@ -139,6 +140,15 @@ export const NAV_ITEMS: NavItemConfig[] = [
     icon: ShieldCheck,
   },
   {
+    key: "announcements",
+    section: "MANAGEMENT",
+    label: "Quản Lý Thông Báo & Cập Nhật",
+    shortLabel: "Quản Lý Thông Báo",
+    subtitle:
+      "Soạn thông báo theo ban hoặc toàn hệ thống, hẹn lịch hiển thị popup & phát hành cập nhật ứng dụng",
+    icon: Megaphone,
+  },
+  {
     key: "feedback-manage",
     section: "MANAGEMENT",
     label: "Quản Lý Feedback Người Dùng",
@@ -169,6 +179,7 @@ export function getVisibleNavItems(role?: string): NavItemConfig[] {
       return role === "SUPER_ADMIN";
     }
     if (
+      item.key === "announcements" ||
       item.key === "feedback-manage" ||
       item.key === "job-rates" ||
       item.key === "matrix"

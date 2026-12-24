@@ -1000,3 +1000,34 @@ html.dark[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
   :is(.text-teal-700, .text-teal-800, .text-teal-600, .dark\:text-teal-300):not([data-dept-fixed]) {
   color: var(--uth-accent-text-dark, var(--uth-teal));
 }
+
+/* Thanh cuộn ngang/dọc rõ ràng, dễ cầm kéo cho DataTable (đặc biệt bảng ma trận rộng) */
+[data-slot="data-table-scroll"],
+[data-slot="data-table-top-scroll"] {
+  scrollbar-width: auto;
+  scrollbar-color: hsl(var(--muted-foreground) / 0.45) hsl(var(--muted));
+}
+
+[data-slot="data-table-scroll"]::-webkit-scrollbar,
+[data-slot="data-table-top-scroll"]::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+[data-slot="data-table-scroll"]::-webkit-scrollbar-track,
+[data-slot="data-table-top-scroll"]::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+  border-radius: 9999px;
+}
+
+[data-slot="data-table-scroll"]::-webkit-scrollbar-thumb,
+[data-slot="data-table-top-scroll"]::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.42);
+  border-radius: 9999px;
+  border: 2px solid hsl(var(--muted));
+}
+
+[data-slot="data-table-scroll"]::-webkit-scrollbar-thumb:hover,
+[data-slot="data-table-top-scroll"]::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.68);
+}

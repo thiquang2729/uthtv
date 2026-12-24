@@ -117,6 +117,7 @@ export const SYSTEM_AUDIT_RESOURCE_LABELS: Record<string, string> = {
   payout_routings: 'Luồng gom chi trả',
   job_levels: 'Định mức Job Level',
   user_feedbacks: 'Góp ý & Báo lỗi',
+  system_announcements: 'Thông báo & Cập nhật ứng dụng',
   monthly_top_quotes: 'Vinh danh Top tháng',
   banks: 'Danh mục Ngân hàng',
   specializations: 'Danh mục Chuyên môn',

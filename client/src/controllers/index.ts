@@ -65,6 +65,18 @@ import {
   FEEDBACK_MAX_IMAGES,
   FEEDBACK_MAX_IMAGE_SIZE_BYTES,
 } from './feedbackController';
+import {
+  announcementController,
+  ANNOUNCEMENT_CATEGORY_META,
+  ANNOUNCEMENT_DEPARTMENT_OPTIONS,
+  ANNOUNCEMENTS_UPDATED_EVENT,
+  emitAnnouncementsUpdated,
+  formatAnnouncementTargetLabel,
+  getAnnouncementStatus,
+  isAnnouncementEligibleForPopup,
+  isAnnouncementVisibleInBell,
+  isUserTargetedByAnnouncement,
+} from './announcementController';
 
 import {
   isAssignmentCompleted,
@@ -125,6 +137,16 @@ export {
   FEEDBACK_STATUS_META,
   FEEDBACK_MAX_IMAGES,
   FEEDBACK_MAX_IMAGE_SIZE_BYTES,
+  announcementController,
+  ANNOUNCEMENT_CATEGORY_META,
+  ANNOUNCEMENT_DEPARTMENT_OPTIONS,
+  ANNOUNCEMENTS_UPDATED_EVENT,
+  emitAnnouncementsUpdated,
+  formatAnnouncementTargetLabel,
+  getAnnouncementStatus,
+  isAnnouncementEligibleForPopup,
+  isAnnouncementVisibleInBell,
+  isUserTargetedByAnnouncement,
   isAssignmentCompleted,
   isUserLockedInJob,
   isOperatorDoneInJob,
@@ -148,3 +170,4 @@ export const systemAuditApi = systemAuditRepository;
 export const jobLevelsApi = jobLevelController;
 export const honorQuotesApi = honorQuoteController;
 export const feedbackApi = feedbackController;
+export const announcementApi = announcementController;

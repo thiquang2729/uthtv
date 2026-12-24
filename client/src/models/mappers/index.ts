@@ -17,6 +17,7 @@ import type {
   AuditLog,
   JobLevelSetting,
   JobLevelDepartment,
+  SystemAnnouncement,
 } from '../entities';
 
 export const normalizeRole = (role?: string | null): UserRole => {
@@ -380,4 +381,25 @@ export const mapJobLevelSetting = (l: any): JobLevelSetting => ({
   icon: l.icon || '⭐',
   isActive: l.is_active ?? l.isActive ?? true,
   sortOrder: Number(l.sort_order ?? l.sortOrder) || 0,
+});
+
+export const mapSystemAnnouncement = (a: any): SystemAnnouncement => ({
+  id: a.id,
+  title: a.title || '',
+  content: a.content || '',
+  category: a.category === 'APP_UPDATE' ? 'APP_UPDATE' : 'GENERAL',
+  appVersion: a.app_version ?? a.appVersion ?? null,
+  targetScope: a.target_scope === 'DEPARTMENTS' ? 'DEPARTMENTS' : 'ALL',
+  targetDepartments: Array.isArray(a.target_departments)
+    ? a.target_departments.map((d: any) => String(d).trim().toUpperCase()).filter(Boolean)
+    : [],
+  publishAt: a.publish_at ?? a.publishAt ?? a.created_at,
+  expiresAt: a.expires_at ?? a.expiresAt ?? null,
+  isActive: a.is_active ?? a.isActive ?? true,
+  createdBy: a.created_by ?? a.createdBy ?? null,
+  createdByName: a.created_by_name ?? a.createdByName ?? null,
+  createdAt: a.created_at ?? a.createdAt,
+  updatedAt: a.updated_at ?? a.updatedAt ?? a.created_at,
+  isRead: typeof a.is_read === 'boolean' ? a.is_read : undefined,
+  readCount: typeof a.read_count === 'number' ? a.read_count : undefined,
 });

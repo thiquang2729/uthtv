@@ -7,7 +7,7 @@ import { getVisibleNavItems } from '@/components/app-sidebar';
 import { ThemeProvider } from '@/hooks/use-theme';
 import { Navbar } from './views/components/Navbar';
 import { Login } from './views/pages/Login';
-import { User, MatrixResponse } from './models/entities';
+import { User, MatrixResponse, SystemAnnouncement } from './models/entities';
 import {
   authApi,
   payrollApi,
@@ -16,8 +16,9 @@ import {
   type MonthlyTopHonorsPayload,
   type HonorSpecCode,
 } from './controllers';
+import { useAnnouncements } from './hooks';
 import { supabase, getStoredSessionToken, setStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
-import { canViewFeedbacks, canViewSystemAudit } from './core/permissions';
+import { canManageAnnouncements, canViewFeedbacks, canViewSystemAudit } from './core/permissions';
 import { resolveUserDepartmentTheme } from './core/departmentTheme';
 
 const MatrixPayroll = lazy(() =>
@@ -55,6 +56,16 @@ const SystemAuditView = lazy(() =>
 const FeedbackManagementView = lazy(() =>
   import('./views/pages/FeedbackManagementView').then((m) => ({
     default: m.FeedbackManagementView,
+  }))
+);
+const AnnouncementManagementView = lazy(() =>
+  import('./views/pages/AnnouncementManagementView').then((m) => ({
+    default: m.AnnouncementManagementView,
+  }))
+);
+const AnnouncementPopupDialog = lazy(() =>
+  import('./views/components/AnnouncementPopupDialog').then((m) => ({
+    default: m.AnnouncementPopupDialog,
   }))
 );
 const UserGuideView = lazy(() =>
@@ -133,6 +144,9 @@ export const App: React.FC = () => {
   const [monthlyHonors, setMonthlyHonors] = useState<MonthlyTopHonorsPayload | null>(null);
   const [topHonorsModalOpen, setTopHonorsModalOpen] = useState<boolean>(false);
   const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState<boolean>(false);
+  const [autoAnnouncementQueue, setAutoAnnouncementQueue] = useState<SystemAnnouncement[]>([]);
+  const [autoAnnouncementOpen, setAutoAnnouncementOpen] = useState<boolean>(false);
+  const dismissedAnnouncementIdsRef = useRef<Set<string>>(new Set());
   const sessionCheckRef = useRef<number | null>(null);
   const currentUserRef = useRef<User | null>(null);
   const matrixRequestIdRef = useRef<number>(0);
@@ -666,6 +680,17 @@ export const App: React.FC = () => {
     setSelectedYear(y);
   };
 
+  const {
+    popupAnnouncements,
+    markAsRead: markAnnouncementAsRead,
+  } = useAnnouncements(isAuthenticated ? currentUser : null);
+
+  useEffect(() => {
+    dismissedAnnouncementIdsRef.current.clear();
+    setAutoAnnouncementQueue([]);
+    setAutoAnnouncementOpen(false);
+  }, [currentUser?.id]);
+
   const mustShowOnboarding = Boolean(
     isAuthenticated &&
       currentUser?.role === 'EMPLOYEE' &&
@@ -673,13 +698,42 @@ export const App: React.FC = () => {
       !supersededSessionInfo?.open
   );
 
+  // Tự động bật popup thông báo mới / cập nhật ứng dụng 1 lần duy nhất sau khi đăng nhập
+  useEffect(() => {
+    if (
+      !isAuthenticated ||
+      !currentUser?.id ||
+      mustShowOnboarding ||
+      supersededSessionInfo?.open ||
+      autoAnnouncementOpen
+    ) {
+      return;
+    }
+
+    const pending = popupAnnouncements.filter(
+      (item) => !dismissedAnnouncementIdsRef.current.has(item.id)
+    );
+    if (pending.length > 0) {
+      setAutoAnnouncementQueue(pending);
+      setAutoAnnouncementOpen(true);
+    }
+  }, [
+    isAuthenticated,
+    currentUser?.id,
+    mustShowOnboarding,
+    supersededSessionInfo?.open,
+    autoAnnouncementOpen,
+    popupAnnouncements,
+  ]);
+
   const isTopHonorsDialogVisible = Boolean(
     isAuthenticated &&
       currentUser?.id &&
       monthlyHonors &&
       monthlyHonors.honors.length > 0 &&
       topHonorsModalOpen &&
-      !mustShowOnboarding
+      !mustShowOnboarding &&
+      !autoAnnouncementOpen
   );
 
   // Ghi nhận ngay khi bảng vinh danh thực sự xuất hiện để đảm bảo chỉ hiển thị 1 lần duy nhất
@@ -830,6 +884,10 @@ export const App: React.FC = () => {
               <SystemAuditView />
             )}
 
+            {activeTab === 'announcements' && canManageAnnouncements(currentUser?.role) && (
+              <AnnouncementManagementView currentUser={currentUser} />
+            )}
+
             {activeTab === 'feedback-manage' && canViewFeedbacks(currentUser?.role) && (
               <FeedbackManagementView currentUser={currentUser} />
             )}
@@ -851,6 +909,27 @@ export const App: React.FC = () => {
               void loadUsers();
             }}
             onLogout={handleLogout}
+          />
+        </Suspense>
+      )}
+
+      {isAuthenticated && currentUser && autoAnnouncementOpen && autoAnnouncementQueue.length > 0 && (
+        <Suspense fallback={null}>
+          <AnnouncementPopupDialog
+            open={autoAnnouncementOpen}
+            announcements={autoAnnouncementQueue}
+            mode="auto"
+            onMarkRead={(announcementId) => {
+              dismissedAnnouncementIdsRef.current.add(announcementId);
+              void markAnnouncementAsRead(announcementId);
+            }}
+            onClose={() => {
+              for (const item of autoAnnouncementQueue) {
+                dismissedAnnouncementIdsRef.current.add(item.id);
+              }
+              setAutoAnnouncementOpen(false);
+              setAutoAnnouncementQueue([]);
+            }}
           />
         </Suspense>
       )}

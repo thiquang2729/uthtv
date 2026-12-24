@@ -43,7 +43,7 @@ export const userController = {
     }
 
     if (userData.zaloUrl && !isValidZaloUrl(userData.zaloUrl)) {
-      throw new AppError('Liên kết Zalo không hợp lệ (chỉ chấp nhận zalo.me / zalo.vn / qr.zalo.me)!', 'INVALID_ZALO_URL', 400);
+      throw new AppError('Số điện thoại Zalo không hợp lệ (VD: 0901234567)!', 'INVALID_ZALO_URL', 400);
     }
     const cleanZalo = userData.zaloUrl ? normalizeZaloUrl(userData.zaloUrl) : null;
     const created = await userRepository.createViaEdgeFunction(
@@ -78,7 +78,7 @@ export const userController = {
     if (updateData.phone !== undefined) payload.phone = updateData.phone;
     if (updateData.zaloUrl !== undefined) {
       if (updateData.zaloUrl && !isValidZaloUrl(updateData.zaloUrl)) {
-        throw new AppError('Liên kết Zalo không hợp lệ (chỉ chấp nhận zalo.me / zalo.vn / qr.zalo.me)!', 'INVALID_ZALO_URL', 400);
+        throw new AppError('Số điện thoại Zalo không hợp lệ (VD: 0901234567)!', 'INVALID_ZALO_URL', 400);
       }
       payload.zalo_url = updateData.zaloUrl ? normalizeZaloUrl(updateData.zaloUrl) : null;
     }

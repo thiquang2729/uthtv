@@ -29,7 +29,6 @@ import {
 } from "@/components/ui/pagination"
 import { Spinner } from "@/components/ui/spinner"
 import {
-  Table,
   TableBody,
   TableCell,
   TableFooter,
@@ -82,6 +81,26 @@ export interface DataTableProps<T = any> {
     rowExpandable?: (record: T) => boolean
   }
   summary?: (pageData: readonly T[]) => React.ReactNode
+}
+
+interface ColumnPinInfo {
+  side: "left" | "right"
+  offset: number
+  widthPx: number
+  isEdge: boolean
+}
+
+const DataTablePinningContext = React.createContext<Map<number, ColumnPinInfo>>(new Map())
+
+function parseWidthPx(width?: number | string, fallback = 120): number {
+  if (typeof width === "number" && Number.isFinite(width) && width > 0) {
+    return width
+  }
+  if (typeof width === "string") {
+    const match = width.trim().match(/^(\d+(?:\.\d+)?)\s*px$/i)
+    if (match) return Number(match[1])
+  }
+  return fallback
 }
 
 function getValueByDataIndex(record: any, dataIndex?: string | string[]) {
@@ -174,6 +193,14 @@ function DataTableComponent<T = any>({
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [expanded, setExpanded] = React.useState<ExpandedState>({})
 
+  const scrollContainerRef = React.useRef<HTMLDivElement | null>(null)
+  const topScrollRef = React.useRef<HTMLDivElement | null>(null)
+  const syncingScrollRef = React.useRef<"main" | "top" | null>(null)
+  const [scrollMetrics, setScrollMetrics] = React.useState({
+    clientWidth: 0,
+    scrollWidth: 0,
+  })
+
   const isPaginated = pagination !== false
   const initialPageSize =
     pagination && typeof pagination === "object" && pagination.pageSize
@@ -249,6 +276,164 @@ function DataTableComponent<T = any>({
     ...(isPaginated ? { getPaginationRowModel: getPaginationRowModel() } : {}),
   })
 
+  const leafColumns = table.getAllLeafColumns()
+  const totalLeafCols = leafColumns.length
+
+  // Đo kích thước khung cuộn để bật thanh cuộn ngang đồng bộ & điều chỉnh ghim cột trên màn hình nhỏ
+  React.useEffect(() => {
+    const el = scrollContainerRef.current
+    if (!el) return
+
+    const updateMetrics = () => {
+      const nextClient = el.clientWidth
+      const nextScroll = el.scrollWidth
+      setScrollMetrics((prev) =>
+        prev.clientWidth === nextClient && prev.scrollWidth === nextScroll
+          ? prev
+          : { clientWidth: nextClient, scrollWidth: nextScroll }
+      )
+    }
+
+    updateMetrics()
+    if (typeof ResizeObserver === "undefined") return
+    const ro = new ResizeObserver(updateMetrics)
+    ro.observe(el)
+    const tableEl = el.querySelector("table")
+    if (tableEl) ro.observe(tableEl)
+    return () => ro.disconnect()
+  }, [totalLeafCols, rows.length, paginationState.pageIndex, scroll?.x])
+
+  const hasHorizontalOverflow = scrollMetrics.scrollWidth > scrollMetrics.clientWidth + 2
+
+  // Tính toán vị trí sticky (left / right) cho các cột khai báo fixed
+  const { pinByColId, pinByIndex } = React.useMemo(() => {
+    const byId = new Map<string, ColumnPinInfo>()
+    const byIndex = new Map<number, ColumnPinInfo>()
+
+    const leftCandidates: Array<{ id: string; index: number; widthPx: number }> = []
+    const rightCandidates: Array<{ id: string; index: number; widthPx: number }> = []
+
+    leafColumns.forEach((col, index) => {
+      const meta = (col.columnDef.meta as any) || {}
+      if (meta.fixed === "left" || meta.fixed === true) {
+        leftCandidates.push({
+          id: col.id,
+          index,
+          widthPx: parseWidthPx(meta.width, 120),
+        })
+      } else if (meta.fixed === "right") {
+        rightCandidates.push({
+          id: col.id,
+          index,
+          widthPx: parseWidthPx(meta.width, 120),
+        })
+      }
+    })
+
+    const leftTotal = leftCandidates.reduce((s, c) => s + c.widthPx, 0)
+    const rightTotal = rightCandidates.reduce((s, c) => s + c.widthPx, 0)
+    const cw = scrollMetrics.clientWidth
+
+    // Bảo đảm luôn còn khoảng nhìn cho các cột ở giữa trên màn hình hẹp
+    const pinRightEnabled = cw === 0 || cw >= leftTotal + rightTotal + 160
+    const pinLeftEnabled = cw === 0 || cw >= leftTotal + 120
+
+    if (pinLeftEnabled && leftCandidates.length > 0) {
+      let acc = 0
+      leftCandidates.forEach((item, idx) => {
+        const info: ColumnPinInfo = {
+          side: "left",
+          offset: acc,
+          widthPx: item.widthPx,
+          isEdge: idx === leftCandidates.length - 1,
+        }
+        byId.set(item.id, info)
+        byIndex.set(item.index, info)
+        acc += item.widthPx
+      })
+    }
+
+    if (pinRightEnabled && rightCandidates.length > 0) {
+      let acc = 0
+      for (let idx = rightCandidates.length - 1; idx >= 0; idx--) {
+        const item = rightCandidates[idx]
+        const info: ColumnPinInfo = {
+          side: "right",
+          offset: acc,
+          widthPx: item.widthPx,
+          isEdge: idx === 0,
+        }
+        byId.set(item.id, info)
+        byIndex.set(item.index, info)
+        acc += item.widthPx
+      }
+    }
+
+    return { pinByColId: byId, pinByIndex: byIndex }
+  }, [leafColumns, scrollMetrics.clientWidth])
+
+  const hasPinnedColumns = pinByColId.size > 0
+  const useStickyLayout = hasPinnedColumns || Boolean(scroll?.y)
+
+  const getHeaderPinInfo = (header: any): ColumnPinInfo | undefined => {
+    const direct = pinByColId.get(header.column.id)
+    if (direct) return direct
+    const leaves = header.column.getLeafColumns?.() || []
+    if (leaves.length === 0) return undefined
+    const firstPin = pinByColId.get(leaves[0].id)
+    if (!firstPin) return undefined
+    const allSameSide = leaves.every(
+      (leaf: any) => pinByColId.get(leaf.id)?.side === firstPin.side
+    )
+    if (!allSameSide) return undefined
+    if (firstPin.side === "left") {
+      const lastPin = pinByColId.get(leaves[leaves.length - 1].id)
+      return {
+        side: "left",
+        offset: firstPin.offset,
+        widthPx: leaves.reduce(
+          (sum: number, leaf: any) => sum + (pinByColId.get(leaf.id)?.widthPx || 120),
+          0
+        ),
+        isEdge: Boolean(lastPin?.isEdge),
+      }
+    }
+    const lastPin = pinByColId.get(leaves[leaves.length - 1].id)!
+    return {
+      side: "right",
+      offset: lastPin.offset,
+      widthPx: leaves.reduce(
+        (sum: number, leaf: any) => sum + (pinByColId.get(leaf.id)?.widthPx || 120),
+        0
+      ),
+      isEdge: Boolean(firstPin.isEdge),
+    }
+  }
+
+  const handleMainScroll = () => {
+    const mainEl = scrollContainerRef.current
+    const topEl = topScrollRef.current
+    if (!mainEl || !topEl) return
+    if (syncingScrollRef.current === "top") {
+      syncingScrollRef.current = null
+      return
+    }
+    syncingScrollRef.current = "main"
+    topEl.scrollLeft = mainEl.scrollLeft
+  }
+
+  const handleTopScroll = () => {
+    const mainEl = scrollContainerRef.current
+    const topEl = topScrollRef.current
+    if (!mainEl || !topEl) return
+    if (syncingScrollRef.current === "main") {
+      syncingScrollRef.current = null
+      return
+    }
+    syncingScrollRef.current = "top"
+    mainEl.scrollLeft = topEl.scrollLeft
+  }
+
   const cellPadding =
     size === "small"
       ? "px-2.5 py-2 text-xs"
@@ -265,7 +450,6 @@ function DataTableComponent<T = any>({
 
   const visibleRows = table.getRowModel().rows
   const pageData = visibleRows.map((r) => r.original)
-  const totalLeafCols = table.getAllLeafColumns().length
 
   const minWidthStyle =
     scroll?.x && scroll.x !== "max-content"
@@ -279,237 +463,319 @@ function DataTableComponent<T = any>({
     : undefined
 
   return (
-    <div data-slot="data-table" className={cn("relative w-full flex flex-col gap-3", className)}>
-      <div
-        className={cn(
-          "relative w-full overflow-auto rounded-xl border border-border/90 bg-card shadow-[var(--uth-shadow-xs)]",
-          loading && "min-h-[160px]"
-        )}
-        style={maxHeightStyle}
-      >
-        {loading && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-card/75 backdrop-blur-[2px]">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-md">
-              <Spinner className="size-4 text-primary" />
-              <span className="text-xs font-semibold text-muted-foreground">Đang tải dữ liệu...</span>
-            </div>
+    <DataTablePinningContext.Provider value={pinByIndex}>
+      <div data-slot="data-table" className={cn("relative w-full flex flex-col gap-2.5", className)}>
+        {hasHorizontalOverflow && (
+          <div
+            ref={topScrollRef}
+            onScroll={handleTopScroll}
+            data-slot="data-table-top-scroll"
+            aria-label="Thanh kéo ngang bảng dữ liệu"
+            className="w-full overflow-x-auto overflow-y-hidden rounded-lg border border-border/70 bg-muted/40"
+          >
+            <div style={{ width: scrollMetrics.scrollWidth, height: 1 }} />
           </div>
         )}
 
-        <Table style={minWidthStyle} className={cn(bordered && "[&_th]:border [&_td]:border")}>
-          <TableHeader className="bg-muted/65 sticky top-0 z-10 backdrop-blur-sm">
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id} className="hover:bg-transparent border-b border-border/90">
-                {headerGroup.headers.map((header) => {
-                  const meta = (header.column.columnDef.meta as any) || {}
-                  const canSort = header.column.getCanSort()
-                  const sorted = header.column.getIsSorted()
-                  return (
-                    <TableHead
-                      key={header.id}
-                      colSpan={header.colSpan}
-                      style={meta.width ? { width: meta.width, minWidth: meta.width } : undefined}
-                      className={cn(
-                        headPadding,
-                        "text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground",
-                        alignClass(meta.align),
-                        meta.className
-                      )}
-                    >
-                      {header.isPlaceholder ? null : canSort ? (
-                        <button
-                          type="button"
-                          onClick={header.column.getToggleSortingHandler()}
-                          className={cn(
-                            "inline-flex items-center gap-1 font-semibold hover:text-foreground transition-colors",
-                            meta.align === "right" && "flex-row-reverse",
-                            meta.align === "center" && "justify-center"
-                          )}
-                        >
-                          <span>
-                            {flexRender(header.column.columnDef.header, header.getContext())}
-                          </span>
-                          {sorted === "asc" ? (
-                            <ArrowUp className="size-3.5 text-primary" />
-                          ) : sorted === "desc" ? (
-                            <ArrowDown className="size-3.5 text-primary" />
-                          ) : (
-                            <ArrowUpDown className="size-3.5 text-muted-foreground/60" />
-                          )}
-                        </button>
-                      ) : (
-                        flexRender(header.column.columnDef.header, header.getContext())
-                      )}
-                    </TableHead>
-                  )
-                })}
-              </TableRow>
-            ))}
-          </TableHeader>
+        <div className="relative w-full">
+          {loading && (
+            <div className="absolute inset-0 z-40 flex items-center justify-center rounded-xl bg-card/75 backdrop-blur-[2px]">
+              <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-md">
+                <Spinner className="size-4 text-primary" />
+                <span className="text-xs font-semibold text-muted-foreground">Đang tải dữ liệu...</span>
+              </div>
+            </div>
+          )}
 
-          <TableBody>
-            {visibleRows.length > 0 ? (
-              visibleRows.map((row, rowIdx) => {
-                const extraRowProps = onRow ? onRow(row.original, rowIdx) : {}
-                const extraRowClass =
-                  typeof rowClassName === "function"
-                    ? rowClassName(row.original, rowIdx)
-                    : rowClassName
+          <div
+            ref={scrollContainerRef}
+            onScroll={handleMainScroll}
+            data-slot="data-table-scroll"
+            className={cn(
+              "relative w-full overflow-auto rounded-xl border border-border/90 bg-card shadow-[var(--uth-shadow-xs)]",
+              loading && "min-h-[160px]"
+            )}
+            style={maxHeightStyle}
+          >
+            <table
+            data-slot="table"
+            style={minWidthStyle}
+            className={cn(
+              "w-full caption-bottom text-sm",
+              useStickyLayout ? "border-separate border-spacing-0" : "border-collapse",
+              bordered &&
+                (useStickyLayout
+                  ? "[&_th]:border-b [&_th]:border-r [&_th]:border-border/80 [&_td]:border-b [&_td]:border-r [&_td]:border-border/75"
+                  : "[&_th]:border [&_td]:border")
+            )}
+          >
+            <TableHeader className="sticky top-0 z-20 bg-slate-100 dark:bg-muted">
+              {table.getHeaderGroups().map((headerGroup) => (
+                <TableRow
+                  key={headerGroup.id}
+                  className="hover:bg-transparent border-b border-border/90"
+                >
+                  {headerGroup.headers.map((header) => {
+                    const meta = (header.column.columnDef.meta as any) || {}
+                    const canSort = header.column.getCanSort()
+                    const sorted = header.column.getIsSorted()
+                    const pin = getHeaderPinInfo(header)
 
-                return (
-                  <React.Fragment key={row.id}>
-                    <TableRow
-                      {...extraRowProps}
-                      className={cn(extraRowProps?.className, extraRowClass)}
-                    >
-                      {row.getVisibleCells().map((cell) => {
-                        const meta = (cell.column.columnDef.meta as any) || {}
-                        const cellProps = meta.onCell ? meta.onCell(row.original, rowIdx) : {}
-                        return (
-                          <TableCell
-                            key={cell.id}
-                            {...cellProps}
-                            style={
-                              meta.width
-                                ? { width: meta.width, ...cellProps?.style }
-                                : cellProps?.style
-                            }
+                    const headStyle: React.CSSProperties = {
+                      ...(meta.width
+                        ? {
+                            width: meta.width,
+                            minWidth: meta.width,
+                            ...(pin ? { maxWidth: meta.width } : {}),
+                          }
+                        : {}),
+                      ...(pin
+                        ? {
+                            position: "sticky",
+                            [pin.side]: pin.offset,
+                            zIndex: 30,
+                          }
+                        : {}),
+                    }
+
+                    return (
+                      <TableHead
+                        key={header.id}
+                        colSpan={header.colSpan}
+                        style={Object.keys(headStyle).length > 0 ? headStyle : undefined}
+                        className={cn(
+                          headPadding,
+                          "bg-slate-100 dark:bg-muted text-[11px] font-bold uppercase tracking-[0.05em] text-muted-foreground",
+                          alignClass(meta.align),
+                          pin?.side === "left" &&
+                            pin.isEdge &&
+                            "shadow-[4px_0_8px_-4px_rgba(15,23,42,0.16)]",
+                          pin?.side === "right" &&
+                            pin.isEdge &&
+                            "shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.16)]",
+                          meta.className
+                        )}
+                      >
+                        {header.isPlaceholder ? null : canSort ? (
+                          <button
+                            type="button"
+                            onClick={header.column.getToggleSortingHandler()}
                             className={cn(
-                              cellPadding,
-                              alignClass(meta.align),
-                              meta.className,
-                              cellProps?.className
+                              "inline-flex items-center gap-1 font-semibold hover:text-foreground transition-colors",
+                              meta.align === "right" && "flex-row-reverse",
+                              meta.align === "center" && "justify-center"
                             )}
                           >
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </TableCell>
-                        )
-                      })}
-                    </TableRow>
-
-                    {expandable && row.getIsExpanded() && (
-                      <TableRow className="bg-muted/30 hover:bg-muted/30">
-                        <TableCell colSpan={totalLeafCols} className="p-3">
-                          {expandable.expandedRowRender(row.original)}
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </React.Fragment>
-                )
-              })
-            ) : (
-              <TableRow className="hover:bg-transparent">
-                <TableCell
-                  colSpan={Math.max(totalLeafCols, 1)}
-                  className="h-24 text-center text-sm text-muted-foreground"
-                >
-                  {locale?.emptyText ?? "Không có dữ liệu"}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-
-          {summary && pageData.length > 0 && summary(pageData)}
-        </Table>
-      </div>
-
-      {isPaginated && table.getPageCount() > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
-          <div>
-            {pagination && typeof pagination === "object" && pagination.showTotal ? (
-              pagination.showTotal(rows.length, [
-                paginationState.pageIndex * paginationState.pageSize + 1,
-                Math.min((paginationState.pageIndex + 1) * paginationState.pageSize, rows.length),
-              ])
-            ) : (
-              <span>
-                Hiển thị{" "}
-                <strong className="text-foreground">
-                  {rows.length === 0
-                    ? 0
-                    : paginationState.pageIndex * paginationState.pageSize + 1}
-                  –
-                  {Math.min(
-                    (paginationState.pageIndex + 1) * paginationState.pageSize,
-                    rows.length
-                  )}
-                </strong>{" "}
-                / <strong className="text-foreground">{rows.length}</strong> dòng
-              </span>
-            )}
-          </div>
-
-          <Pagination className="mx-0 w-auto justify-end">
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  href="#"
-                  disabled={!table.getCanPreviousPage()}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    table.previousPage()
-                  }}
-                />
-              </PaginationItem>
-
-              {(() => {
-                const totalPages = table.getPageCount()
-                const current = paginationState.pageIndex
-                const items: Array<number | "ellipsis-start" | "ellipsis-end"> = []
-
-                if (totalPages <= 5) {
-                  for (let i = 0; i < totalPages; i++) items.push(i)
-                } else {
-                  items.push(0)
-                  if (current > 2) items.push("ellipsis-start")
-                  const start = Math.max(1, current - 1)
-                  const end = Math.min(totalPages - 2, current + 1)
-                  for (let i = start; i <= end; i++) items.push(i)
-                  if (current < totalPages - 3) items.push("ellipsis-end")
-                  items.push(totalPages - 1)
-                }
-
-                return items.map((item) => {
-                  if (item === "ellipsis-start" || item === "ellipsis-end") {
-                    return (
-                      <PaginationItem key={item}>
-                        <PaginationEllipsis />
-                      </PaginationItem>
+                            <span>
+                              {flexRender(header.column.columnDef.header, header.getContext())}
+                            </span>
+                            {sorted === "asc" ? (
+                              <ArrowUp className="size-3.5 text-primary" />
+                            ) : sorted === "desc" ? (
+                              <ArrowDown className="size-3.5 text-primary" />
+                            ) : (
+                              <ArrowUpDown className="size-3.5 text-muted-foreground/60" />
+                            )}
+                          </button>
+                        ) : (
+                          flexRender(header.column.columnDef.header, header.getContext())
+                        )}
+                      </TableHead>
                     )
-                  }
+                  })}
+                </TableRow>
+              ))}
+            </TableHeader>
+
+            <TableBody>
+              {visibleRows.length > 0 ? (
+                visibleRows.map((row, rowIdx) => {
+                  const extraRowProps = onRow ? onRow(row.original, rowIdx) : {}
+                  const extraRowClass =
+                    typeof rowClassName === "function"
+                      ? rowClassName(row.original, rowIdx)
+                      : rowClassName
+
                   return (
-                    <PaginationItem key={item}>
-                      <PaginationLink
-                        href="#"
-                        size="icon-sm"
-                        isActive={item === current}
-                        onClick={(e) => {
-                          e.preventDefault()
-                          table.setPageIndex(item)
-                        }}
+                    <React.Fragment key={row.id}>
+                      <TableRow
+                        {...extraRowProps}
+                        className={cn("group", extraRowProps?.className, extraRowClass)}
                       >
-                        {item + 1}
-                      </PaginationLink>
-                    </PaginationItem>
+                        {row.getVisibleCells().map((cell) => {
+                          const meta = (cell.column.columnDef.meta as any) || {}
+                          const cellProps = meta.onCell ? meta.onCell(row.original, rowIdx) : {}
+                          const pin = pinByColId.get(cell.column.id)
+
+                          const cellStyle: React.CSSProperties = {
+                            ...(meta.width
+                              ? {
+                                  width: meta.width,
+                                  minWidth: meta.width,
+                                  ...(pin ? { maxWidth: meta.width } : {}),
+                                }
+                              : {}),
+                            ...(pin
+                              ? {
+                                  position: "sticky",
+                                  [pin.side]: pin.offset,
+                                  zIndex: 10,
+                                }
+                              : {}),
+                            ...cellProps?.style,
+                          }
+
+                          return (
+                            <TableCell
+                              key={cell.id}
+                              {...cellProps}
+                              style={Object.keys(cellStyle).length > 0 ? cellStyle : undefined}
+                              className={cn(
+                                cellPadding,
+                                alignClass(meta.align),
+                                pin &&
+                                  "bg-card group-hover:bg-slate-50 dark:group-hover:bg-muted/80",
+                                pin?.side === "left" &&
+                                  pin.isEdge &&
+                                  "shadow-[4px_0_8px_-4px_rgba(15,23,42,0.14)]",
+                                pin?.side === "right" &&
+                                  pin.isEdge &&
+                                  "shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.14)]",
+                                meta.className,
+                                cellProps?.className
+                              )}
+                            >
+                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                            </TableCell>
+                          )
+                        })}
+                      </TableRow>
+
+                      {expandable && row.getIsExpanded() && (
+                        <TableRow className="bg-muted/30 hover:bg-muted/30">
+                          <TableCell colSpan={totalLeafCols} className="p-3">
+                            {expandable.expandedRowRender(row.original)}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </React.Fragment>
                   )
                 })
-              })()}
+              ) : (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell
+                    colSpan={Math.max(totalLeafCols, 1)}
+                    className="h-24 text-center text-sm text-muted-foreground"
+                  >
+                    {locale?.emptyText ?? "Không có dữ liệu"}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
 
-              <PaginationItem>
-                <PaginationNext
-                  href="#"
-                  disabled={!table.getCanNextPage()}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    table.nextPage()
-                  }}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
+            {summary && pageData.length > 0 && summary(pageData)}
+          </table>
+          </div>
         </div>
-      )}
-    </div>
+
+        {isPaginated && table.getPageCount() > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+            <div>
+              {pagination && typeof pagination === "object" && pagination.showTotal ? (
+                pagination.showTotal(rows.length, [
+                  paginationState.pageIndex * paginationState.pageSize + 1,
+                  Math.min((paginationState.pageIndex + 1) * paginationState.pageSize, rows.length),
+                ])
+              ) : (
+                <span>
+                  Hiển thị{" "}
+                  <strong className="text-foreground">
+                    {rows.length === 0
+                      ? 0
+                      : paginationState.pageIndex * paginationState.pageSize + 1}
+                    –
+                    {Math.min(
+                      (paginationState.pageIndex + 1) * paginationState.pageSize,
+                      rows.length
+                    )}
+                  </strong>{" "}
+                  / <strong className="text-foreground">{rows.length}</strong> dòng
+                </span>
+              )}
+            </div>
+
+            <Pagination className="mx-0 w-auto justify-end">
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious
+                    href="#"
+                    disabled={!table.getCanPreviousPage()}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      table.previousPage()
+                    }}
+                  />
+                </PaginationItem>
+
+                {(() => {
+                  const totalPages = table.getPageCount()
+                  const current = paginationState.pageIndex
+                  const items: Array<number | "ellipsis-start" | "ellipsis-end"> = []
+
+                  if (totalPages <= 5) {
+                    for (let i = 0; i < totalPages; i++) items.push(i)
+                  } else {
+                    items.push(0)
+                    if (current > 2) items.push("ellipsis-start")
+                    const start = Math.max(1, current - 1)
+                    const end = Math.min(totalPages - 2, current + 1)
+                    for (let i = start; i <= end; i++) items.push(i)
+                    if (current < totalPages - 3) items.push("ellipsis-end")
+                    items.push(totalPages - 1)
+                  }
+
+                  return items.map((item) => {
+                    if (item === "ellipsis-start" || item === "ellipsis-end") {
+                      return (
+                        <PaginationItem key={item}>
+                          <PaginationEllipsis />
+                        </PaginationItem>
+                      )
+                    }
+                    return (
+                      <PaginationItem key={item}>
+                        <PaginationLink
+                          href="#"
+                          size="icon-sm"
+                          isActive={item === current}
+                          onClick={(e) => {
+                            e.preventDefault()
+                            table.setPageIndex(item)
+                          }}
+                        >
+                          {item + 1}
+                        </PaginationLink>
+                      </PaginationItem>
+                    )
+                  })
+                })()}
+
+                <PaginationItem>
+                  <PaginationNext
+                    href="#"
+                    disabled={!table.getCanNextPage()}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      table.nextPage()
+                    }}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </div>
+        )}
+      </div>
+    </DataTablePinningContext.Provider>
   )
 }
 
@@ -522,7 +788,7 @@ function DataTableSummary({
   className?: string
 }) {
   return (
-    <TableFooter className={cn("sticky bottom-0 z-10", className)}>
+    <TableFooter className={cn("sticky bottom-0 z-20 bg-[#f0fdfa] dark:bg-muted", className)}>
       {children}
     </TableFooter>
   )
@@ -535,11 +801,12 @@ function DataTableSummaryRow({
   children: React.ReactNode
   className?: string
 }) {
-  return <TableRow className={className}>{children}</TableRow>
+  return <TableRow className={cn("hover:bg-transparent", className)}>{children}</TableRow>
 }
 
 function DataTableSummaryCell({
   children,
+  index,
   align,
   colSpan,
   className,
@@ -550,10 +817,32 @@ function DataTableSummaryCell({
   colSpan?: number
   className?: string
 }) {
+  const pinByIndex = React.useContext(DataTablePinningContext)
+  const pin = typeof index === "number" ? pinByIndex.get(index) : undefined
+
+  const pinStyle: React.CSSProperties | undefined = pin
+    ? {
+        position: "sticky",
+        [pin.side]: pin.offset,
+        width: pin.widthPx,
+        minWidth: pin.widthPx,
+        maxWidth: pin.widthPx,
+        zIndex: 30,
+      }
+    : undefined
+
   return (
     <TableCell
       colSpan={colSpan}
-      className={cn("px-2.5 py-2 text-xs", alignClass(align), className)}
+      style={pinStyle}
+      className={cn(
+        "px-2.5 py-2 text-xs",
+        pin && "bg-[#f0fdfa] dark:bg-muted",
+        pin?.side === "left" && pin.isEdge && "shadow-[4px_0_8px_-4px_rgba(15,23,42,0.16)]",
+        pin?.side === "right" && pin.isEdge && "shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.16)]",
+        alignClass(align),
+        className
+      )}
     >
       {children}
     </TableCell>

@@ -35,13 +35,13 @@ import {
 import { SelectField } from '@/components/ui/select-field';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
-import { ZaloQrDecodeField } from './ZaloQrDecodeField';
+import { ZaloPhoneField } from './ZaloPhoneField';
 
 import type { User } from '../../models/entities';
 import { authApi } from '../../controllers';
 import { useCatalogs } from '../../hooks';
 import { VIETNAM_BANKS } from '../../constants/banks';
-import { isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
+import { extractZaloPhone, isValidZaloUrl, normalizeZaloUrl } from '../../utils/zaloLink';
 
 interface FirstLoginOnboardingDialogProps {
   open: boolean;
@@ -74,7 +74,7 @@ export const FirstLoginOnboardingDialog: React.FC<FirstLoginOnboardingDialogProp
   useEffect(() => {
     if (open && currentUser) {
       setPhone(currentUser.phone || '');
-      setZaloUrl(currentUser.zaloUrl || '');
+      setZaloUrl(extractZaloPhone(currentUser.zaloUrl));
       setBankName(currentUser.bankName || '');
       setBankNumber(currentUser.bankNumber || '');
       setBankHolder(currentUser.bankHolder || '');
@@ -114,7 +114,7 @@ export const FirstLoginOnboardingDialog: React.FC<FirstLoginOnboardingDialogProp
     }
     if (!cleanZalo || !isValidZaloUrl(cleanZalo)) {
       setErrorMsg(
-        'Vui lòng tải ảnh Mã QR cá nhân Zalo để hệ thống giải mã lấy link!'
+        'Vui lòng nhập số điện thoại Zalo hợp lệ (9–11 chữ số, VD: 0901234567)!'
       );
       return;
     }
@@ -197,7 +197,7 @@ export const FirstLoginOnboardingDialog: React.FC<FirstLoginOnboardingDialogProp
             Chào mừng {currentUser.name} đến với UTH-TV Media!
           </DialogTitle>
           <DialogDescription className="text-xs text-slate-600 leading-relaxed">
-            Vui lòng điền đầy đủ thông tin liên hệ, tài khoản nhận thù lao, link Zalo cá nhân và đổi mật khẩu mới trước khi bắt đầu sử dụng hệ thống. Tất cả các mục bên dưới đều là <strong>bắt buộc</strong>.
+            Vui lòng điền đầy đủ thông tin liên hệ, tài khoản nhận thù lao, số điện thoại Zalo và đổi mật khẩu mới trước khi bắt đầu sử dụng hệ thống. Tất cả các mục bên dưới đều là <strong>bắt buộc</strong>.
           </DialogDescription>
         </DialogHeader>
 
@@ -231,16 +231,17 @@ export const FirstLoginOnboardingDialog: React.FC<FirstLoginOnboardingDialogProp
 
               <Field>
                 <FieldLabel htmlFor="onboard-zalo" className="text-xs font-semibold text-slate-700">
-                  Mã QR trang cá nhân Zalo <span className="text-red-500">*</span>
+                  Số điện thoại Zalo <span className="text-red-500">*</span>
                 </FieldLabel>
-                <ZaloQrDecodeField
+                <ZaloPhoneField
                   id="onboard-zalo"
                   value={zaloUrl}
                   disabled={submitting}
                   onChange={setZaloUrl}
+                  placeholder="VD: 0901234567"
                 />
                 <FieldDescription className="text-[11px] text-slate-500 m-0">
-                  Mở ứng dụng Zalo → Cá nhân → Biểu tượng QR góc trên → Lưu ảnh về máy rồi bấm <strong>Tải ảnh QR Zalo</strong> (web chỉ giải mã lấy link, không lưu ảnh).
+                  Nhập số điện thoại đăng ký Zalo để hệ thống tạo link <strong>zalo.me/&lt;sđt&gt;</strong> mở thẳng ứng dụng Zalo.
                 </FieldDescription>
               </Field>
             </div>

@@ -1,7 +1,19 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { catalogController } from '../controllers/catalogController';
 import { notificationController } from '../controllers/notificationController';
-import type { Bank, Specialization, DeviceCategory, NotificationItem } from '../models/entities';
+import {
+  announcementController,
+  ANNOUNCEMENTS_UPDATED_EVENT,
+  isAnnouncementEligibleForPopup,
+} from '../controllers/announcementController';
+import type {
+  Bank,
+  Specialization,
+  DeviceCategory,
+  NotificationItem,
+  SystemAnnouncement,
+  User,
+} from '../models/entities';
 
 export const useCatalogs = () => {
   const [banks, setBanks] = useState<Bank[]>([]);
@@ -129,6 +141,93 @@ export const useNotifications = (userId?: string) => {
     unreadCount: notifications.filter((n) => !n.isRead).length,
     loading,
     reload: loadNotifications,
+    markAsRead,
+    markAllAsRead,
+  };
+};
+
+export const useAnnouncements = (
+  user?: Pick<User, 'id' | 'department' | 'isActive'> | null
+) => {
+  const [announcements, setAnnouncements] = useState<SystemAnnouncement[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+
+  const userId = user?.id;
+  const userDepartment = user?.department;
+  const userIsActive = user?.isActive;
+
+  const loadAnnouncements = useCallback(async () => {
+    if (!userId || userIsActive === false) {
+      setAnnouncements([]);
+      return;
+    }
+    setLoading(true);
+    try {
+      const list = await announcementController.getForUser({
+        id: userId,
+        department: userDepartment || '',
+        isActive: true,
+      });
+      setAnnouncements(list);
+    } catch {
+      // An toàn bỏ qua nếu bảng chưa được migrate trên DB hoặc lỗi mạng tạm thời
+    } finally {
+      setLoading(false);
+    }
+  }, [userId, userDepartment, userIsActive]);
+
+  useEffect(() => {
+    void loadAnnouncements();
+  }, [loadAnnouncements]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const handleUpdated = () => {
+      void loadAnnouncements();
+    };
+    window.addEventListener(ANNOUNCEMENTS_UPDATED_EVENT, handleUpdated);
+    return () => {
+      window.removeEventListener(ANNOUNCEMENTS_UPDATED_EVENT, handleUpdated);
+    };
+  }, [userId, loadAnnouncements]);
+
+  const markAsRead = useCallback(
+    async (announcementId: string) => {
+      if (!userId) return;
+      setAnnouncements((prev) =>
+        prev.map((a) => (a.id === announcementId ? { ...a, isRead: true } : a))
+      );
+      await announcementController.markAsRead(announcementId, userId);
+    },
+    [userId]
+  );
+
+  const markAllAsRead = useCallback(async () => {
+    if (!userId) return;
+    const unreadIds = announcements.filter((a) => !a.isRead).map((a) => a.id);
+    if (unreadIds.length === 0) return;
+    setAnnouncements((prev) => prev.map((a) => ({ ...a, isRead: true })));
+    await announcementController.markManyAsRead(unreadIds, userId);
+  }, [userId, announcements]);
+
+  const popupAnnouncements = useMemo(() => {
+    if (!userId || userIsActive === false) return [];
+    const now = new Date();
+    const targetUser = {
+      department: userDepartment || '',
+      isActive: true,
+    };
+    return announcements.filter((item) =>
+      isAnnouncementEligibleForPopup(item, targetUser, now)
+    );
+  }, [announcements, userId, userDepartment, userIsActive]);
+
+  return {
+    announcements,
+    popupAnnouncements,
+    unreadCount: announcements.filter((a) => !a.isRead).length,
+    loading,
+    reload: loadAnnouncements,
     markAsRead,
     markAllAsRead,
   };
