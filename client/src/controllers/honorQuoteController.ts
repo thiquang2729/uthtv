@@ -4,8 +4,9 @@ import {
   type HonorSpecCode,
   type MonthlyTopQuote,
 } from '../models/repositories/honorQuoteRepository';
-import type { User } from '../models/entities';
+import type { Job, JobAssignment, User } from '../models/entities';
 import { AppError } from '../core/errors';
+import { isAssignmentCompleted } from '../core/assignmentLock';
 
 export type { HonorSpecCode, MonthlyTopQuote };
 
@@ -30,7 +31,13 @@ export interface MonthlyTopHonorsPayload {
   honors: MonthlyTopHonorItem[];
 }
 
-const SPEC_META: Record<HonorSpecCode, { label: string; honorTitle: string }> = {
+export const HONOR_SPEC_ORDER: readonly HonorSpecCode[] = [
+  'TECHNICAL',
+  'CONTENT',
+  'LOGISTICS',
+] as const;
+
+export const HONOR_SPEC_META: Record<HonorSpecCode, { label: string; honorTitle: string }> = {
   TECHNICAL: {
     label: 'Ban Kỹ Thuật',
     honorTitle: 'Thủ Lĩnh Kỹ Thuật & Đồ Họa',
@@ -45,9 +52,10 @@ const SPEC_META: Record<HonorSpecCode, { label: string; honorTitle: string }> = 
   },
 };
 
-function normalizeRoleToHonorSpec(role?: string): HonorSpecCode | 'OTHER' {
+export function normalizeRoleToHonorSpec(role?: string | null): HonorSpecCode | 'OTHER' {
   if (!role) return 'OTHER';
   const upper = role.trim().toUpperCase();
+  if (!upper || upper === 'ALL') return 'OTHER';
 
   if (
     upper === 'CONTENT' ||
@@ -103,6 +111,153 @@ function normalizeRoleToHonorSpec(role?: string): HonorSpecCode | 'OTHER' {
   return 'OTHER';
 }
 
+/**
+ * Xác định phân công thuộc ban chuyên môn nào để vinh danh Top 1:
+ * 1) Ưu tiên Ban phụ trách cụ thể của Job (TECHNICAL / CONTENT / LOGISTICS).
+ * 2) Nếu Job là Toàn Đội (ALL) hoặc chưa gắn ban cụ thể: đọc lần lượt role -> roleTitle -> ban chính của nhân sự.
+ */
+export function resolveAssignmentHonorSpec(params: {
+  jobDepartment?: string | null;
+  role?: string | null;
+  roleTitle?: string | null;
+  userDepartment?: string | null;
+}): HonorSpecCode | 'OTHER' {
+  const jobDeptUpper = String(params.jobDepartment || '').trim().toUpperCase();
+  if (
+    jobDeptUpper === 'TECHNICAL' ||
+    jobDeptUpper === 'CONTENT' ||
+    jobDeptUpper === 'LOGISTICS'
+  ) {
+    return jobDeptUpper;
+  }
+
+  const fromRole = normalizeRoleToHonorSpec(params.role);
+  if (fromRole !== 'OTHER') return fromRole;
+
+  const fromTitle = normalizeRoleToHonorSpec(params.roleTitle);
+  if (fromTitle !== 'OTHER') return fromTitle;
+
+  const firstUserDept = String(params.userDepartment || '').split(',')[0];
+  return normalizeRoleToHonorSpec(firstUserDept);
+}
+
+/**
+ * Kiểm tra phân công có được tính là "Job đã hoàn thành" hay không.
+ */
+export function isHonorAssignmentCompleted(
+  assignment: Pick<JobAssignment, 'status' | 'completedAt'>,
+  jobStatus?: string | null
+): boolean {
+  const assignStatus = String(assignment.status || '').toUpperCase();
+  if (assignStatus === 'REJECTED') return false;
+  if (isAssignmentCompleted(assignment)) return true;
+  return String(jobStatus || '').toUpperCase() === 'COMPLETED';
+}
+
+export function computeMonthlyTopHonors(params: {
+  jobs: Job[];
+  users?: User[];
+  savedQuotes?: MonthlyTopQuote[];
+}): MonthlyTopHonorItem[] {
+  const usersMap = new Map<string, User>();
+  (params.users || []).forEach((u) => usersMap.set(u.id, u));
+
+  const quoteBySpec = new Map<HonorSpecCode, MonthlyTopQuote>();
+  (params.savedQuotes || []).forEach((q) => {
+    quoteBySpec.set(q.specCode, q);
+  });
+
+  const honors: MonthlyTopHonorItem[] = [];
+
+  for (const specCode of HONOR_SPEC_ORDER) {
+    const statsMap = new Map<
+      string,
+      {
+        userId: string;
+        name: string;
+        avatarUrl?: string;
+        department?: string;
+        completedJobs: number;
+        totalJobs: number;
+      }
+    >();
+
+    (params.jobs || []).forEach((job) => {
+      if (job.isActive === false) return;
+      (job.assignments || []).forEach((a) => {
+        if (!a || !a.userId || a.isActive === false) return;
+        const u = a.user || usersMap.get(a.userId);
+        const resolvedSpec = resolveAssignmentHonorSpec({
+          jobDepartment: job.department,
+          role: a.role,
+          roleTitle: a.roleTitle,
+          userDepartment: u?.department,
+        });
+        if (resolvedSpec !== specCode) return;
+
+        let entry = statsMap.get(a.userId);
+        if (!entry) {
+          entry = {
+            userId: a.userId,
+            name: u?.name || 'Thành viên',
+            avatarUrl: u?.avatarUrl,
+            department: u?.department,
+            completedJobs: 0,
+            totalJobs: 0,
+          };
+          statsMap.set(a.userId, entry);
+        }
+
+        if (isHonorAssignmentCompleted(a, job.status)) {
+          entry.completedJobs += 1;
+        }
+        if (String(a.status || '').toUpperCase() !== 'REJECTED') {
+          entry.totalJobs += 1;
+        }
+      });
+    });
+
+    const ranked = Array.from(statsMap.values())
+      .filter((r) => r.completedJobs > 0)
+      .sort((a, b) => {
+        if (b.completedJobs !== a.completedJobs) {
+          return b.completedJobs - a.completedJobs;
+        }
+        const rateA = a.totalJobs > 0 ? a.completedJobs / a.totalJobs : 0;
+        const rateB = b.totalJobs > 0 ? b.completedJobs / b.totalJobs : 0;
+        if (rateB !== rateA) return rateB - rateA;
+        return a.name.localeCompare(b.name, 'vi');
+      });
+
+    if (ranked.length === 0) continue;
+
+    const winner = ranked[0];
+    const completionRate =
+      winner.totalJobs > 0
+        ? Math.round((winner.completedJobs / winner.totalJobs) * 100)
+        : 0;
+    const rawQuote = quoteBySpec.get(specCode);
+    const savedQuote = rawQuote && rawQuote.userId === winner.userId ? rawQuote : undefined;
+
+    honors.push({
+      specCode,
+      specLabel: HONOR_SPEC_META[specCode].label,
+      honorTitle: HONOR_SPEC_META[specCode].honorTitle,
+      userId: winner.userId,
+      name: winner.name,
+      avatarUrl: winner.avatarUrl,
+      department: winner.department,
+      completedJobs: winner.completedJobs,
+      totalJobs: winner.totalJobs,
+      completionRate,
+      quote: savedQuote?.quote || null,
+      quoteSubmittedAt: savedQuote?.createdAt,
+    });
+  }
+
+  return honors;
+}
+
 export function getPreviousMonthPeriod(refDate: Date = new Date()): {
   month: number;
   year: number;
@@ -127,98 +282,11 @@ export const honorQuoteController = {
       honorQuoteRepository.findByPeriod(month, year).catch(() => []),
     ]);
 
-    const usersMap = new Map<string, User>();
-    users.forEach((u) => usersMap.set(u.id, u));
-
-    const quoteBySpec = new Map<HonorSpecCode, MonthlyTopQuote>();
-    savedQuotes.forEach((q) => {
-      quoteBySpec.set(q.specCode, q);
+    const honors = computeMonthlyTopHonors({
+      jobs: prevJobs,
+      users,
+      savedQuotes,
     });
-
-    const specOrder: HonorSpecCode[] = ['TECHNICAL', 'CONTENT', 'LOGISTICS'];
-    const honors: MonthlyTopHonorItem[] = [];
-
-    for (const specCode of specOrder) {
-      const statsMap = new Map<
-        string,
-        {
-          userId: string;
-          name: string;
-          avatarUrl?: string;
-          department?: string;
-          completedJobs: number;
-          totalJobs: number;
-        }
-      >();
-
-      prevJobs.forEach((job) => {
-        (job.assignments || []).forEach((a) => {
-          if (!a || !a.userId || a.isActive === false) return;
-          const primary = normalizeRoleToHonorSpec(a.role);
-          const resolvedSpec =
-            primary !== 'OTHER' ? primary : normalizeRoleToHonorSpec(a.roleTitle);
-          if (resolvedSpec !== specCode) return;
-
-          const u = a.user || usersMap.get(a.userId);
-          let entry = statsMap.get(a.userId);
-          if (!entry) {
-            entry = {
-              userId: a.userId,
-              name: u?.name || 'Thành viên',
-              avatarUrl: u?.avatarUrl,
-              department: u?.department,
-              completedJobs: 0,
-              totalJobs: 0,
-            };
-            statsMap.set(a.userId, entry);
-          }
-
-          if (a.status === 'APPROVED') {
-            entry.completedJobs += 1;
-          }
-          if (a.status !== 'REJECTED') {
-            entry.totalJobs += 1;
-          }
-        });
-      });
-
-      const ranked = Array.from(statsMap.values())
-        .filter((r) => r.completedJobs > 0)
-        .sort((a, b) => {
-          if (b.completedJobs !== a.completedJobs) {
-            return b.completedJobs - a.completedJobs;
-          }
-          const rateA = a.totalJobs > 0 ? a.completedJobs / a.totalJobs : 0;
-          const rateB = b.totalJobs > 0 ? b.completedJobs / b.totalJobs : 0;
-          if (rateB !== rateA) return rateB - rateA;
-          return a.name.localeCompare(b.name, 'vi');
-        });
-
-      if (ranked.length === 0) continue;
-
-      const winner = ranked[0];
-      const completionRate =
-        winner.totalJobs > 0
-          ? Math.round((winner.completedJobs / winner.totalJobs) * 100)
-          : 0;
-      const rawQuote = quoteBySpec.get(specCode);
-      const savedQuote = rawQuote && rawQuote.userId === winner.userId ? rawQuote : undefined;
-
-      honors.push({
-        specCode,
-        specLabel: SPEC_META[specCode].label,
-        honorTitle: SPEC_META[specCode].honorTitle,
-        userId: winner.userId,
-        name: winner.name,
-        avatarUrl: winner.avatarUrl,
-        department: winner.department,
-        completedJobs: winner.completedJobs,
-        totalJobs: winner.totalJobs,
-        completionRate,
-        quote: savedQuote?.quote || null,
-        quoteSubmittedAt: savedQuote?.createdAt,
-      });
-    }
 
     return { month, year, honors };
   },

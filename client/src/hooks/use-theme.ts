@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { DepartmentThemeKey } from '@/core/departmentTheme';
 
 export type ThemeMode = 'light' | 'dark';
 
@@ -7,6 +8,7 @@ const THEME_STORAGE_KEY = 'uth_studio_theme_v1';
 interface ThemeContextValue {
   theme: ThemeMode;
   isDark: boolean;
+  departmentTheme: DepartmentThemeKey;
   setTheme: (next: ThemeMode) => void;
   toggleTheme: () => void;
 }
@@ -14,6 +16,7 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue>({
   theme: 'light',
   isDark: false,
+  departmentTheme: 'default',
   setTheme: () => {},
   toggleTheme: () => {},
 });
@@ -32,9 +35,11 @@ function readStoredTheme(): ThemeMode {
 
 export function ThemeProvider({
   active,
+  departmentTheme = 'default',
   children,
 }: {
   active: boolean;
+  departmentTheme?: DepartmentThemeKey;
   children: React.ReactNode;
 }) {
   const [theme, setThemeState] = useState<ThemeMode>(() => readStoredTheme());
@@ -65,6 +70,7 @@ export function ThemeProvider({
     if (!active) {
       root.removeAttribute('data-uth-shell');
       root.removeAttribute('data-theme');
+      root.removeAttribute('data-uth-dept');
       root.classList.remove('dark');
       root.style.colorScheme = '';
       return;
@@ -72,25 +78,28 @@ export function ThemeProvider({
 
     root.setAttribute('data-uth-shell', 'active');
     root.setAttribute('data-theme', theme);
+    root.setAttribute('data-uth-dept', departmentTheme);
     root.classList.toggle('dark', theme === 'dark');
     root.style.colorScheme = theme;
 
     return () => {
       root.removeAttribute('data-uth-shell');
       root.removeAttribute('data-theme');
+      root.removeAttribute('data-uth-dept');
       root.classList.remove('dark');
       root.style.colorScheme = '';
     };
-  }, [active, theme]);
+  }, [active, theme, departmentTheme]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
       theme,
       isDark: active && theme === 'dark',
+      departmentTheme: active ? departmentTheme : 'default',
       setTheme,
       toggleTheme,
     }),
-    [theme, active, setTheme, toggleTheme]
+    [theme, active, departmentTheme, setTheme, toggleTheme]
   );
 
   return React.createElement(ThemeContext.Provider, { value }, children);

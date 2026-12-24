@@ -49,7 +49,7 @@ const DEPT_STYLE: Record<
   JobLevelDepartment,
   {
     icon: React.ComponentType<{ className?: string }>;
-    badgeVariant: 'teal' | 'purple' | 'gold';
+    badgeVariant: 'info' | 'warning' | 'teal';
     accentBorder: string;
     accentBg: string;
     accentText: string;
@@ -57,24 +57,24 @@ const DEPT_STYLE: Record<
 > = {
   TECHNICAL: {
     icon: Video,
-    badgeVariant: 'teal',
-    accentBorder: 'border-[#007a73]',
-    accentBg: 'bg-teal-50/70',
-    accentText: 'text-[#007a73]',
+    badgeVariant: 'info',
+    accentBorder: 'border-[#1D5FA7]',
+    accentBg: 'bg-[#EFF6FF]',
+    accentText: 'text-[#14467D]',
   },
   CONTENT: {
     icon: PenLine,
-    badgeVariant: 'purple',
-    accentBorder: 'border-violet-600',
-    accentBg: 'bg-violet-50/70',
-    accentText: 'text-violet-700',
+    badgeVariant: 'warning',
+    accentBorder: 'border-[#C86419]',
+    accentBg: 'bg-[#FFF4EB]',
+    accentText: 'text-[#9A460E]',
   },
   LOGISTICS: {
     icon: Wrench,
-    badgeVariant: 'gold',
-    accentBorder: 'border-amber-600',
-    accentBg: 'bg-amber-50/70',
-    accentText: 'text-amber-700',
+    badgeVariant: 'teal',
+    accentBorder: 'border-[#0D9488]',
+    accentBg: 'bg-[#F0FDFA]',
+    accentText: 'text-[#0F766E]',
   },
 };
 

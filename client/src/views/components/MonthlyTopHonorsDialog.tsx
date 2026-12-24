@@ -24,6 +24,8 @@ import { toast } from '@/components/ui/toast';
 import type { User } from '../../models/entities';
 import {
   honorQuotesApi,
+  HONOR_SPEC_ORDER,
+  HONOR_SPEC_META,
   type HonorSpecCode,
   type MonthlyTopHonorItem,
 } from '../../controllers';
@@ -55,35 +57,35 @@ const SPEC_STAGE_THEME: Record<
 > = {
   TECHNICAL: {
     icon: <Video className="size-3.5" />,
-    pillClass: 'bg-[#007a73] text-white shadow-[0_8px_20px_-6px_rgba(0,122,115,0.55)]',
-    ringClass: 'border-[#007a73]',
-    haloBgClass: 'bg-teal-400/20',
-    accentTextClass: 'text-[#007a73]',
-    statPillClass: 'bg-teal-50/90 text-[#00695c] border-teal-200',
-    quoteBarClass: 'border-l-[#007a73]',
-    fallbackClass: 'bg-teal-100 text-[#00695c]',
+    pillClass: 'bg-[#1D5FA7] text-white shadow-[0_8px_20px_-6px_rgba(29,95,167,0.52)]',
+    ringClass: 'border-[#1D5FA7]',
+    haloBgClass: 'bg-blue-400/20',
+    accentTextClass: 'text-[#1D5FA7]',
+    statPillClass: 'bg-[#EFF6FF] text-[#14467D] border-[#93C5FD]',
+    quoteBarClass: 'border-l-[#1D5FA7]',
+    fallbackClass: 'bg-blue-100 text-[#14467D]',
     orderNumber: '01',
   },
   CONTENT: {
     icon: <PenLine className="size-3.5" />,
-    pillClass: 'bg-[#7c3aed] text-white shadow-[0_8px_20px_-6px_rgba(124,58,237,0.5)]',
-    ringClass: 'border-violet-500',
-    haloBgClass: 'bg-violet-400/20',
-    accentTextClass: 'text-violet-700',
-    statPillClass: 'bg-violet-50/90 text-violet-700 border-violet-200',
-    quoteBarClass: 'border-l-violet-500',
-    fallbackClass: 'bg-violet-100 text-violet-700',
+    pillClass: 'bg-[#C86419] text-white shadow-[0_8px_20px_-6px_rgba(200,100,25,0.5)]',
+    ringClass: 'border-[#C86419]',
+    haloBgClass: 'bg-orange-400/25',
+    accentTextClass: 'text-[#C86419]',
+    statPillClass: 'bg-[#FFF4EB] text-[#9A460E] border-[#F2BC8E]',
+    quoteBarClass: 'border-l-[#C86419]',
+    fallbackClass: 'bg-orange-100 text-[#9A460E]',
     orderNumber: '02',
   },
   LOGISTICS: {
     icon: <Wrench className="size-3.5" />,
-    pillClass: 'bg-[#ea580c] text-white shadow-[0_8px_20px_-6px_rgba(234,88,12,0.5)]',
-    ringClass: 'border-amber-500',
-    haloBgClass: 'bg-amber-400/25',
-    accentTextClass: 'text-amber-700',
-    statPillClass: 'bg-amber-50/90 text-amber-800 border-amber-200',
-    quoteBarClass: 'border-l-amber-500',
-    fallbackClass: 'bg-amber-100 text-amber-800',
+    pillClass: 'bg-[#0D9488] text-white shadow-[0_8px_20px_-6px_rgba(13,148,136,0.52)]',
+    ringClass: 'border-[#0D9488]',
+    haloBgClass: 'bg-teal-400/20',
+    accentTextClass: 'text-[#0D9488]',
+    statPillClass: 'bg-[#F0FDFA] text-[#0F766E] border-[#5EEAD4]',
+    quoteBarClass: 'border-l-[#0D9488]',
+    fallbackClass: 'bg-teal-100 text-[#0F766E]',
     orderNumber: '03',
   },
 };
@@ -262,7 +264,9 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
   const periodText = `Tháng ${monthPadded}/${year}`;
   const currentUserWins = honors.filter((h) => h.userId === currentUser?.id);
   const hasPendingOwnQuote = currentUserWins.some((h) => !h.quote);
-  const isSingleWinner = honors.length === 1;
+  const honorBySpec = new Map<HonorSpecCode, MonthlyTopHonorItem>(
+    honors.map((h) => [h.specCode, h])
+  );
 
   const handleSaveQuote = async (item: MonthlyTopHonorItem) => {
     if (!currentUser || currentUser.id !== item.userId) return;
@@ -351,14 +355,12 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
             style={{ fontFamily: 'var(--font-display)' }}
           >
             Chúc Mừng{' '}
-            <span className="text-[#007a73]">
-              {isSingleWinner ? 'Quán Quân' : 'Các Quán Quân'}
-            </span>{' '}
+            <span className="text-[#007a73]">Các Quán Quân</span>{' '}
             {periodText}
           </h1>
 
           <p className="m-0 mt-2.5 max-w-xl text-sm text-slate-500 sm:text-base">
-            Tôn vinh những gương mặt dẫn đầu số lượng Job hoàn thành xuất sắc nhất tại mỗi bộ phận chuyên môn.
+            Tôn vinh 3 gương mặt dẫn đầu số lượng Job hoàn thành xuất sắc nhất của 3 ban chuyên môn.
           </p>
         </div>
 
@@ -380,18 +382,85 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
           </div>
         )}
 
-        {/* Trình diễn các Quán quân tự do trên không gian mở (KHÔNG đóng khung card) */}
-        <div
-          className={`mt-10 grid w-full items-start justify-items-center gap-10 sm:mt-12 ${
-            honors.length === 1
-              ? 'grid-cols-1 max-w-lg'
-              : honors.length === 2
-              ? 'grid-cols-1 sm:grid-cols-2 max-w-4xl'
-              : 'grid-cols-1 md:grid-cols-3'
-          }`}
-        >
-          {honors.map((item, idx) => {
-            const theme = SPEC_STAGE_THEME[item.specCode];
+        {/* Luôn trình diễn đủ 3 bục vinh danh cho 3 ban: Kỹ Thuật — Biên Tập — Hậu Cần */}
+        <div className="mt-10 grid w-full grid-cols-1 items-start justify-items-center gap-10 sm:mt-12 md:grid-cols-3">
+          {HONOR_SPEC_ORDER.map((specCode, idx) => {
+            const theme = SPEC_STAGE_THEME[specCode];
+            const meta = HONOR_SPEC_META[specCode];
+            const item = honorBySpec.get(specCode) || null;
+
+            if (!item) {
+              return (
+                <section
+                  key={specCode}
+                  style={{ animationDelay: `${140 + idx * 120}ms` }}
+                  className="honors-fs-pop flex w-full max-w-[360px] flex-col items-center text-center"
+                >
+                  <div className="relative flex flex-col items-center">
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -inset-4 rounded-full blur-2xl opacity-55 ${theme.haloBgClass}`}
+                    />
+
+                    <span
+                      data-dept-fixed="true"
+                      className={`relative z-20 -mb-3.5 inline-flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-extrabold tracking-wide uppercase ${theme.pillClass}`}
+                    >
+                      {theme.icon}
+                      <span>{meta.label}</span>
+                    </span>
+
+                    <div className="relative z-10">
+                      <div
+                        data-dept-fixed="true"
+                        className={`rounded-full border-[3px] border-dashed bg-white/80 p-1.5 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.16)] ${theme.ringClass}`}
+                      >
+                        <div className="flex size-28 sm:size-36 flex-col items-center justify-center rounded-full bg-slate-50/90 text-slate-400">
+                          <Trophy className={`size-9 opacity-45 ${theme.accentTextClass}`} />
+                        </div>
+                      </div>
+
+                      <span className="absolute -bottom-2.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-slate-200 px-3 py-0.5 text-[10px] font-black tracking-[0.14em] text-slate-600 uppercase shadow-xs">
+                        CHƯA CÓ TOP 1
+                      </span>
+                    </div>
+                  </div>
+
+                  <h2
+                    className="m-0 mt-6 text-xl sm:text-2xl font-black tracking-tight text-slate-400 leading-tight"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    Chưa có Quán quân
+                  </h2>
+
+                  <p
+                    data-dept-fixed="true"
+                    className={`m-0 mt-1 text-sm font-bold opacity-75 ${theme.accentTextClass}`}
+                  >
+                    {meta.honorTitle}
+                  </p>
+
+                  <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
+                    <span
+                      data-dept-fixed="true"
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-bold opacity-80 ${theme.statPillClass}`}
+                    >
+                      <CheckCircle2 className="size-3.5" />
+                      <span>0 Job hoàn thành</span>
+                    </span>
+                  </div>
+
+                  <div className="mt-5 w-full">
+                    <div className="rounded-2xl border border-dashed border-slate-200/90 bg-white/65 px-4 py-3 text-center backdrop-blur-sm">
+                      <p className="m-0 text-xs italic leading-relaxed text-slate-500">
+                        Chưa có Job hoàn thành trong {periodText} — cơ hội dẫn đầu vẫn đang chờ gương mặt bứt phá!
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              );
+            }
+
             const isOwnCard = currentUser?.id === item.userId;
             const canSubmitQuote = isOwnCard && !item.quote;
             const draftVal = draftQuotes[item.specCode] ?? '';
@@ -413,6 +482,7 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
 
                   {/* Tag bộ phận nổi phía trên đầu */}
                   <span
+                    data-dept-fixed="true"
                     className={`relative z-20 -mb-3.5 inline-flex items-center gap-1.5 rounded-full px-4 py-1 text-xs font-extrabold tracking-wide uppercase ${theme.pillClass}`}
                   >
                     {theme.icon}
@@ -422,21 +492,17 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
                   {/* Avatar lớn viền đôi + Huy chương vàng #1 */}
                   <div className="relative z-10">
                     <div
+                      data-dept-fixed="true"
                       className={`rounded-full border-[4px] bg-white p-1.5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.22)] ${theme.ringClass}`}
                     >
-                      <Avatar
-                        className={
-                          isSingleWinner
-                            ? 'size-36 sm:size-44'
-                            : 'size-28 sm:size-36'
-                        }
-                      >
+                      <Avatar className="size-28 sm:size-36">
                         <AvatarImage
                           src={item.avatarUrl || undefined}
                           alt={item.name}
                           className="object-cover"
                         />
                         <AvatarFallback
+                          data-dept-fixed="true"
                           className={`text-3xl font-black ${theme.fallbackClass}`}
                         >
                           {getInitials(item.name)}
@@ -458,16 +524,17 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
 
                 {/* Tên & Danh hiệu cỡ lớn */}
                 <h2
-                  className={`m-0 mt-6 font-black tracking-tight text-slate-900 leading-tight ${
-                    isSingleWinner ? 'text-2xl sm:text-4xl' : 'text-xl sm:text-2xl'
-                  }`}
+                  className="m-0 mt-6 text-xl sm:text-2xl font-black tracking-tight text-slate-900 leading-tight"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {item.name}
                 </h2>
 
                 {item.honorTitle && (
-                  <p className={`m-0 mt-1 text-sm font-bold ${theme.accentTextClass}`}>
+                  <p
+                    data-dept-fixed="true"
+                    className={`m-0 mt-1 text-sm font-bold ${theme.accentTextClass}`}
+                  >
                     {item.honorTitle}
                   </p>
                 )}
@@ -475,6 +542,7 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
                 {/* Chỉ số hoàn thành dạng pill thoáng */}
                 <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
                   <span
+                    data-dept-fixed="true"
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-extrabold ${theme.statPillClass}`}
                   >
                     <CheckCircle2 className="size-3.5" />
@@ -491,6 +559,7 @@ export const MonthlyTopHonorsDialog: React.FC<MonthlyTopHonorsDialogProps> = ({
                 <div className="mt-5 w-full">
                   {item.quote ? (
                     <div
+                      data-dept-fixed="true"
                       className={`rounded-2xl border border-slate-200/70 border-l-4 ${theme.quoteBarClass} bg-white/85 px-4 py-3 text-left shadow-[0_8px_28px_-14px_rgba(15,23,42,0.12)] backdrop-blur-sm`}
                     >
                       <div className="flex items-start gap-2">

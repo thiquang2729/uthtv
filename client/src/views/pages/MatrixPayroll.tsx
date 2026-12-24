@@ -97,11 +97,11 @@ interface MatrixPayrollProps {
 
 const DEPT_META: Record<string, { label: string; short: string; color: string; bg: string }> = {
   ALL: { label: 'Tất cả bộ phận', short: 'Tất cả', color: '#007a73', bg: '#f0fdfa' },
-  TECHNICAL: { label: 'Kỹ thuật / Quay dựng', short: 'Kỹ thuật', color: '#0284c7', bg: '#f0f9ff' },
-  CONTENT: { label: 'Biên tập / Content', short: 'Content', color: '#d97706', bg: '#fffbeb' },
-  MC: { label: 'Dẫn chương trình (MC)', short: 'MC', color: '#db2777', bg: '#fdf2f8' },
-  DESIGN: { label: 'Thiết kế ấn phẩm', short: 'Thiết kế', color: '#7c3aed', bg: '#f5f3ff' },
-  LOGISTICS: { label: 'Hậu cần / Sản xuất', short: 'Hậu cần', color: '#059669', bg: '#ecfdf5' },
+  TECHNICAL: { label: 'Kỹ thuật / Quay dựng', short: 'Kỹ thuật', color: '#1D5FA7', bg: '#EFF6FF' },
+  CONTENT: { label: 'Biên tập / Content', short: 'Biên tập', color: '#C86419', bg: '#FFF4EB' },
+  MC: { label: 'Dẫn chương trình (MC)', short: 'MC', color: '#C86419', bg: '#FFF4EB' },
+  DESIGN: { label: 'Thiết kế ấn phẩm', short: 'Thiết kế', color: '#1D5FA7', bg: '#EFF6FF' },
+  LOGISTICS: { label: 'Hậu cần / Sản xuất', short: 'Hậu cần', color: '#0D9488', bg: '#F0FDFA' },
 };
 
 export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({

@@ -91,30 +91,39 @@ export const payrollController = {
       jobRepository.findJobs({ month, year }),
     ]);
 
-    let period = null;
-    try {
-      period = await payrollRepository.findPeriodByMonthYear(month, year);
-      if (!period) {
-        try {
-          period = await payrollRepository.insertPeriod(
-            month,
-            year,
-            `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
-          );
-        } catch {
-          // Chống race condition 23505 khi 2 request cùng tạo kỳ lương mới
-          period = await payrollRepository.findPeriodByMonthYear(month, year).catch(() => null);
+    let period = await payrollRepository.findPeriodByMonthYear(month, year);
+    if (!period) {
+      try {
+        period = await payrollRepository.insertPeriod(
+          month,
+          year,
+          `Kỳ Lương Tháng ${String(month).padStart(2, '0')}/${year}`
+        );
+      } catch (err: any) {
+        const errCode = String(err?.code || '');
+        const errMsg = String(err?.message || '').toLowerCase();
+        const isDuplicateRace =
+          errCode === '23505' || errMsg.includes('duplicate key') || errMsg.includes('unique');
+        const isRlsDenied =
+          errCode === '42501' ||
+          errMsg.includes('row-level security') ||
+          errMsg.includes('permission denied');
+
+        if (isDuplicateRace) {
+          period = await payrollRepository.findPeriodByMonthYear(month, year);
+        } else if (isRlsDenied) {
+          period = null;
+        } else {
+          throw err;
         }
       }
-    } catch {
-      period = null;
     }
 
     const [periodSalaries, directPayouts, payoutRoutings] = period?.id
       ? await Promise.all([
-          payrollRepository.findPeriodUserSalaries(period.id).catch(() => []),
-          payrollRepository.findDirectPayouts(period.id).catch(() => []),
-          payrollRepository.findPayoutRoutings(period.id).catch(() => []),
+          payrollRepository.findPeriodUserSalaries(period.id),
+          payrollRepository.findDirectPayouts(period.id),
+          payrollRepository.findPayoutRoutings(period.id),
         ])
       : [[], [], []];
 
@@ -631,7 +640,14 @@ export const payrollController = {
       }),
     ]);
 
-    const statusText = data.period?.status === 'APPROVED' ? 'ĐÃ PHÊ DUYỆT' : 'CHỜ PHÊ DUYỆT';
+    const statusText =
+      data.period?.status === 'PAID'
+        ? 'ĐÃ THANH TOÁN'
+        : data.period?.status === 'APPROVED'
+        ? 'ĐÃ PHÊ DUYỆT'
+        : data.period?.status === 'IN_REVIEW'
+        ? 'ĐANG ĐỐI SOÁT'
+        : 'CHỜ PHÊ DUYỆT';
     ws1Data.push([
       {
         v: `Trạng thái: ${statusText}   |   Tổng nhân sự: ${eligibleRows.length} người   |   Số sự kiện trong tháng: ${data.summary.totalActiveJobs} Job   |   Tổng ngân sách thực chi: ${data.summary.grandTotal.toLocaleString('vi-VN')} VNĐ   |   Ngày xuất: ${exportTime}`,

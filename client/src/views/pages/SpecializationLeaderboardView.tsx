@@ -159,22 +159,22 @@ const SPEC_CONFIG: Record<
   TECHNICAL: {
     name: "Ban Kỹ Thuật (Quay Dựng & Thiết Kế)",
     icon: <Video className="size-3.5" />,
-    color: "#0284c7",
-    gradient: "from-sky-500 to-blue-600",
+    color: "#1D5FA7",
+    gradient: "from-[#1D5FA7] to-[#14467D]",
     titleMvp: "Thủ Lĩnh Kỹ Thuật & Đồ Họa",
   },
   CONTENT: {
     name: "Ban Biên Tập (Content & MC)",
     icon: <PenLine className="size-3.5" />,
-    color: "#8b5cf6",
-    gradient: "from-purple-500 to-indigo-600",
+    color: "#C86419",
+    gradient: "from-[#C86419] to-[#9A460E]",
     titleMvp: "Bậc Thầy Biên Tập & MC",
   },
   LOGISTICS: {
     name: "Ban Hậu Cần (Sản Xuất & Đạo Cụ)",
     icon: <Wrench className="size-3.5" />,
-    color: "#10b981",
-    gradient: "from-emerald-500 to-teal-600",
+    color: "#0D9488",
+    gradient: "from-[#0D9488] to-[#0F766E]",
     titleMvp: "Trụ Cột Hậu Cần Vững Vàng",
   },
   OTHER: {

@@ -17,6 +17,8 @@ import {
   type HonorSpecCode,
 } from './controllers';
 import { supabase, getStoredSessionToken, setStoredSessionToken, isSupabaseConfigured } from './core/supabaseClient';
+import { canViewFeedbacks, canViewSystemAudit } from './core/permissions';
+import { resolveUserDepartmentTheme } from './core/departmentTheme';
 
 const MatrixPayroll = lazy(() =>
   import('./views/pages/MatrixPayroll').then((m) => ({ default: m.MatrixPayroll }))
@@ -46,6 +48,9 @@ const EmployeePortal = lazy(() =>
 );
 const AuditLogView = lazy(() =>
   import('./views/pages/AuditLogView').then((m) => ({ default: m.AuditLogView }))
+);
+const SystemAuditView = lazy(() =>
+  import('./views/pages/SystemAuditView').then((m) => ({ default: m.SystemAuditView }))
 );
 const FeedbackManagementView = lazy(() =>
   import('./views/pages/FeedbackManagementView').then((m) => ({
@@ -684,8 +689,16 @@ export const App: React.FC = () => {
     }
   }, [isTopHonorsDialogVisible, currentUser?.id, monthlyHonors]);
 
+  const activeDepartmentTheme = resolveUserDepartmentTheme(
+    currentUser?.role,
+    currentUser?.department
+  );
+
   return (
-    <ThemeProvider active={isAuthenticated && !error}>
+    <ThemeProvider
+      active={isAuthenticated && !error}
+      departmentTheme={activeDepartmentTheme}
+    >
       <Toaster />
 
       {error ? (
@@ -813,7 +826,11 @@ export const App: React.FC = () => {
               <AuditLogView />
             )}
 
-            {activeTab === 'feedback-manage' && currentUser?.role === 'SUPER_ADMIN' && (
+            {activeTab === 'system-audit' && canViewSystemAudit(currentUser?.role) && (
+              <SystemAuditView />
+            )}
+
+            {activeTab === 'feedback-manage' && canViewFeedbacks(currentUser?.role) && (
               <FeedbackManagementView currentUser={currentUser} />
             )}
           </Suspense>

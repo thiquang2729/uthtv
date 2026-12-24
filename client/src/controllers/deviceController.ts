@@ -3,6 +3,7 @@ import { deviceRepository } from '../models/repositories/deviceRepository';
 import type { Device, DeviceAssignment, DeviceMaintenanceLog } from '../models/entities';
 import { validateDeviceCheckOutDate } from '../utils/checkInValidation';
 import { isUserLockedInJob, isOperatorDoneInJob, throwAssignmentCompletedLock } from '../core/assignmentLock';
+import { isValidProofUrl } from '../utils/proofStorage';
 
 /** Chặn thao tác thiết bị nếu nhân sự đã ấn "Hoàn thành Job" ở Job đó. */
 const ensureOperatorNotLockedInJob = async (
@@ -162,16 +163,22 @@ export const deviceController = {
 
       // Nếu thiết bị đang kẹt ở một Job cũ đã qua ngày, tự động đóng phiếu mượn cũ để tránh xung đột
       if (existingJobDate && existingJobDate < todayStr) {
-        await deviceRepository
-          .updateAssignmentById(existingActive.id, {
-            status: 'RETURNED',
-            return_date: new Date().toISOString(),
-            return_note: 'Hệ thống tự động đóng phiếu mượn do Job đã qua ngày',
-          })
-          .catch(() => {});
-        await deviceRepository
-          .updateDeviceById(assignmentData.deviceId, { status: 'AVAILABLE' })
-          .catch(() => {});
+        const closedByRpc =
+          typeof deviceRepository.closeExpiredAssignmentRpc === 'function'
+            ? await deviceRepository.closeExpiredAssignmentRpc(existingActive.id).catch(() => false)
+            : false;
+        if (!closedByRpc) {
+          await deviceRepository
+            .updateAssignmentById(existingActive.id, {
+              status: 'RETURNED',
+              return_date: new Date().toISOString(),
+              return_note: 'Hệ thống tự động đóng phiếu mượn do Job đã qua ngày',
+            })
+            .catch(() => {});
+          await deviceRepository
+            .updateDeviceById(assignmentData.deviceId, { status: 'AVAILABLE' })
+            .catch(() => {});
+        }
       } else if (!existingJobDate || !targetBorrowDate || existingJobDate === targetBorrowDate) {
         const holderName = (existingActive.operator as any)?.name || 'thành viên khác';
         const jobTitle = (existingActive.job as any)?.title || 'Job khác';
@@ -198,17 +205,23 @@ export const deviceController = {
         : null;
 
       if (existingOpJobDate && existingOpJobDate < todayStr) {
-        await deviceRepository
-          .updateAssignmentById(existingOperatorActive.id, {
-            status: 'RETURNED',
-            return_date: new Date().toISOString(),
-            return_note: 'Hệ thống tự động đóng phiếu mượn cũ do Job đã qua ngày',
-          })
-          .catch(() => {});
-        if (existingOperatorActive.device_id) {
+        const closedOpByRpc =
+          typeof deviceRepository.closeExpiredAssignmentRpc === 'function'
+            ? await deviceRepository.closeExpiredAssignmentRpc(existingOperatorActive.id).catch(() => false)
+            : false;
+        if (!closedOpByRpc) {
           await deviceRepository
-            .updateDeviceById(existingOperatorActive.device_id, { status: 'AVAILABLE' })
+            .updateAssignmentById(existingOperatorActive.id, {
+              status: 'RETURNED',
+              return_date: new Date().toISOString(),
+              return_note: 'Hệ thống tự động đóng phiếu mượn cũ do Job đã qua ngày',
+            })
             .catch(() => {});
+          if (existingOperatorActive.device_id) {
+            await deviceRepository
+              .updateDeviceById(existingOperatorActive.device_id, { status: 'AVAILABLE' })
+              .catch(() => {});
+          }
         }
       } else if (!existingOpJobDate || !targetBorrowDate || existingOpJobDate === targetBorrowDate) {
         const curDevName = (existingOperatorActive.device as any)?.name || 'thiết bị khác';
@@ -263,10 +276,17 @@ export const deviceController = {
       throw new AppError('Thiếu mã phân công thiết bị!', 'MISSING_ASSIGNMENT_ID', 400);
     }
     const target = await loadEditableDeviceAssignment(assignmentId);
-    if (target?.deviceId) {
-      await deviceRepository.updateDeviceById(target.deviceId, { status: 'AVAILABLE' }).catch(() => {});
-    }
+    // Xóa phân công TRƯỚC để tránh đổi trạng thái thiết bị sai nếu bị RLS từ chối
     await deviceRepository.deleteAssignmentById(assignmentId);
+    if (target?.deviceId) {
+      const stillBorrowed =
+        typeof deviceRepository.findActiveBorrowedByDeviceId === 'function'
+          ? await deviceRepository.findActiveBorrowedByDeviceId(target.deviceId).catch(() => null)
+          : null;
+      if (!stillBorrowed) {
+        await deviceRepository.updateDeviceById(target.deviceId, { status: 'AVAILABLE' }).catch(() => {});
+      }
+    }
   },
 
   checkInDevice: async (
@@ -278,6 +298,13 @@ export const deviceController = {
       throw new AppError(
         'Vui lòng nhập link ảnh / thư mục Timemark Check-in nhận thiết bị trên Google Drive!',
         'MISSING_PROOF_URL',
+        400
+      );
+    }
+    if (!isValidProofUrl(cleanUrl)) {
+      throw new AppError(
+        'Đường dẫn hoặc ảnh minh chứng Check-in nhận thiết bị không hợp lệ hoặc không an toàn!',
+        'INVALID_PROOF_URL',
         400
       );
     }
@@ -363,14 +390,30 @@ export const deviceController = {
     };
 
     if (returnData.checkOutProofUrl?.trim()) {
+      const cleanOut = returnData.checkOutProofUrl.trim();
+      if (!isValidProofUrl(cleanOut)) {
+        throw new AppError(
+          'Đường dẫn hoặc ảnh minh chứng Check-out trả thiết bị không hợp lệ hoặc không an toàn!',
+          'INVALID_PROOF_URL',
+          400
+        );
+      }
       updatePayload.check_out_at = nowIso;
-      updatePayload.check_out_proof_url = returnData.checkOutProofUrl.trim();
+      updatePayload.check_out_proof_url = cleanOut;
       updatePayload.check_out_location = returnData.checkOutLocation?.trim() || null;
     }
 
     if (returnData.checkInProofUrl?.trim()) {
+      const cleanIn = returnData.checkInProofUrl.trim();
+      if (!isValidProofUrl(cleanIn)) {
+        throw new AppError(
+          'Đường dẫn hoặc ảnh minh chứng Check-in nhận thiết bị không hợp lệ hoặc không an toàn!',
+          'INVALID_PROOF_URL',
+          400
+        );
+      }
       updatePayload.check_in_at = currentDa?.checkInAt || nowIso;
-      updatePayload.check_in_proof_url = returnData.checkInProofUrl.trim();
+      updatePayload.check_in_proof_url = cleanIn;
       updatePayload.check_in_location = returnData.checkInLocation?.trim() || null;
     }
 
@@ -379,19 +422,8 @@ export const deviceController = {
     if (updated.deviceId) {
       const nextDeviceStatus = isIssue ? 'MAINTENANCE' : 'AVAILABLE';
       await deviceRepository.updateDeviceById(updated.deviceId, { status: nextDeviceStatus }).catch(() => {});
-
-      if (isIssue && currentDa?.status !== 'ISSUE') {
-        await deviceRepository
-          .insertMaintenanceLog({
-            device_id: updated.deviceId,
-            reported_by: updated.operatorId || null,
-            responsible_user_id: updated.operatorId || null,
-            issue_description: returnData.returnNote || 'Phát hiện sự cố / hỏng hóc khi hoàn trả từ Job',
-            status: 'IN_PROGRESS',
-            sent_date: formatLocalDate(),
-          })
-          .catch(() => {});
-      }
+      // Lưu ý: khi status chuyển sang ISSUE, trigger sync_device_status() ở tầng DB đã tự tạo phiếu bảo trì
+      // (không chèn thêm phía client để tránh sinh 2 phiếu bảo trì trùng lặp).
     }
 
     return updated;

@@ -7,6 +7,7 @@ import {
   History,
   MessageSquarePlus,
   MessageSquareText,
+  ShieldCheck,
   Table2,
   Trophy,
   UserCircle,
@@ -30,6 +31,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import type { User } from "@/models/entities";
+import {
+  getDepartmentBrandMeta,
+  resolveUserDepartmentTheme,
+} from "@/core/departmentTheme";
 
 export interface NavItemConfig {
   key: string;
@@ -125,6 +130,15 @@ export const NAV_ITEMS: NavItemConfig[] = [
     icon: History,
   },
   {
+    key: "system-audit",
+    section: "MANAGEMENT",
+    label: "Kiểm Toán & Bảo Mật Hệ Thống",
+    shortLabel: "Kiểm Toán Hệ Thống",
+    subtitle:
+      "Giám sát biến động Database (Thêm/Sửa/Xóa), phiên đăng nhập, bất thường nghiệp vụ & trạng thái RLS",
+    icon: ShieldCheck,
+  },
+  {
     key: "feedback-manage",
     section: "MANAGEMENT",
     label: "Quản Lý Feedback Người Dùng",
@@ -147,11 +161,15 @@ export const NAV_ITEMS: NavItemConfig[] = [
 export function getVisibleNavItems(role?: string): NavItemConfig[] {
   const isLeadOrAdmin = role === "ADMIN" || role === "SUPER_ADMIN";
   return NAV_ITEMS.filter((item) => {
-    if (item.key === "audit" || item.key === "feedback-manage") {
+    // Tạm ẩn menu Luồng Chi Trả trên thanh điều hướng
+    if (item.key === "payout") {
+      return false;
+    }
+    if (item.key === "audit" || item.key === "system-audit") {
       return role === "SUPER_ADMIN";
     }
     if (
-      item.key === "payout" ||
+      item.key === "feedback-manage" ||
       item.key === "job-rates" ||
       item.key === "matrix"
     ) {
@@ -178,6 +196,14 @@ function BrandButton({
   setActiveTab: (tab: string) => void;
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
+  const deptTheme = resolveUserDepartmentTheme(
+    currentUser?.role,
+    currentUser?.department,
+  );
+  const deptMeta =
+    deptTheme !== "default"
+      ? getDepartmentBrandMeta(currentUser?.department)
+      : null;
 
   return (
     <SidebarMenu>
@@ -185,7 +211,9 @@ function BrandButton({
         <SidebarMenuButton
           size="lg"
           type="button"
-          tooltip="UTH-TV Media Studio"
+          tooltip={
+            deptMeta ? `UTH-TV · ${deptMeta.label}` : "UTH-TV Media Studio"
+          }
           onClick={() => {
             setActiveTab(currentUser?.role === "EMPLOYEE" ? "portal" : "jobs");
             if (isMobile) setOpenMobile(false);
@@ -204,14 +232,24 @@ function BrandButton({
               <span className="font-editorial-title text-[15px] font-extrabold text-foreground tracking-tight truncate">
                 UTH-TV
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary dark:text-teal-300">
-                <span className="size-1.5 rounded-full bg-primary animate-pulse" />
-                OPS
-              </span>
+              {deptMeta ? (
+                <span
+                  data-dept-fixed="true"
+                  className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${deptMeta.badgeClass}`}
+                >
+                  <span
+                    data-dept-fixed="true"
+                    className={`size-1.5 rounded-full ${deptMeta.dotClass}`}
+                  />
+                  {deptMeta.shortLabel}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-primary">
+                  <span className="size-1.5 rounded-full bg-primary animate-pulse" />
+                  OPS
+                </span>
+              )}
             </div>
-            <span className="text-[10px] font-semibold uppercase tracking-[0.09em] text-muted-foreground truncate mt-0.5">
-              Media Broadcast Studio
-            </span>
           </div>
         </SidebarMenuButton>
       </SidebarMenuItem>

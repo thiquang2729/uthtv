@@ -161,8 +161,57 @@ describe('jobController', () => {
         expect.objectContaining({
           level: 'LEVEL_1',
           max_participants: 4,
+          end_date: null,
         })
       );
+    });
+
+    it('MED-04: passes end_date to insertJob and updateJobById when provided', async () => {
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+      vi.mocked(jobRepository.insertJob).mockResolvedValue({
+        id: 'job-multi',
+        title: 'Hội trại 2 ngày',
+        date: '2026-12-26',
+        endDate: '2026-12-27',
+        isActive: true,
+      } as any);
+
+      await jobController.createJob({
+        title: 'Hội trại 2 ngày',
+        date: '2026-12-26',
+        endDate: '2026-12-27',
+        shiftTime: '07:00 - 17:00',
+      });
+
+      expect(jobRepository.insertJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          date: '2026-12-26',
+          end_date: '2026-12-27',
+        })
+      );
+
+      vi.mocked(jobRepository.updateJobById).mockResolvedValue({ id: 'job-multi' } as any);
+      await jobController.updateJob('job-multi', { endDate: '2026-12-28' });
+      expect(jobRepository.updateJobById).toHaveBeenCalledWith(
+        'job-multi',
+        expect.objectContaining({ end_date: '2026-12-28' })
+      );
+    });
+
+    it('CRIT-02: rejects dangerous SVG data URLs and javascript: links during check-in/check-out', async () => {
+      await expect(
+        jobController.checkInAssignment('a-1', {
+          proofUrl: 'data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9ImFsZXJ0KDEpIj48L3N2Zz4=',
+        })
+      ).rejects.toThrow(/không hợp lệ hoặc không an toàn/);
+
+      await expect(
+        jobController.checkOutAssignment('a-1', {
+          proofUrl: 'javascript:alert(1)',
+        })
+      ).rejects.toThrow(/không hợp lệ hoặc không an toàn/);
+
+      expect(jobRepository.updateAssignmentById).not.toHaveBeenCalled();
     });
   });
 

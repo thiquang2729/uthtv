@@ -5,6 +5,7 @@ import {
   Bug,
   CheckCircle2,
   Clock,
+  Eye,
   Lightbulb,
   MessageSquareText,
   RefreshCw,
@@ -35,7 +36,8 @@ import {
   FEEDBACK_CATEGORY_META,
   FEEDBACK_STATUS_META,
 } from '../../controllers';
-import { isSuperAdmin } from '../../core/permissions';
+import { canManageFeedbackStatus, canViewFeedbacks } from '../../core/permissions';
+import { getDepartmentBrandMeta } from '../../core/departmentTheme';
 
 interface FeedbackManagementViewProps {
   currentUser: User | null;
@@ -61,7 +63,8 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
   const [page, setPage] = useState<number>(1);
   const PAGE_SIZE = 12;
 
-  const canView = isSuperAdmin(currentUser?.role);
+  const canView = canViewFeedbacks(currentUser?.role);
+  const canUpdateStatus = canManageFeedbackStatus(currentUser?.role);
 
   const loadFeedbacks = useCallback(async () => {
     if (!canView) return;
@@ -81,7 +84,7 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
   }, [loadFeedbacks]);
 
   const handleToggleStatus = async (item: UserFeedback, nextStatus: FeedbackStatus) => {
-    if (!currentUser?.id || item.status === nextStatus) return;
+    if (!canUpdateStatus || !currentUser?.id || item.status === nextStatus) return;
     try {
       setUpdatingId(item.id);
       const updated = await feedbackApi.updateStatus({
@@ -146,7 +149,7 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
             Không Có Quyền Truy Cập
           </h2>
           <p className="text-xs text-red-700 m-0 max-w-md">
-            Chỉ tài khoản Thống Trị (Super Admin) mới có quyền xem và quản lý danh sách feedback của toàn hệ thống.
+            Chỉ tài khoản Ban Quản Lý (Admin) và Thống Trị (Super Admin) mới có quyền xem danh sách feedback của toàn hệ thống.
           </p>
         </CardContent>
       </Card>
@@ -155,6 +158,15 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
 
   return (
     <div className="space-y-4">
+      {!canUpdateStatus && (
+        <div className="flex items-center gap-2.5 rounded-xl border border-sky-200 bg-sky-50/90 px-4 py-2.5 text-xs text-sky-900">
+          <Eye className="size-4 shrink-0 text-sky-600" />
+          <span>
+            <strong>Chế độ chỉ đọc (Ban Quản Lý):</strong> Bạn có thể xem toàn bộ góp ý, tìm kiếm, lọc và xem hình ảnh đính kèm. Quyền đánh dấu <em>Đã xử lý</em> chỉ dành cho Thống Trị (Super Admin).
+          </span>
+        </div>
+      )}
+
       {/* Thống kê nhanh */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <Card className="relative border-border bg-card shadow-[var(--uth-shadow-sm)] before:absolute before:inset-x-0 before:top-0 before:h-[3px] before:bg-primary">
@@ -310,9 +322,26 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
                           </span>
                           {item.user?.role && <RoleBadge role={item.user.role} />}
                         </div>
-                        <div className="text-[11px] text-[#64748b] mt-0.5">
-                          {dayjs(item.createdAt).format('HH:mm · DD/MM/YYYY')}
-                          {item.user?.department ? ` · ${item.user.department}` : ''}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#64748b] mt-0.5">
+                          <span>{dayjs(item.createdAt).format('HH:mm · DD/MM/YYYY')}</span>
+                          {(() => {
+                            const deptMeta = getDepartmentBrandMeta(item.user?.department);
+                            if (deptMeta) {
+                              return (
+                                <span
+                                  data-dept-fixed="true"
+                                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0 text-[10px] font-bold ${deptMeta.badgeClass}`}
+                                >
+                                  <span
+                                    data-dept-fixed="true"
+                                    className={`size-1.5 rounded-full ${deptMeta.dotClass}`}
+                                  />
+                                  {deptMeta.label}
+                                </span>
+                              );
+                            }
+                            return item.user?.department ? <span>· {item.user.department}</span> : null;
+                          })()}
                         </div>
                       </div>
                     </div>
@@ -332,34 +361,35 @@ export const FeedbackManagementView: React.FC<FeedbackManagementViewProps> = ({
                         <span>{statusMeta.label}</span>
                       </Badge>
 
-                      {item.status === 'RECEIVED' ? (
-                        <Button
-                          type="button"
-                          size="xs"
-                          disabled={isUpdating}
-                          onClick={() => void handleToggleStatus(item, 'RESOLVED')}
-                          className="h-7 px-2.5 text-[11px] font-semibold bg-[#007a73] hover:bg-[#005f5a] text-white"
-                        >
-                          {isUpdating ? (
-                            <Spinner className="size-3" />
-                          ) : (
-                            <CheckCircle2 className="size-3" />
-                          )}
-                          <span>Đánh dấu Đã xử lý</span>
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          disabled={isUpdating}
-                          onClick={() => void handleToggleStatus(item, 'RECEIVED')}
-                          className="h-7 px-2.5 text-[11px] font-semibold border-[#cbd5e1] text-[#475569]"
-                        >
-                          {isUpdating ? <Spinner className="size-3" /> : <Clock className="size-3" />}
-                          <span>Chuyển về Đã tiếp nhận</span>
-                        </Button>
-                      )}
+                      {canUpdateStatus &&
+                        (item.status === 'RECEIVED' ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            disabled={isUpdating}
+                            onClick={() => void handleToggleStatus(item, 'RESOLVED')}
+                            className="h-7 px-2.5 text-[11px] font-semibold bg-[#007a73] hover:bg-[#005f5a] text-white"
+                          >
+                            {isUpdating ? (
+                              <Spinner className="size-3" />
+                            ) : (
+                              <CheckCircle2 className="size-3" />
+                            )}
+                            <span>Đánh dấu Đã xử lý</span>
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={isUpdating}
+                            onClick={() => void handleToggleStatus(item, 'RECEIVED')}
+                            className="h-7 px-2.5 text-[11px] font-semibold border-[#cbd5e1] text-[#475569]"
+                          >
+                            {isUpdating ? <Spinner className="size-3" /> : <Clock className="size-3" />}
+                            <span>Chuyển về Đã tiếp nhận</span>
+                          </Button>
+                        ))}
                     </div>
                   </div>
 

@@ -17,7 +17,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
-import { parseProofUrl } from '@/utils/proofStorage';
+import { isSafeDataImageUrl, isSafeHttpUrl, parseProofUrl } from '@/utils/proofStorage';
 import dayjs from 'dayjs';
 
 export interface ProofPreviewModalProps {
@@ -69,11 +69,12 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
 
   const openProofInNewTab = (targetUrl: string) => {
     if (!targetUrl) return;
-    if (targetUrl.startsWith('data:')) {
+    if (isSafeDataImageUrl(targetUrl)) {
       try {
         const [meta, base64Data] = targetUrl.split(',');
-        const mimeMatch = meta.match(/^data:([^;]+);base64$/i);
-        const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+        const mimeMatch = meta.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif|bmp));base64$/i);
+        if (!mimeMatch) return;
+        const mime = mimeMatch[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : mimeMatch[1].toLowerCase();
         const binary = atob(base64Data || '');
         const bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i += 1) {
@@ -84,10 +85,12 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
         setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
         return;
       } catch {
-        // fallback below
+        return;
       }
     }
-    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    if (isSafeHttpUrl(targetUrl)) {
+      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    }
   };
 
   const handleZoomIn = () => setScale((prev) => Math.min(prev + 0.25, 3));
@@ -225,14 +228,20 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
                 {urlInfo.originalUrl}
               </div>
               <div className="pt-2">
-                <Button
-                  size="sm"
-                  variant="default"
-                  className="bg-[#007a73] hover:bg-[#005f5a] text-white"
-                  onClick={() => window.open(urlInfo.originalUrl, '_blank')}
-                >
-                  <ExternalLink className="size-3.5 mr-1.5" /> Mở trong Google Drive
-                </Button>
+                {urlInfo.originalUrl ? (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    className="bg-[#007a73] hover:bg-[#005f5a] text-white"
+                    onClick={() => openProofInNewTab(urlInfo.originalUrl)}
+                  >
+                    <ExternalLink className="size-3.5 mr-1.5" /> Mở trong Google Drive
+                  </Button>
+                ) : (
+                  <span className="text-xs text-rose-300">
+                    Liên kết minh chứng không hợp lệ hoặc không được hỗ trợ.
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -285,10 +294,14 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
                 size="xs"
                 variant="outline"
                 onClick={() => {
+                  if (!isSafeHttpUrl(urlInfo.displayUrl) && !isSafeDataImageUrl(urlInfo.displayUrl)) {
+                    return;
+                  }
                   const link = document.createElement('a');
                   link.href = urlInfo.displayUrl;
                   link.download = `timemark_${dayjs().format('YYYYMMDD_HHmmss')}.jpg`;
                   link.target = '_blank';
+                  link.rel = 'noopener noreferrer';
                   link.click();
                 }}
               >

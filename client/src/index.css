@@ -225,7 +225,7 @@ html.dark[data-uth-shell="active"] ::-webkit-scrollbar-thumb:hover {
 
 html.dark[data-uth-shell="active"] .atrium-pill-badge-black,
 html.dark[data-uth-shell="active"] .atrium-pill-badge-teal {
-  color: #5eead4;
+  color: var(--uth-accent-text-dark, #5eead4);
 }
 
 .atrium-pill-badge-coral {
@@ -405,6 +405,7 @@ html.dark[data-uth-shell="active"] .atrium-pill-badge-navy {
     [data-slot="toast-viewport"],
     [data-slot="toast-viewport"] *,
     [data-sidebar="sidebar"] *,
+    [data-uth-header="true"],
     [data-uth-header="true"] *,
     [data-uth-dialog="true"],
     [data-uth-dialog="true"] *
@@ -821,4 +822,181 @@ html.dark[data-uth-shell="active"] img[src*="vietqr"],
 html.dark[data-uth-shell="active"] .ep-bank-qr-frame img {
   background-color: #ffffff;
   border-radius: 6px;
+}
+
+/* ============================================================================
+   DEPARTMENT BRAND THEMES (Authenticated Shell Only — SUPER_ADMIN stays Default)
+   - CONTENT   : Nâu cam  (#C86419 | Dark #F59E42)
+   - TECHNICAL : Xanh lam (#1D5FA7 | Dark #60A5FA)
+   - LOGISTICS : Teal     (#0D9488 | Dark #2DD4BF)
+   ============================================================================ */
+
+/* Ban Biên Tập — Nâu cam (Daylight) */
+html[data-uth-shell="active"][data-uth-dept="content"] {
+  --uth-teal: #c86419;
+  --uth-teal-dark: #9a460e;
+  --uth-teal-soft: #fff4eb;
+  --uth-teal-border: #f2bc8e;
+  --uth-accent-text-dark: #fdba74;
+  --primary: 26 78% 44%;
+  --ring: 26 78% 44%;
+  --accent: 27 100% 96%;
+  --accent-foreground: 24 83% 33%;
+  --sidebar-primary: 26 78% 44%;
+  --sidebar-ring: 26 78% 44%;
+  --chart-1: #c86419;
+}
+
+/* Ban Biên Tập — Nâu cam (Dark Mode) */
+html.dark[data-uth-shell="active"][data-uth-dept="content"] {
+  --uth-teal: #f59e42;
+  --uth-teal-dark: #d97724;
+  --uth-teal-soft: rgba(245, 158, 66, 0.16);
+  --uth-teal-border: rgba(251, 176, 102, 0.36);
+  --primary: 31 90% 58%;
+  --ring: 31 90% 60%;
+  --accent: 26 52% 17%;
+  --accent-foreground: 32 95% 74%;
+  --sidebar-primary: 31 90% 58%;
+  --sidebar-ring: 31 90% 60%;
+  --chart-1: #f59e42;
+}
+
+/* Ban Kỹ Thuật — Xanh lam (Daylight) */
+html[data-uth-shell="active"][data-uth-dept="technical"] {
+  --uth-teal: #1d5fa7;
+  --uth-teal-dark: #14467d;
+  --uth-teal-soft: #eff6ff;
+  --uth-teal-border: #93c5fd;
+  --uth-accent-text-dark: #93c5fd;
+  --primary: 211 70% 38%;
+  --ring: 211 70% 38%;
+  --accent: 214 100% 97%;
+  --accent-foreground: 212 72% 28%;
+  --sidebar-primary: 211 70% 38%;
+  --sidebar-ring: 211 70% 38%;
+  --chart-1: #1d5fa7;
+}
+
+/* Ban Kỹ Thuật — Xanh lam (Dark Mode) */
+html.dark[data-uth-shell="active"][data-uth-dept="technical"] {
+  --uth-teal: #60a5fa;
+  --uth-teal-dark: #3b82f6;
+  --uth-teal-soft: rgba(96, 165, 250, 0.16);
+  --uth-teal-border: rgba(147, 197, 253, 0.36);
+  --primary: 213 94% 62%;
+  --ring: 213 94% 66%;
+  --accent: 215 55% 18%;
+  --accent-foreground: 213 96% 78%;
+  --sidebar-primary: 213 94% 62%;
+  --sidebar-ring: 213 94% 66%;
+  --chart-1: #60a5fa;
+}
+
+/* Ban Hậu Cần — Teal tươi (Daylight) */
+html[data-uth-shell="active"][data-uth-dept="logistics"] {
+  --uth-teal: #0d9488;
+  --uth-teal-dark: #0f766e;
+  --uth-teal-soft: #f0fdfa;
+  --uth-teal-border: #5eead4;
+  --uth-accent-text-dark: #5eead4;
+  --primary: 175 84% 32%;
+  --ring: 175 84% 32%;
+  --accent: 166 76% 97%;
+  --accent-foreground: 175 77% 26%;
+  --sidebar-primary: 175 84% 32%;
+  --sidebar-ring: 175 84% 32%;
+  --chart-1: #0d9488;
+}
+
+/* Ban Hậu Cần — Teal tươi (Dark Mode) */
+html.dark[data-uth-shell="active"][data-uth-dept="logistics"] {
+  --uth-teal: #2dd4bf;
+  --uth-teal-dark: #14b8a6;
+  --uth-teal-soft: rgba(45, 212, 191, 0.16);
+  --uth-teal-border: rgba(94, 234, 212, 0.36);
+  --primary: 172 66% 50%;
+  --ring: 172 66% 54%;
+  --accent: 175 52% 16%;
+  --accent-foreground: 170 84% 74%;
+  --sidebar-primary: 172 66% 50%;
+  --sidebar-ring: 172 66% 54%;
+  --chart-1: #2dd4bf;
+}
+
+html[data-uth-shell="active"][data-uth-dept="content"] ::selection {
+  background-color: #fed7aa;
+  color: #0b1220;
+}
+
+html.dark[data-uth-shell="active"][data-uth-dept="content"] ::selection {
+  background-color: rgba(245, 158, 66, 0.35);
+  color: #f8fafc;
+}
+
+html[data-uth-shell="active"][data-uth-dept="technical"] ::selection {
+  background-color: #bfdbfe;
+  color: #0b1220;
+}
+
+html.dark[data-uth-shell="active"][data-uth-dept="technical"] ::selection {
+  background-color: rgba(96, 165, 250, 0.35);
+  color: #f8fafc;
+}
+
+html[data-uth-shell="active"][data-uth-dept="logistics"] ::selection {
+  background-color: #99f6e4;
+  color: #0b1220;
+}
+
+html.dark[data-uth-shell="active"][data-uth-dept="logistics"] ::selection {
+  background-color: rgba(45, 212, 191, 0.35);
+  color: #f8fafc;
+}
+
+/* Department Accent Utility Bridge: đồng bộ các lớp màu nhấn cứng (#007a73 / #005f5a / teal-*)
+   theo màu Ban đang hoạt động, ngoại trừ các thẻ có data-dept-fixed (màu cố định của từng Ban). */
+html[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
+  :is(.bg-\[\#007a73\], .bg-\[\#00867e\]):not([data-dept-fixed]) {
+  background-color: var(--uth-teal);
+}
+
+html[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
+  :is(.bg-\[\#005f5a\], .bg-\[\#006660\], .hover\:bg-\[\#005f5a\]:hover, .hover\:bg-\[\#005e58\]:hover, .hover\:bg-\[\#006660\]:hover, .hover\:bg-\[\#007a73\]:hover):not([data-dept-fixed]) {
+  background-color: var(--uth-teal-dark);
+}
+
+html[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
+  :is(.text-\[\#007a73\], .text-\[\#006660\], .text-\[\#00867e\], .hover\:text-\[\#007a73\]:hover):not([data-dept-fixed]) {
+  color: var(--uth-teal);
+}
+
+html[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
+  :is(.text-\[\#005f5a\], .hover\:text-\[\#005f5a\]:hover):not([data-dept-fixed]) {
+  color: var(--uth-teal-dark);
+}
+
+html[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
+  :is(.border-\[\#007a73\], .hover\:border-\[\#007a73\]:hover, .focus\:border-\[\#007a73\]:focus):not([data-dept-fixed]) {
+  border-color: var(--uth-teal);
+}
+
+html[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
+  :is(.bg-teal-50, .bg-teal-50\/50, .bg-teal-50\/60, .bg-teal-50\/70, .bg-teal-50\/80, .bg-teal-100, .hover\:bg-teal-50:hover):not([data-dept-fixed]) {
+  background-color: var(--uth-teal-soft);
+}
+
+html[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
+  :is(.border-teal-200, .border-teal-300, .hover\:border-teal-300:hover):not([data-dept-fixed]) {
+  border-color: var(--uth-teal-border);
+}
+
+html[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
+  :is(.text-teal-700, .text-teal-800, .text-teal-600):not([data-dept-fixed]) {
+  color: var(--uth-teal-dark);
+}
+
+html.dark[data-uth-shell="active"][data-uth-dept]:not([data-uth-dept="default"])
+  :is(.text-teal-700, .text-teal-800, .text-teal-600, .dark\:text-teal-300):not([data-dept-fixed]) {
+  color: var(--uth-accent-text-dark, var(--uth-teal));
 }

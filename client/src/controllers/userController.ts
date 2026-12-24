@@ -177,3 +177,26 @@ export const formatUserDepartmentsLabel = (dept?: string | string[] | null): str
   };
   return depts.map((d) => labels[d] || d).join(' · ');
 };
+
+const FILTERABLE_JOB_DEPARTMENTS = new Set(['TECHNICAL', 'CONTENT', 'LOGISTICS']);
+
+/**
+ * Xác định tab lọc ban mặc định khi mở màn hình Lịch Job (DailyJobs):
+ * - ADMIN thuộc ban cụ thể: mặc định chọn sẵn ban chính đầu tiên của mình (vẫn chuyển sang 'ALL' hoặc ban khác được).
+ * - SUPER_ADMIN, ADMIN có department = 'ALL'/rỗng, hoặc vai trò khác: mặc định 'ALL'.
+ */
+export const resolveDefaultJobsDeptFilter = (
+  role?: string | null,
+  department?: string | string[] | null
+): string => {
+  if (role !== 'ADMIN') return 'ALL';
+  if (!department) return 'ALL';
+  if (typeof department === 'string' && !department.trim()) return 'ALL';
+  if (Array.isArray(department) && department.length === 0) return 'ALL';
+
+  const depts = parseUserDepartments(department);
+  if (depts.includes('ALL')) return 'ALL';
+
+  const primary = depts.find((d) => FILTERABLE_JOB_DEPARTMENTS.has(d));
+  return primary || 'ALL';
+};

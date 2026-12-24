@@ -229,6 +229,21 @@ export const deviceRepository = {
     }));
   },
 
+  closeExpiredAssignmentRpc: async (assignmentId: string): Promise<boolean> => {
+    const { data, error } = await supabase.rpc('close_expired_device_assignment', {
+      p_assignment_id: assignmentId,
+    });
+    if (error) {
+      const code = String((error as any)?.code || '');
+      const msg = String(error.message || '');
+      if (code === 'PGRST202' || msg.includes('Could not find the function')) {
+        return false;
+      }
+      throw error;
+    }
+    return Boolean(data);
+  },
+
   deleteAssignmentById: async (assignmentId: string): Promise<void> => {
     const { data, error } = await supabase
       .from('device_assignments')

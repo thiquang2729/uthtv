@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { getInitials } from '@/lib/utils';
+import { getDepartmentBrandMeta } from '@/core/departmentTheme';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -1264,11 +1265,28 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       )}
                     </div>
 
-                    <div className="text-xs font-semibold text-[#007a73] truncate">
-                      {getDeptLabel(user.department)}
+                    <div className="flex items-center gap-1.5 text-xs font-semibold truncate">
+                      {(() => {
+                        const deptMeta = getDepartmentBrandMeta(user.department);
+                        if (deptMeta) {
+                          return (
+                            <span
+                              data-dept-fixed="true"
+                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold leading-none ${deptMeta.badgeClass}`}
+                            >
+                              <span
+                                data-dept-fixed="true"
+                                className={`size-1.5 rounded-full ${deptMeta.dotClass}`}
+                              />
+                              {getDeptLabel(user.department)}
+                            </span>
+                          );
+                        }
+                        return <span className="text-[#007a73] truncate">{getDeptLabel(user.department)}</span>;
+                      })()}
                       {!isEmployee && stats.userJobCount > 0 && (
-                        <span className="text-emerald-700 font-bold">
-                          {' '}· {stats.userJobCount} Job
+                        <span className="text-emerald-700 font-bold shrink-0">
+                          · {stats.userJobCount} Job
                         </span>
                       )}
                     </div>
@@ -1433,9 +1451,27 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                           )}
                         </div>
                         <div className="flex items-center flex-wrap gap-1.5 mt-1">
-                          <span className="inline-flex items-center text-[11px] font-medium text-slate-600 bg-slate-100 border border-solid border-slate-200/80 px-2 py-0.5 rounded-full leading-none truncate max-w-full">
-                            {getDeptLabel(user.department)}
-                          </span>
+                          {(() => {
+                            const deptMeta = getDepartmentBrandMeta(user.department);
+                            return (
+                              <span
+                                data-dept-fixed={deptMeta ? 'true' : undefined}
+                                className={`inline-flex items-center gap-1 text-[11px] font-semibold border border-solid px-2 py-0.5 rounded-full leading-none truncate max-w-full ${
+                                  deptMeta
+                                    ? deptMeta.badgeClass
+                                    : 'text-slate-600 bg-slate-100 border-slate-200/80'
+                                }`}
+                              >
+                                {deptMeta && (
+                                  <span
+                                    data-dept-fixed="true"
+                                    className={`size-1.5 rounded-full shrink-0 ${deptMeta.dotClass}`}
+                                  />
+                                )}
+                                {getDeptLabel(user.department)}
+                              </span>
+                            );
+                          })()}
                           {!isEmployee && (
                             <span
                               className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border border-solid leading-none"
@@ -1674,9 +1710,30 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                     <h3 className="text-lg sm:text-xl font-bold text-slate-900 mt-3 m-0" style={{ fontFamily: 'var(--font-display)' }}>
                       {selectedUser.name}
                     </h3>
-                    <div className="text-xs sm:text-sm font-semibold text-[#007a73] mt-0.5">
-                      {getDeptLabel(selectedUser.department)}
-                    </div>
+                    {(() => {
+                      const deptMeta = getDepartmentBrandMeta(selectedUser.department);
+                      if (deptMeta) {
+                        return (
+                          <div className="mt-1.5 flex justify-center">
+                            <span
+                              data-dept-fixed="true"
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${deptMeta.badgeClass}`}
+                            >
+                              <span
+                                data-dept-fixed="true"
+                                className={`size-2 rounded-full ${deptMeta.dotClass}`}
+                              />
+                              {getDeptLabel(selectedUser.department)}
+                            </span>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="text-xs sm:text-sm font-semibold text-[#007a73] mt-0.5">
+                          {getDeptLabel(selectedUser.department)}
+                        </div>
+                      );
+                    })()}
 
                     <div className="mt-4 sm:mt-6 flex flex-col gap-2.5">
                       {selectedUser.phone ? (
@@ -1731,9 +1788,28 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                       <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <Users className="size-3.5 text-slate-400" /> Ban chuyên môn
                       </span>
-                      <span className="font-bold text-[#007a73] text-right">
-                        {getDeptLabel(selectedUser.department)}
-                      </span>
+                      {(() => {
+                        const deptMeta = getDepartmentBrandMeta(selectedUser.department);
+                        if (deptMeta) {
+                          return (
+                            <span
+                              data-dept-fixed="true"
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${deptMeta.badgeClass}`}
+                            >
+                              <span
+                                data-dept-fixed="true"
+                                className={`size-1.5 rounded-full ${deptMeta.dotClass}`}
+                              />
+                              {getDeptLabel(selectedUser.department)}
+                            </span>
+                          );
+                        }
+                        return (
+                          <span className="font-bold text-[#007a73] text-right">
+                            {getDeptLabel(selectedUser.department)}
+                          </span>
+                        );
+                      })()}
                     </div>
 
                     <div className="flex items-center justify-between gap-3 text-xs py-0.5">

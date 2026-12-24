@@ -563,8 +563,61 @@ describe('deviceController', () => {
       await deviceController.unassignDevice('da-1');
 
       expect(deviceRepository.findAssignmentById).toHaveBeenCalledWith('da-1');
-      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('dev-1', { status: 'AVAILABLE' });
       expect(deviceRepository.deleteAssignmentById).toHaveBeenCalledWith('da-1');
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('dev-1', { status: 'AVAILABLE' });
+      const deleteOrder = vi.mocked(deviceRepository.deleteAssignmentById).mock.invocationCallOrder[0];
+      const updateOrder = vi.mocked(deviceRepository.updateDeviceById).mock.invocationCallOrder[0];
+      expect(deleteOrder).toBeLessThan(updateOrder);
+    });
+
+    it('MED-02: does not set device AVAILABLE if deleteAssignmentById fails', async () => {
+      vi.mocked(deviceRepository.findAssignmentById).mockResolvedValue({
+        id: 'da-1',
+        deviceId: 'dev-1',
+      } as any);
+      vi.mocked(deviceRepository.deleteAssignmentById).mockRejectedValue(new Error('RLS forbidden'));
+
+      await expect(deviceController.unassignDevice('da-1')).rejects.toThrow('RLS forbidden');
+      expect(deviceRepository.updateDeviceById).not.toHaveBeenCalled();
+    });
+
+    it('MED-02: returnDevice with ISSUE relies on DB trigger and does not insert duplicate client maintenance log', async () => {
+      vi.mocked(deviceRepository.findAssignmentById).mockResolvedValue({
+        id: 'da-1',
+        deviceId: 'dev-1',
+        operatorId: 'u1',
+        status: 'BORROWED',
+      } as any);
+      vi.mocked(deviceRepository.updateAssignmentById).mockResolvedValue({
+        id: 'da-1',
+        deviceId: 'dev-1',
+        operatorId: 'u1',
+        status: 'ISSUE',
+      } as any);
+      vi.mocked(deviceRepository.updateDeviceById).mockResolvedValue({} as any);
+
+      await deviceController.returnDevice('da-1', {
+        deviceCondition: 'MAINTENANCE',
+        returnNote: 'Lỗi màn hình',
+        checkOutProofUrl: 'https://drive.google.com/file/d/abc123/view',
+      });
+
+      expect(deviceRepository.insertMaintenanceLog).not.toHaveBeenCalled();
+      expect(deviceRepository.updateDeviceById).toHaveBeenCalledWith('dev-1', { status: 'MAINTENANCE' });
+    });
+
+    it('CRIT-02: blocks unsafe proof URLs on checkInDevice and returnDevice', async () => {
+      await expect(
+        deviceController.checkInDevice('da-1', {
+          proofUrl: 'data:image/svg+xml;base64,PHN2Zz4=',
+        })
+      ).rejects.toThrow(/không hợp lệ hoặc không an toàn/);
+
+      await expect(
+        deviceController.returnDevice('da-1', {
+          checkOutProofUrl: 'javascript:alert(1)',
+        })
+      ).rejects.toThrow(/không hợp lệ hoặc không an toàn/);
     });
 
     it('deletes assignment even if deviceId is not present (personal device)', async () => {

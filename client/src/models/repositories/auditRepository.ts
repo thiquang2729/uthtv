@@ -15,6 +15,87 @@ const formatDateVN = (dateStr?: string): string => {
   return String(dateStr);
 };
 
+const AUDIT_CONTEXT_KEYS = [
+  'user_id',
+  'period_id',
+  'job_id',
+  'device_id',
+  'operator_id',
+  'title',
+  'name',
+  'code',
+  'month',
+  'year',
+  'category',
+  'ownership',
+  'owner_name',
+] as const;
+
+const AUDIT_IGNORED_DIFF_KEYS = new Set([
+  'updated_at',
+  'last_activity',
+  'session_token',
+  'session_expires_at',
+  'device_info',
+  'user_agent',
+  'ip_address',
+]);
+
+/**
+ * Chuẩn hóa details JSON của audit_logs để hỗ trợ cả 2 định dạng:
+ * 1) Định dạng phẳng / field-level diff của migration 005 ({ fixed_salary: { old, new }, user_id: ... })
+ * 2) Định dạng bọc { old: {...}, new: {...} } từ các bản ghi cũ của migration 002
+ */
+export function normalizeAuditDetails(parsed: any): any {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return parsed;
+  }
+
+  const keys = Object.keys(parsed);
+  const isWrappedInsert =
+    keys.length === 1 && keys[0] === 'new' && parsed.new && typeof parsed.new === 'object';
+  if (isWrappedInsert) {
+    return parsed.new;
+  }
+
+  const isWrappedDelete =
+    keys.length === 1 && keys[0] === 'old' && parsed.old && typeof parsed.old === 'object';
+  if (isWrappedDelete) {
+    return parsed.old;
+  }
+
+  const isWrappedUpdate =
+    keys.length === 2 &&
+    parsed.old &&
+    typeof parsed.old === 'object' &&
+    parsed.new &&
+    typeof parsed.new === 'object';
+  if (!isWrappedUpdate) {
+    return parsed;
+  }
+
+  const normalized: Record<string, any> = {};
+  const allKeys = new Set([...Object.keys(parsed.old), ...Object.keys(parsed.new)]);
+  for (const key of allKeys) {
+    if (AUDIT_IGNORED_DIFF_KEYS.has(key)) continue;
+    const oldVal = parsed.old[key];
+    const newVal = parsed.new[key];
+    if (JSON.stringify(oldVal) !== JSON.stringify(newVal)) {
+      normalized[key] = { old: oldVal, new: newVal };
+    }
+  }
+
+  for (const ctxKey of AUDIT_CONTEXT_KEYS) {
+    if (!(ctxKey in normalized) && parsed.new[ctxKey] !== undefined && parsed.new[ctxKey] !== null) {
+      normalized[ctxKey] = parsed.new[ctxKey];
+    } else if (!(ctxKey in normalized) && parsed.old[ctxKey] !== undefined && parsed.old[ctxKey] !== null) {
+      normalized[ctxKey] = parsed.old[ctxKey];
+    }
+  }
+
+  return normalized;
+}
+
 export const auditRepository = {
   findLogs: async (limit: number = 200): Promise<AuditLog[]> => {
     const logsRes = await supabase
@@ -69,7 +150,7 @@ export const auditRepository = {
       jaIds.size > 0
         ? supabase
             .from('job_assignments')
-            .select('id, user_id, job_id, role, role_title, daily_pay')
+            .select('id, user_id, job_id, role, role_title')
             .in('id', Array.from(jaIds))
         : Promise.resolve({ data: [] }),
       daIds.size > 0
@@ -79,6 +160,18 @@ export const auditRepository = {
             .in('id', Array.from(daIds))
         : Promise.resolve({ data: [] }),
     ]);
+
+    const jaPayMap = new Map<string, number>();
+    if (jaIds.size > 0) {
+      const { data: payRows } = await supabase
+        .rpc('get_visible_assignment_pays', { p_assignment_ids: Array.from(jaIds) })
+        .then((res) => res, () => ({ data: null }));
+      if (Array.isArray(payRows)) {
+        for (const r of payRows as Array<{ id: string; daily_pay: number }>) {
+          if (r?.id) jaPayMap.set(r.id, Number(r.daily_pay) || 0);
+        }
+      }
+    }
 
     const userMap = new Map<string, any>();
     (usersData || []).forEach((u: any) => userMap.set(u.id, u));
@@ -96,7 +189,12 @@ export const auditRepository = {
     (periodSalariesRes.data || []).forEach((s: any) => salaryRowMap.set(s.id, s));
 
     const jobAssignMap = new Map<string, any>();
-    (jobAssignRes.data || []).forEach((ja: any) => jobAssignMap.set(ja.id, ja));
+    (jobAssignRes.data || []).forEach((ja: any) =>
+      jobAssignMap.set(ja.id, {
+        ...ja,
+        daily_pay: jaPayMap.has(ja.id) ? jaPayMap.get(ja.id) : ja.daily_pay,
+      })
+    );
 
     const devAssignMap = new Map<string, any>();
     (devAssignRes.data || []).forEach((da: any) => devAssignMap.set(da.id, da));
@@ -116,7 +214,7 @@ export const auditRepository = {
       let parsed: any = null;
       if (mapped.details && mapped.details.trim().startsWith('{')) {
         try {
-          parsed = JSON.parse(mapped.details);
+          parsed = normalizeAuditDetails(JSON.parse(mapped.details));
         } catch {
           parsed = null;
         }

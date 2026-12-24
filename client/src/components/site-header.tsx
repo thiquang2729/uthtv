@@ -140,26 +140,29 @@ export function SiteHeader({
   return (
     <header
       data-uth-header="true"
-      className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-card/85 px-3.5 backdrop-blur-md transition-[width,height,background-color] ease-linear md:rounded-t-2xl sm:px-5 lg:px-6"
+      className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-3 bg-card/90 px-3.5 backdrop-blur-md transition-[width,height,background-color] ease-linear md:rounded-t-2xl sm:px-5 lg:px-6"
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <SidebarTrigger className="-ml-1 size-8 rounded-lg border border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground" />
-        <Separator orientation="vertical" className="h-4 bg-border/80" />
+        <SidebarTrigger className="-ml-1 size-9 shrink-0 rounded-lg border border-transparent text-muted-foreground hover:border-border hover:bg-muted hover:text-foreground" />
+        <Separator
+          orientation="vertical"
+          className="h-5 data-[orientation=vertical]:self-center bg-border/80"
+        />
 
-        <div className="hidden sm:flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary dark:text-teal-300">
+        <div className="hidden sm:flex size-9 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
           <NavIcon className="size-4" />
         </div>
 
-        <div className="min-w-0">
+        <div className="min-w-0 flex flex-col justify-center">
           <div className="flex items-center gap-2 min-w-0">
-            <h1 className="font-editorial-title text-sm sm:text-[15px] font-bold text-foreground truncate">
+            <h1 className="font-editorial-title text-sm sm:text-[15px] font-bold leading-tight text-foreground truncate">
               {currentNav.label}
             </h1>
-            <span className="hidden xl:inline-flex items-center rounded-md border border-border/80 bg-muted/70 px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
+            <span className="hidden xl:inline-flex items-center rounded-md border border-border/80 bg-muted/70 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-muted-foreground whitespace-nowrap">
               {sectionLabel}
             </span>
           </div>
-          <p className="hidden lg:block text-[11px] text-muted-foreground truncate mt-0.5">
+          <p className="hidden lg:block text-[11px] leading-tight text-muted-foreground truncate mt-1">
             {currentNav.subtitle}
           </p>
         </div>
@@ -174,7 +177,7 @@ export function SiteHeader({
                 onClick={toggleTheme}
                 aria-label={isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
                 data-testid="theme-toggle-btn"
-                className="inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg border border-border/90 bg-background text-muted-foreground shadow-xs transition-all hover:border-primary/40 hover:bg-muted hover:text-foreground"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/90 bg-background text-muted-foreground shadow-xs transition-all hover:border-primary/40 hover:bg-muted hover:text-foreground"
               />
             }
           >
@@ -194,11 +197,11 @@ export function SiteHeader({
             type="button"
             onClick={() => setActiveTab("portal")}
             title="Mở Cổng Cá Nhân"
-            className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-border/85 bg-muted/50 pl-1.5 pr-2.5 py-1 transition-all hover:border-primary/35 hover:bg-muted"
+            className="hidden sm:inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border/85 bg-muted/50 pl-1.5 pr-2.5 transition-all hover:border-primary/35 hover:bg-muted"
           >
             <Avatar className="size-6 rounded-md border border-primary/25">
               <AvatarImage src={currentUser.avatarUrl || undefined} alt={currentUser.name} />
-              <AvatarFallback className="rounded-md bg-primary/12 text-[10px] font-bold text-primary dark:text-teal-300">
+              <AvatarFallback className="rounded-md bg-primary/12 text-[10px] font-bold text-primary">
                 {getInitials(currentUser.name)}
               </AvatarFallback>
             </Avatar>
@@ -224,7 +227,7 @@ export function SiteHeader({
                 type="button"
                 title="Thông báo nội bộ"
                 aria-label="Thông báo nội bộ"
-                className="relative inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg border border-border/90 bg-background text-muted-foreground shadow-xs transition-all hover:border-primary/40 hover:bg-muted hover:text-foreground"
+                className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/90 bg-background text-muted-foreground shadow-xs transition-all hover:border-primary/40 hover:bg-muted hover:text-foreground"
               />
             }
           >

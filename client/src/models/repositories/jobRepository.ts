@@ -13,6 +13,44 @@ export const LEADERBOARD_REALTIME_CHANNEL = 'uth_leaderboard_realtime';
 export const LEADERBOARD_UPDATED_EVENT = 'LEADERBOARD_UPDATED';
 export const LEADERBOARD_WINDOW_EVENT = 'uth-leaderboard-updated';
 
+/**
+ * Danh sách cột an toàn của job_assignments (không đọc trực tiếp cột daily_pay để khớp phân quyền cột DB).
+ * Cột daily_pay được bổ sung qua RPC get_visible_assignment_pays (chỉ trả về cho Admin hoặc chính chủ).
+ */
+export const JOB_ASSIGNMENT_SAFE_SELECT =
+  'id, job_id, user_id, role, role_title, status, check_in_at, check_in_location, check_in_proof_url, check_out_at, check_out_location, check_out_proof_url, completed_at, is_super_admin_override, is_active, created_at, updated_at';
+
+async function fetchVisibleAssignmentPayMap(assignmentIds: string[]): Promise<Map<string, number>> {
+  const payMap = new Map<string, number>();
+  const uniqueIds = Array.from(new Set(assignmentIds.filter(Boolean)));
+  if (uniqueIds.length === 0 || !isSupabaseConfigured) return payMap;
+
+  const CHUNK_SIZE = 500;
+  for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+    const { data, error } = await supabase.rpc('get_visible_assignment_pays', {
+      p_assignment_ids: chunk,
+    });
+    if (error) {
+      // Tương thích ngược nếu môi trường chưa chạy migration 005
+      const code = String((error as any)?.code || '');
+      const msg = String(error.message || '');
+      if (code === 'PGRST202' || msg.includes('Could not find the function')) {
+        return payMap;
+      }
+      throw error;
+    }
+    if (Array.isArray(data)) {
+      for (const row of data as Array<{ id: string; daily_pay: number }>) {
+        if (row?.id) {
+          payMap.set(row.id, Number(row.daily_pay) || 0);
+        }
+      }
+    }
+  }
+  return payMap;
+}
+
 function emitLeaderboardRealtimeSignal() {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(LEADERBOARD_WINDOW_EVENT));
@@ -65,7 +103,7 @@ export const jobRepository = {
         *,
         campaign:campaigns(*),
         assignments:job_assignments(
-          *,
+          ${JOB_ASSIGNMENT_SAFE_SELECT},
           user:users(${NESTED_USER_SELECT})
         ),
         device_assignments(
@@ -117,10 +155,25 @@ export const jobRepository = {
         j.device_assignments?.some((da: any) => !da.operator && da.operator_id) ||
         j.deliverables?.some((d: any) => !d.editor && d.editor_id)
     );
-    const dirMap = needsDirectory ? await userRepository.getDirectoryMap() : new Map();
+    const allAssignmentIds: string[] = [];
+    for (const j of jobs as any[]) {
+      for (const a of j.assignments || []) {
+        if (a?.id) allAssignmentIds.push(a.id);
+      }
+    }
+
+    const [dirMap, payMap] = await Promise.all([
+      needsDirectory ? userRepository.getDirectoryMap() : Promise.resolve(new Map()),
+      fetchVisibleAssignmentPayMap(allAssignmentIds),
+    ]);
 
     return jobs.map((job: any) => {
       const mapped = mapJob(job);
+      if (payMap.size > 0) {
+        mapped.assignments = mapped.assignments.map((a) =>
+          payMap.has(a.id) ? { ...a, dailyPay: payMap.get(a.id)! } : a
+        );
+      }
       if (dirMap.size > 0) {
         mapped.assignments = mapped.assignments.map((a) => ({
           ...a,
@@ -175,6 +228,7 @@ export const jobRepository = {
 
   insertJob: async (payload: {
     date: string;
+    end_date?: string | null;
     title: string;
     description?: string | null;
     location?: string | null;
@@ -217,7 +271,7 @@ export const jobRepository = {
         *,
         campaign:campaigns(*),
         assignments:job_assignments(
-          *,
+          ${JOB_ASSIGNMENT_SAFE_SELECT},
           user:users(${NESTED_USER_SELECT})
         ),
         device_assignments(
@@ -234,13 +288,24 @@ export const jobRepository = {
       .single();
 
     if (error || !data) return null;
-    return mapJob(data);
+    const mapped = mapJob(data);
+    const ids = mapped.assignments.map((a) => a.id).filter(Boolean);
+    if (ids.length > 0) {
+      const payMap = await fetchVisibleAssignmentPayMap(ids);
+      if (payMap.size > 0) {
+        mapped.assignments = mapped.assignments.map((a) =>
+          payMap.has(a.id) ? { ...a, dailyPay: payMap.get(a.id)! } : a
+        );
+      }
+    }
+    return mapped;
   },
 
   updateJobById: async (
     id: string,
     payload: {
       title?: string;
+      end_date?: string | null;
       description?: string | null;
       location?: string | null;
       shift_time?: string | null;
@@ -307,23 +372,34 @@ export const jobRepository = {
     const { data, error } = await supabase
       .from('job_assignments')
       .insert({ ...payload, is_active: true })
-      .select()
+      .select(JOB_ASSIGNMENT_SAFE_SELECT)
       .single();
 
     if (error) throw error;
     emitLeaderboardRealtimeSignal();
-    return mapJobAssignment(data);
+    const mapped = mapJobAssignment(data);
+    const payMap = await fetchVisibleAssignmentPayMap([mapped.id]);
+    if (payMap.has(mapped.id)) {
+      mapped.dailyPay = payMap.get(mapped.id)!;
+    }
+    return mapped;
   },
 
   findAssignmentById: async (id: string): Promise<JobAssignment | null> => {
     const { data, error } = await supabase
       .from('job_assignments')
-      .select('*')
+      .select(JOB_ASSIGNMENT_SAFE_SELECT)
       .eq('id', id)
       .maybeSingle();
 
     if (error) throw error;
-    return data ? mapJobAssignment(data) : null;
+    if (!data) return null;
+    const mapped = mapJobAssignment(data);
+    const payMap = await fetchVisibleAssignmentPayMap([mapped.id]);
+    if (payMap.has(mapped.id)) {
+      mapped.dailyPay = payMap.get(mapped.id)!;
+    }
+    return mapped;
   },
 
   updateAssignmentById: async (id: string, payload: Record<string, any>): Promise<JobAssignment> => {
@@ -331,12 +407,17 @@ export const jobRepository = {
       .from('job_assignments')
       .update(payload)
       .eq('id', id)
-      .select()
+      .select(JOB_ASSIGNMENT_SAFE_SELECT)
       .single();
 
     if (error) throw error;
     emitLeaderboardRealtimeSignal();
-    return mapJobAssignment(data);
+    const mapped = mapJobAssignment(data);
+    const payMap = await fetchVisibleAssignmentPayMap([mapped.id]);
+    if (payMap.has(mapped.id)) {
+      mapped.dailyPay = payMap.get(mapped.id)!;
+    }
+    return mapped;
   },
 
   deleteAssignmentById: async (id: string): Promise<void> => {

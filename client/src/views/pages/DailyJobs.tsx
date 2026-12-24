@@ -127,6 +127,7 @@ import {
   parseUserDepartments,
   userHasDepartment,
   formatUserDepartmentsLabel,
+  resolveDefaultJobsDeptFilter,
 } from "../../controllers";
 import { getGoogleMapsUrl, formatLocationDisplay } from "../../utils/locationHelper";
 import "./DailyJobs.css";
@@ -237,7 +238,21 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [selectedCampaignFilter, setSelectedCampaignFilter] =
     useState<string>("ALL");
   const [selectedLevelFilter, setSelectedLevelFilter] = useState<string>("ALL");
-  const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>("ALL");
+  const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>(() =>
+    resolveDefaultJobsDeptFilter(currentUser?.role, currentUser?.department),
+  );
+  const lastUserDeptKeyRef = useRef<string>(
+    `${currentUser?.id ?? ""}|${currentUser?.role ?? ""}|${currentUser?.department ?? ""}`,
+  );
+  useEffect(() => {
+    const nextKey = `${currentUser?.id ?? ""}|${currentUser?.role ?? ""}|${currentUser?.department ?? ""}`;
+    if (lastUserDeptKeyRef.current !== nextKey) {
+      lastUserDeptKeyRef.current = nextKey;
+      setSelectedDeptFilter(
+        resolveDefaultJobsDeptFilter(currentUser?.role, currentUser?.department),
+      );
+    }
+  }, [currentUser?.id, currentUser?.role, currentUser?.department]);
   const [selectedParticipationFilter, setSelectedParticipationFilter] =
     useState<"ALL" | "OPEN" | "MINE">("ALL");
   const [selectedMonth, setSelectedMonth] = useState<number>(
@@ -2021,63 +2036,63 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       return {
         label: "Hậu Cần",
         fullLabel: "Ban Hậu Cần",
-        badgeVariant: "warning" as BadgeVariant,
+        badgeVariant: "teal" as BadgeVariant,
         solidPillClass: "dj-dept-pill-logistics",
         softChipClass:
-          "bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60",
+          "bg-[#F0FDFA] text-[#0F766E] border-[#5EEAD4] dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/60",
         icon: <Wrench className="size-3" />,
-        dotClass: "bg-[#ea580c]",
-        textClass: "text-[#c2410c]",
-        pillClass: "bg-white text-[#c2410c] border-[#c2410c]",
+        dotClass: "bg-[#0D9488]",
+        textClass: "text-[#0F766E]",
+        pillClass: "bg-white text-[#0F766E] border-[#0D9488]",
         cardClass: "dj-accent-logistics",
-        borderLeftClass: "border-l-[#ea580c]",
+        borderLeftClass: "border-l-[#0D9488]",
       };
     }
     if (code === "CONTENT") {
       return {
         label: "Biên Tập",
         fullLabel: "Ban Biên Tập",
-        badgeVariant: "purple" as BadgeVariant,
+        badgeVariant: "warning" as BadgeVariant,
         solidPillClass: "dj-dept-pill-content",
         softChipClass:
-          "bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-800/60",
+          "bg-[#FFF4EB] text-[#9A460E] border-[#F2BC8E] dark:bg-orange-950/40 dark:text-orange-300 dark:border-orange-800/60",
         icon: <PenLine className="size-3" />,
-        dotClass: "bg-[#7c3aed]",
-        textClass: "text-[#6d28d9]",
-        pillClass: "bg-white text-[#6d28d9] border-[#6d28d9]",
+        dotClass: "bg-[#C86419]",
+        textClass: "text-[#9A460E]",
+        pillClass: "bg-white text-[#9A460E] border-[#C86419]",
         cardClass: "dj-accent-content",
-        borderLeftClass: "border-l-[#7c3aed]",
+        borderLeftClass: "border-l-[#C86419]",
       };
     }
     if (code === "ALL") {
       return {
         label: "Toàn Đội",
         fullLabel: "Toàn Đội",
-        badgeVariant: "info" as BadgeVariant,
+        badgeVariant: "neutral" as BadgeVariant,
         solidPillClass: "dj-dept-pill-all",
         softChipClass:
-          "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60",
+          "bg-slate-100 text-slate-700 border-slate-300/80 dark:bg-slate-800/70 dark:text-slate-200 dark:border-slate-700",
         icon: <Users className="size-3" />,
-        dotClass: "bg-[#0284c7]",
-        textClass: "text-[#0284c7]",
-        pillClass: "bg-white text-[#0284c7] border-[#0284c7]",
+        dotClass: "bg-slate-600",
+        textClass: "text-slate-700",
+        pillClass: "bg-white text-slate-700 border-slate-500",
         cardClass: "dj-accent-all",
-        borderLeftClass: "border-l-[#0284c7]",
+        borderLeftClass: "border-l-slate-600",
       };
     }
     return {
       label: "Kỹ Thuật",
       fullLabel: "Ban Kỹ Thuật",
-      badgeVariant: "teal" as BadgeVariant,
+      badgeVariant: "info" as BadgeVariant,
       solidPillClass: "dj-dept-pill-technical",
       softChipClass:
-        "bg-teal-50 text-teal-800 border-teal-200/80 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800/60",
+        "bg-[#EFF6FF] text-[#14467D] border-[#93C5FD] dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800/60",
       icon: <Video className="size-3" />,
-      dotClass: "bg-[#007a73]",
-      textClass: "text-[#007a73]",
-      pillClass: "bg-white text-[#007a73] border-[#007a73]",
+      dotClass: "bg-[#1D5FA7]",
+      textClass: "text-[#14467D]",
+      pillClass: "bg-white text-[#14467D] border-[#1D5FA7]",
       cardClass: "dj-accent-technical",
-      borderLeftClass: "border-l-[#007a73]",
+      borderLeftClass: "border-l-[#1D5FA7]",
     };
   };
 
@@ -4537,7 +4552,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             )}
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="hidden xl:flex items-center gap-2.5 text-[13px] bg-slate-50 dark:bg-muted/60 px-4 py-1.5 rounded-full border border-solid border-slate-200/80 dark:border-border text-slate-600 dark:text-muted-foreground font-medium">
+              <div className="hidden xl:flex items-center gap-2.5 h-9 text-[13px] bg-slate-50 dark:bg-muted/60 px-4 rounded-full border border-solid border-slate-200/80 dark:border-border text-slate-600 dark:text-muted-foreground font-medium">
                 <span>
                   Tổng Job:{" "}
                   <strong className="text-slate-900 dark:text-foreground tabular-nums">

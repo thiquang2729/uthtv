@@ -243,6 +243,29 @@ describe('payrollController', () => {
 
       await expect(payrollController.getMatrix(11, 2026)).rejects.toThrow('Failed to fetch jobs');
     });
+
+    it('MED-01: throws error when period salaries, direct payouts, or period lookup fails instead of silently returning zero', async () => {
+      vi.mocked(userRepository.findAllActive).mockResolvedValue(mockUsers);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockRejectedValue(
+        new Error('Database timeout on salary_periods')
+      );
+
+      await expect(payrollController.getMatrix(11, 2026)).rejects.toThrow(
+        'Database timeout on salary_periods'
+      );
+
+      vi.mocked(payrollRepository.findPeriodByMonthYear).mockResolvedValue(mockPeriod);
+      vi.mocked(payrollRepository.findPeriodUserSalaries).mockRejectedValue(
+        new Error('Failed to load fixed salaries')
+      );
+      vi.mocked(payrollRepository.findDirectPayouts).mockResolvedValue([]);
+      vi.mocked(payrollRepository.findPayoutRoutings).mockResolvedValue([]);
+
+      await expect(payrollController.getMatrix(11, 2026)).rejects.toThrow(
+        'Failed to load fixed salaries'
+      );
+    });
   });
 
   describe('period management', () => {

@@ -4,6 +4,7 @@ import type { Job, JobAssignment, JobMediaDeliverable, DeviceAssignment } from '
 import { AppError } from '../core/errors';
 import { jobLevelController } from './jobLevelController';
 import { isAssignmentCompleted, throwAssignmentCompletedLock } from '../core/assignmentLock';
+import { isValidProofUrl } from '../utils/proofStorage';
 
 export { isAssignmentCompleted, isUserLockedInJob } from '../core/assignmentLock';
 
@@ -231,6 +232,7 @@ export const jobController = {
 
     return jobRepository.insertJob({
       date: targetDate,
+      end_date: jobData.endDate || null,
       title: cleanTitle,
       description: jobData.description ? String(jobData.description).trim() : null,
       location: jobData.location || null,
@@ -249,6 +251,12 @@ export const jobController = {
   updateJob: async (id: string, jobData: any): Promise<Job> => {
     return jobRepository.updateJobById(id, {
       title: jobData.title,
+      end_date:
+        jobData.endDate !== undefined
+          ? jobData.endDate
+            ? String(jobData.endDate).trim()
+            : null
+          : undefined,
       description:
         jobData.description !== undefined
           ? jobData.description
@@ -352,6 +360,9 @@ export const jobController = {
     if (!cleanUrl) {
       throw new AppError('Vui lòng nhập link ảnh / thư mục Timemark Check-in trên Google Drive!', 'MISSING_PROOF_URL', 400);
     }
+    if (!isValidProofUrl(cleanUrl)) {
+      throw new AppError('Đường dẫn hoặc ảnh minh chứng Check-in không hợp lệ hoặc không an toàn!', 'INVALID_PROOF_URL', 400);
+    }
     await ensureAssignmentNotCompleted(assignmentId);
     return jobRepository.updateAssignmentById(assignmentId, {
       check_in_at: data.checkInAt || new Date().toISOString(),
@@ -367,6 +378,9 @@ export const jobController = {
     const cleanUrl = (data.proofUrl || '').trim();
     if (!cleanUrl) {
       throw new AppError('Vui lòng nhập link ảnh / thư mục Timemark Check-out trên Google Drive!', 'MISSING_PROOF_URL', 400);
+    }
+    if (!isValidProofUrl(cleanUrl)) {
+      throw new AppError('Đường dẫn hoặc ảnh minh chứng Check-out không hợp lệ hoặc không an toàn!', 'INVALID_PROOF_URL', 400);
     }
     await ensureAssignmentNotCompleted(assignmentId);
     return jobRepository.updateAssignmentById(assignmentId, {

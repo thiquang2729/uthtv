@@ -1978,27 +1978,39 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                     const dept = proj.department || 'TECHNICAL';
                                     if (dept === 'LOGISTICS') {
                                       return (
-                                        <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
+                                        <Badge
+                                          data-dept-fixed="true"
+                                          variant="outline"
+                                          className="text-[10px] py-0 px-2 font-bold border-[#5EEAD4] bg-[#F0FDFA] text-[#0F766E] dark:border-teal-400/35 dark:bg-teal-500/15 dark:text-teal-300"
+                                        >
                                           Hậu Cần
                                         </Badge>
                                       );
                                     }
                                     if (dept === 'CONTENT') {
                                       return (
-                                        <Badge variant="purple" className="text-[10px] py-0 px-2 font-bold">
+                                        <Badge
+                                          data-dept-fixed="true"
+                                          variant="outline"
+                                          className="text-[10px] py-0 px-2 font-bold border-[#F2BC8E] bg-[#FFF4EB] text-[#9A460E] dark:border-orange-400/35 dark:bg-orange-500/15 dark:text-orange-300"
+                                        >
                                           Biên Tập
                                         </Badge>
                                       );
                                     }
                                     if (dept === 'ALL') {
                                       return (
-                                        <Badge variant="info" className="text-[10px] py-0 px-2 font-bold">
+                                        <Badge variant="neutral" className="text-[10px] py-0 px-2 font-bold">
                                           Toàn Đội
                                         </Badge>
                                       );
                                     }
                                     return (
-                                      <Badge variant="teal" className="text-[10px] py-0 px-2 font-bold">
+                                      <Badge
+                                        data-dept-fixed="true"
+                                        variant="outline"
+                                        className="text-[10px] py-0 px-2 font-bold border-[#93C5FD] bg-[#EFF6FF] text-[#14467D] dark:border-blue-400/35 dark:bg-blue-500/15 dark:text-blue-300"
+                                      >
                                         Kỹ Thuật
                                       </Badge>
                                     );
@@ -2155,27 +2167,39 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                                   const dept = job.department || 'TECHNICAL';
                                   if (dept === 'LOGISTICS') {
                                     return (
-                                      <Badge variant="gold" className="text-[10px] py-0 px-2 font-bold">
+                                      <Badge
+                                        data-dept-fixed="true"
+                                        variant="outline"
+                                        className="text-[10px] py-0 px-2 font-bold border-[#5EEAD4] bg-[#F0FDFA] text-[#0F766E] dark:border-teal-400/35 dark:bg-teal-500/15 dark:text-teal-300"
+                                      >
                                         Hậu Cần
                                       </Badge>
                                     );
                                   }
                                   if (dept === 'CONTENT') {
                                     return (
-                                      <Badge variant="purple" className="text-[10px] py-0 px-2 font-bold">
+                                      <Badge
+                                        data-dept-fixed="true"
+                                        variant="outline"
+                                        className="text-[10px] py-0 px-2 font-bold border-[#F2BC8E] bg-[#FFF4EB] text-[#9A460E] dark:border-orange-400/35 dark:bg-orange-500/15 dark:text-orange-300"
+                                      >
                                         Biên Tập
                                       </Badge>
                                     );
                                   }
                                   if (dept === 'ALL') {
                                     return (
-                                      <Badge variant="info" className="text-[10px] py-0 px-2 font-bold">
+                                      <Badge variant="neutral" className="text-[10px] py-0 px-2 font-bold">
                                         Toàn Đội
                                       </Badge>
                                     );
                                   }
                                   return (
-                                    <Badge variant="teal" className="text-[10px] py-0 px-2 font-bold">
+                                    <Badge
+                                      data-dept-fixed="true"
+                                      variant="outline"
+                                      className="text-[10px] py-0 px-2 font-bold border-[#93C5FD] bg-[#EFF6FF] text-[#14467D] dark:border-blue-400/35 dark:bg-blue-500/15 dark:text-blue-300"
+                                    >
                                       Kỹ Thuật
                                     </Badge>
                                   );

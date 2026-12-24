@@ -4,6 +4,7 @@ import {
   parseUserDepartments,
   userHasDepartment,
   formatUserDepartmentsLabel,
+  resolveDefaultJobsDeptFilter,
 } from './userController';
 import {
   jobController,
@@ -22,6 +23,24 @@ import { catalogController } from './catalogController';
 import { notificationController } from './notificationController';
 import { auditController } from './auditController';
 import {
+  SYSTEM_AUDIT_RESOURCE_LABELS,
+  classifyDbOperation,
+  extractAuditFieldDiffs,
+  evaluateSensitiveAuditEvent,
+  parseRawAuditEvent,
+  evaluateSessionAuditRows,
+  detectBusinessAnomalies,
+  buildSecurityHealthChecks,
+  type DbChangeOperation,
+  type AuditFieldDiff,
+  type SystemAuditEvent,
+  type SessionAuditRow,
+  type BusinessAnomalyItem,
+  type SecurityHealthCheckItem,
+  type SystemAuditSnapshot,
+} from './systemAuditController';
+import { systemAuditRepository } from '../models/repositories/systemAuditRepository';
+import {
   jobLevelController,
   JOB_LEVEL_DEPARTMENTS,
   JOB_LEVEL_DEPARTMENT_META,
@@ -30,6 +49,11 @@ import {
 import {
   honorQuoteController,
   getPreviousMonthPeriod,
+  HONOR_SPEC_ORDER,
+  HONOR_SPEC_META,
+  resolveAssignmentHonorSpec,
+  isHonorAssignmentCompleted,
+  computeMonthlyTopHonors,
   type MonthlyTopHonorItem,
   type MonthlyTopHonorsPayload,
   type HonorSpecCode,
@@ -55,6 +79,7 @@ export {
   parseUserDepartments,
   userHasDepartment,
   formatUserDepartmentsLabel,
+  resolveDefaultJobsDeptFilter,
   jobController,
   evaluateAssignmentCompletionReadiness,
   checkUserUsesPersonalDevice,
@@ -69,12 +94,32 @@ export {
   catalogController,
   notificationController,
   auditController,
+  SYSTEM_AUDIT_RESOURCE_LABELS,
+  classifyDbOperation,
+  extractAuditFieldDiffs,
+  evaluateSensitiveAuditEvent,
+  parseRawAuditEvent,
+  evaluateSessionAuditRows,
+  detectBusinessAnomalies,
+  buildSecurityHealthChecks,
+  type DbChangeOperation,
+  type AuditFieldDiff,
+  type SystemAuditEvent,
+  type SessionAuditRow,
+  type BusinessAnomalyItem,
+  type SecurityHealthCheckItem,
+  type SystemAuditSnapshot,
   jobLevelController,
   JOB_LEVEL_DEPARTMENTS,
   JOB_LEVEL_DEPARTMENT_META,
   resolveJobLevelDepartment,
   honorQuoteController,
   getPreviousMonthPeriod,
+  HONOR_SPEC_ORDER,
+  HONOR_SPEC_META,
+  resolveAssignmentHonorSpec,
+  isHonorAssignmentCompleted,
+  computeMonthlyTopHonors,
   feedbackController,
   FEEDBACK_CATEGORY_META,
   FEEDBACK_STATUS_META,
@@ -99,6 +144,7 @@ export const payrollApi = payrollController;
 export const catalogApi = catalogController;
 export const notificationApi = notificationController;
 export const auditApi = auditController;
+export const systemAuditApi = systemAuditRepository;
 export const jobLevelsApi = jobLevelController;
 export const honorQuotesApi = honorQuoteController;
 export const feedbackApi = feedbackController;

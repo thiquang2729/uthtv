@@ -1,4 +1,14 @@
 -- ==============================================================================
+-- UTH-TV MEDIA MANAGEMENT PLATFORM - COMPLETE DATABASE SCHEMA (SYNCED 001 -> 006)
+-- Tự động đồng bộ đầy đủ từ supabase/migrations/001 đến 006.
+-- ==============================================================================
+
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- SOURCE: supabase\migrations\001_initial_complete_schema.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- ==============================================================================
 -- UTH-TV MEDIA MANAGEMENT PLATFORM - UNIFIED PRODUCTION DATABASE SCHEMA
 -- Version: 2.0 (Consolidated & Streamlined)
 -- Date: 2026-11-26
@@ -184,10 +194,9 @@ create table if not exists public.device_categories (
 create trigger trg_update_device_categories_updated_at before update on public.device_categories
   for each row execute function public.update_updated_at_column();
 
--- 3.4. Danh mục Cấu hình Định mức Cấp Độ Job (Job Levels theo từng Ban)
+-- 3.4. Danh mục Cấu hình Định mức Cấp Độ Job (Job Levels)
 create table if not exists public.job_levels (
   id uuid not null default extensions.uuid_generate_v4(),
-  department text not null default 'TECHNICAL',
   code text not null,
   name text not null,
   description text null,
@@ -199,8 +208,7 @@ create table if not exists public.job_levels (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint job_levels_pkey primary key (id),
-  constraint job_levels_department_check check (department in ('TECHNICAL', 'CONTENT', 'LOGISTICS')),
-  constraint job_levels_department_code_key unique (department, code),
+  constraint job_levels_code_key unique (code),
   constraint job_levels_default_pay_check check (default_pay >= 0)
 );
 create trigger trg_update_job_levels_updated_at before update on public.job_levels
@@ -1407,18 +1415,12 @@ on conflict (code) do update set
   description = excluded.description,
   is_active   = excluded.is_active;
 
--- 11.4. Dữ liệu Định Mức Cấp Độ Job (Job Level Pricing theo 3 Ban)
-insert into public.job_levels (department, code, name, description, default_pay, color, icon, sort_order, is_active) values
-  ('TECHNICAL', 'LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Sự kiện lớn cấp trường, Talkshow, Hội trường A, yêu cầu kỹ thuật & độ tập trung cao', 300000, 'gold', '⭐', 1, true),
-  ('TECHNICAL', 'LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Chương trình định kỳ, hoạt động khoa / CLB, ca quay chụp vừa và nhỏ', 200000, 'blue', '🔷', 2, true),
-  ('TECHNICAL', 'OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ kỹ thuật nhanh, bàn giao tư liệu, công việc tác nghiệp ngắn hạn', 150000, 'default', '⚪', 3, true),
-  ('CONTENT',   'LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Kịch bản, biên tập, dẫn chương trình (MC) sự kiện lớn cấp trường, Talkshow', 300000, 'gold', '⭐', 1, true),
-  ('CONTENT',   'LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Nội dung truyền thông, bài viết, kịch bản hoạt động khoa / CLB định kỳ', 200000, 'blue', '🔷', 2, true),
-  ('CONTENT',   'OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ biên tập nhanh, viết tin bài ngắn, tác nghiệp hỗ trợ nội dung', 150000, 'default', '⚪', 3, true),
-  ('LOGISTICS', 'LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Điều phối hiện trường, hậu cần sản xuất cho sự kiện quy mô lớn cấp trường', 300000, 'gold', '⭐', 1, true),
-  ('LOGISTICS', 'LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Hỗ trợ chuẩn bị đạo cụ, hậu cần chương trình định kỳ khoa / CLB', 200000, 'blue', '🔷', 2, true),
-  ('LOGISTICS', 'OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ hậu cần ngắn hạn, vận chuyển / bàn giao thiết bị & đạo cụ', 150000, 'default', '⚪', 3, true)
-on conflict (department, code) do update set
+-- 11.4. Dữ liệu Định Mức Cấp Độ Job (Job Level Pricing)
+insert into public.job_levels (code, name, description, default_pay, color, icon, sort_order, is_active) values
+  ('LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Sự kiện lớn cấp trường, Talkshow, Hội trường A, yêu cầu kỹ thuật & độ tập trung cao', 300000, 'gold', '⭐', 1, true),
+  ('LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Chương trình định kỳ, hoạt động khoa / CLB, ca quay chụp vừa và nhỏ', 200000, 'blue', '🔷', 2, true),
+  ('OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ kỹ thuật nhanh, bàn giao tư liệu, công việc tác nghiệp ngắn hạn', 150000, 'default', '⚪', 3, true)
+on conflict (code) do update set
   name        = excluded.name,
   description = excluded.description,
   default_pay = excluded.default_pay,
@@ -1629,3 +1631,2125 @@ create policy "allow_delete_checkin_proofs"
   for delete
   to authenticated
   using (bucket_id = 'checkin-proofs');
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- SOURCE: supabase\migrations\002_security_rls_and_triggers_hardening.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- ==============================================================================
+-- MIGRATION 002: SECURITY RLS, TRIGGERS, AUDIT LOGS & NOTIFICATIONS HARDENING
+-- An toàn chạy trực tiếp trên Supabase Production (NON-DESTRUCTIVE / IDEMPOTENT)
+-- KHÔNG xóa bảng, KHÔNG xóa dữ liệu hiện có.
+-- ==============================================================================
+
+-- ------------------------------------------------------------------------------
+-- 1. SINGLE-SESSION ENFORCEMENT (SRS 2.4) & LOGIN SESSION RPC
+-- ------------------------------------------------------------------------------
+create or replace function public.current_app_role()
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+  v_req_token text;
+begin
+  v_req_token := public.request_session_token();
+
+  select u.role into v_role
+  from public.users u
+  where u.id = auth.uid()
+    and u.is_active = true
+    and (
+      u.session_token is null
+      or (v_req_token is not null and u.session_token = v_req_token)
+    )
+    and (u.session_expires_at is null or u.session_expires_at > now());
+
+  return v_role;
+end;
+$$;
+
+-- RPC an toàn để khởi tạo / xoay vòng session_token ngay lúc đăng nhập
+drop function if exists public.init_my_session(text, timestamptz);
+drop function if exists public.init_my_session(text, timestamptz, text, text);
+
+create or replace function public.init_my_session(
+  p_session_token text,
+  p_expires_at timestamptz default null,
+  p_device_info text default null,
+  p_user_agent text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Chưa đăng nhập!' using errcode = '42501';
+  end if;
+
+  update public.users
+  set
+    session_token = p_session_token,
+    session_expires_at = greatest(coalesce(p_expires_at, now() + interval '7 days'), now() + interval '7 days'),
+    device_info = coalesce(p_device_info, device_info),
+    user_agent = coalesce(p_user_agent, user_agent),
+    last_activity = now()
+  where id = auth.uid()
+    and is_active = true;
+
+  return found;
+end;
+$$;
+
+grant execute on function public.init_my_session(text, timestamptz, text, text) to authenticated;
+
+-- RPC kiểm tra khóa kỳ lương cho mọi thành viên (không lộ dữ liệu tiền lương)
+create or replace function public.is_salary_period_locked(
+  p_month integer,
+  p_year integer
+)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_locked boolean;
+begin
+  if not public.is_member() then
+    return false;
+  end if;
+
+  select (sp.is_locked = true or sp.status in ('APPROVED', 'PAID'))
+  into v_locked
+  from public.salary_periods sp
+  where sp.month = p_month
+    and sp.year = p_year
+  limit 1;
+
+  return coalesce(v_locked, false);
+end;
+$$;
+
+grant execute on function public.is_salary_period_locked(integer, integer) to authenticated;
+
+-- Helper nội bộ kiểm tra 1 ngày có nằm trong kỳ lương đã khóa không
+create or replace function public.is_date_in_locked_period(p_date date)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if p_date is null then
+    return false;
+  end if;
+
+  return exists (
+    select 1
+    from public.salary_periods sp
+    where sp.month = extract(month from p_date)::integer
+      and sp.year = extract(year from p_date)::integer
+      and (sp.is_locked = true or sp.status in ('APPROVED', 'PAID'))
+  );
+end;
+$$;
+
+-- ------------------------------------------------------------------------------
+-- 2. USERS RLS & PROTECT UPDATE (Chặn lộ lương/PII & cho Admin khóa/mở khóa)
+-- ------------------------------------------------------------------------------
+drop policy if exists "allow_read_active_users" on public.users;
+drop policy if exists "allow_read_own_or_admin_users" on public.users;
+create policy "allow_read_own_or_admin_users" on public.users
+  for select to authenticated
+  using (id = auth.uid() or public.is_admin());
+
+drop policy if exists "allow_update_users" on public.users;
+create policy "allow_update_users" on public.users
+  for update to authenticated
+  using ((id = auth.uid() and public.is_member()) or public.is_admin())
+  with check ((id = auth.uid() and public.is_member()) or public.is_admin());
+
+-- Bảo vệ must_complete_onboarding không bị bypass khi thiếu thông tin bắt buộc
+create or replace function public.protect_user_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null or public.is_admin() then
+    return new;
+  end if;
+
+  if old.id <> auth.uid() then
+    raise exception 'Bạn chỉ có thể cập nhật hồ sơ của chính mình!' using errcode = '42501';
+  end if;
+
+  if new.role is distinct from old.role
+     or new.base_salary is distinct from old.base_salary
+     or new.is_active is distinct from old.is_active
+     or new.department is distinct from old.department then
+    raise exception 'Nhân viên không có quyền thay đổi chức vụ, bộ phận, lương cứng hoặc trạng thái hoạt động!' using errcode = '42501';
+  end if;
+
+  if old.must_complete_onboarding = true and new.must_complete_onboarding = false then
+    if coalesce(trim(new.phone), '') = ''
+       or coalesce(trim(new.bank_name), '') = ''
+       or coalesce(trim(new.bank_number), '') = ''
+       or coalesce(trim(new.bank_holder), '') = '' then
+      raise exception 'Vui lòng hoàn tất đầy đủ số điện thoại và thông tin ngân hàng trước khi kết thúc kích hoạt tài khoản!' using errcode = 'P0001';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+-- ------------------------------------------------------------------------------
+-- 3. JOBS & JOB_ASSIGNMENTS TRIGGERS + RLS
+-- ------------------------------------------------------------------------------
+drop policy if exists "allow_manage_jobs" on public.jobs;
+create policy "allow_manage_jobs" on public.jobs
+  for update to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+-- Helper tính mức thù lao chuẩn của 1 phân công (có tính +15% máy cá nhân)
+create or replace function public.compute_assignment_daily_pay(
+  p_job_id uuid,
+  p_user_id uuid
+)
+returns numeric
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_level text;
+  v_base_rate numeric := 0;
+  v_has_personal boolean := false;
+begin
+  select j.level into v_level
+  from public.jobs j
+  where j.id = p_job_id;
+
+  select jl.default_pay into v_base_rate
+  from public.job_levels jl
+  where jl.code = v_level
+    and jl.is_active = true
+  limit 1;
+
+  if v_base_rate is null then
+    v_base_rate := case v_level
+      when 'LEVEL_1' then 300000
+      when 'LEVEL_2' then 200000
+      else 150000
+    end;
+  end if;
+
+  select exists (
+    select 1
+    from public.device_assignments da
+    left join public.devices d on d.id = da.device_id
+    where da.job_id = p_job_id
+      and da.operator_id = p_user_id
+      and da.is_active = true
+      and (da.ownership_type = 'PERSONAL' or d.ownership = 'PERSONAL')
+  ) into v_has_personal;
+
+  if v_has_personal then
+    return round(v_base_rate * 1.15);
+  end if;
+
+  return v_base_rate;
+end;
+$$;
+
+-- Trigger BEFORE INSERT trên job_assignments: chống gian lận daily_pay/APPROVED & race max_participants
+create or replace function public.guard_job_assignment_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_job public.jobs%rowtype;
+  v_active_count integer;
+begin
+  select * into v_job from public.jobs where id = new.job_id;
+  if not found or not v_job.is_active then
+    raise exception 'Job không tồn tại hoặc đã bị xóa!' using errcode = 'P0001';
+  end if;
+
+  if not public.is_admin() and public.is_date_in_locked_period(v_job.date) then
+    raise exception 'Kỳ lương tháng này đã khóa, không thể đăng ký thêm Job!' using errcode = '42501';
+  end if;
+
+  if v_job.max_participants is not null and v_job.max_participants > 0 then
+    select count(*) into v_active_count
+    from public.job_assignments ja
+    where ja.job_id = new.job_id
+      and ja.is_active = true
+      and ja.status <> 'REJECTED';
+
+    if v_active_count >= v_job.max_participants then
+      raise exception 'Job này đã đủ số lượng nhân sự tối đa (% người)!', v_job.max_participants using errcode = 'P0001';
+    end if;
+  end if;
+
+  if auth.uid() is not null and not public.is_admin() then
+    if new.user_id <> auth.uid() then
+      raise exception 'Nhân viên chỉ được tự đăng ký cho chính mình!' using errcode = '42501';
+    end if;
+    new.status := 'PENDING';
+    new.is_super_admin_override := false;
+    new.completed_at := null;
+    new.daily_pay := public.compute_assignment_daily_pay(new.job_id, new.user_id);
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_job_assignment_insert on public.job_assignments;
+create trigger trg_guard_job_assignment_insert
+before insert on public.job_assignments
+for each row execute function public.guard_job_assignment_insert();
+
+-- Cập nhật protect_job_assignment_update:
+-- 1) Chặn sửa khi đã APPROVED hoặc REJECTED, hoặc kỳ lương đã khóa
+-- 2) Khi nhân viên chuyển PENDING -> APPROVED, tự động tính lại daily_pay phía server (+15% nếu dùng máy cá nhân)
+create or replace function public.protect_job_assignment_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_job_date date;
+begin
+  if auth.uid() is null or public.is_admin() then
+    return new;
+  end if;
+
+  if old.user_id <> auth.uid() or new.user_id <> auth.uid() then
+    raise exception 'Bạn chỉ có thể thao tác trên phân công của chính mình!' using errcode = '42501';
+  end if;
+
+  select j.date into v_job_date from public.jobs j where j.id = old.job_id;
+  if public.is_date_in_locked_period(v_job_date) then
+    raise exception 'Kỳ lương tháng này đã khóa, không thể chỉnh sửa phân công!' using errcode = '42501';
+  end if;
+
+  if old.status in ('APPROVED', 'REJECTED') then
+    raise exception 'Phân công đã hoàn thành hoặc đã bị từ chối, không thể tự chỉnh sửa!' using errcode = '42501';
+  end if;
+
+  if new.job_id is distinct from old.job_id
+     or new.role is distinct from old.role
+     or new.is_active is distinct from old.is_active
+     or new.is_super_admin_override is distinct from old.is_super_admin_override then
+    raise exception 'Nhân viên không có quyền tự thay đổi phân công gốc!' using errcode = '42501';
+  end if;
+
+  -- Nếu nhân viên cố tự đổi daily_pay khi không chuyển sang APPROVED -> chặn
+  if new.status <> 'APPROVED' and new.daily_pay is distinct from old.daily_pay then
+    raise exception 'Nhân viên không có quyền tự thay đổi mức thù lao!' using errcode = '42501';
+  end if;
+
+  -- Nếu nhân viên chuyển PENDING -> APPROVED: bắt buộc đủ ảnh & server tự tính lại daily_pay
+  if new.status = 'APPROVED' and old.status = 'PENDING' then
+    if coalesce(trim(new.check_in_proof_url), '') = '' or coalesce(trim(new.check_out_proof_url), '') = '' then
+      raise exception 'Bắt buộc phải hoàn tất Check-in và Check-out (kèm link Timemark Drive) trước khi ấn Hoàn thành Job!' using errcode = 'P0001';
+    end if;
+    if new.completed_at is null then
+      new.completed_at := now();
+    end if;
+    new.daily_pay := public.compute_assignment_daily_pay(old.job_id, old.user_id);
+  end if;
+
+  return new;
+end;
+$$;
+
+-- ------------------------------------------------------------------------------
+-- 4. DEVICES, DEVICE_ASSIGNMENTS & DELIVERABLES RLS + AUTO PAY/MAINTENANCE SYNC
+-- ------------------------------------------------------------------------------
+drop policy if exists "allow_member_insert_own_personal_device" on public.devices;
+create policy "allow_member_insert_own_personal_device" on public.devices
+  for insert to authenticated
+  with check (
+    public.is_member()
+    and ownership = 'PERSONAL'
+    and owner_id = auth.uid()
+  );
+
+drop policy if exists "allow_delete_device_assignments" on public.device_assignments;
+create policy "allow_delete_device_assignments" on public.device_assignments
+  for delete to authenticated
+  using (
+    public.is_admin()
+    or (
+      public.is_member()
+      and operator_id = auth.uid()
+      and status = 'BORROWED'
+      and check_in_proof_url is null
+    )
+  );
+
+drop policy if exists "allow_delete_deliverables" on public.job_media_deliverables;
+create policy "allow_delete_deliverables" on public.job_media_deliverables
+  for delete to authenticated
+  using (
+    public.is_admin()
+    or (public.is_member() and editor_id = auth.uid())
+  );
+
+-- Nâng cấp check_device_assignment_insert: ép ownership_type khớp devices.ownership & operator_id = auth.uid() cho non-admin
+create or replace function public.check_device_assignment_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_device public.devices%rowtype;
+  v_job_date date;
+begin
+  if auth.uid() is not null and not public.is_admin() and new.operator_id <> auth.uid() then
+    raise exception 'Nhân viên chỉ được đăng ký mượn thiết bị cho chính mình!' using errcode = '42501';
+  end if;
+
+  select * into v_device from public.devices where id = new.device_id;
+  if not found or not v_device.is_active then
+    raise exception 'Thiết bị không tồn tại hoặc đã ngừng sử dụng' using errcode = 'P0001';
+  end if;
+
+  if v_device.status in ('MAINTENANCE', 'RETIRED') then
+    raise exception 'Thiết bị đang bảo trì hoặc đã ngừng sử dụng' using errcode = 'P0001';
+  end if;
+
+  -- Tự động đồng bộ ownership_type từ bản ghi thiết bị gốc (chống giả mạo máy cá nhân để hưởng +15%)
+  new.ownership_type := coalesce(v_device.ownership, 'UTH_MEDIA');
+
+  if not exists (select 1 from public.users u where u.id = new.operator_id and u.is_active) then
+    raise exception 'Người nhận thiết bị không tồn tại hoặc đã bị khóa' using errcode = 'P0001';
+  end if;
+
+  select j.date into v_job_date from public.jobs j where j.id = new.job_id;
+  if not public.is_admin() and public.is_date_in_locked_period(v_job_date) then
+    raise exception 'Kỳ lương tháng này đã khóa, không thể mượn thêm thiết bị!' using errcode = '42501';
+  end if;
+
+  if new.status = 'BORROWED' and v_job_date is not null and exists (
+    select 1
+    from public.device_assignments da
+    join public.jobs j2 on j2.id = da.job_id
+    where da.device_id = new.device_id
+      and da.status = 'BORROWED'
+      and da.is_active = true
+      and j2.date = v_job_date
+  ) then
+    raise exception 'Thiết bị này đã được mượn cho một Job khác trong cùng ngày!' using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+-- Nâng cấp sync_device_status: đồng bộ thêm daily_pay (+15% máy cá nhân) & tự tạo maintenance log khi báo sự cố (ISSUE)
+create or replace function public.sync_device_status()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_job_id uuid;
+  v_operator_id uuid;
+begin
+  if tg_op = 'INSERT' and new.status = 'BORROWED' and new.is_active then
+    update public.devices set status = 'IN_USE' where id = new.device_id;
+  elsif tg_op = 'UPDATE' and old.status = 'BORROWED' and new.status <> 'BORROWED' then
+    if new.status = 'ISSUE' then
+      update public.devices set status = 'MAINTENANCE' where id = new.device_id;
+      -- Tự ghi nhận phiếu bảo trì kể cả khi người báo là EMPLOYEE
+      if not exists (
+        select 1
+        from public.device_maintenance_logs m
+        where m.device_id = new.device_id
+          and m.status = 'IN_PROGRESS'
+          and m.is_active = true
+          and m.created_at >= now() - interval '10 minutes'
+      ) then
+        insert into public.device_maintenance_logs (
+          device_id,
+          reported_by,
+          responsible_user_id,
+          issue_description,
+          status,
+          sent_date,
+          is_active
+        ) values (
+          new.device_id,
+          new.operator_id,
+          new.operator_id,
+          coalesce(nullif(trim(new.return_note), ''), 'Phát hiện sự cố / hỏng hóc khi hoàn trả từ Job'),
+          'IN_PROGRESS',
+          current_date,
+          true
+        );
+      end if;
+    elsif not exists (
+      select 1 from public.device_assignments da
+      where da.device_id = new.device_id
+        and da.id <> new.id
+        and da.status = 'BORROWED'
+        and da.is_active = true
+    ) then
+      update public.devices set status = 'AVAILABLE' where id = new.device_id and status = 'IN_USE';
+    end if;
+  elsif tg_op = 'DELETE' and old.status = 'BORROWED' then
+    if not exists (
+      select 1 from public.device_assignments da
+      where da.device_id = old.device_id
+        and da.id <> old.id
+        and da.status = 'BORROWED'
+        and da.is_active = true
+    ) then
+      update public.devices set status = 'AVAILABLE' where id = old.device_id and status = 'IN_USE';
+    end if;
+  end if;
+
+  -- Tự động đồng bộ lại daily_pay (+15% nếu có máy cá nhân) cho phân công Job đang PENDING
+  v_job_id := coalesce(new.job_id, old.job_id);
+  v_operator_id := coalesce(new.operator_id, old.operator_id);
+  if v_job_id is not null and v_operator_id is not null then
+    update public.job_assignments ja
+    set daily_pay = public.compute_assignment_daily_pay(v_job_id, v_operator_id)
+    where ja.job_id = v_job_id
+      and ja.user_id = v_operator_id
+      and ja.status = 'PENDING'
+      and ja.is_active = true;
+  end if;
+
+  return coalesce(new, old);
+end;
+$$;
+
+-- ------------------------------------------------------------------------------
+-- 5. PAYROLL RLS & LOCK GUARD (Nhân viên chỉ xem lương của chính mình; chặn sửa kỳ đã khóa)
+-- ------------------------------------------------------------------------------
+drop policy if exists "allow_member_read_salary_periods" on public.salary_periods;
+create policy "allow_member_read_salary_periods" on public.salary_periods
+  for select to authenticated
+  using (public.is_member());
+
+drop policy if exists "allow_member_read_own_period_salaries" on public.period_user_salaries;
+create policy "allow_member_read_own_period_salaries" on public.period_user_salaries
+  for select to authenticated
+  using (user_id = auth.uid() and public.is_member());
+
+drop policy if exists "allow_member_read_own_direct_payouts" on public.direct_payouts;
+create policy "allow_member_read_own_direct_payouts" on public.direct_payouts
+  for select to authenticated
+  using (user_id = auth.uid() and public.is_member());
+
+-- Trigger chặn sửa dữ liệu lương khi kỳ lương đã khóa & chặn ADMIN sửa thưởng của ADMIN khác
+create or replace function public.guard_payroll_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_period_id uuid;
+  v_target_user_id uuid;
+  v_target_role text;
+  v_locked boolean;
+begin
+  if auth.uid() is null then
+    return coalesce(new, old);
+  end if;
+
+  v_period_id := coalesce(new.period_id, old.period_id);
+  if v_period_id is not null then
+    select (sp.is_locked = true or sp.status in ('APPROVED', 'PAID'))
+    into v_locked
+    from public.salary_periods sp
+    where sp.id = v_period_id;
+
+    if coalesce(v_locked, false) then
+      raise exception 'Kỳ lương đã được chốt/khóa, không thể thay đổi số liệu!' using errcode = '42501';
+    end if;
+  end if;
+
+  -- Đối với direct_payouts & period_user_salaries: chỉ SUPER_ADMIN mới được sửa/xóa bản ghi của ADMIN/SUPER_ADMIN
+  if tg_table_name in ('direct_payouts', 'period_user_salaries') and not public.is_super_admin() then
+    v_target_user_id := coalesce(new.user_id, old.user_id);
+    if v_target_user_id is not null then
+      select u.role into v_target_role from public.users u where u.id = v_target_user_id;
+      if v_target_role in ('ADMIN', 'SUPER_ADMIN') then
+        raise exception 'Chỉ Thống Trị (Super Admin) mới được chỉnh sửa lương/thưởng của Ban Quản Lý!' using errcode = '42501';
+      end if;
+    end if;
+  end if;
+
+  return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists trg_guard_period_user_salaries on public.period_user_salaries;
+create trigger trg_guard_period_user_salaries
+before insert or update or delete on public.period_user_salaries
+for each row execute function public.guard_payroll_mutation();
+
+drop trigger if exists trg_guard_direct_payouts on public.direct_payouts;
+create trigger trg_guard_direct_payouts
+before insert or update or delete on public.direct_payouts
+for each row execute function public.guard_payroll_mutation();
+
+drop trigger if exists trg_guard_payout_routings on public.payout_routings;
+create trigger trg_guard_payout_routings
+before insert or update or delete on public.payout_routings
+for each row execute function public.guard_payroll_mutation();
+
+-- ------------------------------------------------------------------------------
+-- 6. MONTHLY TOP QUOTES, AUDIT LOGS, NOTIFICATIONS & STORAGE RLS
+-- ------------------------------------------------------------------------------
+drop policy if exists "allow_read_monthly_top_quotes" on public.monthly_top_quotes;
+create policy "allow_read_monthly_top_quotes" on public.monthly_top_quotes
+  for select to authenticated
+  using (public.is_member());
+
+drop policy if exists "allow_insert_own_monthly_top_quote_once" on public.monthly_top_quotes;
+create policy "allow_insert_own_monthly_top_quote_once" on public.monthly_top_quotes
+  for insert to authenticated
+  with check (public.is_member() and user_id = auth.uid());
+
+-- Chặn user không có Job hoàn thành ở ban đó chiếm slot Top 1
+create or replace function public.guard_monthly_top_quote_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_has_approved boolean;
+begin
+  if auth.uid() is null or public.is_admin() then
+    return new;
+  end if;
+
+  select exists (
+    select 1
+    from public.job_assignments ja
+    join public.jobs j on j.id = ja.job_id
+    where ja.user_id = new.user_id
+      and ja.status = 'APPROVED'
+      and ja.is_active = true
+      and j.is_active = true
+      and extract(year from j.date)::integer = new.year
+      and extract(month from j.date)::integer = new.month
+  ) into v_has_approved;
+
+  if not v_has_approved then
+    raise exception 'Chỉ thành viên đạt Top 1 kỳ vinh danh này mới có quyền lưu câu nói dấu ấn!' using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_monthly_top_quote_insert on public.monthly_top_quotes;
+create trigger trg_guard_monthly_top_quote_insert
+before insert on public.monthly_top_quotes
+for each row execute function public.guard_monthly_top_quote_insert();
+
+-- Audit Logs: chỉ SUPER_ADMIN đọc; ghi hoàn toàn bằng trigger SECURITY DEFINER
+drop policy if exists "allow_read_audit_logs" on public.audit_logs;
+create policy "allow_read_audit_logs" on public.audit_logs
+  for select to authenticated
+  using (public.is_super_admin());
+
+drop policy if exists "allow_insert_audit_logs" on public.audit_logs;
+
+-- Notifications: chỉ Admin (hoặc trigger SECURITY DEFINER) được insert
+drop policy if exists "allow_admin_notifications" on public.notifications;
+create policy "allow_admin_notifications" on public.notifications
+  for insert to authenticated
+  with check (public.is_admin());
+
+-- Storage checkin-proofs: chỉ chủ thư mục (userId/...) hoặc Admin được upload/xóa
+drop policy if exists "allow_authenticated_upload_checkin_proofs" on storage.objects;
+create policy "allow_authenticated_upload_checkin_proofs" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'checkin-proofs'
+    and public.is_member()
+    and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or public.is_admin()
+    )
+  );
+
+drop policy if exists "allow_delete_checkin_proofs" on storage.objects;
+create policy "allow_delete_checkin_proofs" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'checkin-proofs'
+    and public.is_member()
+    and (
+      (storage.foldername(name))[1] = auth.uid()::text
+      or public.is_admin()
+    )
+  );
+
+-- ------------------------------------------------------------------------------
+-- 7. AUTOMATIC AUDIT LOGS & NOTIFICATIONS TRIGGERS
+-- ------------------------------------------------------------------------------
+create or replace function public.log_system_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor_id uuid;
+  v_actor_name text;
+  v_action text;
+  v_resource_id_text text;
+  v_resource_id uuid;
+  v_details jsonb;
+begin
+  v_actor_id := auth.uid();
+  if v_actor_id is not null then
+    select u.name into v_actor_name from public.users u where u.id = v_actor_id;
+  end if;
+
+  v_action := tg_op || '_' || upper(tg_table_name);
+  v_resource_id_text := coalesce((to_jsonb(new)->>'id'), (to_jsonb(old)->>'id'));
+  if v_resource_id_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    v_resource_id := v_resource_id_text::uuid;
+  else
+    v_resource_id := null;
+  end if;
+
+  if tg_op = 'INSERT' then
+    v_details := jsonb_build_object('new', to_jsonb(new));
+  elsif tg_op = 'DELETE' then
+    v_details := jsonb_build_object('old', to_jsonb(old));
+  else
+    v_details := jsonb_build_object('old', to_jsonb(old), 'new', to_jsonb(new));
+  end if;
+
+  insert into public.audit_logs (user_id, user_name, action, resource, resource_id, details)
+  values (
+    v_actor_id,
+    coalesce(v_actor_name, 'Hệ thống'),
+    v_action,
+    tg_table_name,
+    v_resource_id,
+    v_details::text
+  );
+
+  return coalesce(new, old);
+exception
+  when others then
+    return coalesce(new, old);
+end;
+$$;
+
+drop trigger if exists trg_audit_jobs on public.jobs;
+create trigger trg_audit_jobs
+after insert or update or delete on public.jobs
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_devices on public.devices;
+create trigger trg_audit_devices
+after insert or update or delete on public.devices
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_salary_periods on public.salary_periods;
+create trigger trg_audit_salary_periods
+after insert or update or delete on public.salary_periods
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_direct_payouts on public.direct_payouts;
+create trigger trg_audit_direct_payouts
+after insert or update or delete on public.direct_payouts
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_period_user_salaries on public.period_user_salaries;
+create trigger trg_audit_period_user_salaries
+after insert or update or delete on public.period_user_salaries
+for each row execute function public.log_system_audit();
+
+-- Trigger tự động gửi thông báo khi phân công Job hoặc duyệt/từ chối
+create or replace function public.notify_job_assignment_events()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_job_title text;
+begin
+  select j.title into v_job_title from public.jobs j where j.id = new.job_id;
+
+  if tg_op = 'INSERT' and auth.uid() is not null and new.user_id <> auth.uid() then
+    insert into public.notifications (user_id, title, content, type, action_url)
+    values (
+      new.user_id,
+      'Phân công Job mới',
+      'Bạn vừa được phân công vào Job "' || coalesce(v_job_title, 'Sản xuất') || '".',
+      'JOB_ASSIGNED',
+      '/jobs'
+    );
+  elsif tg_op = 'UPDATE' and old.status <> new.status and auth.uid() is not null and new.user_id <> auth.uid() then
+    if new.status = 'APPROVED' then
+      insert into public.notifications (user_id, title, content, type, action_url)
+      values (
+        new.user_id,
+        'Job đã được duyệt',
+        'Phân công của bạn tại Job "' || coalesce(v_job_title, 'Sản xuất') || '" đã được duyệt.',
+        'JOB_ASSIGNED',
+        '/portal'
+      );
+    elsif new.status = 'REJECTED' then
+      insert into public.notifications (user_id, title, content, type, action_url)
+      values (
+        new.user_id,
+        'Phân công bị từ chối',
+        'Phân công của bạn tại Job "' || coalesce(v_job_title, 'Sản xuất') || '" đã bị từ chối.',
+        'JOB_ASSIGNED',
+        '/portal'
+      );
+    end if;
+  end if;
+
+  return new;
+exception
+  when others then
+    return new;
+end;
+$$;
+
+drop trigger if exists trg_notify_job_assignment_events on public.job_assignments;
+create trigger trg_notify_job_assignment_events
+after insert or update on public.job_assignments
+for each row execute function public.notify_job_assignment_events();
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- SOURCE: supabase\migrations\003_job_levels_by_department.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- ==============================================================================
+-- MIGRATION 003: TÁCH ĐỊNH MỨC CẤP ĐỘ JOB THEO TỪNG BAN CHUYÊN MÔN
+-- (TECHNICAL: Ban Kỹ Thuật | CONTENT: Ban Biên Tập / Content | LOGISTICS: Ban Hậu Cần)
+-- Idempotent: có thể chạy lại nhiều lần an toàn trên Supabase SQL Editor.
+-- ==============================================================================
+
+begin;
+
+-- 1. Bổ sung cột department cho bảng public.job_levels
+alter table public.job_levels
+  add column if not exists department text not null default 'TECHNICAL';
+
+-- Chuẩn hóa dữ liệu cũ nếu có giá trị lạ
+update public.job_levels
+set department = 'TECHNICAL'
+where department is null
+   or upper(trim(department)) not in ('TECHNICAL', 'CONTENT', 'LOGISTICS');
+
+update public.job_levels
+set department = upper(trim(department));
+
+-- Constraint kiểm tra giá trị department hợp lệ
+alter table public.job_levels
+  drop constraint if exists job_levels_department_check;
+
+alter table public.job_levels
+  add constraint job_levels_department_check
+  check (department in ('TECHNICAL', 'CONTENT', 'LOGISTICS'));
+
+-- Thay khóa unique (code) bằng composite unique (department, code)
+alter table public.job_levels
+  drop constraint if exists job_levels_code_key;
+
+alter table public.job_levels
+  drop constraint if exists job_levels_department_code_key;
+
+alter table public.job_levels
+  add constraint job_levels_department_code_key unique (department, code);
+
+create index if not exists idx_job_levels_department_sort
+  on public.job_levels (department, sort_order, code);
+
+-- 2. Khởi tạo mặc định 3 bảng định mức (300k / 200k / 150k) — không ghi đè mức đã chỉnh
+insert into public.job_levels (department, code, name, description, default_pay, color, icon, sort_order, is_active) values
+  -- Ban Kỹ Thuật
+  ('TECHNICAL', 'LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Sự kiện lớn cấp trường, Talkshow, Hội trường A, yêu cầu kỹ thuật & độ tập trung cao', 300000, 'gold', '⭐', 1, true),
+  ('TECHNICAL', 'LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Chương trình định kỳ, hoạt động khoa / CLB, ca quay chụp vừa và nhỏ', 200000, 'blue', '🔷', 2, true),
+  ('TECHNICAL', 'OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ kỹ thuật nhanh, bàn giao tư liệu, công việc tác nghiệp ngắn hạn', 150000, 'default', '⚪', 3, true),
+  -- Ban Biên Tập / Content
+  ('CONTENT',   'LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Kịch bản, biên tập, dẫn chương trình (MC) sự kiện lớn cấp trường, Talkshow', 300000, 'gold', '⭐', 1, true),
+  ('CONTENT',   'LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Nội dung truyền thông, bài viết, kịch bản hoạt động khoa / CLB định kỳ', 200000, 'blue', '🔷', 2, true),
+  ('CONTENT',   'OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ biên tập nhanh, viết tin bài ngắn, tác nghiệp hỗ trợ nội dung', 150000, 'default', '⚪', 3, true),
+  -- Ban Hậu Cần
+  ('LOGISTICS', 'LEVEL_1', 'Level 1 (Sự kiện chính / Ưu tiên cao)', 'Điều phối hiện trường, hậu cần sản xuất cho sự kiện quy mô lớn cấp trường', 300000, 'gold', '⭐', 1, true),
+  ('LOGISTICS', 'LEVEL_2', 'Level 2 (Tiêu chuẩn / Phổ thông)',       'Hỗ trợ chuẩn bị đạo cụ, hậu cần chương trình định kỳ khoa / CLB', 200000, 'blue', '🔷', 2, true),
+  ('LOGISTICS', 'OTHER',   'Khác / Sự kiện bổ sung',                 'Hỗ trợ hậu cần ngắn hạn, vận chuyển / bàn giao thiết bị & đạo cụ', 150000, 'default', '⚪', 3, true)
+on conflict (department, code) do nothing;
+
+-- 3. Helper chuẩn hóa tên Ban / Vai trò về 1 trong 3 mã bảng định mức
+create or replace function public.resolve_job_level_department(
+  p_department text,
+  p_fallback_role text default null
+)
+returns text
+language plpgsql
+immutable
+as $$
+declare
+  v_dept text := upper(trim(coalesce(p_department, '')));
+  v_role text := upper(trim(coalesce(p_fallback_role, '')));
+begin
+  if v_dept in ('TECHNICAL', 'CONTENT', 'LOGISTICS') then
+    return v_dept;
+  end if;
+
+  if v_role = 'CONTENT'
+     or v_role = 'MC'
+     or v_role like '%CONTENT%'
+     or v_role like '%BIÊN TẬP%'
+     or v_role like '%BIEN TAP%'
+     or v_role like '%NỘI DUNG%'
+     or v_role like '%NOI DUNG%'
+     or v_role like '%KỊCH BẢN%'
+     or v_role like '%KICH BAN%'
+     or v_role like '%HOST%' then
+    return 'CONTENT';
+  end if;
+
+  if v_role = 'LOGISTICS'
+     or v_role like '%HẬU CẦN%'
+     or v_role like '%HAU CAN%'
+     or v_role like '%SẢN XUẤT%'
+     or v_role like '%SAN XUAT%' then
+    return 'LOGISTICS';
+  end if;
+
+  return 'TECHNICAL';
+end;
+$$;
+
+-- 4. Cập nhật hàm tính thù lao tự động theo (department, level) + 15% máy cá nhân
+create or replace function public.compute_assignment_daily_pay(
+  p_job_id uuid,
+  p_user_id uuid
+)
+returns numeric
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_level text;
+  v_job_dept text;
+  v_assign_role text;
+  v_effective_dept text;
+  v_base_rate numeric := null;
+  v_has_personal boolean := false;
+begin
+  select j.level, j.department
+  into v_level, v_job_dept
+  from public.jobs j
+  where j.id = p_job_id;
+
+  select ja.role
+  into v_assign_role
+  from public.job_assignments ja
+  where ja.job_id = p_job_id
+    and ja.user_id = p_user_id
+    and ja.is_active = true
+  order by ja.created_at desc
+  limit 1;
+
+  v_effective_dept := public.resolve_job_level_department(v_job_dept, v_assign_role);
+
+  -- 1. Ưu tiên lấy đúng đơn giá theo (department, level)
+  select jl.default_pay into v_base_rate
+  from public.job_levels jl
+  where jl.code = v_level
+    and jl.department = v_effective_dept
+    and jl.is_active = true
+  limit 1;
+
+  -- 2. Fallback sang bảng TECHNICAL nếu cấp độ tùy chỉnh chỉ khai báo ở Kỹ Thuật
+  if v_base_rate is null and v_effective_dept <> 'TECHNICAL' then
+    select jl.default_pay into v_base_rate
+    from public.job_levels jl
+    where jl.code = v_level
+      and jl.department = 'TECHNICAL'
+      and jl.is_active = true
+    limit 1;
+  end if;
+
+  -- 3. Fallback mặc định hệ thống
+  if v_base_rate is null then
+    v_base_rate := case v_level
+      when 'LEVEL_1' then 300000
+      when 'LEVEL_2' then 200000
+      else 150000
+    end;
+  end if;
+
+  select exists (
+    select 1
+    from public.device_assignments da
+    left join public.devices d on d.id = da.device_id
+    where da.job_id = p_job_id
+      and da.operator_id = p_user_id
+      and da.is_active = true
+      and (da.ownership_type = 'PERSONAL' or d.ownership = 'PERSONAL')
+  ) into v_has_personal;
+
+  if v_has_personal then
+    return round(v_base_rate * 1.15);
+  end if;
+
+  return v_base_rate;
+end;
+$$;
+
+commit;
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- SOURCE: supabase\migrations\004_block_join_expired_or_completed_jobs.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- ==============================================================================
+-- MIGRATION 004: CHẶN THAM GIA / PHÂN CÔNG VÀO JOB ĐÃ QUA NGÀY HOẶC ĐÃ XONG JOB
+-- Idempotent & non-destructive: an toàn chạy trực tiếp trên Supabase SQL Editor.
+-- Dùng ngày hiện tại theo múi giờ Việt Nam (Asia/Ho_Chi_Minh) ở phía server
+-- nên không thể lách bằng cách chỉnh đồng hồ máy khách hay gọi API trực tiếp.
+-- ==============================================================================
+
+create or replace function public.guard_job_assignment_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_job public.jobs%rowtype;
+  v_active_count integer;
+  v_today_vn date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  v_effective_end_date date;
+  v_end_match text[];
+  v_parsed_end date;
+begin
+  select * into v_job from public.jobs where id = new.job_id;
+  if not found or not v_job.is_active then
+    raise exception 'Job không tồn tại hoặc đã bị xóa!' using errcode = 'P0001';
+  end if;
+
+  -- Chỉ kiểm tra khóa ngày / trạng thái hoàn thành đối với phiên người dùng thật (cho phép seed/migration backend)
+  if auth.uid() is not null then
+    if v_job.status = 'COMPLETED' then
+      raise exception 'Job này đã hoàn thành (Xong Job), không thể nhận thêm nhân sự tham gia!' using errcode = 'P0001';
+    end if;
+
+    v_effective_end_date := coalesce(v_job.end_date, v_job.date);
+    if v_job.end_date is null and v_job.shift_time is not null then
+      v_end_match := regexp_match(v_job.shift_time, 'Đến\s+(\d{2})/(\d{2})/(\d{4})', 'i');
+      if v_end_match is not null then
+        begin
+          v_parsed_end := make_date(
+            v_end_match[3]::integer,
+            v_end_match[2]::integer,
+            v_end_match[1]::integer
+          );
+          if v_parsed_end > v_effective_end_date then
+            v_effective_end_date := v_parsed_end;
+          end if;
+        exception when others then
+          null;
+        end;
+      end if;
+    end if;
+
+    if v_effective_end_date < v_today_vn then
+      raise exception 'Job này đã qua ngày thực hiện, không thể nhận thêm nhân sự tham gia!' using errcode = 'P0001';
+    end if;
+  end if;
+
+  if not public.is_admin() and public.is_date_in_locked_period(v_job.date) then
+    raise exception 'Kỳ lương tháng này đã khóa, không thể đăng ký thêm Job!' using errcode = '42501';
+  end if;
+
+  if v_job.max_participants is not null and v_job.max_participants > 0 then
+    select count(*) into v_active_count
+    from public.job_assignments ja
+    where ja.job_id = new.job_id
+      and ja.is_active = true
+      and ja.status <> 'REJECTED';
+
+    if v_active_count >= v_job.max_participants then
+      raise exception 'Job này đã đủ số lượng nhân sự tối đa (% người)!', v_job.max_participants using errcode = 'P0001';
+    end if;
+  end if;
+
+  if auth.uid() is not null and not public.is_admin() then
+    if new.user_id <> auth.uid() then
+      raise exception 'Nhân viên chỉ được tự đăng ký cho chính mình!' using errcode = '42501';
+    end if;
+    new.status := 'PENDING';
+    new.is_super_admin_override := false;
+    new.completed_at := null;
+    new.daily_pay := public.compute_assignment_daily_pay(new.job_id, new.user_id);
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_job_assignment_insert on public.job_assignments;
+create trigger trg_guard_job_assignment_insert
+before insert on public.job_assignments
+for each row execute function public.guard_job_assignment_insert();
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- SOURCE: supabase\migrations\005_audit_security_and_logic_fixes.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- ==============================================================================
+-- MIGRATION 005: SECURITY AUDIT & BUSINESS LOGIC HARDENING
+-- Idempotent & non-destructive: an toàn chạy trực tiếp trên Supabase SQL Editor.
+-- Khắc phục:
+--   - CRIT-01: Khôi phục đầy đủ phân cấp bảo vệ trong protect_user_update()
+--   - CRIT-02: Chặn URL minh chứng nguy hiểm (javascript:, data:image/svg+xml) ở tầng DB
+--   - HIGH-01: Chặn lộ cột daily_pay trên job_assignments cho nhân sự khác + RPC lấy thù lao hợp lệ
+--   - HIGH-03: Chuẩn hóa JSON diff trong log_system_audit() & gắn đủ trigger audit
+--   - HIGH-04: Siết policy UPDATE trên job_media_deliverables cho Admin hoặc thành viên thuộc Job đó
+--   - HIGH-05: Xác minh đúng Ban (spec_code) và đúng Top 1 trong guard_monthly_top_quote_insert()
+--   - MED-02 : Trigger đồng bộ devices.status từ device_maintenance_logs & RPC đóng phiếu mượn quá hạn
+-- Lưu ý: Giữ nguyên quyền nhân viên tạo Job / dùng máy cá nhân / tự hoàn thành theo yêu cầu dự án.
+-- ==============================================================================
+
+begin;
+
+-- ------------------------------------------------------------------------------
+-- 1. CRIT-01: KHÔI PHỤC BẢO VỆ PHÂN CẤP TRONG protect_user_update()
+-- ------------------------------------------------------------------------------
+create or replace function public.protect_user_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  -- Cho phép seed / service role / migration backend
+  if v_uid is null then
+    return new;
+  end if;
+
+  -- Chặn đổi khóa định danh và email với mọi phiên đăng nhập
+  if new.id is distinct from old.id
+     or new.email is distinct from old.email
+     or new.created_at is distinct from old.created_at then
+    raise exception 'Không được thay đổi email hoặc mã tài khoản!' using errcode = '42501';
+  end if;
+
+  -- 1) Trường hợp nhân viên thường (EMPLOYEE)
+  if not public.is_admin() then
+    if old.id <> v_uid then
+      raise exception 'Bạn chỉ có thể cập nhật hồ sơ của chính mình!' using errcode = '42501';
+    end if;
+
+    if new.role is distinct from old.role
+       or new.base_salary is distinct from old.base_salary
+       or new.is_active is distinct from old.is_active
+       or new.active is distinct from old.active
+       or new.department is distinct from old.department
+       or new.specialization_id is distinct from old.specialization_id then
+      raise exception 'Nhân viên không có quyền thay đổi chức vụ, bộ phận, lương cứng hoặc trạng thái hoạt động!' using errcode = '42501';
+    end if;
+
+    if old.must_complete_onboarding = true and new.must_complete_onboarding = false then
+      if coalesce(trim(new.phone), '') = ''
+         or coalesce(trim(new.bank_name), '') = ''
+         or coalesce(trim(new.bank_number), '') = ''
+         or coalesce(trim(new.bank_holder), '') = '' then
+        raise exception 'Vui lòng hoàn tất đầy đủ số điện thoại và thông tin ngân hàng trước khi kết thúc kích hoạt tài khoản!' using errcode = 'P0001';
+      end if;
+    end if;
+
+    return new;
+  end if;
+
+  -- 2) Trường hợp ADMIN (không phải SUPER_ADMIN)
+  if not public.is_super_admin() then
+    if old.role in ('SUPER_ADMIN', 'ADMIN') and old.id <> v_uid then
+      raise exception 'Chỉ Thống Trị (Super Admin) mới có quyền chỉnh sửa hoặc khóa tài khoản Quản Trị!' using errcode = '42501';
+    end if;
+
+    if new.role is distinct from old.role then
+      raise exception 'Chỉ Thống Trị (Super Admin) mới được thay đổi vai trò tài khoản!' using errcode = '42501';
+    end if;
+
+    if old.role = 'ADMIN' and new.base_salary is distinct from old.base_salary then
+      raise exception 'Chỉ Thống Trị (Super Admin) mới có quyền chỉnh sửa lương của Admin!' using errcode = '42501';
+    end if;
+  end if;
+
+  -- 3) Không ai được tự đổi vai trò hoặc tự khóa chính mình
+  if old.id = v_uid and (
+    new.role is distinct from old.role
+    or new.is_active is distinct from old.is_active
+    or new.active is distinct from old.active
+  ) then
+    raise exception 'Không thể tự thay đổi vai trò hoặc tự khóa tài khoản của chính mình!' using errcode = '42501';
+  end if;
+
+  -- 4) Khi khóa tài khoản -> đồng bộ active và thu hồi session ngay lập tức
+  if new.is_active = false or (new.active = false and old.active = true) then
+    new.is_active := false;
+    new.active := false;
+    new.session_token := null;
+    new.session_expires_at := null;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_protect_user_update on public.users;
+create trigger trg_protect_user_update
+before update on public.users
+for each row execute function public.protect_user_update();
+
+-- ------------------------------------------------------------------------------
+-- 2. CRIT-02: CHẶN PROOF URL NGUY HIỂM (javascript:, data:image/svg+xml) Ở TẦNG DB
+-- ------------------------------------------------------------------------------
+create or replace function public.is_safe_proof_url(p_url text)
+returns boolean
+language plpgsql
+immutable
+as $$
+declare
+  v_clean text := trim(coalesce(p_url, ''));
+begin
+  if v_clean = '' then
+    return true;
+  end if;
+
+  -- Cho phép http(s) URL
+  if v_clean ~* '^https?://' then
+    return true;
+  end if;
+
+  -- Chỉ cho phép ảnh raster base64 (chặn tuyệt đối data:image/svg+xml và mọi data: khác)
+  if v_clean ~* '^data:image/(jpeg|jpg|png|webp|gif|bmp);base64,' then
+    return true;
+  end if;
+
+  return false;
+end;
+$$;
+
+create or replace function public.guard_safe_proof_urls()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.check_in_proof_url is not null and not public.is_safe_proof_url(new.check_in_proof_url) then
+    raise exception 'Đường dẫn minh chứng Check-in không hợp lệ hoặc không an toàn!' using errcode = '22023';
+  end if;
+
+  if new.check_out_proof_url is not null and not public.is_safe_proof_url(new.check_out_proof_url) then
+    raise exception 'Đường dẫn minh chứng Check-out không hợp lệ hoặc không an toàn!' using errcode = '22023';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_job_assignment_proof_urls on public.job_assignments;
+create trigger trg_guard_job_assignment_proof_urls
+before insert or update of check_in_proof_url, check_out_proof_url on public.job_assignments
+for each row execute function public.guard_safe_proof_urls();
+
+drop trigger if exists trg_guard_device_assignment_proof_urls on public.device_assignments;
+create trigger trg_guard_device_assignment_proof_urls
+before insert or update of check_in_proof_url, check_out_proof_url on public.device_assignments
+for each row execute function public.guard_safe_proof_urls();
+
+-- ------------------------------------------------------------------------------
+-- 3. HIGH-01: CHẶN LỘ CỘT daily_pay TRÊN job_assignments + RPC AN TOÀN
+-- ------------------------------------------------------------------------------
+revoke select on public.job_assignments from public, anon, authenticated;
+grant select (
+  id,
+  job_id,
+  user_id,
+  role,
+  role_title,
+  status,
+  check_in_at,
+  check_in_location,
+  check_in_proof_url,
+  check_out_at,
+  check_out_location,
+  check_out_proof_url,
+  completed_at,
+  is_super_admin_override,
+  is_active,
+  created_at,
+  updated_at
+) on public.job_assignments to authenticated;
+
+create or replace function public.get_visible_assignment_pays(p_assignment_ids uuid[])
+returns table (
+  id uuid,
+  daily_pay numeric
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_member() then
+    return;
+  end if;
+
+  if p_assignment_ids is null or array_length(p_assignment_ids, 1) is null then
+    return;
+  end if;
+
+  return query
+  select ja.id, ja.daily_pay
+  from public.job_assignments ja
+  where ja.id = any(p_assignment_ids)
+    and (public.is_admin() or ja.user_id = auth.uid());
+end;
+$$;
+
+revoke execute on function public.get_visible_assignment_pays(uuid[]) from public, anon;
+grant execute on function public.get_visible_assignment_pays(uuid[]) to authenticated;
+
+-- ------------------------------------------------------------------------------
+-- 4. HIGH-04: SIẾT POLICY UPDATE TRÊN job_media_deliverables
+-- Chỉ Admin hoặc thành viên đang được thêm vào chính Job đó mới được sửa sản phẩm
+-- ------------------------------------------------------------------------------
+drop policy if exists "allow_update_deliverables" on public.job_media_deliverables;
+create policy "allow_update_deliverables" on public.job_media_deliverables
+  for update to authenticated
+  using (
+    public.is_admin()
+    or (
+      public.is_member()
+      and exists (
+        select 1
+        from public.job_assignments ja
+        where ja.job_id = job_media_deliverables.job_id
+          and ja.user_id = auth.uid()
+          and ja.is_active = true
+          and ja.status <> 'REJECTED'
+      )
+    )
+  )
+  with check (
+    public.is_admin()
+    or (
+      public.is_member()
+      and exists (
+        select 1
+        from public.job_assignments ja
+        where ja.job_id = job_media_deliverables.job_id
+          and ja.user_id = auth.uid()
+          and ja.is_active = true
+          and ja.status <> 'REJECTED'
+      )
+    )
+  );
+
+-- ------------------------------------------------------------------------------
+-- 5. HIGH-05: XÁC MINH ĐÚNG BAN & ĐÚNG TOP 1 TRONG guard_monthly_top_quote_insert()
+-- ------------------------------------------------------------------------------
+create or replace function public.resolve_honor_spec_code(
+  p_role text,
+  p_role_title text default null
+)
+returns text
+language plpgsql
+immutable
+as $$
+declare
+  v_val text;
+  i integer;
+  v_candidates text[] := array[coalesce(p_role, ''), coalesce(p_role_title, '')];
+begin
+  for i in 1..2 loop
+    v_val := upper(trim(v_candidates[i]));
+    if v_val = '' then
+      continue;
+    end if;
+
+    if v_val in ('CONTENT', 'MC')
+       or v_val like '%MC%'
+       or v_val like '%BIÊN TẬP%'
+       or v_val like '%BIEN TAP%'
+       or v_val like '%NỘI DUNG%'
+       or v_val like '%NOI DUNG%'
+       or v_val like '%KỊCH BẢN%'
+       or v_val like '%KICH BAN%'
+       or v_val like '%DẪN%'
+       or v_val like '%DAN%'
+       or v_val like '%HOST%' then
+      return 'CONTENT';
+    end if;
+
+    if v_val in ('TECHNICAL', 'DESIGN')
+       or v_val like '%QUAY%'
+       or v_val like '%DỰNG%'
+       or v_val like '%QUAY DUNG%'
+       or v_val like '%DUNG CLIP%'
+       or v_val like '%DUNG VIDEO%'
+       or v_val like '%DUNG PHIM%'
+       or v_val like '%KỸ THUẬT%'
+       or v_val like '%KY THUAT%'
+       or v_val like '%CAMERA%'
+       or v_val like '%THIẾT KẾ%'
+       or v_val like '%THIET KE%'
+       or v_val like '%ĐỒ HỌA%'
+       or v_val like '%DO HOA%'
+       or v_val like '%POSTER%'
+       or v_val like '%BANNER%' then
+      return 'TECHNICAL';
+    end if;
+
+    if v_val = 'LOGISTICS'
+       or v_val like '%HẬU CẦN%'
+       or v_val like '%HAU CAN%'
+       or v_val like '%SẢN XUẤT%'
+       or v_val like '%SAN XUAT%'
+       or v_val like '%ĐẠO CỤ%'
+       or v_val like '%DAO CU%' then
+      return 'LOGISTICS';
+    end if;
+  end loop;
+
+  return 'OTHER';
+end;
+$$;
+
+create or replace function public.guard_monthly_top_quote_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_winner_id uuid;
+begin
+  if auth.uid() is null or public.is_admin() then
+    return new;
+  end if;
+
+  if new.user_id <> auth.uid() then
+    raise exception 'Bạn chỉ có thể lưu câu nói dấu ấn cho chính tài khoản của mình!' using errcode = '42501';
+  end if;
+
+  with spec_stats as (
+    select
+      ja.user_id,
+      count(*) filter (where ja.status = 'APPROVED') as completed_jobs,
+      count(*) filter (where ja.status <> 'REJECTED') as total_jobs
+    from public.job_assignments ja
+    join public.jobs j on j.id = ja.job_id
+    where ja.is_active = true
+      and j.is_active = true
+      and extract(year from j.date)::integer = new.year
+      and extract(month from j.date)::integer = new.month
+      and public.resolve_honor_spec_code(ja.role, ja.role_title) = new.spec_code
+    group by ja.user_id
+  )
+  select ss.user_id
+  into v_winner_id
+  from spec_stats ss
+  left join public.users u on u.id = ss.user_id
+  where ss.completed_jobs > 0
+  order by
+    ss.completed_jobs desc,
+    (ss.completed_jobs::numeric / nullif(ss.total_jobs, 0)) desc,
+    coalesce(u.name, '') asc
+  limit 1;
+
+  if v_winner_id is null or v_winner_id <> new.user_id then
+    raise exception 'Chỉ thành viên đạt Top 1 của Ban này trong kỳ vinh danh mới có quyền lưu câu nói dấu ấn!' using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_guard_monthly_top_quote_insert on public.monthly_top_quotes;
+create trigger trg_guard_monthly_top_quote_insert
+before insert on public.monthly_top_quotes
+for each row execute function public.guard_monthly_top_quote_insert();
+
+-- ------------------------------------------------------------------------------
+-- 6. HIGH-03: CHUẨN HÓA ĐỊNH DẠNG JSON DIFF TRONG log_system_audit() & GẮN ĐỦ TRIGGER
+-- ------------------------------------------------------------------------------
+create or replace function public.log_system_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor_id uuid;
+  v_actor_name text;
+  v_action text;
+  v_resource_id_text text;
+  v_resource_id uuid;
+  v_new_json jsonb;
+  v_old_json jsonb;
+  v_details jsonb := '{}'::jsonb;
+  v_key text;
+  v_old_val jsonb;
+  v_new_val jsonb;
+  v_changed_count integer := 0;
+  v_context_keys text[] := array[
+    'user_id', 'period_id', 'job_id', 'device_id', 'operator_id',
+    'title', 'name', 'code', 'month', 'year', 'category', 'ownership', 'owner_name'
+  ];
+  v_ignored_keys text[] := array[
+    'updated_at', 'last_activity', 'session_token', 'session_expires_at',
+    'device_info', 'user_agent', 'ip_address'
+  ];
+begin
+  v_actor_id := auth.uid();
+  if v_actor_id is not null then
+    select u.name into v_actor_name from public.users u where u.id = v_actor_id;
+  end if;
+
+  v_action := tg_op || '_' || upper(tg_table_name);
+  v_new_json := case when tg_op in ('INSERT', 'UPDATE') then to_jsonb(new) else null end;
+  v_old_json := case when tg_op in ('DELETE', 'UPDATE') then to_jsonb(old) else null end;
+
+  -- Loại bỏ trường session nhạy cảm khỏi snapshot
+  if v_new_json is not null then
+    v_new_json := v_new_json - 'session_token' - 'session_expires_at' - 'device_info' - 'user_agent' - 'ip_address';
+  end if;
+  if v_old_json is not null then
+    v_old_json := v_old_json - 'session_token' - 'session_expires_at' - 'device_info' - 'user_agent' - 'ip_address';
+  end if;
+
+  v_resource_id_text := coalesce(v_new_json->>'id', v_old_json->>'id');
+  if v_resource_id_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    v_resource_id := v_resource_id_text::uuid;
+  else
+    v_resource_id := null;
+  end if;
+
+  if tg_op = 'INSERT' then
+    v_details := v_new_json;
+  elsif tg_op = 'DELETE' then
+    v_details := v_old_json;
+  else
+    -- UPDATE: chỉ ghi diff từng trường nghiệp vụ thay đổi theo định dạng { col: { old, new } }
+    for v_key in
+      select key from jsonb_object_keys(v_new_json || v_old_json) as key
+    loop
+      if v_key = any(v_ignored_keys) then
+        continue;
+      end if;
+      v_old_val := v_old_json -> v_key;
+      v_new_val := v_new_json -> v_key;
+      if v_old_val is distinct from v_new_val then
+        v_details := v_details || jsonb_build_object(
+          v_key,
+          jsonb_build_object('old', v_old_val, 'new', v_new_val)
+        );
+        v_changed_count := v_changed_count + 1;
+      end if;
+    end loop;
+
+    -- Bỏ qua nếu chỉ thay đổi timestamp/session heartbeat
+    if v_changed_count = 0 then
+      return new;
+    end if;
+
+    -- Bổ sung trường ngữ cảnh (nếu chưa nằm trong diff) để UI hiển thị tên nhân sự/Job/thiết bị/kỳ lương
+    foreach v_key in array v_context_keys loop
+      if not (v_details ? v_key) and (v_new_json ? v_key) and (v_new_json ->> v_key) is not null then
+        v_details := v_details || jsonb_build_object(v_key, v_new_json -> v_key);
+      end if;
+    end loop;
+  end if;
+
+  insert into public.audit_logs (user_id, user_name, action, resource, resource_id, details)
+  values (
+    v_actor_id,
+    coalesce(v_actor_name, 'Hệ thống'),
+    v_action,
+    tg_table_name,
+    v_resource_id,
+    v_details::text
+  );
+
+  return coalesce(new, old);
+exception
+  when others then
+    return coalesce(new, old);
+end;
+$$;
+
+-- Gắn đầy đủ trigger audit cho các bảng nghiệp vụ trọng yếu
+drop trigger if exists trg_audit_users on public.users;
+create trigger trg_audit_users
+after insert or update or delete on public.users
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_jobs on public.jobs;
+create trigger trg_audit_jobs
+after insert or update or delete on public.jobs
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_job_assignments on public.job_assignments;
+create trigger trg_audit_job_assignments
+after insert or update or delete on public.job_assignments
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_job_media_deliverables on public.job_media_deliverables;
+create trigger trg_audit_job_media_deliverables
+after insert or update or delete on public.job_media_deliverables
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_campaigns on public.campaigns;
+create trigger trg_audit_campaigns
+after insert or update or delete on public.campaigns
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_devices on public.devices;
+create trigger trg_audit_devices
+after insert or update or delete on public.devices
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_device_assignments on public.device_assignments;
+create trigger trg_audit_device_assignments
+after insert or update or delete on public.device_assignments
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_device_maintenance_logs on public.device_maintenance_logs;
+create trigger trg_audit_device_maintenance_logs
+after insert or update or delete on public.device_maintenance_logs
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_salary_periods on public.salary_periods;
+create trigger trg_audit_salary_periods
+after insert or update or delete on public.salary_periods
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_direct_payouts on public.direct_payouts;
+create trigger trg_audit_direct_payouts
+after insert or update or delete on public.direct_payouts
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_period_user_salaries on public.period_user_salaries;
+create trigger trg_audit_period_user_salaries
+after insert or update or delete on public.period_user_salaries
+for each row execute function public.log_system_audit();
+
+drop trigger if exists trg_audit_payout_routings on public.payout_routings;
+create trigger trg_audit_payout_routings
+after insert or update or delete on public.payout_routings
+for each row execute function public.log_system_audit();
+
+-- ------------------------------------------------------------------------------
+-- 7. MED-02: ĐỒNG BỘ ATOMIC TRẠNG THÁI THIẾT BỊ TỪ BẢO TRÌ & RPC ĐÓNG PHIẾU QUÁ HẠN
+-- ------------------------------------------------------------------------------
+create or replace function public.sync_device_status_from_maintenance()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_has_other_in_progress boolean;
+  v_has_active_borrow boolean;
+begin
+  if tg_op = 'INSERT' then
+    if new.is_active = true and new.status = 'IN_PROGRESS' then
+      update public.devices set status = 'MAINTENANCE' where id = new.device_id;
+    elsif new.is_active = true and new.status = 'CANT_FIX' then
+      update public.devices set status = 'RETIRED' where id = new.device_id;
+    end if;
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' and (new.status is distinct from old.status or new.is_active is distinct from old.is_active) then
+    if new.is_active = true and new.status = 'IN_PROGRESS' then
+      update public.devices set status = 'MAINTENANCE' where id = new.device_id;
+    elsif new.is_active = true and new.status = 'CANT_FIX' then
+      update public.devices set status = 'RETIRED' where id = new.device_id;
+    elsif new.status = 'FIXED' or new.is_active = false then
+      select exists (
+        select 1 from public.device_maintenance_logs m
+        where m.device_id = new.device_id
+          and m.id <> new.id
+          and m.is_active = true
+          and m.status = 'IN_PROGRESS'
+      ) into v_has_other_in_progress;
+
+      if not v_has_other_in_progress then
+        select exists (
+          select 1 from public.device_assignments da
+          where da.device_id = new.device_id
+            and da.is_active = true
+            and da.status = 'BORROWED'
+        ) into v_has_active_borrow;
+
+        update public.devices
+        set status = case when v_has_active_borrow then 'IN_USE' else 'AVAILABLE' end
+        where id = new.device_id
+          and status in ('MAINTENANCE', 'RETIRED');
+      end if;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_sync_device_status_from_maintenance on public.device_maintenance_logs;
+create trigger trg_sync_device_status_from_maintenance
+after insert or update on public.device_maintenance_logs
+for each row execute function public.sync_device_status_from_maintenance();
+
+-- RPC an toàn đóng phiếu mượn thiết bị đã quá ngày (tránh bị RLS chặn khi nhân sự khác mượn ở Job mới)
+create or replace function public.close_expired_device_assignment(p_assignment_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_today_vn date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  v_job_end_date date;
+  v_status text;
+begin
+  if not public.is_member() then
+    raise exception 'Chưa đăng nhập hoặc tài khoản không hợp lệ!' using errcode = '42501';
+  end if;
+
+  select
+    da.status,
+    coalesce(j.end_date, j.date, (da.borrow_date at time zone 'Asia/Ho_Chi_Minh')::date)
+  into v_status, v_job_end_date
+  from public.device_assignments da
+  left join public.jobs j on j.id = da.job_id
+  where da.id = p_assignment_id
+    and da.is_active = true;
+
+  if not found or v_status <> 'BORROWED' then
+    return false;
+  end if;
+
+  if v_job_end_date is null or v_job_end_date >= v_today_vn then
+    return false;
+  end if;
+
+  update public.device_assignments
+  set
+    status = 'RETURNED',
+    return_date = now(),
+    return_note = coalesce(nullif(trim(return_note), ''), 'Hệ thống tự động đóng phiếu mượn do Job đã qua ngày')
+  where id = p_assignment_id
+    and status = 'BORROWED';
+
+  return found;
+end;
+$$;
+
+revoke execute on function public.close_expired_device_assignment(uuid) from public, anon;
+grant execute on function public.close_expired_device_assignment(uuid) to authenticated;
+
+commit;
+
+notify pgrst, 'reload schema';
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- SOURCE: supabase\migrations\006_allow_admin_read_feedbacks.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- ==============================================================================
+-- MIGRATION 006: MỞ QUYỀN CHỈ ĐỌC GÓP Ý (user_feedbacks) CHO ROLE ADMIN (BAN QUẢN LÝ)
+-- Idempotent & non-destructive: an toàn chạy trực tiếp trên Supabase SQL Editor.
+-- Quy tắc phân quyền:
+--   - SELECT: Chính chủ (user_id = auth.uid()), ADMIN (Ban Quản Lý) và SUPER_ADMIN (Thống Trị)
+--   - UPDATE: Chỉ SUPER_ADMIN (Thống Trị) được đổi trạng thái RECEIVED <-> RESOLVED
+-- ==============================================================================
+
+begin;
+
+drop policy if exists "allow_select_own_or_super_admin_feedbacks" on public.user_feedbacks;
+drop policy if exists "allow_select_own_or_admin_feedbacks" on public.user_feedbacks;
+create policy "allow_select_own_or_admin_feedbacks"
+  on public.user_feedbacks
+  for select
+  to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- Giữ chặt quyền cập nhật trạng thái xử lý chỉ dành riêng cho SUPER_ADMIN
+drop policy if exists "allow_super_admin_update_feedback" on public.user_feedbacks;
+create policy "allow_super_admin_update_feedback"
+  on public.user_feedbacks
+  for update
+  to authenticated
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
+
+commit;
+
+notify pgrst, 'reload schema';
+
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+-- SOURCE: supabase\migrations\007_system_audit_coverage.sql
+-- >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+
+-- ==============================================================================
+-- MIGRATION 007: MỞ RỘNG ĐỘ PHỦ AUDIT TRIGGER TOÀN DATABASE, REALTIME & RPC HEALTH
+-- Idempotent & non-destructive: an toàn chạy trực tiếp trên Supabase SQL Editor.
+-- Mục tiêu:
+--   1. Mở rộng trigger ghi log INSERT/UPDATE/DELETE sang 6 bảng cấu hình/phụ còn lại
+--      (job_levels, user_feedbacks, monthly_top_quotes, banks, specializations,
+--       device_categories) — nâng tổng độ phủ lên 18 bảng toàn hệ thống.
+--   2. Bật Supabase Realtime cho bảng public.audit_logs để màn hình Kiểm Toán Hệ Thống
+--      nhận thông báo biến động dữ liệu tức thời.
+--   3. Bổ sung RPC get_system_audit_health() (chỉ SUPER_ADMIN) trả về trạng thái RLS,
+--      độ phủ trigger audit và trạng thái triển khai các migration bảo mật 005/006/007.
+-- ==============================================================================
+
+begin;
+
+-- 1. Gắn trigger log_system_audit() cho 6 bảng còn lại (an toàn nếu bảng tồn tại)
+do $$
+declare
+  v_tbl text;
+  v_tables text[] := array[
+    'job_levels',
+    'user_feedbacks',
+    'monthly_top_quotes',
+    'banks',
+    'specializations',
+    'device_categories'
+  ];
+begin
+  foreach v_tbl in array v_tables loop
+    if to_regclass('public.' || v_tbl) is not null then
+      execute format('drop trigger if exists trg_audit_%I on public.%I;', v_tbl, v_tbl);
+      execute format(
+        'create trigger trg_audit_%I after insert or update or delete on public.%I for each row execute function public.log_system_audit();',
+        v_tbl,
+        v_tbl
+      );
+    end if;
+  end loop;
+end;
+$$;
+
+-- 2. Bật Supabase Realtime cho public.audit_logs
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1
+       from pg_publication_tables
+       where pubname = 'supabase_realtime'
+         and schemaname = 'public'
+         and tablename = 'audit_logs'
+     ) then
+    alter publication supabase_realtime add table public.audit_logs;
+  end if;
+exception
+  when duplicate_object then null;
+  when insufficient_privilege then null;
+end;
+$$;
+
+-- 3. RPC kiểm tra sức khỏe bảo mật & độ phủ Audit cho SUPER_ADMIN (Read-only)
+create or replace function public.get_system_audit_health()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_tables_total integer := 0;
+  v_tables_rls_enabled integer := 0;
+  v_tables_without_rls text[] := '{}';
+  v_audited_tables text[] := '{}';
+  v_total_logs bigint := 0;
+  v_last_24h bigint := 0;
+  v_last_7d bigint := 0;
+  v_inserts_7d bigint := 0;
+  v_updates_7d bigint := 0;
+  v_deletes_7d bigint := 0;
+begin
+  if not public.is_super_admin() then
+    raise exception 'Chỉ tài khoản Thống Trị (Super Admin) mới có quyền kiểm toán sức khỏe hệ thống!'
+      using errcode = '42501';
+  end if;
+
+  select
+    count(*)::integer,
+    count(*) filter (where c.relrowsecurity)::integer,
+    coalesce(
+      array_agg(c.relname::text order by c.relname) filter (where not c.relrowsecurity),
+      '{}'
+    )
+  into v_tables_total, v_tables_rls_enabled, v_tables_without_rls
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public'
+    and c.relkind = 'r';
+
+  select coalesce(array_agg(distinct c.relname::text order by c.relname::text), '{}')
+  into v_audited_tables
+  from pg_trigger t
+  join pg_class c on c.oid = t.tgrelid
+  join pg_namespace n on n.oid = c.relnamespace
+  join pg_proc p on p.oid = t.tgfoid
+  where n.nspname = 'public'
+    and not t.tgisinternal
+    and p.proname = 'log_system_audit';
+
+  select
+    count(*),
+    count(*) filter (where created_at >= now() - interval '24 hours'),
+    count(*) filter (where created_at >= now() - interval '7 days'),
+    count(*) filter (where created_at >= now() - interval '7 days' and upper(action) like 'CREATE_%'),
+    count(*) filter (where created_at >= now() - interval '7 days' and upper(action) like 'UPDATE_%'),
+    count(*) filter (where created_at >= now() - interval '7 days' and upper(action) like 'DELETE_%')
+  into
+    v_total_logs,
+    v_last_24h,
+    v_last_7d,
+    v_inserts_7d,
+    v_updates_7d,
+    v_deletes_7d
+  from public.audit_logs
+  where is_active = true
+    and action <> 'INIT_SYSTEM';
+
+  return jsonb_build_object(
+    'checked_at', now(),
+    'tables_total', v_tables_total,
+    'tables_rls_enabled', v_tables_rls_enabled,
+    'tables_without_rls', to_jsonb(v_tables_without_rls),
+    'audited_tables', to_jsonb(v_audited_tables),
+    'migrations', jsonb_build_object(
+      'migration_005_rpc_pays', exists (
+        select 1 from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname = 'get_visible_assignment_pays'
+      ),
+      'migration_005_safe_proof', exists (
+        select 1 from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname = 'is_safe_proof_url'
+      ),
+      'migration_005_close_expired', exists (
+        select 1 from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'public' and p.proname = 'close_expired_device_assignment'
+      ),
+      'migration_006_admin_feedback_policy', exists (
+        select 1 from pg_policies
+        where schemaname = 'public'
+          and tablename = 'user_feedbacks'
+          and policyname = 'allow_select_own_or_admin_feedbacks'
+      ),
+      'migration_007_audit_realtime', exists (
+        select 1 from pg_publication_tables
+        where pubname = 'supabase_realtime'
+          and schemaname = 'public'
+          and tablename = 'audit_logs'
+      )
+    ),
+    'audit_counts', jsonb_build_object(
+      'total', v_total_logs,
+      'last_24h', v_last_24h,
+      'last_7d', v_last_7d,
+      'inserts_7d', v_inserts_7d,
+      'updates_7d', v_updates_7d,
+      'deletes_7d', v_deletes_7d
+    )
+  );
+end;
+$$;
+
+revoke execute on function public.get_system_audit_health() from public, anon;
+grant execute on function public.get_system_audit_health() to authenticated;
+
+-- 4. Đồng bộ logic xác định Top 1 của 3 ban (Kỹ Thuật, Biên Tập, Hậu Cần) với client
+create or replace function public.resolve_honor_spec_code(
+  p_role text,
+  p_role_title text default null,
+  p_job_department text default null,
+  p_user_department text default null
+)
+returns text
+language plpgsql
+immutable
+as $$
+declare
+  v_job_dept text := upper(trim(coalesce(p_job_department, '')));
+  v_val text;
+  i integer;
+  v_candidates text[] := array[
+    coalesce(p_role, ''),
+    coalesce(p_role_title, ''),
+    split_part(coalesce(p_user_department, ''), ',', 1)
+  ];
+begin
+  -- Ưu tiên Ban phụ trách cụ thể của Job (TECHNICAL / CONTENT / LOGISTICS)
+  if v_job_dept in ('TECHNICAL', 'CONTENT', 'LOGISTICS') then
+    return v_job_dept;
+  end if;
+
+  for i in 1..3 loop
+    v_val := upper(trim(v_candidates[i]));
+    if v_val = '' or v_val = 'ALL' then
+      continue;
+    end if;
+
+    if v_val in ('CONTENT', 'MC')
+       or v_val like '%MC%'
+       or v_val like '%BIÊN TẬP%'
+       or v_val like '%BIEN TAP%'
+       or v_val like '%NỘI DUNG%'
+       or v_val like '%NOI DUNG%'
+       or v_val like '%KỊCH BẢN%'
+       or v_val like '%KICH BAN%'
+       or v_val like '%DẪN%'
+       or v_val like '%DAN%'
+       or v_val like '%HOST%' then
+      return 'CONTENT';
+    end if;
+
+    if v_val in ('TECHNICAL', 'DESIGN')
+       or v_val like '%QUAY%'
+       or v_val like '%DỰNG%'
+       or v_val like '%QUAY DUNG%'
+       or v_val like '%DUNG CLIP%'
+       or v_val like '%DUNG VIDEO%'
+       or v_val like '%DUNG PHIM%'
+       or v_val like '%KỸ THUẬT%'
+       or v_val like '%KY THUAT%'
+       or v_val like '%CAMERA%'
+       or v_val like '%THIẾT KẾ%'
+       or v_val like '%THIET KE%'
+       or v_val like '%ĐỒ HỌA%'
+       or v_val like '%DO HOA%'
+       or v_val like '%POSTER%'
+       or v_val like '%BANNER%' then
+      return 'TECHNICAL';
+    end if;
+
+    if v_val = 'LOGISTICS'
+       or v_val like '%HẬU CẦN%'
+       or v_val like '%HAU CAN%'
+       or v_val like '%SẢN XUẤT%'
+       or v_val like '%SAN XUAT%'
+       or v_val like '%ĐẠO CỤ%'
+       or v_val like '%DAO CU%' then
+      return 'LOGISTICS';
+    end if;
+  end loop;
+
+  return 'OTHER';
+end;
+$$;
+
+create or replace function public.guard_monthly_top_quote_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_winner_id uuid;
+begin
+  if auth.uid() is null or public.is_admin() then
+    return new;
+  end if;
+
+  if new.user_id <> auth.uid() then
+    raise exception 'Bạn chỉ có thể lưu câu nói dấu ấn cho chính tài khoản của mình!' using errcode = '42501';
+  end if;
+
+  with spec_stats as (
+    select
+      ja.user_id,
+      count(*) filter (
+        where ja.status <> 'REJECTED'
+          and (
+            upper(coalesce(ja.status, '')) in ('APPROVED', 'COMPLETED')
+            or ja.completed_at is not null
+            or upper(coalesce(j.status, '')) = 'COMPLETED'
+          )
+      ) as completed_jobs,
+      count(*) filter (where ja.status <> 'REJECTED') as total_jobs
+    from public.job_assignments ja
+    join public.jobs j on j.id = ja.job_id
+    left join public.users u on u.id = ja.user_id
+    where ja.is_active = true
+      and j.is_active = true
+      and extract(year from j.date)::integer = new.year
+      and extract(month from j.date)::integer = new.month
+      and public.resolve_honor_spec_code(ja.role, ja.role_title, j.department, u.department) = new.spec_code
+    group by ja.user_id
+  )
+  select ss.user_id
+  into v_winner_id
+  from spec_stats ss
+  left join public.users u on u.id = ss.user_id
+  where ss.completed_jobs > 0
+  order by
+    ss.completed_jobs desc,
+    (ss.completed_jobs::numeric / nullif(ss.total_jobs, 0)) desc,
+    coalesce(u.name, '') asc
+  limit 1;
+
+  if v_winner_id is null or v_winner_id <> new.user_id then
+    raise exception 'Chỉ thành viên đạt Top 1 của Ban này trong kỳ vinh danh mới có quyền lưu câu nói dấu ấn!' using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$$;
+
+commit;
+
+notify pgrst, 'reload schema';

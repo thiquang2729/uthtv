@@ -11,6 +11,12 @@ export const isEmployee = (role?: string | null): boolean => role === 'EMPLOYEE'
 
 export const canManageSystem = (role?: string | null): boolean => isAdminOrSuperAdmin(role);
 
+export const canViewFeedbacks = (role?: string | null): boolean => isAdminOrSuperAdmin(role);
+
+export const canManageFeedbackStatus = (role?: string | null): boolean => isSuperAdmin(role);
+
+export const canViewSystemAudit = (role?: string | null): boolean => isSuperAdmin(role);
+
 export const canAssignRole = (callerRole?: string | null, targetRole?: string | null): boolean => {
   if (callerRole === 'SUPER_ADMIN') return true;
   if (callerRole === 'ADMIN') return targetRole === 'EMPLOYEE';
