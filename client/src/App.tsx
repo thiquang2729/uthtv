@@ -148,7 +148,7 @@ export const App: React.FC = () => {
   } | null>(null);
   const [monthlyHonors, setMonthlyHonors] = useState<MonthlyTopHonorsPayload | null>(null);
   const [topHonorsModalOpen, setTopHonorsModalOpen] = useState<boolean>(false);
-  const [firstLoginWelcomeOpen, setFirstLoginWelcomeOpen] = useState<boolean>(false);
+  const [welcomeDismissedUserId, setWelcomeDismissedUserId] = useState<string | null>(null);
   const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState<boolean>(false);
   const [autoAnnouncementQueue, setAutoAnnouncementQueue] = useState<SystemAnnouncement[]>([]);
   const [autoAnnouncementOpen, setAutoAnnouncementOpen] = useState<boolean>(false);
@@ -688,6 +688,7 @@ export const App: React.FC = () => {
 
   const {
     popupAnnouncements,
+    hasLoaded: announcementsLoaded,
     markAsRead: markAnnouncementAsRead,
   } = useAnnouncements(isAuthenticated ? currentUser : null);
 
@@ -695,58 +696,47 @@ export const App: React.FC = () => {
     dismissedAnnouncementIdsRef.current.clear();
     setAutoAnnouncementQueue([]);
     setAutoAnnouncementOpen(false);
-    if (isAuthenticated && currentUser?.id && !hasSeenFirstLoginWelcome(currentUser.id)) {
-      setFirstLoginWelcomeOpen(true);
-    } else {
-      setFirstLoginWelcomeOpen(false);
-    }
-  }, [isAuthenticated, currentUser?.id]);
+  }, [currentUser?.id]);
 
+  // 1. Hiệu ứng chào mừng lần đầu đăng nhập (kiểm tra đồng bộ ngay frame đầu, tránh lóe bảng khác trước)
   const showFirstLoginWelcome = Boolean(
     isAuthenticated &&
       currentUser?.id &&
-      firstLoginWelcomeOpen &&
-      !supersededSessionInfo?.open
-  );
-
-  const mustShowOnboarding = Boolean(
-    isAuthenticated &&
-      currentUser?.role === 'EMPLOYEE' &&
-      currentUser?.mustCompleteOnboarding &&
       !supersededSessionInfo?.open &&
-      !showFirstLoginWelcome
+      welcomeDismissedUserId !== currentUser.id &&
+      !hasSeenFirstLoginWelcome(currentUser.id)
   );
 
-  // Tự động bật popup thông báo mới / cập nhật ứng dụng 1 lần duy nhất sau khi đăng nhập
+  const pendingPopupAnnouncements = popupAnnouncements.filter(
+    (item) => !dismissedAnnouncementIdsRef.current.has(item.id)
+  );
+
+  // 2. Tự động bật popup thông báo mới / cập nhật ứng dụng 1 lần duy nhất sau khi hiệu ứng chào mừng xong
   useEffect(() => {
     if (
       !isAuthenticated ||
       !currentUser?.id ||
       showFirstLoginWelcome ||
-      mustShowOnboarding ||
       supersededSessionInfo?.open ||
       autoAnnouncementOpen
     ) {
       return;
     }
 
-    const pending = popupAnnouncements.filter(
-      (item) => !dismissedAnnouncementIdsRef.current.has(item.id)
-    );
-    if (pending.length > 0) {
-      setAutoAnnouncementQueue(pending);
+    if (pendingPopupAnnouncements.length > 0) {
+      setAutoAnnouncementQueue(pendingPopupAnnouncements);
       setAutoAnnouncementOpen(true);
     }
   }, [
     isAuthenticated,
     currentUser?.id,
     showFirstLoginWelcome,
-    mustShowOnboarding,
     supersededSessionInfo?.open,
     autoAnnouncementOpen,
     popupAnnouncements,
   ]);
 
+  // 3. Bảng vinh danh Top 1 tháng trước (nếu có) hiện sau hiệu ứng chào mừng & thông báo
   const isTopHonorsDialogVisible = Boolean(
     isAuthenticated &&
       currentUser?.id &&
@@ -754,8 +744,21 @@ export const App: React.FC = () => {
       monthlyHonors.honors.length > 0 &&
       topHonorsModalOpen &&
       !showFirstLoginWelcome &&
-      !mustShowOnboarding &&
-      !autoAnnouncementOpen
+      !autoAnnouncementOpen &&
+      pendingPopupAnnouncements.length === 0
+  );
+
+  // 4. Bảng bắt buộc nhập thông tin lần đầu hiện ra SAU CÙNG (sau hiệu ứng, thông báo và vinh danh)
+  const mustShowOnboarding = Boolean(
+    isAuthenticated &&
+      currentUser?.role === 'EMPLOYEE' &&
+      currentUser?.mustCompleteOnboarding &&
+      !supersededSessionInfo?.open &&
+      !showFirstLoginWelcome &&
+      announcementsLoaded &&
+      !autoAnnouncementOpen &&
+      pendingPopupAnnouncements.length === 0 &&
+      !isTopHonorsDialogVisible
   );
 
   // Ghi nhận ngay khi bảng vinh danh thực sự xuất hiện để đảm bảo chỉ hiển thị 1 lần duy nhất
@@ -923,7 +926,7 @@ export const App: React.FC = () => {
           currentUser={currentUser}
           onContinue={() => {
             markFirstLoginWelcomeSeen(currentUser.id);
-            setFirstLoginWelcomeOpen(false);
+            setWelcomeDismissedUserId(currentUser.id);
           }}
         />
       )}

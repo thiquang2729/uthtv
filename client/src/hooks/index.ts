@@ -151,6 +151,7 @@ export const useAnnouncements = (
 ) => {
   const [announcements, setAnnouncements] = useState<SystemAnnouncement[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
+  const [loadedUserId, setLoadedUserId] = useState<string | null>(null);
 
   const userId = user?.id;
   const userDepartment = user?.department;
@@ -159,6 +160,7 @@ export const useAnnouncements = (
   const loadAnnouncements = useCallback(async () => {
     if (!userId || userIsActive === false) {
       setAnnouncements([]);
+      setLoadedUserId(userId || null);
       return;
     }
     setLoading(true);
@@ -173,6 +175,7 @@ export const useAnnouncements = (
       // An toàn bỏ qua nếu bảng chưa được migrate trên DB hoặc lỗi mạng tạm thời
     } finally {
       setLoading(false);
+      setLoadedUserId(userId);
     }
   }, [userId, userDepartment, userIsActive]);
 
@@ -227,6 +230,7 @@ export const useAnnouncements = (
     popupAnnouncements,
     unreadCount: announcements.filter((a) => !a.isRead).length,
     loading,
+    hasLoaded: !userId || loadedUserId === userId,
     reload: loadAnnouncements,
     markAsRead,
     markAllAsRead,
