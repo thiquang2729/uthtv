@@ -1,0 +1,259 @@
+.uth-welcome-overlay {
+  --w-primary: #007a73;
+  --w-primary-dark: #005e58;
+  --w-primary-light: #14b8a6;
+  --w-soft: #e6f6f4;
+  --w-border: #99ddd6;
+  --w-glow: rgba(0, 122, 115, 0.34);
+
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: radial-gradient(
+      circle at 18% 18%,
+      color-mix(in srgb, var(--w-primary-light) 30%, transparent),
+      transparent 48%
+    ),
+    radial-gradient(
+      circle at 84% 22%,
+      color-mix(in srgb, var(--w-primary) 28%, transparent),
+      transparent 48%
+    ),
+    radial-gradient(
+      circle at 50% 90%,
+      rgba(245, 158, 11, 0.16),
+      transparent 50%
+    ),
+    rgba(11, 18, 32, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  overflow: hidden;
+}
+
+.uth-welcome-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.uth-welcome-aurora {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(68px);
+  opacity: 0.42;
+  pointer-events: none;
+  z-index: 0;
+  animation: uthWelcomeFloat 7s ease-in-out infinite alternate;
+}
+
+.uth-welcome-aurora-1 {
+  width: 340px;
+  height: 340px;
+  top: -90px;
+  left: -70px;
+  background: linear-gradient(135deg, var(--w-primary), var(--w-primary-light));
+}
+
+.uth-welcome-aurora-2 {
+  width: 320px;
+  height: 320px;
+  right: -80px;
+  top: 12%;
+  background: linear-gradient(135deg, var(--w-primary-light), #007a73);
+  animation-delay: -2.2s;
+}
+
+.uth-welcome-aurora-3 {
+  width: 280px;
+  height: 280px;
+  bottom: -90px;
+  left: 34%;
+  background: linear-gradient(135deg, var(--w-primary), #f59e0b);
+  animation-delay: -4.1s;
+}
+
+.uth-welcome-card-shell {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 420px;
+  padding: 2.5px;
+  border-radius: 26px;
+  background: linear-gradient(
+    125deg,
+    var(--w-primary-dark),
+    var(--w-primary),
+    var(--w-primary-light),
+    #f59e0b,
+    var(--w-primary),
+    var(--w-primary-dark)
+  );
+  background-size: 260% 260%;
+  animation: uthWelcomeFlow 5s ease infinite;
+  box-shadow:
+    0 24px 68px rgba(11, 18, 32, 0.46),
+    0 0 40px var(--w-glow);
+}
+
+.uth-welcome-card {
+  position: relative;
+  border-radius: 23.5px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  padding: 28px 24px 24px;
+  text-align: center;
+  overflow: hidden;
+}
+
+.uth-welcome-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 118px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--w-soft) 92%, #ffffff) 0%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+}
+
+.uth-welcome-avatar-ring {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 82px;
+  height: 82px;
+  border-radius: 9999px;
+  padding: 3.5px;
+  background: conic-gradient(
+    from 0deg,
+    var(--w-primary-dark),
+    var(--w-primary),
+    var(--w-primary-light),
+    #f59e0b,
+    var(--w-primary-dark)
+  );
+  animation: uthWelcomeSpin 7s linear infinite;
+  box-shadow: 0 12px 26px var(--w-glow);
+}
+
+.uth-welcome-avatar-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, var(--w-primary), var(--w-primary-dark));
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  animation: uthWelcomeSpinReverse 7s linear infinite;
+}
+
+.uth-welcome-title-gradient {
+  background: linear-gradient(
+    90deg,
+    var(--w-primary-dark) 0%,
+    var(--w-primary) 45%,
+    var(--w-primary-light) 80%,
+    var(--w-primary-dark) 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: uthWelcomeTextFlow 4.5s linear infinite;
+}
+
+.uth-welcome-cta {
+  background: linear-gradient(
+    95deg,
+    var(--w-primary-dark) 0%,
+    var(--w-primary) 50%,
+    var(--w-primary-light) 100%
+  );
+  background-size: 200% 200%;
+  animation: uthWelcomeFlow 4.5s ease infinite;
+  box-shadow: 0 10px 24px var(--w-glow);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.uth-welcome-cta:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow: 0 14px 28px var(--w-glow);
+}
+
+.uth-welcome-cta:active {
+  transform: translateY(0) scale(0.99);
+}
+
+@keyframes uthWelcomeFlow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes uthWelcomeTextFlow {
+  0% {
+    background-position: 0% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+@keyframes uthWelcomeSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes uthWelcomeSpinReverse {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes uthWelcomeFloat {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(20px, -16px, 0) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uth-welcome-aurora,
+  .uth-welcome-card-shell,
+  .uth-welcome-avatar-ring,
+  .uth-welcome-avatar-inner,
+  .uth-welcome-title-gradient,
+  .uth-welcome-cta {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .uth-welcome-card {
+    padding: 22px 16px 18px;
+  }
+}

@@ -6,6 +6,11 @@ import { Spinner } from '@/components/ui/spinner';
 import { getVisibleNavItems } from '@/components/app-sidebar';
 import { ThemeProvider } from '@/hooks/use-theme';
 import { Navbar } from './views/components/Navbar';
+import {
+  FirstLoginWelcomeCelebration,
+  hasSeenFirstLoginWelcome,
+  markFirstLoginWelcomeSeen,
+} from './views/components/FirstLoginWelcomeCelebration';
 import { Login } from './views/pages/Login';
 import { User, MatrixResponse, SystemAnnouncement } from './models/entities';
 import {
@@ -143,6 +148,7 @@ export const App: React.FC = () => {
   } | null>(null);
   const [monthlyHonors, setMonthlyHonors] = useState<MonthlyTopHonorsPayload | null>(null);
   const [topHonorsModalOpen, setTopHonorsModalOpen] = useState<boolean>(false);
+  const [firstLoginWelcomeOpen, setFirstLoginWelcomeOpen] = useState<boolean>(false);
   const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState<boolean>(false);
   const [autoAnnouncementQueue, setAutoAnnouncementQueue] = useState<SystemAnnouncement[]>([]);
   const [autoAnnouncementOpen, setAutoAnnouncementOpen] = useState<boolean>(false);
@@ -689,13 +695,26 @@ export const App: React.FC = () => {
     dismissedAnnouncementIdsRef.current.clear();
     setAutoAnnouncementQueue([]);
     setAutoAnnouncementOpen(false);
-  }, [currentUser?.id]);
+    if (isAuthenticated && currentUser?.id && !hasSeenFirstLoginWelcome(currentUser.id)) {
+      setFirstLoginWelcomeOpen(true);
+    } else {
+      setFirstLoginWelcomeOpen(false);
+    }
+  }, [isAuthenticated, currentUser?.id]);
+
+  const showFirstLoginWelcome = Boolean(
+    isAuthenticated &&
+      currentUser?.id &&
+      firstLoginWelcomeOpen &&
+      !supersededSessionInfo?.open
+  );
 
   const mustShowOnboarding = Boolean(
     isAuthenticated &&
       currentUser?.role === 'EMPLOYEE' &&
       currentUser?.mustCompleteOnboarding &&
-      !supersededSessionInfo?.open
+      !supersededSessionInfo?.open &&
+      !showFirstLoginWelcome
   );
 
   // Tự động bật popup thông báo mới / cập nhật ứng dụng 1 lần duy nhất sau khi đăng nhập
@@ -703,6 +722,7 @@ export const App: React.FC = () => {
     if (
       !isAuthenticated ||
       !currentUser?.id ||
+      showFirstLoginWelcome ||
       mustShowOnboarding ||
       supersededSessionInfo?.open ||
       autoAnnouncementOpen
@@ -720,6 +740,7 @@ export const App: React.FC = () => {
   }, [
     isAuthenticated,
     currentUser?.id,
+    showFirstLoginWelcome,
     mustShowOnboarding,
     supersededSessionInfo?.open,
     autoAnnouncementOpen,
@@ -732,6 +753,7 @@ export const App: React.FC = () => {
       monthlyHonors &&
       monthlyHonors.honors.length > 0 &&
       topHonorsModalOpen &&
+      !showFirstLoginWelcome &&
       !mustShowOnboarding &&
       !autoAnnouncementOpen
   );
@@ -893,6 +915,17 @@ export const App: React.FC = () => {
             )}
           </Suspense>
         </Navbar>
+      )}
+
+      {showFirstLoginWelcome && currentUser && (
+        <FirstLoginWelcomeCelebration
+          open={showFirstLoginWelcome}
+          currentUser={currentUser}
+          onContinue={() => {
+            markFirstLoginWelcomeSeen(currentUser.id);
+            setFirstLoginWelcomeOpen(false);
+          }}
+        />
       )}
 
       {isAuthenticated && currentUser && mustShowOnboarding && (
