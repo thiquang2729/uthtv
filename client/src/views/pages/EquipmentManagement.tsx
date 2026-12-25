@@ -381,6 +381,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           { value: 'AUDIO', label: 'Thu âm / Micro (AUDIO)' },
           { value: 'GIMBAL', label: 'Gimbal / Chân máy (GIMBAL)' },
           { value: 'ACCESSORY', label: 'Phụ kiện khác (ACCESSORY)' },
+          { value: 'OTHER_TECH', label: 'Thiết bị công nghệ khác (OTHER_TECH)' },
         ];
 
   const getCategoryLabel = (cat: string): string => {
@@ -399,6 +400,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       STORAGE: 'Thẻ nhớ / Ổ cứng',
       MEMORY_CARD: 'Thẻ nhớ',
       ACCESSORY: 'Phụ kiện khác',
+      OTHER_TECH: 'Thiết bị công nghệ khác',
     };
     return catMap[cat] || fromDb?.name || cat;
   };

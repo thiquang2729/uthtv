@@ -41,6 +41,7 @@ const CATEGORY_PREFIX_MAP: Record<string, string> = {
   STORAGE: 'MEM',
   MEMORY_CARD: 'MEM',
   ACCESSORY: 'ACC',
+  OTHER_TECH: 'TEC',
 };
 
 const formatLocalDate = (d: Date = new Date()): string => {

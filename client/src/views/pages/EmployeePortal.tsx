@@ -728,6 +728,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         LIGHT: 'Đèn quay phim',
         DRONE: 'Flycam / Drone',
         ACCESSORY: 'Phụ kiện',
+        OTHER_TECH: 'Thiết bị công nghệ khác',
       };
       const catLabel = categoryLabels[values.personalDeviceCategory] || 'Thiết bị cá nhân';
       const personalDetailNote = isPersonal && values.customPersonalDevice
@@ -3056,6 +3057,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                               { value: 'LIGHT', label: 'Đèn quay phim / Flash' },
                               { value: 'DRONE', label: 'Flycam / Drone' },
                               { value: 'ACCESSORY', label: 'Phụ kiện khác' },
+                              { value: 'OTHER_TECH', label: 'Thiết bị công nghệ khác' },
                             ]}
                           />
                         </Form.Item>
