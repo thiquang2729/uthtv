@@ -571,34 +571,8 @@ export const App: React.FC = () => {
     } catch {
       if (reqId !== matrixRequestIdRef.current) return;
       toast.error('Không thể tải bảng tổng hợp ma trận kỳ lương!');
-      const lastDay = new Date(y, m, 0).getDate();
-      const days = Array.from({ length: lastDay }, (_, i) => i + 1);
-      setMatrixData({
-        period: {
-          id: `${y}-${String(m).padStart(2, '0')}`,
-          month: m,
-          year: y,
-          title: `Kỳ Lương Tháng ${String(m).padStart(2, '0')}/${y}`,
-          status: 'DRAFT',
-          isLocked: false,
-          isActive: true,
-        },
-        month: m,
-        year: y,
-        daysInMonth: lastDay,
-        days,
-        rows: [],
-        payoutRoutings: [],
-        jobs: [],
-        summary: {
-          totalFixedSalary: 0,
-          totalVariableSalary: 0,
-          totalDirectSalary: 0,
-          grandTotal: 0,
-          totalMembers: 0,
-          totalActiveJobs: 0,
-        },
-      });
+      // Không thể suy ra trạng thái kỳ khi tải lỗi, đặc biệt khi thiếu bản chốt.
+      setMatrixData(null);
     } finally {
       if (reqId === matrixRequestIdRef.current) {
         setLoadingMatrix(false);

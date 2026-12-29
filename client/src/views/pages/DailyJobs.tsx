@@ -1215,52 +1215,18 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         hasPersonalDevice,
       );
 
-      const createdAssignment = await jobsApi.assignUser(selectedJob.id, {
+      const joined = await jobsApi.joinJob(selectedJob.id, {
         userId: targetUserId,
         role: assignedRole,
         roleTitle: values.roleTitle?.trim() || null,
         dailyPay: assignedRate > 0 ? assignedRate : 0,
-        status: "PENDING",
+        deviceId: selectedDeviceIds[0],
       });
 
-      let personalDeviceAssigned = false;
-      for (const devId of selectedDeviceIds) {
-        try {
-          const devItem = devices.find((d) => d.id === devId);
-          await devicesApi.assignDevice({
-            jobId: selectedJob.id,
-            deviceId: devId,
-            operatorId: targetUserId,
-            borrowDate: selectedJob.date,
-            shiftTime: selectedJob.shiftTime,
-            ownershipType:
-              devItem?.ownership === "PERSONAL" ? "PERSONAL" : "UTH_MEDIA",
-          });
-          if (devItem?.ownership === "PERSONAL") {
-            personalDeviceAssigned = true;
-          }
-        } catch (devErr: any) {
-          toast.warning(
-            devErr?.message || "Không thể mượn một thiết bị đã chọn!",
-          );
-        }
-      }
-
-      if (hasPersonalDevice && !personalDeviceAssigned && !isEmployee && createdAssignment?.id) {
-        await jobsApi
-          .updateAssignment(createdAssignment.id, { dailyPay: baseRate > 0 ? baseRate : 0 })
-          .catch(() => {});
-      }
-
-      toast.success(
-        isEmployee
-          ? `Bạn đã tham gia dự án "${selectedJob.title}"${
-              selectedDeviceIds.length > 0
-                ? ` và chọn ${selectedDeviceIds.length} thiết bị`
-                : ""
-            } thành công! Khi hoàn thành, Ban Quản Lý sẽ nghiệm thu và nhập thù lao tại Bảng Lương.`
-          : "Đã phân công nhân sự vào Ekip! Khi hoàn thành Job, Thống Trị / Admin sẽ nhập thù lao tại Bảng Lương.",
-      );
+      const action = isEmployee
+        ? `Bạn đã tham gia dự án "${selectedJob.title}"`
+        : "Đã phân công nhân sự vào Ekip";
+      toast.success(`${action}${joined.deviceId ? " và đăng ký 1 thiết bị" : ""}!`);
       setIsAssignModalVisible(false);
       formAssign.resetFields();
       loadData();

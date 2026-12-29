@@ -173,14 +173,10 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
   const [selectedYear, setSelectedYear] = useState<number>(
     matrixData?.year || new Date().getFullYear()
   );
-  const [localMatrix, setLocalMatrix] = useState<MatrixResponse | null>(matrixData);
-  const [personalPayroll, setPersonalPayroll] = useState<{
-    fixedSalary: number | null;
-    totalDirectPayout: number;
-    directPayouts: Array<{ id: string; amount: number; reason: string; date: string }>;
-    isLocked: boolean;
-  } | null>(null);
-  const [isPeriodLockedRpc, setIsPeriodLockedRpc] = useState<boolean>(false);
+  const [personalPayroll, setPersonalPayroll] = useState<
+    Awaited<ReturnType<typeof payrollApi.getPersonalPayrollSummary>> | null
+  >(null);
+  const loadSequence = useRef(0);
   const [loadingPortal, setLoadingPortal] = useState<boolean>(false);
 
   const [allMonthJobs, setAllMonthJobs] = useState<Job[]>([]);
@@ -290,7 +286,9 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const loadPersonalData = async (m: number = selectedMonth, y: number = selectedYear) => {
     if (!currentUser) return;
+    const request = ++loadSequence.current;
     setLoadingPortal(true);
+    setPersonalPayroll(null);
     try {
       const [jobs, assignments, devicesList, personalSummary] = await Promise.all([
         jobsApi.getJobs({ month: m, year: y }).catch(() => []),
@@ -300,19 +298,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         jobLevelsApi.getJobLevels().catch(() => []),
       ]);
 
-      setLocalMatrix(null);
-      setPersonalPayroll(
-        personalSummary
-          ? {
-              fixedSalary: personalSummary.fixedSalary,
-              totalDirectPayout: personalSummary.totalDirectPayout,
-              directPayouts: personalSummary.directPayouts,
-              isLocked: personalSummary.isLocked,
-            }
-          : null
-      );
-      setIsPeriodLockedRpc(Boolean(personalSummary?.isLocked));
-
+      if (request !== loadSequence.current) return;
+      setPersonalPayroll(personalSummary);
       setAllMonthJobs(jobs);
       setAllDevices(devicesList);
 
@@ -364,7 +351,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       const myDevices = assignments.filter((a) => a.operatorId === currentUser.id);
       setPersonalDevices(myDevices);
     } finally {
-      setLoadingPortal(false);
+      if (request === loadSequence.current) setLoadingPortal(false);
     }
   };
 
@@ -570,35 +557,15 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       );
       const defaultPay = calculateJobPayWithDeviceAllowance(basePay, hasPersonalDevice);
 
-      await jobsApi.assignUser(selectedJobForJoin.id, {
+      const joined = await jobsApi.joinJob(selectedJobForJoin.id, {
         userId: currentUser.id,
         role: assignedRole,
         roleTitle: values.roleTitle?.trim() || undefined,
         dailyPay: defaultPay > 0 ? defaultPay : 0,
-        status: 'PENDING',
-        notes: values.notes?.trim() || undefined,
+        deviceId: selectedDeviceIds[0],
       });
-
-      for (const devId of selectedDeviceIds) {
-        try {
-          const devItem = allDevices.find((d) => d.id === devId);
-          await devicesApi.assignDevice({
-            jobId: selectedJobForJoin.id,
-            deviceId: devId,
-            operatorId: currentUser.id,
-            borrowDate: selectedJobForJoin.date,
-            shiftTime: selectedJobForJoin.shiftTime,
-            ownershipType: devItem?.ownership === 'PERSONAL' ? 'PERSONAL' : 'UTH_MEDIA',
-          });
-        } catch (devErr: any) {
-          toast.warning(devErr?.message || 'Không thể mượn một thiết bị đã chọn!');
-        }
-      }
-
       toast.success(
-        `Đã tham gia dự án "${selectedJobForJoin.title}"${
-          selectedDeviceIds.length > 0 ? ` và chọn ${selectedDeviceIds.length} thiết bị` : ''
-        }!`
+        `Đã tham gia dự án "${selectedJobForJoin.title}"${joined.deviceId ? ' và đăng ký 1 thiết bị' : ''}!`
       );
       setIsJoinModalVisible(false);
       formJoin.resetFields();
@@ -1255,35 +1222,14 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
     readFileAsDataUrl(file, setAvatarPreviewUrl);
   };
 
-  const activeMatrix = localMatrix || matrixData;
-  const userRow = activeMatrix?.rows.find((r) => r.userId === currentUser?.id);
-  const periodLocked = Boolean(
-    isPeriodLockedRpc ||
-      activeMatrix?.period?.status === 'APPROVED' ||
-      activeMatrix?.period?.isLocked
-  );
-
-  const fixedSalary = isEmployee
-    ? 0
-    : personalPayroll?.fixedSalary !== undefined && personalPayroll?.fixedSalary !== null
-    ? personalPayroll.fixedSalary
-    : userRow
-    ? userRow.fixedSalary
-    : currentUser?.baseSalary || 0;
-  const variablePay = userRow
-    ? userRow.totalVariablePay
-    : personalJobs
-        .filter((j) => j.status === 'APPROVED')
-        .reduce((s, j) => s + (j.dailyPay || 0), 0);
-  const directPayout =
-    personalPayroll !== null
-      ? personalPayroll.totalDirectPayout
-      : userRow
-      ? userRow.totalDirectPayout
-      : 0;
-  const totalIncome = isEmployee ? (variablePay + directPayout) : (fixedSalary + variablePay + directPayout);
-
-  const approvedJobCount = personalJobs.filter((j) => j.status === 'APPROVED').length;
+  const periodLocked = personalPayroll?.isLocked ?? true;
+  const fixedSalary = personalPayroll?.fixedSalary ?? currentUser?.baseSalary ?? 0;
+  const approvedJobs = personalJobs.filter((j) => j.status === 'APPROVED');
+  const variablePay = personalPayroll?.closedVariablePay ??
+    approvedJobs.reduce((sum, job) => sum + (job.dailyPay || 0), 0);
+  const directPayout = personalPayroll?.totalDirectPayout ?? 0;
+  const totalIncome = fixedSalary + variablePay + directPayout;
+  const approvedJobCount = approvedJobs.length;
   const pendingJobCount = personalJobs.filter((j) => j.status === 'PENDING').length;
 
   const todayStr = dayjs().format('YYYY-MM-DD');
@@ -1705,6 +1651,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         {/* CỘT PHẢI: HOẠT ĐỘNG & CÔNG VIỆC CỦA TÔI */}
         <div className="xl:col-span-8 space-y-4 ep-right-scroll">
           {/* 1. Thẻ Thống Kê Hoạt Động (Nhân viên) / Thu Nhập (Quản lý) */}
+          {!loadingPortal && !personalPayroll && (
+            <div role="alert" className="rounded-xl border border-amber-300 p-3 text-sm">
+              Không tải được kỳ lương. Tạm khóa thao tác cho đến khi kiểm tra được trạng thái kỳ.
+              <Button variant="outline" className="ml-2" onClick={() => loadPersonalData()}>Thử lại</Button>
+            </div>
+          )}
           {isEmployee ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="rounded-xl p-3.5 bg-white border border-emerald-200 shadow-xs">
@@ -1743,6 +1695,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 <div className="text-[11px] text-[#007a73] mt-0.5">Kho thiết bị Media</div>
               </div>
             </div>
+          ) : !personalPayroll ? (
+            loadingPortal && <div role="status">Đang tải thu nhập…</div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="rounded-xl p-3.5 bg-white border border-slate-300 shadow-xs">
@@ -1761,7 +1715,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 </div>
                 <div className="text-lg font-black text-emerald-700 mt-1">+{formatVND(variablePay)}</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
-                  Từ {approvedJobCount} ca đã hoàn thành
+                  Từ {personalPayroll.closedJobCount ?? approvedJobCount} ca đã hoàn thành
                 </div>
               </div>
 

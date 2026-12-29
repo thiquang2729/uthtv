@@ -1,8 +1,38 @@
 import { supabase, fetchAllSupabasePages } from '../../core/supabaseClient';
-import { mapSalaryPeriod, mapPayoutRouting } from '../mappers';
+import { mapSalaryPeriod, mapPayoutRouting, mapJob, mapUser, mapJobAssignment, mapDeviceAssignment } from '../mappers';
 import type { SalaryPeriod, PayoutRouting } from '../entities';
 
 export const payrollRepository = {
+  findSnapshot: async (periodId: string, userId?: string) => {
+    const { data, error } = await supabase.rpc('get_payroll_snapshot', {
+      p_period_id: periodId,
+      p_user_id: userId ?? null,
+    });
+    if (error) throw error;
+    if (!data) throw new Error('Không tìm thấy dữ liệu đã chốt của kỳ lương.');
+
+    const jobs = data.jobs.map(mapJob) as ReturnType<typeof mapJob>[];
+    const jobsById = new Map(jobs.map(job => [job.id, job]));
+    for (const assignment of data.assignments) {
+      jobsById.get(assignment.job_id)?.assignments.push(mapJobAssignment(assignment));
+    }
+    for (const device of data.devices) {
+      jobsById.get(device.job_id)?.deviceAssignments.push(mapDeviceAssignment(device));
+    }
+    return {
+      jobs,
+      users: data.users.map(mapUser) as ReturnType<typeof mapUser>[],
+      periodSalaries: data.users.map((u: any) => ({
+        user_id: u.id,
+        fixed_salary: u.base_salary,
+        payout_source: u.payout_source,
+        delegate_note: u.delegate_note,
+      })),
+      directPayouts: data.directPayouts,
+      payoutRoutings: data.payoutRoutings.map(mapPayoutRouting),
+    };
+  },
+
   findPeriods: async (): Promise<SalaryPeriod[]> => {
     const { data, error } = await supabase
       .from('salary_periods')
@@ -85,6 +115,14 @@ export const payrollRepository = {
       is_locked?: boolean;
     }
   ): Promise<SalaryPeriod> => {
+    if (payload.status === 'APPROVED') {
+      const { data, error } = await supabase.rpc('approve_salary_period', {
+        p_period_id: id,
+        p_approved_by: payload.approved_by || 'Ban Quản Lý',
+      }).single();
+      if (error) throw error;
+      return mapSalaryPeriod(data);
+    }
     const { data, error } = await supabase
       .from('salary_periods')
       .update(payload)

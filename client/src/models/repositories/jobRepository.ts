@@ -345,6 +345,35 @@ export const jobRepository = {
     emitLeaderboardRealtimeSignal();
   },
 
+  joinWithDevice: async (payload: {
+    jobId: string;
+    userId: string;
+    role: string;
+    roleTitle?: string;
+    deviceId: string;
+    dailyPay: number;
+  }): Promise<string> => {
+    const { data, error } = await supabase.rpc('join_job_with_device', {
+      p_job_id: payload.jobId,
+      p_user_id: payload.userId,
+      p_role: payload.role,
+      p_role_title: payload.roleTitle || null,
+      p_device_id: payload.deviceId,
+      p_daily_pay: payload.dailyPay,
+    });
+    if (error || !data) {
+      if (error?.code === 'P0001' || error?.code === '23505') {
+        const reason = error.code === '23505'
+          ? 'Phân công hoặc thiết bị đã được đăng ký.'
+          : error.message;
+        throw new AppError(`Không thể đăng ký Job kèm thiết bị. ${reason} Chưa lưu lượt đăng ký này.`);
+      }
+      throw new AppError('Chưa xác nhận được kết quả đăng ký Job và thiết bị. Vui lòng tải lại để kiểm tra.');
+    }
+    emitLeaderboardRealtimeSignal();
+    return data;
+  },
+
   insertAssignment: async (payload: {
     job_id: string;
     user_id: string;

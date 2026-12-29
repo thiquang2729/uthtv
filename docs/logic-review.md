@@ -12,7 +12,15 @@ npm run build
 - Test runner: **Vitest 4.1.12** kết hợp **Vite 6.4+**.
 - Chế độ theo dõi: `npm --prefix client run test:watch`.
 - Tất cả repository trong unit test được mock, không gọi Supabase thật.
-- Chưa có test tích hợp PostgreSQL/RLS hoặc test giao diện end-to-end.
+- Có test PostgreSQL cho migration 010 tại [supabase/tests/010_regression.sql](../supabase/tests/010_regression.sql). Chạy riêng trên database kiểm thử sau migration, với quyền tạo dữ liệu mẫu và chuyển sang role `authenticated`. Script kết thúc bằng `rollback`. Chưa có test giao diện end-to-end.
+
+## Nâng cấp kỳ lương và đăng ký Job kèm thiết bị
+
+Trên hệ thống đã cập nhật đến migration 009, chạy [migration 010](../supabase/migrations/010_payroll_snapshot_and_atomic_job_join.sql) trong Supabase SQL Editor trước khi triển khai client mới. **Không chạy `database_complete.sql` trên hệ thống đang có dữ liệu** vì script khởi tạo sẽ xóa dữ liệu cũ.
+
+- Khi chốt, PostgreSQL lưu dữ liệu tính lương trong cùng giao dịch. Ma trận, file Excel, luồng chi trả và thẻ thu nhập đọc từ bản đã chốt. Chuyển sang trạng thái đã thanh toán vẫn giữ bản này. Mở khóa sẽ bỏ bản chốt và kỳ lương quay lại dùng số liệu hiện hành. Chốt lại sẽ tạo bản mới.
+- Với các kỳ đã khóa từ trước, migration lưu số liệu còn có tại thời điểm nâng cấp. Nên đối chiếu với file lương đã xuất nếu lương cơ bản từng thay đổi. Chạy lại migration sẽ giữ nguyên các bản đã lưu.
+- Đăng ký Job kèm thiết bị ở Cổng cá nhân và Quản lý Job dùng chung một giao dịch. Nếu một bước thất bại, cả hai bước được hoàn tác. Có thể chọn máy khác hoặc bỏ chọn máy và gửi lại.
 
 ## Các lỗi logic trước đây (BUG-01 → BUG-06)
 

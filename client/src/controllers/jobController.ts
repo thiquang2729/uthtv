@@ -296,6 +296,22 @@ export const jobController = {
     return jobRepository.deleteJobById(id);
   },
 
+  joinJob: async (jobId: string, assignment: {
+    userId: string;
+    role: string;
+    roleTitle?: string;
+    dailyPay: number;
+    deviceId?: string;
+  }): Promise<{ assignmentId: string; deviceId?: string }> => {
+    const { deviceId, ...member } = assignment;
+    if (!deviceId) {
+      const created = await jobController.assignUser(jobId, { ...member, status: 'PENDING' });
+      return { assignmentId: created.id };
+    }
+    const assignmentId = await jobRepository.joinWithDevice({ ...member, jobId, deviceId });
+    return { assignmentId, deviceId };
+  },
+
   assignUser: async (jobId: string, assignmentData: any): Promise<JobAssignment> => {
     const targetJob = await jobRepository.findJobById(jobId);
     if (!targetJob || targetJob.isActive === false) {

@@ -59,6 +59,21 @@ const resolveRealPeriodId = async (periodId: string): Promise<string> => {
   }
 };
 
+const isClosed = (period?: SalaryPeriod | null) =>
+  Boolean(period?.isLocked || period?.status === 'APPROVED' || period?.status === 'PAID');
+
+async function loadMatrixInputs(period: SalaryPeriod | null, month: number, year: number) {
+  if (period && isClosed(period)) return payrollRepository.findSnapshot(period.id);
+  const [users, jobs, periodSalaries, directPayouts, payoutRoutings] = await Promise.all([
+    userRepository.findAllIncludingInactive?.() ?? userRepository.findAllActive(),
+    jobRepository.findJobs({ month, year }),
+    period ? payrollRepository.findPeriodUserSalaries(period.id) : [],
+    period ? payrollRepository.findDirectPayouts(period.id) : [],
+    period ? payrollRepository.findPayoutRoutings(period.id) : [],
+  ]);
+  return { users, jobs, periodSalaries, directPayouts, payoutRoutings };
+}
+
 const ensurePeriodUnlocked = async (periodId: string): Promise<void> => {
   if (typeof payrollRepository.findPeriodById !== 'function') return;
   const period = await payrollRepository.findPeriodById(periodId).catch(() => null);
@@ -81,16 +96,6 @@ export const payrollController = {
   },
 
   getMatrix: async (month: number, year: number): Promise<MatrixResponse> => {
-    const loadAllUsers =
-      typeof userRepository.findAllIncludingInactive === 'function'
-        ? userRepository.findAllIncludingInactive()
-        : userRepository.findAllActive();
-
-    const [users, jobs] = await Promise.all([
-      loadAllUsers,
-      jobRepository.findJobs({ month, year }),
-    ]);
-
     let period = await payrollRepository.findPeriodByMonthYear(month, year);
     if (!period) {
       try {
@@ -119,13 +124,8 @@ export const payrollController = {
       }
     }
 
-    const [periodSalaries, directPayouts, payoutRoutings] = period?.id
-      ? await Promise.all([
-          payrollRepository.findPeriodUserSalaries(period.id),
-          payrollRepository.findDirectPayouts(period.id),
-          payrollRepository.findPayoutRoutings(period.id),
-        ])
-      : [[], [], []];
+    const { users, jobs, periodSalaries, directPayouts, payoutRoutings } =
+      await loadMatrixInputs(period, month, year);
 
     const lastDay = new Date(year, month, 0).getDate();
 
@@ -361,7 +361,7 @@ export const payrollController = {
     const daysInMonth = lastDay;
     const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
-    const safePeriod: SalaryPeriod = period || {
+    const safePeriod: SalaryPeriod = period ? { ...period, isLocked: isClosed(period) } : {
       id: `${year}-${String(month).padStart(2, '0')}`,
       month,
       year,
@@ -395,20 +395,15 @@ export const payrollController = {
     period: SalaryPeriod | null;
     isLocked: boolean;
     fixedSalary: number | null;
+    closedVariablePay?: number;
+    closedJobCount?: number;
     payoutSource?: string;
     delegateNote?: string;
     directPayouts: Array<{ id: string; amount: number; reason: string; date: string }>;
     totalDirectPayout: number;
   }> => {
-    const [period, lockedRpc] = await Promise.all([
-      payrollRepository.findPeriodByMonthYear(month, year).catch(() => null),
-      payrollController.isPeriodLocked(month, year).catch(() => false),
-    ]);
-
-    const isLocked = Boolean(
-      lockedRpc ||
-        (period && (period.isLocked || period.status === 'APPROVED' || period.status === 'PAID'))
-    );
+    const period = await payrollRepository.findPeriodByMonthYear(month, year);
+    const isLocked = isClosed(period);
 
     if (!period?.id) {
       return {
@@ -420,14 +415,16 @@ export const payrollController = {
       };
     }
 
-    const [userSal, userDirects] = await Promise.all([
-      typeof payrollRepository.findPeriodUserSalaryForUser === 'function'
-        ? payrollRepository.findPeriodUserSalaryForUser(period.id, userId).catch(() => null)
-        : Promise.resolve(null),
-      typeof payrollRepository.findDirectPayoutsForUser === 'function'
-        ? payrollRepository.findDirectPayoutsForUser(period.id, userId).catch(() => [])
-        : Promise.resolve([]),
-    ]);
+    const snapshot = isLocked ? await payrollRepository.findSnapshot(period.id, userId) : null;
+    const [userSal, userDirects] = snapshot
+      ? [snapshot.periodSalaries.find((s: any) => s.user_id === userId), snapshot.directPayouts]
+      : await Promise.all([
+          payrollRepository.findPeriodUserSalaryForUser(period.id, userId),
+          payrollRepository.findDirectPayoutsForUser(period.id, userId),
+        ]);
+    const approved = snapshot?.jobs.flatMap(job =>
+      job.assignments.filter(a => a.userId === userId && a.status === 'APPROVED')
+    );
 
     const mappedDirects = (userDirects || []).map((dp: any) => ({
       id: dp.id,
@@ -439,10 +436,12 @@ export const payrollController = {
     return {
       period,
       isLocked,
+      closedVariablePay: approved?.reduce((sum, a) => sum + a.dailyPay, 0),
+      closedJobCount: approved?.length,
       fixedSalary:
         userSal?.fixed_salary !== undefined && userSal?.fixed_salary !== null
           ? Number(userSal.fixed_salary)
-          : null,
+          : isLocked ? 0 : null,
       payoutSource: userSal?.payout_source,
       delegateNote: userSal?.delegate_note,
       directPayouts: mappedDirects,
