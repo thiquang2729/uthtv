@@ -66,6 +66,8 @@ import {
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
+  LayoutGrid,
+  Table2,
   Search,
   X,
   User as UserIcon,
@@ -3808,9 +3810,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const desktopJobColumns = useMemo<DataTableColumn<Job>[]>(() => {
     return [
       {
-        title: "Ngày & Giờ",
+        title: "Ngày & giờ",
         key: "date",
-        width: "16%",
+        width: "17%",
         align: "left",
         sorter: (a, b) => (a.date || "").localeCompare(b.date || ""),
         render: (_val, record) => {
@@ -3821,9 +3823,9 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             record.endDate && record.endDate !== record.date,
           );
           return (
-            <div className="flex items-center gap-3 whitespace-nowrap">
+            <div className="flex items-center gap-2.5 whitespace-nowrap">
               <div
-                className={`w-11 h-11 rounded-2xl flex flex-col items-center justify-center shrink-0 ${
+                className={`size-10 rounded-xl flex flex-col items-center justify-center shrink-0 ${
                   isToday ? "dj-teal-tile-solid" : "dj-teal-tile"
                 }`}
               >
@@ -3839,7 +3841,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 </span>
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-slate-900 dark:text-foreground text-sm tabular-nums">
+                <div className="font-bold whitespace-normal text-slate-900 dark:text-foreground text-sm tabular-nums">
                   {d.format("DD/MM")}
                   {hasDateRange && (
                     <span className="text-slate-400 font-medium">
@@ -3858,7 +3860,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       {
         title: "Sự kiện / Nội dung Job",
         key: "title",
-        width: "28%",
+        width: "26%",
         align: "left",
         render: (_val, record) => {
           const isMyJoined = (record.assignments || []).some(
@@ -3886,7 +3888,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 hover:text-slate-900 hover:underline max-w-[260px]"
+                    className="inline-flex items-center gap-1.5 hover:text-slate-900 hover:underline max-w-full"
                   >
                     <MapPin className="size-3.5 text-slate-400 shrink-0" />
                     <span className="truncate">
@@ -3920,7 +3922,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       {
         title: "Chuyên môn",
         key: "department",
-        width: "14%",
+        width: "17%",
         align: "center",
         render: (_val, record) => {
           const deptMeta = getDeptMeta(record.department);
@@ -3940,7 +3942,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       {
         title: "Ekip thực hiện",
         key: "crew",
-        width: "16%",
+        width: "14%",
         align: "left",
         render: (_val, record) => {
           const activeCrew = (record.assignments || []).filter(
@@ -4044,7 +4046,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
           return (
             <div className="flex flex-col items-center gap-1.5">
-              <div className="w-28 mx-auto flex items-center gap-2">
+              <div className="w-full max-w-28 mx-auto flex items-center gap-2">
                 <Progress
                   value={pct}
                   indicatorClassName={
@@ -4052,7 +4054,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   }
                   className="flex-1"
                 />
-                <span className="text-[13px] font-bold text-slate-800 dark:text-foreground tabular-nums w-9 text-right">
+                <span className="text-[13px] font-bold text-slate-800 dark:text-foreground tabular-nums w-10 shrink-0 text-right">
                   {pct}%
                 </span>
               </div>
@@ -4084,7 +4086,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         title: "Trạng thái",
         key: "actions",
         width: "13%",
-        align: "right",
+        align: "center",
         render: (_val, record) => {
           const totalCrew = (record.assignments || []).filter(
             (a) => a.status !== "REJECTED",
@@ -4106,11 +4108,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
           return (
             <div
-              className="flex flex-col items-end gap-1.5"
+              className="flex flex-col items-center gap-1.5"
               onClick={(e) => e.stopPropagation()}
             >
               {renderJobStatusBadge(record)}
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-1">
                 {canQuickJoin && (
                   <Button
                     size="sm"
@@ -4633,398 +4635,298 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
       {/* ==================== GIAO DIỆN DESKTOP — TRUNG TÍNH, CHỮ RÕ DỄ ĐỌC ==================== */}
       {!isMobile && (
-        <div className="flex flex-col gap-3.5">
-          {/* Tầng 1: Thanh chuyển Ban nhanh + Tổng quan + Hành động */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-card px-4 py-3 rounded-2xl border border-solid border-slate-200/80 dark:border-border shadow-xs">
-            {!isEmployee ? (
-              <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-slate-100/90 dark:bg-muted/70">
-                {[
-                  { key: "ALL", label: "Tất cả", count: deptCounts.ALL },
-                  {
-                    key: "TECHNICAL",
-                    label: "Ban Kỹ Thuật",
-                    count: deptCounts.TECHNICAL,
-                  },
-                  {
-                    key: "CONTENT",
-                    label: "Ban Biên Tập",
-                    count: deptCounts.CONTENT,
-                  },
-                  {
-                    key: "LOGISTICS",
-                    label: "Ban Hậu Cần",
-                    count: deptCounts.LOGISTICS,
-                  },
-                  ...(deptCounts.SHARED > 0
-                    ? [
-                        {
-                          key: "SHARED",
-                          label: "Toàn Đội",
-                          count: deptCounts.SHARED,
-                        },
-                      ]
-                    : []),
-                ].map((tab) => {
-                  const active = selectedDeptFilter === tab.key;
+        <div className="dj-desktop flex min-w-0 flex-col gap-4">
+          <Card className="gap-0 rounded-xl px-4 shadow-xs">
+            <div className="dj-toolbar">
+              <div
+                className="dj-scope"
+                role="group"
+                aria-label={isEmployee ? "Tham gia" : "Ban phụ trách"}
+              >
+                {(isEmployee
+                  ? [
+                      { key: "ALL", label: "Tất cả", count: visibleBaseJobs.length },
+                      { key: "OPEN", label: "Còn chỗ", count: openJobsCount },
+                      { key: "MINE", label: "Của tôi", count: myJobsCount },
+                    ]
+                  : [
+                      { key: "ALL", label: "Tất cả", count: deptCounts.ALL },
+                      { key: "TECHNICAL", label: "Ban Kỹ Thuật", count: deptCounts.TECHNICAL },
+                      { key: "CONTENT", label: "Ban Biên Tập", count: deptCounts.CONTENT },
+                      { key: "LOGISTICS", label: "Ban Hậu Cần", count: deptCounts.LOGISTICS },
+                      ...(deptCounts.SHARED > 0
+                        ? [{ key: "SHARED", label: "Toàn Đội", count: deptCounts.SHARED }]
+                        : []),
+                    ]
+                ).map(({ key, label, count }) => {
+                  const selected = (isEmployee ? selectedParticipationFilter : selectedDeptFilter) === key;
                   return (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setSelectedDeptFilter(tab.key)}
-                      className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full text-[13.5px] font-semibold transition-colors ${
-                        active
-                          ? "bg-[#007a73] text-white shadow-xs"
-                          : "text-slate-600 dark:text-muted-foreground hover:bg-white/80 dark:hover:bg-card hover:text-slate-900 dark:hover:text-foreground"
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                      <span
-                        className={
-                          active
-                            ? "text-white/85 tabular-nums font-bold"
-                            : "text-slate-400 tabular-nums font-semibold"
+                    <Button
+                      key={key}
+                      variant={selected ? "default" : "ghost"}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        if (isEmployee) {
+                          if (key === "ALL" || key === "OPEN" || key === "MINE") {
+                            setSelectedParticipationFilter(key);
+                          }
+                        } else {
+                          setSelectedDeptFilter(key);
                         }
-                      >
-                        {tab.count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-slate-100/90 dark:bg-muted/70">
-                {(
-                  [
-                    { key: "ALL", label: `Tất cả (${visibleBaseJobs.length})` },
-                    { key: "OPEN", label: `Còn chỗ (${openJobsCount})` },
-                    { key: "MINE", label: `Của tôi (${myJobsCount})` },
-                  ] as const
-                ).map((seg) => {
-                  const active = selectedParticipationFilter === seg.key;
-                  return (
-                    <button
-                      key={seg.key}
-                      type="button"
-                      onClick={() => setSelectedParticipationFilter(seg.key)}
-                      className={`inline-flex items-center h-8 px-3.5 rounded-full text-[13.5px] font-semibold transition-colors ${
-                        active
-                          ? "bg-[#007a73] text-white shadow-xs"
-                          : "text-slate-600 dark:text-muted-foreground hover:bg-white/80 dark:hover:bg-card hover:text-slate-900 dark:hover:text-foreground"
-                      }`}
+                      }}
+                      className="h-9 gap-1.5 px-2.5 text-[13px]"
                     >
-                      {seg.label}
-                    </button>
+                      {label}
+                      <span className={`min-w-5 rounded-md px-1 text-xs leading-5 tabular-nums ${
+                        selected ? "bg-white/20" : "bg-muted text-muted-foreground"
+                      }`}>
+                        {count}
+                      </span>
+                    </Button>
                   );
                 })}
               </div>
-            )}
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="hidden xl:flex items-center gap-2.5 h-9 text-[13px] bg-slate-50 dark:bg-muted/60 px-4 rounded-full border border-solid border-slate-200/80 dark:border-border text-slate-600 dark:text-muted-foreground font-medium">
-                <span>
-                  Tổng Job:{" "}
-                  <strong className="text-slate-900 dark:text-foreground tabular-nums">
-                    {filteredJobs.length}
-                  </strong>
-                </span>
-                <span className="text-slate-300">•</span>
-                <span>
-                  Ekip xong:{" "}
-                  <strong className="text-[#007a73] dark:text-teal-400 tabular-nums">
-                    {totalCompletedCrew}/{totalMonthCrew} ({completionPct}%)
-                  </strong>
-                </span>
-                <span className="text-slate-300">•</span>
-                <span>
-                  Ấn phẩm:{" "}
-                  <strong className="text-slate-900 dark:text-foreground tabular-nums">
-                    {totalMonthDeliverables}
-                  </strong>
-                </span>
-              </div>
-
-              {isLeadOrAdmin && (
+              <div className="dj-job-actions">
+                {isLeadOrAdmin && (
+                  <Button variant="outline" size="lg" onClick={() => setIsCampaignModalVisible(true)}>
+                    <Flag />
+                    Chiến dịch ({campaigns.length})
+                  </Button>
+                )}
                 <Button
                   variant="outline"
-                  size="sm"
-                  onClick={() => setIsCampaignModalVisible(true)}
-                  className="h-9 px-3.5 rounded-full text-[13.5px] font-semibold border border-solid border-slate-200"
+                  size="lg"
+                  onClick={() => void loadData()}
+                  title="Làm mới dữ liệu"
+                  aria-label="Làm mới dữ liệu"
                 >
-                  <Flag className="size-4" />
-                  <span>Chiến dịch ({campaigns.length})</span>
+                  <RefreshCw className={loading ? "animate-spin" : ""} />
+                  <span className="dj-refresh-label">Làm mới</span>
                 </Button>
-              )}
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void loadData()}
-                className="h-9 px-3 rounded-full text-[13.5px] font-semibold border border-solid border-slate-200"
-                title="Làm mới dữ liệu"
-              >
-                <RefreshCw
-                  className={`size-4 ${loading ? "animate-spin" : ""}`}
-                />
-                <span className="hidden 2xl:inline">Làm mới</span>
-              </Button>
-
-              {!isMonthLocked ? (
-                <Button
-                  variant="default"
-                  size="sm"
-                  onClick={() => openCreateJobModal()}
-                  className="h-9 px-4 rounded-full text-[13.5px] font-semibold"
-                >
-                  <Plus className="size-4" />
-                  <span>{isEmployee ? "Đề xuất Job mới" : "Tạo Job mới"}</span>
-                </Button>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-slate-100 text-slate-700 border border-solid border-slate-200 text-[13px] font-semibold">
-                  <Lock className="size-3.5" />
-                  <span>
-                    Khóa T{selectedMonth}/{selectedYear}
-                  </span>
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Tầng 2: Thanh lọc chữ rõ ràng + Chuyển chế độ Bảng / Thẻ theo ngày */}
-          <Card className="rounded-2xl border border-solid border-slate-200/80 dark:border-border shadow-xs py-2.5 px-4 gap-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center h-9 rounded-full border border-solid border-slate-200 dark:border-border bg-background px-1">
-                  <button
-                    type="button"
-                    onClick={() => stepMonth(-1)}
-                    aria-label="Tháng trước"
-                    className="inline-flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-muted transition-colors"
-                  >
-                    <ChevronLeft className="size-4" />
-                  </button>
-                  <MonthPicker
-                    month={selectedMonth}
-                    year={selectedYear}
-                    onChange={(month, year) => {
-                      setSelectedMonth(month);
-                      setSelectedYear(year);
-                    }}
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 w-[162px] rounded-full font-semibold text-[13.5px] text-slate-900 dark:text-foreground"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => stepMonth(1)}
-                    aria-label="Tháng sau"
-                    className="inline-flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-muted transition-colors"
-                  >
-                    <ChevronRight className="size-4" />
-                  </button>
-                </div>
-
-                {!isEmployee && (
-                  <Tabs
-                    value={selectedParticipationFilter}
-                    onValueChange={(val) =>
-                      setSelectedParticipationFilter(
-                        val as "ALL" | "OPEN" | "MINE",
-                      )
-                    }
-                  >
-                    <TabsList className="h-9 p-1 rounded-full">
-                      <TabsTrigger
-                        value="ALL"
-                        className="h-7 px-3.5 rounded-full text-[13px] font-medium"
-                      >
-                        Tất cả
-                      </TabsTrigger>
-                      <TabsTrigger
-                        value="OPEN"
-                        className="h-7 px-3.5 rounded-full text-[13px] font-medium"
-                      >
-                        Còn chỗ ({openJobsCount})
-                      </TabsTrigger>
-                      <TabsTrigger
-                        value="MINE"
-                        className="h-7 px-3.5 rounded-full text-[13px] font-medium"
-                      >
-                        Của tôi ({myJobsCount})
-                      </TabsTrigger>
-                    </TabsList>
-                  </Tabs>
+                {!isMonthLocked ? (
+                  <Button size="lg" onClick={() => openCreateJobModal()}>
+                    <Plus />
+                    {isEmployee ? "Đề xuất Job mới" : "Tạo Job mới"}
+                  </Button>
+                ) : (
+                  <Badge variant="neutral" className="h-9 gap-1.5 px-3 text-[13px]">
+                    <Lock /> Khóa T{selectedMonth}/{selectedYear}
+                  </Badge>
                 )}
+              </div>
+            </div>
 
-                <SelectField
-                  size="sm"
-                  value={selectedStatusFilter}
-                  onChange={(v) => setSelectedStatusFilter(v as any)}
-                  className="h-9 w-[166px] rounded-full px-3.5 text-[13.5px]"
-                  options={[
-                    { value: "ALL", label: "Tất cả trạng thái" },
-                    { value: "ACTIVE", label: "Đang triển khai" },
-                    { value: "COMPLETED", label: "Đã xong" },
-                    { value: "PAST", label: "Đã qua ngày" },
-                  ]}
-                />
-
-                <Popover
-                  open={desktopFiltersOpen}
-                  onOpenChange={setDesktopFiltersOpen}
+            <div className={isEmployee ? "dj-filters is-employee" : "dj-filters"}>
+              <div className="dj-month inline-flex items-center h-9 rounded-lg border border-solid border-slate-200 dark:border-border bg-background px-1">
+                <button
+                  type="button"
+                  onClick={() => stepMonth(-1)}
+                  aria-label="Tháng trước"
+                  className="inline-flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-muted transition-colors"
                 >
-                  <PopoverTrigger
-                    render={
-                      <Button
-                        type="button"
-                        variant={
-                          secondaryFilterCount > 0 || desktopFiltersOpen
-                            ? "default"
-                            : "outline"
-                        }
-                        size="sm"
-                        className="h-9 px-3.5 rounded-full text-[13.5px] font-semibold border border-solid border-slate-200"
-                      />
-                    }
-                  >
-                    <SlidersHorizontal className="size-3.5" />
-                    <span>Bộ lọc</span>
-                    {secondaryFilterCount > 0 && (
-                      <span className="tabular-nums">
-                        ({secondaryFilterCount})
-                      </span>
-                    )}
-                  </PopoverTrigger>
-                  <PopoverContent align="start" className="w-80 rounded-2xl p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-slate-900 dark:text-foreground">
-                        Bộ lọc nâng cao
-                      </span>
-                      {secondaryFilterCount > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedStatusFilter("ALL");
-                            setSelectedCampaignFilter("ALL");
-                            setSelectedLevelFilter("ALL");
-                            setSelectedDateFilter("");
-                          }}
-                          className="text-xs font-semibold text-rose-600 hover:underline"
-                        >
-                          Đặt lại
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="text-[13px] text-slate-600 block">
-                        Chiến dịch
-                      </label>
-                      <SelectField
-                        value={selectedCampaignFilter}
-                        onChange={setSelectedCampaignFilter}
-                        className="w-full text-[13.5px]"
-                        options={[
-                          { value: "ALL", label: "Tất cả chiến dịch" },
-                          ...campaigns.map((c) => ({
-                            value: c.id,
-                            label: `${c.name}`,
-                          })),
-                        ]}
-                      />
-                    </div>
-
-                    {!isEmployee && (
-                      <div className="space-y-1">
-                        <label className="text-[13px] text-slate-600 block">
-                          Cấp độ (Level)
-                        </label>
-                        <SelectField
-                          value={selectedLevelFilter}
-                          onChange={setSelectedLevelFilter}
-                          className="w-full text-[13.5px]"
-                          options={[
-                            { value: "ALL", label: "Tất cả level" },
-                            ...activeLevelOptions,
-                          ]}
-                        />
-                      </div>
-                    )}
-
-                    <div className="space-y-1">
-                      <label className="text-[13px] text-slate-600 block">
-                        Ngày cụ thể
-                      </label>
-                      <DatePicker
-                        value={
-                          selectedDateFilter ? dayjs(selectedDateFilter) : null
-                        }
-                        placeholder="Chọn ngày quay"
-                        onChange={(date) =>
-                          setSelectedDateFilter(
-                            date ? date.format("YYYY-MM-DD") : "",
-                          )
-                        }
-                        allowClear
-                        className="w-full"
-                      />
-                    </div>
-                  </PopoverContent>
-                </Popover>
+                  <ChevronLeft className="size-4" />
+                </button>
+                <MonthPicker
+                  month={selectedMonth}
+                  year={selectedYear}
+                  onChange={(month, year) => {
+                    setSelectedMonth(month);
+                    setSelectedYear(year);
+                  }}
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 w-[158px] rounded-md font-semibold text-[13px] text-slate-900 dark:text-foreground"
+                />
+                <button
+                  type="button"
+                  onClick={() => stepMonth(1)}
+                  aria-label="Tháng sau"
+                  className="inline-flex size-7 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:hover:bg-muted transition-colors"
+                >
+                  <ChevronRight className="size-4" />
+                </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <InputGroup className="h-9 w-[220px] xl:w-[250px] rounded-full bg-background">
-                  <InputGroupAddon align="inline-start">
-                    <Search className="size-4 text-muted-foreground" />
-                  </InputGroupAddon>
-                  <InputGroupInput
-                    placeholder="Tìm Job, địa điểm, ekip..."
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                    className="text-[13.5px]"
-                  />
-                  {searchText && (
-                    <InputGroupAddon align="inline-end">
-                      <InputGroupButton
-                        size="icon-xs"
-                        onClick={() => setSearchText("")}
-                        aria-label="Xóa tìm kiếm"
-                        className="rounded-full"
-                      >
-                        <X />
-                      </InputGroupButton>
-                    </InputGroupAddon>
-                  )}
-                </InputGroup>
-
+              {!isEmployee && (
                 <Tabs
-                  value={desktopViewMode}
+                  className="dj-participation"
+                  value={selectedParticipationFilter}
                   onValueChange={(val) =>
-                    setDesktopViewMode(val as "TABLE" | "CARDS")
+                    setSelectedParticipationFilter(
+                      val as "ALL" | "OPEN" | "MINE",
+                    )
                   }
                 >
-                  <TabsList className="h-9 p-1 rounded-full">
+                  <TabsList aria-label="Tham gia" className="h-9 w-full">
                     <TabsTrigger
-                      value="TABLE"
-                      className="h-7 px-3.5 rounded-full text-[13px] font-semibold"
+                      value="ALL"
+                      className="h-7 px-2.5 text-[13px] font-medium"
                     >
-                      Bảng
+                      Tất cả
                     </TabsTrigger>
                     <TabsTrigger
-                      value="CARDS"
-                      className="h-7 px-3.5 rounded-full text-[13px] font-semibold"
+                      value="OPEN"
+                      className="h-7 px-2.5 text-[13px] font-medium"
                     >
-                      Thẻ theo ngày
+                      Còn chỗ ({openJobsCount})
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="MINE"
+                      className="h-7 px-2.5 text-[13px] font-medium"
+                    >
+                      Của tôi ({myJobsCount})
                     </TabsTrigger>
                   </TabsList>
                 </Tabs>
-              </div>
+              )}
+
+              <SelectField
+                size="sm"
+                value={selectedStatusFilter}
+                onChange={(v) => setSelectedStatusFilter(v as any)}
+                className="h-9 w-full px-3 data-[size=sm]:h-9 data-[size=sm]:text-[13px]"
+                options={[
+                  { value: "ALL", label: "Tất cả trạng thái" },
+                  { value: "ACTIVE", label: "Đang triển khai" },
+                  { value: "COMPLETED", label: "Đã xong" },
+                  { value: "PAST", label: "Đã qua ngày" },
+                ]}
+              />
+
+              <Popover
+                open={desktopFiltersOpen}
+                onOpenChange={setDesktopFiltersOpen}
+              >
+                <PopoverTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant={
+                        secondaryFilterCount > 0 || desktopFiltersOpen
+                          ? "default"
+                          : "outline"
+                      }
+                      size="sm"
+                      className="h-9 px-3 text-[13px]"
+                    />
+                  }
+                >
+                  <SlidersHorizontal className="size-3.5" />
+                  <span>Bộ lọc</span>
+                  {secondaryFilterCount > 0 && (
+                    <span className="tabular-nums">
+                      ({secondaryFilterCount})
+                    </span>
+                  )}
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-80 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-slate-900 dark:text-foreground">
+                      Bộ lọc nâng cao
+                    </span>
+                    {secondaryFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedStatusFilter("ALL");
+                          setSelectedCampaignFilter("ALL");
+                          setSelectedLevelFilter("ALL");
+                          setSelectedDateFilter("");
+                        }}
+                        className="text-xs font-semibold text-rose-600 hover:underline"
+                      >
+                        Đặt lại
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[13px] text-slate-600 block">
+                      Chiến dịch
+                    </label>
+                    <SelectField
+                      value={selectedCampaignFilter}
+                      onChange={setSelectedCampaignFilter}
+                      className="w-full text-[13.5px]"
+                      options={[
+                        { value: "ALL", label: "Tất cả chiến dịch" },
+                        ...campaigns.map((c) => ({
+                          value: c.id,
+                          label: `${c.name}`,
+                        })),
+                      ]}
+                    />
+                  </div>
+
+                  {!isEmployee && (
+                    <div className="space-y-1">
+                      <label className="text-[13px] text-slate-600 block">
+                        Cấp độ (Level)
+                      </label>
+                      <SelectField
+                        value={selectedLevelFilter}
+                        onChange={setSelectedLevelFilter}
+                        className="w-full text-[13.5px]"
+                        options={[
+                          { value: "ALL", label: "Tất cả level" },
+                          ...activeLevelOptions,
+                        ]}
+                      />
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <label className="text-[13px] text-slate-600 block">
+                      Ngày cụ thể
+                    </label>
+                    <DatePicker
+                      value={
+                        selectedDateFilter ? dayjs(selectedDateFilter) : null
+                      }
+                      placeholder="Chọn ngày quay"
+                      onChange={(date) =>
+                        setSelectedDateFilter(
+                          date ? date.format("YYYY-MM-DD") : "",
+                        )
+                      }
+                      allowClear
+                      className="w-full"
+                    />
+                  </div>
+                </PopoverContent>
+              </Popover>
+
+              <InputGroup className="dj-search h-9 bg-background">
+                <InputGroupAddon align="inline-start">
+                  <Search className="size-4 text-muted-foreground" />
+                </InputGroupAddon>
+                <InputGroupInput
+                  aria-label="Tìm Job, địa điểm, ekip"
+                  placeholder="Tìm Job, địa điểm, ekip..."
+                  value={searchText}
+                  onChange={(e) => setSearchText(e.target.value)}
+                  className="text-[13.5px]"
+                />
+                {searchText && (
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      onClick={() => setSearchText("")}
+                      aria-label="Xóa tìm kiếm"
+                      className="rounded-full"
+                    >
+                      <X />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
             </div>
 
             {(selectedCampaignFilter !== "ALL" ||
               (!isEmployee && selectedLevelFilter !== "ALL") ||
               Boolean(selectedDateFilter)) && (
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-0 border-t border-solid border-slate-100 dark:border-border text-[13px] text-slate-600">
+              <div className="flex flex-wrap items-center gap-2 py-3 border-0 border-t border-solid border-slate-100 dark:border-border text-[13px] text-slate-600">
                 {selectedCampaignFilter !== "ALL" && (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-solid border-slate-200 text-slate-700 font-medium">
                     Chiến dịch:{" "}
@@ -5081,37 +4983,56 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             )}
           </Card>
 
-          {/* Tầng 3A: Chế độ Bảng (Trung tính, chữ lớn thoáng, không màu mè) */}
-          {desktopViewMode === "TABLE" && (
-            <Card className="rounded-2xl border border-solid border-slate-200/80 dark:border-border shadow-xs overflow-hidden p-0 gap-0">
-              <div className="bg-slate-50/80 dark:bg-muted/40 border-0 border-b border-solid border-slate-200 dark:border-border px-4 py-2.5 flex items-center justify-between text-[13px] text-slate-600 dark:text-muted-foreground gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-2">
-                  <CalendarDays className="size-4 text-[#007a73] dark:text-teal-400 shrink-0" />
-                  <span>
-                    Hiển thị{" "}
-                    <strong className="text-slate-900 dark:text-foreground tabular-nums">
-                      {filteredJobs.length}
-                    </strong>{" "}
-                    sự kiện trong Tháng {String(selectedMonth).padStart(2, "0")}/
-                    {selectedYear}
-                  </span>
+          <Card className="gap-0 rounded-xl shadow-xs">
+            <div className="dj-results-bar">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground tabular-nums">
+                <span className="inline-flex items-center gap-2 font-semibold text-foreground">
+                  <CalendarDays className="size-4 text-primary" />
+                  {filteredJobs.length} Job tháng {String(selectedMonth).padStart(2, "0")}/{selectedYear}
                 </span>
-                <span className="text-slate-500">
-                  Bấm vào bất kỳ công việc nào để mở điều phối chi tiết
+                <span className="inline-flex items-center gap-1.5 border-l pl-4">
+                  <Users className="size-4" />
+                  {totalMonthCrew > 0 ? (
+                    <>
+                      Ekip hoàn thành
+                      <strong className="text-primary">
+                        {totalCompletedCrew}/{totalMonthCrew} ({completionPct}%)
+                      </strong>
+                    </>
+                  ) : "Chưa có nhân sự"}
+                </span>
+                <span className="inline-flex items-center gap-1.5 border-l pl-4">
+                  <FolderOpen className="size-4" />
+                  <strong className="text-foreground">{totalMonthDeliverables}</strong> ấn phẩm
                 </span>
               </div>
+              <Tabs
+                value={desktopViewMode}
+                onValueChange={(val) => setDesktopViewMode(val as "TABLE" | "CARDS")}
+              >
+                <TabsList aria-label="Cách hiển thị Job" className="h-9">
+                  <TabsTrigger value="TABLE" className="h-7 px-3 text-[13px]">
+                    <Table2 /> Bảng
+                  </TabsTrigger>
+                  <TabsTrigger value="CARDS" className="h-7 px-3 text-[13px]">
+                    <LayoutGrid /> Thẻ theo ngày
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
 
+            {desktopViewMode === "TABLE" && (
               <DataTable
                 dataSource={filteredJobs}
                 columns={desktopJobColumns}
                 rowKey="id"
                 loading={loading}
-                scroll={{ x: 1120 }}
+                scroll={{ x: 996 }}
                 onRow={(record) => ({
                   onClick: () => openJobDetail(record.id, "crew"),
                   className: "cursor-pointer",
                 })}
-                className="dj-spaced-table [&>div:first-child]:rounded-none [&>div:first-child]:border-0 [&>div:first-child]:shadow-none [&>div:last-child]:px-4 [&>div:last-child]:py-3"
+                className="dj-table"
                 pagination={{
                   pageSize: 10,
                   showSizeChanger: true,
@@ -5143,8 +5064,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   ),
                 }}
               />
-            </Card>
-          )}
+            )}
+          </Card>
 
           {/* Tầng 3B: Chế độ Thẻ Theo Ngày (Trung tính, chữ to rõ, không màu mè) */}
           {desktopViewMode === "CARDS" && (
