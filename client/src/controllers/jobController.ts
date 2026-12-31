@@ -1,3 +1,5 @@
+import { payrollRepository } from '../models/repositories/payrollRepository';
+import { jobEditPatch, type JobEditValues } from '../utils/jobEdit';
 import dayjs from 'dayjs';
 import { jobRepository } from '../models/repositories/jobRepository';
 import type { Job, JobAssignment, JobMediaDeliverable, DeviceAssignment } from '../models/entities';
@@ -248,9 +250,33 @@ export const jobController = {
     });
   },
 
+  editJobDetails: async (job: Job, values: JobEditValues): Promise<boolean> => {
+    const patch = jobEditPatch(job, values);
+    if (!Object.keys(patch).length) return false;
+    const source = dayjs(job.date);
+    const target = dayjs(values.date);
+    const periods = source.isSame(target, 'month') ? [source] : [source, target];
+    for (const period of periods) {
+      if (await payrollRepository.isPeriodLockedRpc(period.month() + 1, period.year())) {
+        throw new AppError(`Bảng lương tháng ${period.format('MM/YYYY')} đã khóa. Không thể sửa Job.`, 'PERIOD_LOCKED', 409);
+      }
+    }
+    if (patch.title || patch.date) {
+      const title = normalizeJobTitle(patch.title ?? job.title);
+      const sameDay = await jobRepository.findJobs({ date: patch.date ?? job.date });
+      if (sameDay.some(other => other.id !== job.id && other.isActive !== false &&
+        normalizeJobTitle(other.title) === title)) {
+        throw new AppError('Đã có Job cùng tên vào ngày này.', 'JOB_ALREADY_EXISTS', 409);
+      }
+    }
+    await jobController.updateJob(job.id, patch);
+    return true;
+  },
+
   updateJob: async (id: string, jobData: any): Promise<Job> => {
     return jobRepository.updateJobById(id, {
       title: jobData.title,
+      date: jobData.date,
       end_date:
         jobData.endDate !== undefined
           ? jobData.endDate

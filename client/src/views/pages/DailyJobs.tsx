@@ -63,6 +63,7 @@ import {
   Plus,
   Calendar,
   CalendarDays,
+  CalendarPlus,
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
@@ -133,6 +134,8 @@ import {
   resolveDefaultJobsDeptFilter,
 } from "../../controllers";
 import { getGoogleMapsUrl, formatLocationDisplay } from "../../utils/locationHelper";
+import { EditJobDialog } from "../components/EditJobDialog";
+import { getJobCalendarLink } from "@/utils/jobCalendar";
 import "./DailyJobs.css";
 
 interface DailyJobsProps {
@@ -3612,6 +3615,59 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     );
   };
 
+  const renderEditJobButton = (job: Job) => {
+    if (!canEditPayrollJobs) return null;
+    return (
+      <EditJobDialog
+        key={job.id}
+        job={job}
+        campaigns={campaigns}
+        locations={jobLocationOptions}
+        onSave={async (values) => {
+          if (!(await jobsApi.editJobDetails(job, values))) return;
+          const target = dayjs(values.date);
+          const clearDate = selectedDateFilter && values.date !== selectedDateFilter;
+          const clearCampaign = selectedCampaignFilter !== "ALL" && values.campaignId !== selectedCampaignFilter;
+          if (clearDate) setSelectedDateFilter("");
+          if (clearCampaign) setSelectedCampaignFilter("ALL");
+          const month = target.month() + 1;
+          const year = target.year();
+          if (month !== selectedMonth || year !== selectedYear) {
+            setSelectedMonth(month);
+            setSelectedYear(year);
+          } else if (!clearDate && !clearCampaign) {
+            await loadData();
+          }
+          onDataChanged();
+          toast.success("Đã cập nhật Job.");
+        }}
+      />
+    );
+  };
+
+  const renderCalendarLink = (record: Job) => {
+    const link = getJobCalendarLink(record, getDeptMeta(record.department).fullLabel);
+    if (!link) return null;
+    const hint = link.untilEndOfDay
+      ? "Thêm vào Google Lịch từ giờ bắt đầu đến hết ngày"
+      : "Mở Google Lịch để xem và lưu sự kiện";
+    return (
+      <Button
+        href={link.href}
+        target="_blank"
+        variant="outline"
+        size="sm"
+        title={hint}
+        aria-label={`Thêm vào Google Lịch: ${record.title} (mở thẻ mới)`}
+        onClick={(event) => event.stopPropagation()}
+        className="h-8 gap-1.5 rounded-lg border-primary/20 bg-primary/5 px-2.5 text-xs font-semibold text-primary shadow-none hover:bg-primary/10 hover:text-primary"
+      >
+        <CalendarPlus className="size-3.5" />
+        <span>Thêm vào Google Lịch</span>
+      </Button>
+    );
+  };
+
   const renderMobileJobHeader = (record: Job) => {
     const deptMeta = getDeptMeta(record.department);
     const hasDateRange = Boolean(
@@ -3700,9 +3756,11 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           </p>
         )}
 
-        {isLeadOrAdmin && !isMonthLocked && (
-          <div className="pt-1">{renderJobStatusToggle(record, false)}</div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {renderCalendarLink(record)}
+          {renderEditJobButton(record)}
+          {isLeadOrAdmin && !isMonthLocked && renderJobStatusToggle(record, false)}
+        </div>
       </div>
     );
   };
@@ -3823,36 +3881,39 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             record.endDate && record.endDate !== record.date,
           );
           return (
-            <div className="flex items-center gap-2.5 whitespace-nowrap">
-              <div
-                className={`size-10 rounded-xl flex flex-col items-center justify-center shrink-0 ${
-                  isToday ? "dj-teal-tile-solid" : "dj-teal-tile"
-                }`}
-              >
-                <span
-                  className={`text-[10.5px] font-bold uppercase leading-none ${
-                    isToday ? "text-teal-100" : "opacity-75"
+            <div className="flex flex-col items-start gap-2">
+              <div className="flex items-center gap-2.5 whitespace-nowrap">
+                <div
+                  className={`size-10 rounded-xl flex flex-col items-center justify-center shrink-0 ${
+                    isToday ? "dj-teal-tile-solid" : "dj-teal-tile"
                   }`}
                 >
-                  {shortWeekday}
-                </span>
-                <span className="text-[15px] font-extrabold leading-tight tabular-nums mt-0.5">
-                  {d.format("DD")}
-                </span>
-              </div>
-              <div className="min-w-0">
-                <div className="font-bold whitespace-normal text-slate-900 dark:text-foreground text-sm tabular-nums">
-                  {d.format("DD/MM")}
-                  {hasDateRange && (
-                    <span className="text-slate-400 font-medium">
-                      {" "}→ {dayjs(record.endDate).format("DD/MM")}
-                    </span>
-                  )}
+                  <span
+                    className={`text-[10.5px] font-bold uppercase leading-none ${
+                      isToday ? "text-teal-100" : "opacity-75"
+                    }`}
+                  >
+                    {shortWeekday}
+                  </span>
+                  <span className="text-[15px] font-extrabold leading-tight tabular-nums mt-0.5">
+                    {d.format("DD")}
+                  </span>
                 </div>
-                <div className="text-[13px] text-slate-600 dark:text-muted-foreground tabular-nums mt-0.5">
-                  {record.shiftTime || "Cả ngày"}
+                <div className="min-w-0">
+                  <div className="font-bold whitespace-normal text-slate-900 dark:text-foreground text-sm tabular-nums">
+                    {d.format("DD/MM")}
+                    {hasDateRange && (
+                      <span className="text-slate-400 font-medium">
+                        {" "}→ {dayjs(record.endDate).format("DD/MM")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[13px] text-slate-600 dark:text-muted-foreground tabular-nums mt-0.5">
+                    {record.shiftTime || "Cả ngày"}
+                  </div>
                 </div>
               </div>
+              {renderCalendarLink(record)}
             </div>
           );
         },
@@ -5230,6 +5291,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                       </a>
                                     )}
                                   </div>
+                                  {renderCalendarLink(record)}
                                 </div>
 
                                 <div className="pt-3 border-0 border-t border-solid border-slate-100 dark:border-border/70 flex items-center justify-between gap-3">
@@ -5565,6 +5627,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                           <ArrowRight />
                         </a>
                       )}
+                      {renderCalendarLink(activeDetailJob)}
                     </div>
                     {totalCrew > 0 && (
                       <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground tabular-nums">
@@ -6635,6 +6698,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                   >
                     Đóng
                   </Button>
+                  {renderEditJobButton(activeDetailJob)}
                   {renderJobStatusToggle(activeDetailJob, isMobile)}
                 </DialogFooter>
               </>

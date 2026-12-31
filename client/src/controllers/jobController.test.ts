@@ -1,3 +1,6 @@
+import type { Job } from '../models/entities';
+import { jobEditValues } from '../utils/jobEdit';
+import { payrollRepository } from '../models/repositories/payrollRepository';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
   jobController,
@@ -11,6 +14,10 @@ import {
 } from './jobController';
 import { jobRepository } from '../models/repositories/jobRepository';
 import { AppError } from '../core/errors';
+
+vi.mock('../models/repositories/payrollRepository', () => ({
+  payrollRepository: { isPeriodLockedRpc: vi.fn() },
+}));
 
 vi.mock('../models/repositories/jobRepository', () => ({
   jobRepository: {
@@ -39,6 +46,70 @@ vi.mock('../models/repositories/jobRepository', () => ({
 describe('jobController', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('editJobDetails', () => {
+    const job: Job = {
+      id: 'job-1', date: '2027-01-04', title: 'Lễ khai mạc', shiftTime: 'Từ 13:30',
+      location: 'Sân vận động', description: 'Quay phim', maxParticipants: 3,
+      status: 'PUBLISHED', deviceAssignments: [],
+      assignments: ['a', 'b'].map(userId => ({
+        id: userId, jobId: 'job-1', userId, dailyPay: 0, role: 'Quay', status: 'PENDING',
+      })),
+    };
+    const draft = jobEditValues(job);
+    beforeEach(() => {
+      vi.mocked(payrollRepository.isPeriodLockedRpc).mockResolvedValue(false);
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([job]);
+      vi.mocked(jobRepository.updateJobById).mockResolvedValue(job);
+    });
+
+    it('skips saving an unchanged job', async () => {
+      expect(draft.startTime).toBe('13:30');
+      expect(draft.endTime).toBe('');
+      expect(await jobController.editJobDetails(job, draft)).toBe(false);
+      expect(jobRepository.updateJobById).not.toHaveBeenCalled();
+    });
+
+    it('edits the same job without overwriting crew, level, status or time', async () => {
+      await jobController.editJobDetails(job, { ...draft, title: 'LỄ KHAI MẠC', description: '' });
+      const [id, payload] = vi.mocked(jobRepository.updateJobById).mock.calls[0];
+      expect(id).toBe(job.id);
+      expect(JSON.parse(JSON.stringify(payload))).toEqual({ title: 'LỄ KHAI MẠC', description: null });
+    });
+
+    it('moves a job and saves its overnight schedule', async () => {
+      await jobController.editJobDetails(job, {
+        ...draft, date: '2027-02-02', endDate: '2027-02-03', endTime: '01:00',
+      });
+      expect(jobRepository.findJobs).toHaveBeenCalledWith({ date: '2027-02-02' });
+      expect(jobRepository.updateJobById).toHaveBeenCalledWith(job.id, expect.objectContaining({
+        date: '2027-02-02', end_date: '2027-02-03', shift_time: '13:30 - 01:00 · Đến 03/02/2027',
+      }));
+    });
+
+    it.each([1, 2])('blocks moving from or to a locked month (%i)', async month => {
+      vi.mocked(payrollRepository.isPeriodLockedRpc).mockImplementation(async m => m === month);
+      await expect(jobController.editJobDetails(job, {
+        ...draft, date: '2027-02-02', endDate: '2027-02-02',
+      })).rejects.toThrow(/đã khóa/);
+      expect(jobRepository.updateJobById).not.toHaveBeenCalled();
+    });
+
+    it('blocks duplicate titles on the same day', async () => {
+      vi.mocked(jobRepository.findJobs).mockResolvedValue([{ ...job, id: 'other' }]);
+      await expect(jobController.editJobDetails(job, { ...draft, title: 'le khai mac' }))
+        .rejects.toThrow(/cùng tên/);
+      expect(jobRepository.updateJobById).not.toHaveBeenCalled();
+    });
+
+    it('rejects invalid times and capacity below active headcount', async () => {
+      await expect(jobController.editJobDetails(job, { ...draft, endTime: '12:30' }))
+        .rejects.toThrow(/Giờ kết thúc/);
+      await expect(jobController.editJobDetails(job, { ...draft, maxParticipants: '1' }))
+        .rejects.toThrow(/2 người/);
+      expect(jobRepository.updateJobById).not.toHaveBeenCalled();
+    });
   });
 
   describe('normalizeJobTitle', () => {

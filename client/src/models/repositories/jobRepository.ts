@@ -304,6 +304,7 @@ export const jobRepository = {
   updateJobById: async (
     id: string,
     payload: {
+      date?: string;
       title?: string;
       end_date?: string | null;
       description?: string | null;
