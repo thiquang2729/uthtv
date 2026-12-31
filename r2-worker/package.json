@@ -1,0 +1,19 @@
+{
+  "name": "uth-tv-images",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "wrangler dev",
+    "login": "wrangler login",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run",
+    "configure": "node configure.js",
+    "verify": "node verify-local.js",
+    "test:local": "npm run verify && npm run check && npm test && npm --prefix ../client test -- src/utils/r2Images.test.ts src/utils/proofStorage.test.ts"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261217.1",
+    "wrangler": "4.177.0"
+  }
+}

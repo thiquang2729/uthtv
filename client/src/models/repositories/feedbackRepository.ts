@@ -1,3 +1,4 @@
+import { discardR2Images, r2Enabled, uploadR2Image } from '../../utils/r2Images';
 import { supabase, isSupabaseConfigured, fetchAllSupabasePages } from '../../core/supabaseClient';
 import { AppError } from '../../core/errors';
 import type { FeedbackCategory, FeedbackStatus, UserFeedback } from '../entities';
@@ -74,6 +75,12 @@ export const feedbackRepository = {
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
+        if (r2Enabled) {
+          const url = await uploadR2Image('feedback', file);
+          uploadedPaths.push(url);
+          publicUrls.push(url);
+          continue;
+        }
         const ext = sanitizeExtension(file);
         const uniqueId =
           typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -112,15 +119,14 @@ export const feedbackRepository = {
 
       return { urls: publicUrls, paths: uploadedPaths };
     } catch (err) {
-      if (uploadedPaths.length > 0) {
-        await supabase.storage.from(FEEDBACK_BUCKET).remove(uploadedPaths).catch(() => {});
-      }
+      await feedbackRepository.removeUploadedImages(uploadedPaths);
       throw err;
     }
   },
 
   removeUploadedImages: async (paths: string[]): Promise<void> => {
     if (!paths.length || !isSupabaseConfigured) return;
+    if (r2Enabled) return discardR2Images(paths);
     await supabase.storage.from(FEEDBACK_BUCKET).remove(paths).catch(() => {});
   },
 

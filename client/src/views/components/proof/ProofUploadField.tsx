@@ -1,3 +1,4 @@
+import { StoredImage } from '@/components/ui/stored-image';
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Camera,
@@ -185,7 +186,7 @@ export const ProofUploadField: React.FC<ProofUploadFieldProps> = ({
                   onClick={() => setPreviewOpen(true)}
                   title="Bấm để xem ảnh phóng to"
                 >
-                  <img
+                  <StoredImage
                     src={urlInfo.displayUrl}
                     alt="Minh chứng Timemark"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform"
@@ -330,7 +331,7 @@ export const ProofUploadField: React.FC<ProofUploadFieldProps> = ({
             </DialogTitle>
           </DialogHeader>
           <div className="flex max-h-[75vh] items-center justify-center overflow-auto rounded-xl bg-slate-900/95 p-2">
-            <img
+            <StoredImage
               src={urlInfo.displayUrl}
               alt="Minh chứng Timemark"
               className="max-h-[70vh] w-auto max-w-full rounded-lg object-contain"

@@ -1,3 +1,6 @@
+import { imageLink, discardR2Images, r2Enabled, uploadR2Image } from '@/utils/r2Images';
+import { compressAvatar, compressQRCode, compressImageToFile } from '@/utils/imageCompression';
+import { StoredImage } from '@/components/ui/stored-image';
 import { ProofUploadField } from '../components/proof/ProofUploadField';
 import { ProofPreviewModal } from '../components/proof/ProofPreviewModal';
 import React, { useState, useEffect, useRef } from 'react';
@@ -1100,57 +1103,23 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
 
   const handleUpdateBankInfo = async () => {
     if (!currentUser || isSubmittingProfileRef.current) return;
+    const pendingImages: string[] = [];
     try {
       const values = await formBank.validateFields();
       isSubmittingProfileRef.current = true;
       setIsSubmittingProfile(true);
 
-      const compressImage = (file: File, maxWidth = 800, quality = 0.6): Promise<string> => {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            const img = document.createElement('img');
-            img.onload = () => {
-              try {
-                const canvas = document.createElement('canvas');
-                let width = img.width;
-                let height = img.height;
-                if (width > maxWidth) {
-                  height = (height * maxWidth) / width;
-                  width = maxWidth;
-                }
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                if (!ctx) {
-                  reject(new Error('Cannot get canvas context'));
-                  return;
-                }
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, width, height);
-                ctx.drawImage(img, 0, 0, width, height);
-                resolve(canvas.toDataURL('image/jpeg', quality));
-              } catch (error) {
-                reject(error);
-              }
-            };
-            img.onerror = () => reject(new Error('Failed to load image'));
-            img.src = e.target?.result as string;
-          };
-          reader.onerror = () => reject(new Error('Failed to read file'));
-          reader.readAsDataURL(file);
+      const saveImage = async (file: File, kind: 'avatar' | 'qr') => {
+        if (!r2Enabled) return kind === 'avatar' ? compressAvatar(file) : compressQRCode(file);
+        const compressed = await compressImageToFile(file, {
+          maxDimension: kind === 'avatar' ? 300 : 400, initialQuality: 0.8,
         });
+        const url = await uploadR2Image(kind, compressed);
+        pendingImages.push(url);
+        return url;
       };
-
-      let qrBase64: string | null = qrCleared ? null : qrCodeUrl || null;
-      if (qrFile) {
-        qrBase64 = await compressImage(qrFile, 400, 0.7);
-      }
-
-      let avatarBase64: string | null = avatarCleared ? null : avatarUrl || null;
-      if (avatarFile) {
-        avatarBase64 = await compressImage(avatarFile, 300, 0.7);
-      }
+      const savedQr = qrCleared ? null : qrFile ? await saveImage(qrFile, 'qr') : qrCodeUrl;
+      const savedAvatar = avatarCleared ? null : avatarFile ? await saveImage(avatarFile, 'avatar') : avatarUrl;
 
       const matchedBank = banks.find(
         (b) => b.shortName === values.bankName || b.name === values.bankName || b.code === values.bankName
@@ -1166,11 +1135,12 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         bankName: values.bankName,
         bankNumber: values.bankNumber,
         bankHolder: values.bankHolder,
-        bankQRCode: qrCleared ? null : qrBase64 || undefined,
-        avatarUrl: avatarCleared ? null : avatarBase64 || undefined,
+        bankQRCode: qrCleared ? null : savedQr || undefined,
+        avatarUrl: avatarCleared ? null : savedAvatar || undefined,
       };
 
       await authApi.updateUser(currentUser.id, updateData);
+      pendingImages.length = 0;
       toast.success('Đã cập nhật hồ sơ & tài khoản ngân hàng!');
 
       const updatedUser = {
@@ -1181,8 +1151,8 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
         bankName: values.bankName,
         bankNumber: values.bankNumber,
         bankHolder: values.bankHolder,
-        bankQRCode: qrCleared ? undefined : qrBase64 || currentUser.bankQRCode,
-        avatarUrl: avatarCleared ? undefined : avatarBase64 || currentUser.avatarUrl,
+        bankQRCode: qrCleared ? undefined : savedQr || currentUser.bankQRCode,
+        avatarUrl: avatarCleared ? undefined : savedAvatar || currentUser.avatarUrl,
       };
       localStorage.setItem('uth_current_user', JSON.stringify(updatedUser));
       setIsBankEditModalVisible(false);
@@ -1192,10 +1162,11 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
       setAvatarFile(null);
       setQrPreviewUrl('');
       setAvatarPreviewUrl('');
-      setQrCodeUrl(qrBase64 || '');
-      setAvatarUrl(avatarBase64 || '');
+      setQrCodeUrl(savedQr || '');
+      setAvatarUrl(savedAvatar || '');
       onRefresh();
     } catch (error: any) {
+      await discardR2Images(pendingImages);
       if (error?.errorFields) return;
       toast.error(
         'Cập nhật thất bại! ' + (error?.response?.data?.message || error?.message || 'Lỗi không xác định')
@@ -1369,7 +1340,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
               <div className="flex items-center gap-3.5">
                 <div className="ep-avatar-box flex-shrink-0">
                   {avatarUrl ? (
-                    <img
+                    <StoredImage
                       src={avatarUrl}
                       alt={currentUser?.name}
                       className="w-full h-full object-cover"
@@ -1566,7 +1537,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-amber-200/70">
                       {da.checkInProofUrl ? (
                         <a
-                          href={da.checkInProofUrl}
+                          href={imageLink(da.checkInProofUrl)}
                           target="_blank"
                           rel="noreferrer"
                           className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200"

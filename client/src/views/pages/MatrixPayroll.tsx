@@ -1,3 +1,4 @@
+import { imageLink } from '@/utils/r2Images';
 import React, { useState, useMemo, useDeferredValue } from 'react';
 import { getInitials } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -925,7 +926,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
                           {item.checkInProofUrl && (
                             <a
-                              href={item.checkInProofUrl}
+                              href={imageLink(item.checkInProofUrl)}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:underline"
@@ -935,7 +936,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                           )}
                           {item.checkOutProofUrl && (
                             <a
-                              href={item.checkOutProofUrl}
+                              href={imageLink(item.checkOutProofUrl)}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:underline"
@@ -2419,7 +2420,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200 mt-1.5">
                     {selectedJobForPay.checkInProofUrl && (
                       <a
-                        href={selectedJobForPay.checkInProofUrl}
+                        href={imageLink(selectedJobForPay.checkInProofUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-teal-50 text-[#007a73] border border-teal-200 hover:underline"
@@ -2429,7 +2430,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     )}
                     {selectedJobForPay.checkOutProofUrl && (
                       <a
-                        href={selectedJobForPay.checkOutProofUrl}
+                        href={imageLink(selectedJobForPay.checkOutProofUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:underline"

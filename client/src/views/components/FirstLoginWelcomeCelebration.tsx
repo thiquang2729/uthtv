@@ -1,3 +1,4 @@
+import { StoredImage } from '@/components/ui/stored-image';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import gsap from 'gsap';
 import { ArrowRight, PartyPopper, Sparkles } from 'lucide-react';
@@ -543,7 +544,7 @@ export const FirstLoginWelcomeCelebration: React.FC<
             <div className="uth-welcome-avatar-ring">
               <div className="uth-welcome-avatar-inner">
                 {currentUser.avatarUrl ? (
-                  <img
+                  <StoredImage
                     src={currentUser.avatarUrl}
                     alt={currentUser.name}
                     className="h-full w-full object-cover"

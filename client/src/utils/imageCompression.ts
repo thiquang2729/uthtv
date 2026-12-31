@@ -129,102 +129,149 @@ function replaceFileExtension(fileName: string, newExt: string): string {
   return `${cleanName}.${newExt}`;
 }
 
+// Dùng KB thập phân để khớp với dung lượng hiển thị trên kho ảnh.
+export const IMAGE_TARGET_BYTES = 120_000;
+const TIMEMARK_LONG_EDGE = 1280;
+
+// Chỉ giảm nhiễu ở vùng ít tương phản. Giữ nguyên nét chữ và các cạnh rõ.
+function reduceFlatAreaNoise(ctx: CanvasRenderingContext2D) {
+  const { width, height } = ctx.canvas;
+  const frame = ctx.getImageData(0, 0, width, height);
+  const pixels = frame.data;
+  const source = pixels.slice();
+  const stride = width * 4;
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * stride + x * 4;
+      if (source[i + 3] !== 255) continue;
+      // Bỏ qua cả điểm ảnh nếu một kênh màu có cạnh tương phản.
+      let contrast = 0;
+      for (let c = i; c < i + 3; c++) {
+        const v = source[c];
+        contrast = Math.max(contrast, Math.abs(v - source[c - 4]), Math.abs(v - source[c + 4]),
+          Math.abs(v - source[c - stride]), Math.abs(v - source[c + stride]));
+      }
+      if (contrast >= 36) continue;
+      for (let c = i; c < i + 3; c++) {
+        pixels[c] = (4 * source[c] + source[c - 4] + source[c + 4] +
+          source[c - stride] + source[c + stride]) / 8;
+      }
+    }
+  }
+  ctx.putImageData(frame, 0, 0);
+}
+
 export const compressImageToFile = async (
   file: File,
   options: CompressToFileOptions = {}
 ): Promise<File> => {
   const {
-    maxDimension = 1600,
-    targetMaxBytes = 350 * 1024, // 350KB mục tiêu để tối ưu băng thông & dung lượng
-    initialQuality = 0.82,
-    minQuality = 0.5,
+    maxDimension = TIMEMARK_LONG_EDGE,
+    targetMaxBytes = IMAGE_TARGET_BYTES,
+    initialQuality = 0.92,
+    minQuality = 0.48,
   } = options;
 
-  // Giữ nguyên GIF để không mất hiệu ứng động nếu kích thước đã nhỏ
-  if (file.type === 'image/gif') {
-    return file;
-  }
+  // Canvas làm mất các khung hình động của GIF.
+  if (file.type === 'image/gif') return file;
 
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = document.createElement('img');
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Không thể đọc dữ liệu hình ảnh'));
+      el.onerror = () => reject(new Error('Không thể đọc dữ liệu hình ảnh.'));
       el.src = objectUrl;
     });
 
-    let width = img.naturalWidth || img.width;
-    let height = img.naturalHeight || img.height;
-
-    if (width > maxDimension || height > maxDimension) {
-      const ratio = Math.min(maxDimension / width, maxDimension / height);
-      width = Math.max(1, Math.round(width * ratio));
-      height = Math.max(1, Math.round(height * ratio));
-    }
+    const originalEdge = Math.max(img.naturalWidth, img.naturalHeight);
+    const supported = /^image\/(jpeg|png|webp)$/.test(file.type);
+    const isThumbnail = maxDimension < TIMEMARK_LONG_EDGE && originalEdge > maxDimension;
+    if (supported && !isThumbnail && file.size <= targetMaxBytes) return file;
 
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-
     const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return file;
-    }
+    if (!ctx) throw new Error('Thiết bị không hỗ trợ nén ảnh.');
 
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, width, height);
+    let edge = Math.min(originalEdge, maxDimension);
+    const floor = Math.min(edge, TIMEMARK_LONG_EDGE);
+    let mime = 'image/webp';
+    const draw = () => {
+      const ratio = edge / originalEdge;
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      if (mime === 'image/jpeg') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      // Luôn lấy mẫu từ bản gốc để tránh nhòe chữ do thu nhỏ nhiều lần.
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    const encode = async (quality: number) => {
+      let blob = await canvasToBlob(canvas, mime, quality);
+      if (mime === 'image/webp' && blob?.type !== mime) {
+        mime = 'image/jpeg';
+        draw();
+        blob = await canvasToBlob(canvas, mime, quality);
+      }
+      if (!blob || blob.type !== mime) throw new Error('Không thể nén ảnh. Hãy thử ảnh JPG hoặc PNG.');
+      return blob;
+    };
 
-    // Ưu tiên WebP để tối ưu dung lượng tốt nhất, fallback JPEG nếu trình duyệt không hỗ trợ
-    let mimeType = 'image/webp';
-    let bestBlob = await canvasToBlob(canvas, mimeType, initialQuality);
-
-    if (!bestBlob || bestBlob.type !== 'image/webp') {
-      mimeType = 'image/jpeg';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
-      ctx.drawImage(img, 0, 0, width, height);
-      bestBlob = await canvasToBlob(canvas, mimeType, initialQuality);
-    }
-
-    if (!bestBlob) {
-      return file;
-    }
-
-    // Giảm chất lượng từng bước nếu ảnh vẫn lớn hơn ngưỡng mục tiêu
-    let quality = initialQuality;
-    while (bestBlob.size > targetMaxBytes && quality > minQuality) {
-      quality = Math.max(minQuality, Number((quality - 0.1).toFixed(2)));
-      const nextBlob = await canvasToBlob(canvas, mimeType, quality);
-      if (nextBlob && nextBlob.size < bestBlob.size) {
-        bestBlob = nextBlob;
-      } else {
-        break;
+    draw();
+    let best = await encode(initialQuality);
+    if (best.size > targetMaxBytes) {
+      // Giữ độ phân giải cao nhất có thể cho chữ nhỏ trên ảnh Timemark.
+      let low = Math.min(initialQuality, Math.max(0.68, minQuality));
+      let high = initialQuality;
+      best = await encode(low);
+      while (best.size > targetMaxBytes && edge > floor) {
+        // Ước lượng theo diện tích, giảm ít nhất 8% mỗi lần để giới hạn số lần mã hóa.
+        const scale = Math.min(0.92, Math.sqrt(0.93 * targetMaxBytes / best.size));
+        edge = Math.max(floor, Math.floor(edge * scale));
+        draw();
+        best = await encode(low);
+      }
+      // Ảnh nhiều nhiễu có thể vẫn nặng. Giữ kích thước chữ và thử giảm chất lượng
+      // thêm trong giới hạn cho phép thay vì tiếp tục thu nhỏ ảnh Timemark.
+      if (best.size > targetMaxBytes && low > minQuality) {
+        high = low;
+        low = minQuality;
+        const candidate = await encode(low);
+        if (candidate.size < best.size) best = candidate;
+      }
+      if (best.size > targetMaxBytes && !isThumbnail) {
+        reduceFlatAreaNoise(ctx);
+        const filtered = await encode(low);
+        if (filtered.size < best.size) best = filtered;
+      }
+      // Nếu còn dư dung lượng, tăng chất lượng trong khoảng cho phép.
+      if (best.size <= targetMaxBytes) {
+        for (let pass = 0; pass < 4 && best.size < 0.94 * targetMaxBytes && high - low >= 0.01; pass++) {
+          if (pass === 3 && best.size >= targetMaxBytes * 5 / 6) break;
+          const q = (high + low) / 2;
+          const candidate = await encode(q);
+          if (candidate.size <= targetMaxBytes) {
+            best = candidate;
+            low = q;
+          } else {
+            high = q;
+          }
+        }
       }
     }
 
-    // Nếu ảnh gốc đã nhỏ hơn bản nén và không cần thu nhỏ kích thước, giữ nguyên ảnh gốc
-    const wasResized = width < (img.naturalWidth || img.width) || height < (img.naturalHeight || img.height);
-    if (!wasResized && bestBlob.size >= file.size) {
-      return file;
-    }
-
-    const ext = mimeType === 'image/webp' ? 'webp' : 'jpg';
-    return new File([bestBlob], replaceFileExtension(file.name, ext), {
-      type: mimeType,
-      lastModified: Date.now(),
+    // Giữ bản nhỏ hơn, trừ khi cần tạo ảnh thu nhỏ cho hồ sơ.
+    if (supported && !isThumbnail && best.size >= file.size) return file;
+    return new File([best], replaceFileExtension(file.name, best.type === 'image/webp' ? 'webp' : 'jpg'), {
+      type: best.type,
+      lastModified: file.lastModified,
     });
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
 };
 
-export const compressFeedbackImage = (file: File): Promise<File> => {
-  return compressImageToFile(file, {
-    maxDimension: 1600,
-    targetMaxBytes: 350 * 1024,
-    initialQuality: 0.82,
-    minQuality: 0.5,
-  });
-};
+export const compressFeedbackImage = (file: File): Promise<File> => compressImageToFile(file);

@@ -1,3 +1,4 @@
+import { r2Enabled, uploadR2Image } from './r2Images';
 import { supabase, isSupabaseConfigured } from '../core/supabaseClient';
 import { compressImageToFile } from './imageCompression';
 
@@ -137,27 +138,16 @@ export function fileToDataUrl(file: File | Blob): Promise<string> {
   });
 }
 
-/**
- * Tải ảnh minh chứng lên Supabase Storage với tự động nén tối ưu.
- * Nếu Supabase chưa cấu hình hoặc không có bucket, tự động fallback sang Data URL an toàn.
- */
 export async function uploadProofFile(
   file: File,
   userId: string = 'general',
   subfolder: string = 'checkins'
 ): Promise<{ url: string; isBase64: boolean; fileName: string; sizeBytes: number }> {
-  // 1. Nén ảnh trước khi tải lên (tối đa 1600px, dung lượng ~350KB)
-  let optimizedFile: File;
-  try {
-    optimizedFile = await compressImageToFile(file, {
-      maxDimension: 1600,
-      targetMaxBytes: 350 * 1024,
-      initialQuality: 0.82,
-      minQuality: 0.5,
-    });
-  } catch (err) {
-    console.warn('Không thể nén ảnh minh chứng, sử dụng ảnh gốc:', err);
-    optimizedFile = file;
+  const optimizedFile = await compressImageToFile(file);
+
+  if (r2Enabled) {
+    const url = await uploadR2Image('proof', optimizedFile);
+    return { url, isBase64: false, fileName: optimizedFile.name, sizeBytes: optimizedFile.size };
   }
 
   // 2. Nếu Supabase đã cấu hình, thử đẩy lên Supabase Storage

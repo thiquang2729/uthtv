@@ -1,3 +1,4 @@
+import { useStoredImage } from "./stored-image"
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
@@ -25,12 +26,14 @@ function ImagePreview({
 }: ImagePreviewProps) {
   const [open, setOpen] = React.useState(false)
 
-  if (!src) return null
+  const image = useStoredImage(src)
+  if (image.error) return <span role="alert" className="text-xs">{image.error}</span>
+  if (!image.src) return null
 
   return (
     <>
       <img
-        src={src}
+        src={image.src}
         alt={alt}
         className={cn(preview && "cursor-zoom-in", className)}
         onClick={(e) => {
@@ -52,7 +55,7 @@ function ImagePreview({
             </DialogHeader>
             <div className="flex max-h-[80vh] items-center justify-center overflow-auto rounded-lg bg-muted/40 p-2">
               <img
-                src={src}
+                src={image.src}
                 alt={alt}
                 className="max-h-[75vh] w-auto max-w-full rounded-md object-contain"
               />

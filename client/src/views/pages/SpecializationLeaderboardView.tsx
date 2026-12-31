@@ -1,3 +1,4 @@
+import { StoredImage } from '@/components/ui/stored-image';
 import React, {
   useState,
   useEffect,
@@ -426,7 +427,7 @@ const LeaderboardBarShape: React.FC<LeaderboardBarShapeProps> = ({
           <div className="flex flex-col items-center justify-end h-full w-full gap-0.5 select-none">
             <div className="relative flex-shrink-0">
               {payload.avatarUrl ? (
-                <img
+                <StoredImage
                   src={payload.avatarUrl}
                   alt={payload.name}
                   className={`${compactMobile ? "size-6" : "size-8"} rounded-full object-cover bg-slate-100 shadow-xs ${

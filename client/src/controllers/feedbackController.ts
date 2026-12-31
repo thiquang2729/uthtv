@@ -100,7 +100,7 @@ export const feedbackController = {
       }
     }
 
-    // Nén tối ưu dung lượng (WebP/JPEG + resize tối đa 1600px) rồi mới đẩy lên Supabase Storage khi bấm Gửi
+    // Nén ảnh trước khi gửi, dùng chung cấu hình với ảnh minh chứng.
     const optimizedFiles = await Promise.all(
       files.map(async (file) => {
         const compressed = await compressFeedbackImage(file);

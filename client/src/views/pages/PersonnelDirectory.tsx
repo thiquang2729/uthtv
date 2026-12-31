@@ -1,3 +1,4 @@
+import { StoredImage } from '@/components/ui/stored-image';
 import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { getInitials } from '@/lib/utils';
 import { getDepartmentBrandMeta } from '@/core/departmentTheme';
@@ -1702,7 +1703,7 @@ export const PersonnelDirectory: React.FC<PersonnelDirectoryProps> = ({
                   <div className="bg-white rounded-2xl border border-solid border-slate-200 p-4 sm:p-6 text-center shadow-xs">
                     <div className="size-16 sm:size-24 rounded-full bg-[#007a73] text-white border-2 border-solid border-[#005f5a] flex items-center justify-center font-bold text-xl sm:text-3xl mx-auto overflow-hidden shadow-sm">
                       {selectedUser.avatarUrl ? (
-                        <img src={selectedUser.avatarUrl} alt={selectedUser.name} className="size-full object-cover" />
+                        <StoredImage src={selectedUser.avatarUrl} alt={selectedUser.name} className="size-full object-cover" />
                       ) : (
                         getInitials(selectedUser.name)
                       )}

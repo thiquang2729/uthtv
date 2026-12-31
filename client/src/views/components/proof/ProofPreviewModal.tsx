@@ -1,3 +1,5 @@
+import { useStoredImage } from '@/components/ui/stored-image';
+import { imageLink, isR2Image } from '@/utils/r2Images';
 import React, { useEffect, useState } from 'react';
 import {
   X,
@@ -53,6 +55,7 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
   const [rotation, setRotation] = useState<number>(0);
 
   const urlInfo = parseProofUrl(url);
+  const image = useStoredImage(open && urlInfo.isDirectImage ? urlInfo.displayUrl : undefined);
 
   const handleReset = () => {
     setScale(1);
@@ -89,7 +92,7 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
       }
     }
     if (isSafeHttpUrl(targetUrl)) {
-      window.open(targetUrl, '_blank', 'noopener,noreferrer');
+      window.open(imageLink(targetUrl), '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -206,8 +209,9 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
         <div className="relative flex-1 min-h-[320px] max-h-[65vh] bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center p-2 select-none">
           {urlInfo.isDirectImage ? (
             <div className="w-full h-full flex items-center justify-center overflow-auto">
+              {image.error && <span role="alert">{image.error}</span>}
               <img
-                src={urlInfo.displayUrl}
+                src={image.src}
                 alt={title || 'Minh chứng Timemark'}
                 style={{
                   transform: `scale(${scale}) rotate(${rotation}deg)`,
@@ -298,8 +302,10 @@ export const ProofPreviewModal: React.FC<ProofPreviewModalProps> = ({
                     return;
                   }
                   const link = document.createElement('a');
-                  link.href = urlInfo.displayUrl;
-                  link.download = `timemark_${dayjs().format('YYYYMMDD_HHmmss')}.jpg`;
+                  if (!image.src) return;
+                  link.href = image.src;
+                  const ext = isR2Image(urlInfo.displayUrl) ? urlInfo.displayUrl.split('.').pop() : 'jpg';
+                  link.download = 'timemark_' + dayjs().format('YYYYMMDD_HHmmss') + '.' + ext;
                   link.target = '_blank';
                   link.rel = 'noopener noreferrer';
                   link.click();
