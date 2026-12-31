@@ -489,6 +489,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
   const [isSubmittingAssign, setIsSubmittingAssign] = useState(false);
   const isSubmittingDeviceRef = useRef(false);
   const [isSubmittingDevice, setIsSubmittingDevice] = useState(false);
+  const [updatingJobLevelId, setUpdatingJobLevelId] = useState<string | null>(null);
 
   const isSuperAdmin = currentUser?.role === "SUPER_ADMIN";
   const isLeadOrAdmin =
@@ -994,7 +995,25 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       setIsModalVisible(false);
       setDuplicateJobWarning(null);
       form.resetFields();
-      loadData();
+      const createdDay = dayjs(startDateStr);
+      const createdMonth = createdDay.month() + 1;
+      const createdYear = createdDay.year();
+      const switchedPeriod =
+        Boolean(selectedDateFilter && selectedDateFilter !== startDateStr) ||
+        createdMonth !== selectedMonth ||
+        createdYear !== selectedYear;
+      if (selectedDateFilter && selectedDateFilter !== startDateStr) {
+        setSelectedDateFilter("");
+      }
+      if (createdMonth !== selectedMonth) {
+        setSelectedMonth(createdMonth);
+      }
+      if (createdYear !== selectedYear) {
+        setSelectedYear(createdYear);
+      }
+      if (!switchedPeriod) {
+        loadData();
+      }
       onDataChanged();
     } catch (err: any) {
       if (err?.errorFields) return;
@@ -1028,17 +1047,49 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   const handleToggleCompleteJob = async (job: Job, targetCompleted: boolean) => {
     try {
-      const nextStatus = targetCompleted ? "COMPLETED" : "PUBLISHED";
-      await jobsApi.updateJob(job.id, { status: nextStatus });
-      toast.success(
-        targetCompleted
-          ? `Đã xác nhận Xong Job "${job.title}"! Dự án này hiện đã đóng tham gia.`
-          : `Đã mở lại Job "${job.title}"!`,
-      );
+      if (targetCompleted) {
+        const { completedCrewCount } = await jobsApi.completeJobWithCrew(job);
+        toast.success(
+          completedCrewCount > 0
+            ? `Đã xác nhận Xong Job "${job.title}" và hoàn thành luôn cho ${completedCrewCount} nhân sự trong Ekip!`
+            : `Đã xác nhận Xong Job "${job.title}"! Dự án này hiện đã đóng tham gia.`,
+        );
+      } else {
+        await jobsApi.updateJob(job.id, { status: "PUBLISHED" });
+        toast.success(`Đã mở lại Job "${job.title}"!`);
+      }
       loadData();
       onDataChanged();
     } catch (err: any) {
       toast.error(err?.message || "Cập nhật trạng thái Job thất bại!");
+    }
+  };
+
+  const handleChangeJobLevel = async (job: Job, nextLevel: string) => {
+    if (!canEditPayrollJobs) return;
+    const currentLevel = (job.level || "OTHER").toUpperCase();
+    const normalizedNext = (nextLevel || "").trim().toUpperCase();
+    if (!normalizedNext || normalizedNext === currentLevel) return;
+    if (updatingJobLevelId === job.id) return;
+
+    setUpdatingJobLevelId(job.id);
+    try {
+      const { updatedAssignmentsCount } = await jobsApi.updateJobLevel(
+        job,
+        normalizedNext,
+      );
+      const nextLevelInfo = getLevelInfo({ ...job, level: normalizedNext });
+      toast.success(
+        updatedAssignmentsCount > 0
+          ? `Đã đổi cấp độ Job sang "${nextLevelInfo.label}" và cập nhật thù lao cho ${updatedAssignmentsCount} nhân sự!`
+          : `Đã đổi cấp độ Job sang "${nextLevelInfo.label}"!`,
+      );
+      await loadData();
+      onDataChanged();
+    } catch (err: any) {
+      toast.error(err?.message || "Cập nhật cấp độ Job thất bại!");
+    } finally {
+      setUpdatingJobLevelId((prev) => (prev === job.id ? null : prev));
     }
   };
 
@@ -2094,6 +2145,137 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     return { label: "Khác", tooltip: "" };
   };
 
+  const getJobLevelSelectOptions = (
+    department?: string | null,
+    currentLevel?: string | null,
+  ) => {
+    const deptUpper = String(department || "TECHNICAL").toUpperCase();
+    const isAllDept = deptUpper === "ALL";
+    const resolvedDept = resolveJobLevelDepartment(deptUpper);
+    const cleanName = (raw: string) =>
+      raw
+        .replace(/^[⭐🔷⚪🏆💎🚀🎬📸✨⚡\s]+/, "")
+        .split("(")[0]
+        .split("/")[0]
+        .trim();
+
+    const opts = isAllDept
+      ? Array.from(
+          new Map(
+            jobLevels
+              .filter((lvl) => lvl.isActive !== false)
+              .map((lvl) => [
+                lvl.code,
+                {
+                  value: lvl.code,
+                  label: `${cleanName(lvl.name)} (${JOB_LEVEL_DEPARTMENTS.map(
+                    (d) =>
+                      `${JOB_LEVEL_DEPARTMENT_META[d].shortLabel} ${Math.round(
+                        jobLevelsApi.getRateForLevelSync(lvl.code, d) / 1000,
+                      )}k`,
+                  ).join(" · ")})`,
+                },
+              ]),
+          ).values(),
+        )
+      : jobLevels
+          .filter(
+            (lvl) =>
+              lvl.isActive !== false &&
+              (lvl.department || "TECHNICAL") === resolvedDept,
+          )
+          .map((lvl) => ({
+            value: lvl.code,
+            label: `${cleanName(lvl.name)} (${lvl.defaultPay.toLocaleString("vi-VN")} ₫)`,
+          }));
+
+    const resolvedCurrent = currentLevel || "OTHER";
+    if (!opts.some((o) => o.value === resolvedCurrent)) {
+      const fallbackLabel = getLevelInfo({
+        department: department || "TECHNICAL",
+        level: resolvedCurrent,
+      } as Job).label;
+      opts.push({ value: resolvedCurrent, label: fallbackLabel });
+    }
+    return opts;
+  };
+
+  const renderJobLevelControl = (
+    record: Job,
+    variant: "modal" | "table" | "card" | "mobile",
+  ) => {
+    if (isEmployee) return null;
+    const levelInfo = getLevelInfo(record);
+
+    if (!canEditPayrollJobs) {
+      if (variant === "modal" || variant === "table") {
+        const textClass =
+          variant === "modal"
+            ? "font-medium text-slate-600 dark:text-muted-foreground"
+            : "text-[12.5px] font-medium text-slate-500 dark:text-muted-foreground";
+        return levelInfo.tooltip ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span
+                  onClick={(e) => e.stopPropagation()}
+                  className={`${textClass} cursor-help`}
+                />
+              }
+            >
+              {levelInfo.label}
+            </TooltipTrigger>
+            <TooltipContent>{levelInfo.tooltip}</TooltipContent>
+          </Tooltip>
+        ) : (
+          <span className={textClass}>{levelInfo.label}</span>
+        );
+      }
+      return (
+        <span
+          className={
+            variant === "mobile"
+              ? "font-medium text-slate-600"
+              : "text-[12.5px] font-medium text-slate-500"
+          }
+        >
+          {levelInfo.label}
+        </span>
+      );
+    }
+
+    const triggerClassMap: Record<typeof variant, string> = {
+      modal:
+        "h-7 w-auto min-w-[152px] max-w-[240px] rounded-lg border-slate-200 dark:border-border bg-white dark:bg-card text-xs font-semibold text-slate-700 dark:text-foreground hover:border-[#007a73]/60",
+      table:
+        "h-7 w-auto min-w-[126px] max-w-[175px] rounded-lg border-slate-200/90 dark:border-border bg-white dark:bg-card text-[12px] font-medium text-slate-700 dark:text-foreground hover:border-[#007a73]/60",
+      card:
+        "h-7 w-auto min-w-[136px] max-w-[200px] rounded-lg border-slate-200/90 dark:border-border bg-white dark:bg-card text-[12px] font-medium text-slate-700 dark:text-foreground hover:border-[#007a73]/60",
+      mobile:
+        "h-6 w-auto min-w-[120px] max-w-[180px] rounded-md border-slate-200 dark:border-border bg-white dark:bg-card text-[11.5px] font-medium text-slate-700 dark:text-foreground",
+    };
+
+    return (
+      <div
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+        className="inline-flex items-center"
+        title="Chọn hoặc đổi cấp độ Job (tự động cập nhật thù lao Ekip)"
+      >
+        <SelectField
+          size="sm"
+          value={record.level || "OTHER"}
+          disabled={updatingJobLevelId === record.id}
+          options={getJobLevelSelectOptions(record.department, record.level)}
+          onChange={(val) => {
+            if (val) void handleChangeJobLevel(record, String(val));
+          }}
+          className={triggerClassMap[variant]}
+        />
+      </div>
+    );
+  };
+
   const openAssignModalForJob = (record: Job) => {
     if (record.status === "COMPLETED") {
       toast.warning(
@@ -2221,10 +2403,20 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     if (!isLeadOrAdmin || isMonthLocked) return null;
     const isCompleted = record.status === "COMPLETED";
     if (!isCompleted) {
+      const pendingCrewCount = (record.assignments || []).filter(
+        (a) =>
+          a.isActive !== false &&
+          a.status !== "REJECTED" &&
+          !isAssignmentCompleted(a),
+      ).length;
+      const confirmDescription =
+        pendingCrewCount > 0
+          ? `Bạn có chắc chắn muốn xác nhận Xong Job "${record.title}"? Hệ thống sẽ đóng tham gia và tự động hoàn thành luôn cho ${pendingCrewCount} nhân sự chưa hoàn thành trong Ekip.`
+          : `Bạn có chắc chắn muốn xác nhận Xong Job "${record.title}"? Sau khi ấn xong, Job sẽ hoàn tất và không ai có thể tham gia vào Job này nữa.`;
       return (
         <ConfirmDialog
           title="Xác nhận Xong Job?"
-          description={`Bạn có chắc chắn muốn xác nhận Xong Job "${record.title}"? Sau khi ấn xong, Job sẽ hoàn tất và không ai có thể tham gia vào Job này nữa.`}
+          description={confirmDescription}
           onConfirm={() => handleToggleCompleteJob(record, true)}
           okText="Xong Job"
           cancelText="Hủy"
@@ -2232,7 +2424,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           <button
             type="button"
             onClick={(e) => e.stopPropagation()}
-            title="Đánh dấu Xong Job (đóng tham gia)"
+            title="Đánh dấu Xong Job và hoàn thành toàn bộ nhân sự trong Ekip"
             className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white transition-colors cursor-pointer border-0"
           >
             <CheckCircle2 className="size-3.5" />
@@ -3390,7 +3582,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
 
   const renderMobileJobHeader = (record: Job) => {
     const deptMeta = getDeptMeta(record.department);
-    const levelInfo = !isEmployee ? getLevelInfo(record) : null;
     const hasDateRange = Boolean(
       record.endDate && record.endDate !== record.date,
     );
@@ -3407,12 +3598,10 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
             <span className={`size-1.5 rounded-full ${deptMeta.dotClass}`} />
             {deptMeta.label}
           </span>
-          {levelInfo && (
+          {!isEmployee && (
             <>
               <span className="text-slate-300">·</span>
-              <span className="font-medium text-slate-600">
-                {levelInfo.label}
-              </span>
+              {renderJobLevelControl(record, "mobile")}
             </>
           )}
           {hasDateRange && (
@@ -3705,7 +3894,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         align: "center",
         render: (_val, record) => {
           const deptMeta = getDeptMeta(record.department);
-          const levelInfo = !isEmployee ? getLevelInfo(record) : null;
           return (
             <div className="flex flex-col items-center gap-1">
               <span
@@ -3714,26 +3902,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                 {deptMeta.icon}
                 <span>{deptMeta.label}</span>
               </span>
-              {levelInfo &&
-                (levelInfo.tooltip ? (
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <span
-                          onClick={(e) => e.stopPropagation()}
-                          className="text-[12.5px] font-medium text-slate-500 dark:text-muted-foreground cursor-help"
-                        />
-                      }
-                    >
-                      {levelInfo.label}
-                    </TooltipTrigger>
-                    <TooltipContent>{levelInfo.tooltip}</TooltipContent>
-                  </Tooltip>
-                ) : (
-                  <span className="text-[12.5px] font-medium text-slate-500 dark:text-muted-foreground">
-                    {levelInfo.label}
-                  </span>
-                ))}
+              {renderJobLevelControl(record, "table")}
             </div>
           );
         },
@@ -3941,6 +4110,8 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
     todayStr,
     isEmployee,
     isMonthLocked,
+    canEditPayrollJobs,
+    updatingJobLevelId,
     currentUser?.id,
     usersMap,
     jobLevels,
@@ -5023,9 +5194,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
                           {dayJobs.map((record) => {
                             const deptMeta = getDeptMeta(record.department);
-                            const levelInfo = !isEmployee
-                              ? getLevelInfo(record)
-                              : null;
                             const activeCrew = (
                               record.assignments || []
                             ).filter((a) => a.status !== "REJECTED");
@@ -5063,11 +5231,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                                         {deptMeta.icon}
                                         <span>{deptMeta.fullLabel}</span>
                                       </span>
-                                      {levelInfo && (
-                                        <span className="text-[12.5px] font-medium text-slate-500">
-                                          {levelInfo.label}
-                                        </span>
-                                      )}
+                                      {renderJobLevelControl(record, "card")}
                                     </div>
                                     {renderJobStatusBadge(record)}
                                   </div>
@@ -5259,9 +5423,6 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         >
           {activeDetailJob && (() => {
             const deptMeta = getDeptMeta(activeDetailJob.department);
-            const levelInfo = !isEmployee
-              ? getLevelInfo(activeDetailJob)
-              : null;
             const allAssignments = activeDetailJob.assignments || [];
             const activeCrew = allAssignments.filter(
               (a) => a.status !== "REJECTED",
@@ -5369,29 +5530,12 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         {deptMeta.icon}
                         <span>{deptMeta.fullLabel}</span>
                       </span>
-                      {levelInfo && (
+                      {!isEmployee && (
                         <>
                           <span className="text-slate-300 dark:text-slate-600">
                             ·
                           </span>
-                          {levelInfo.tooltip ? (
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <span className="font-medium text-slate-600 dark:text-muted-foreground cursor-help">
-                                    {levelInfo.label}
-                                  </span>
-                                }
-                              />
-                              <TooltipContent>
-                                {levelInfo.tooltip}
-                              </TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <span className="font-medium text-slate-600 dark:text-muted-foreground">
-                              {levelInfo.label}
-                            </span>
-                          )}
+                          {renderJobLevelControl(activeDetailJob, "modal")}
                         </>
                       )}
                       <span className="text-slate-300 dark:text-slate-600">

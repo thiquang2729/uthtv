@@ -28,6 +28,8 @@ export interface DatePickerProps {
   disabled?: boolean
   disabledDate?: (current: Dayjs) => boolean
   captionLayout?: React.ComponentProps<typeof Calendar>["captionLayout"]
+  startMonth?: Date
+  endMonth?: Date
   className?: string
   id?: string
 }
@@ -41,6 +43,8 @@ function DatePicker({
   disabled = false,
   disabledDate,
   captionLayout = "dropdown",
+  startMonth,
+  endMonth,
   className,
   id,
 }: DatePickerProps) {
@@ -53,6 +57,21 @@ function DatePicker({
     currentValue && dayjs.isDayjs(currentValue) && currentValue.isValid()
       ? currentValue.toDate()
       : undefined
+
+  const currentYear = new Date().getFullYear()
+  const selectedYear = selectedDate?.getFullYear()
+  const resolvedStartMonth =
+    startMonth ??
+    new Date(
+      Math.min(2020, currentYear - 5, selectedYear ?? currentYear),
+      0
+    )
+  const resolvedEndMonth =
+    endMonth ??
+    new Date(
+      Math.max(currentYear + 5, selectedYear ?? currentYear),
+      11
+    )
 
   const handleSelect = (date: Date | undefined) => {
     const next = date ? dayjs(date) : null
@@ -117,6 +136,8 @@ function DatePicker({
           locale={vi}
           selected={selectedDate}
           captionLayout={captionLayout}
+          startMonth={resolvedStartMonth}
+          endMonth={resolvedEndMonth}
           defaultMonth={selectedDate}
           onSelect={handleSelect}
           disabled={disabledDate ? (date) => disabledDate(dayjs(date)) : undefined}
@@ -215,7 +236,7 @@ function MonthPicker({
   year,
   onChange,
   minYear = 2023,
-  maxYear = new Date().getFullYear() + 2,
+  maxYear = new Date().getFullYear() + 5,
   disabled = false,
   align = "start",
   showIcon,

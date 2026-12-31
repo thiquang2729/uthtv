@@ -334,9 +334,9 @@ function DataTableComponent<T = any>({
     const rightTotal = rightCandidates.reduce((s, c) => s + c.widthPx, 0)
     const cw = scrollMetrics.clientWidth
 
-    // Bảo đảm luôn còn khoảng nhìn cho các cột ở giữa trên màn hình hẹp
-    const pinRightEnabled = cw === 0 || cw >= leftTotal + rightTotal + 160
-    const pinLeftEnabled = cw === 0 || cw >= leftTotal + 120
+    // Bảo đảm luôn còn khoảng nhìn rộng cho các cột ở giữa trên màn hình hẹp
+    const pinRightEnabled = cw === 0 || cw >= leftTotal + rightTotal + 260
+    const pinLeftEnabled = cw === 0 || cw >= leftTotal + 160
 
     if (pinLeftEnabled && leftCandidates.length > 0) {
       let acc = 0
@@ -434,6 +434,16 @@ function DataTableComponent<T = any>({
     mainEl.scrollLeft = topEl.scrollLeft
   }
 
+  const handleWheelScroll = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (!hasHorizontalOverflow) return
+    if (e.shiftKey && Math.abs(e.deltaY) > 0 && Math.abs(e.deltaX) === 0) {
+      const mainEl = scrollContainerRef.current
+      if (!mainEl) return
+      mainEl.scrollLeft += e.deltaY
+      e.preventDefault()
+    }
+  }
+
   const cellPadding =
     size === "small"
       ? "px-2.5 py-2 text-xs"
@@ -473,7 +483,7 @@ function DataTableComponent<T = any>({
             aria-label="Thanh kéo ngang bảng dữ liệu"
             className="w-full overflow-x-auto overflow-y-hidden rounded-lg border border-border/70 bg-muted/40"
           >
-            <div style={{ width: scrollMetrics.scrollWidth, height: 1 }} />
+            <div style={{ width: scrollMetrics.scrollWidth, height: 6 }} />
           </div>
         )}
 
@@ -490,6 +500,7 @@ function DataTableComponent<T = any>({
           <div
             ref={scrollContainerRef}
             onScroll={handleMainScroll}
+            onWheel={handleWheelScroll}
             data-slot="data-table-scroll"
             className={cn(
               "relative w-full overflow-auto rounded-xl border border-border/90 bg-card shadow-[var(--uth-shadow-xs)]",

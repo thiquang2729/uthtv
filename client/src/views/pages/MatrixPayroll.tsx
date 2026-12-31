@@ -1,5 +1,5 @@
 import { imageLink } from '@/utils/r2Images';
-import React, { useState, useMemo, useDeferredValue } from 'react';
+import React, { useState, useMemo, useDeferredValue, useRef } from 'react';
 import { getInitials } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
@@ -127,6 +127,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   const deferredSearchText = useDeferredValue(searchText);
   const [viewMode, setViewMode] = useState<'matrix' | 'daily' | 'board' | 'grid'>(isEmployee ? 'daily' : 'matrix');
   const [filterActiveDaysOnly, setFilterActiveDaysOnly] = useState<boolean>(true);
+  const [filterHasActivityOnly, setFilterHasActivityOnly] = useState<boolean>(false);
+  const [jumpJobId, setJumpJobId] = useState<string | undefined>(undefined);
+  const matrixTableWrapRef = useRef<HTMLDivElement | null>(null);
   const [formSalary] = Form.useForm();
   const [formJobPay] = Form.useForm();
   const [formDirectPayout] = Form.useForm();
@@ -448,12 +451,21 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     }
   };
 
+  const hasRowActivity = (row: MatrixRow) =>
+    (row.fixedSalary || 0) > 0 ||
+    (row.totalVariablePay || 0) > 0 ||
+    (row.totalDirectPayout || 0) > 0 ||
+    (row.totalSalary || 0) > 0 ||
+    (row.directPayouts?.length || 0) > 0 ||
+    Object.values(row.dailyData || {}).some((d) => (d?.jobs?.length || 0) > 0);
+
   const filteredRows = useMemo(() => {
     const term = deferredSearchText.trim().toLowerCase();
     return eligibleRows.filter((row) => {
       const matchesDept =
         filterDepartment === 'ALL' || userHasDepartment(row.department, filterDepartment);
       if (!matchesDept) return false;
+      if (filterHasActivityOnly && !hasRowActivity(row)) return false;
       if (!term) return true;
       return (
         (row.name || '').toLowerCase().includes(term) ||
@@ -462,7 +474,40 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         (row.delegateNote || '').toLowerCase().includes(term)
       );
     });
-  }, [eligibleRows, filterDepartment, deferredSearchText]);
+  }, [eligibleRows, filterDepartment, filterHasActivityOnly, deferredSearchText]);
+
+  const activeActivityCount = useMemo(() => {
+    return eligibleRows.filter((row) => {
+      const matchesDept =
+        filterDepartment === 'ALL' || userHasDepartment(row.department, filterDepartment);
+      if (!matchesDept) return false;
+      return hasRowActivity(row);
+    }).length;
+  }, [eligibleRows, filterDepartment]);
+
+  const scrollMatrixBy = (deltaX: number) => {
+    const scrollEl = matrixTableWrapRef.current?.querySelector<HTMLDivElement>(
+      '[data-slot="data-table-scroll"]'
+    );
+    if (!scrollEl) return;
+    scrollEl.scrollBy({ left: deltaX, behavior: 'smooth' });
+  };
+
+  const scrollMatrixToJob = (jobId: string) => {
+    setJumpJobId(jobId);
+    const wrap = matrixTableWrapRef.current;
+    if (!wrap) return;
+    const scrollEl = wrap.querySelector<HTMLDivElement>('[data-slot="data-table-scroll"]');
+    const targetEl = wrap.querySelector<HTMLElement>(`[data-job-col-id="job_${jobId}"]`);
+    if (!scrollEl || !targetEl) return;
+    const thEl = targetEl.closest('th') || targetEl;
+    const scrollRect = scrollEl.getBoundingClientRect();
+    const targetRect = thEl.getBoundingClientRect();
+    const pinnedLeftReserve = 210;
+    const nextLeft =
+      scrollEl.scrollLeft + (targetRect.left - scrollRect.left) - pinnedLeftReserve - 12;
+    scrollEl.scrollTo({ left: Math.max(0, nextLeft), behavior: 'smooth' });
+  };
 
   const filteredSummary = useMemo(() => {
     const rowIdSet = new Set(filteredRows.map((r) => r.userId));
@@ -1176,7 +1221,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     {
       title: '#',
       key: 'index',
-      width: 44,
+      width: 36,
       fixed: 'left',
       align: 'center' as const,
       render: (_: any, __: any, i: number) => (
@@ -1187,11 +1232,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       title: 'Họ và Tên',
       dataIndex: 'name',
       key: 'name',
-      width: 200,
+      width: 170,
       fixed: 'left',
       render: (name: string, record: MatrixRow) => (
-        <div className="cursor-pointer" onClick={() => setPayslipRow(record)}>
-          <div className="font-bold text-slate-800 text-xs hover:text-[#007a73]">{name}</div>
+        <div className="cursor-pointer max-w-[154px]" onClick={() => setPayslipRow(record)}>
+          <div className="font-bold text-slate-800 text-xs hover:text-[#007a73] truncate">{name}</div>
           <div className="text-[11px] text-slate-400 truncate">
             {record.bankNumber ? `${record.bankName} · ${record.bankNumber}` : 'Chưa có STK'}
           </div>
@@ -1202,8 +1247,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       title: 'Lương Cứng',
       dataIndex: 'fixedSalary',
       key: 'fixedSalary',
-      width: 105,
-      fixed: 'left',
+      width: 96,
       align: 'right' as const,
       render: (val: number) => (
         <span className={`font-bold text-xs ${val > 0 ? 'text-sky-700' : 'text-slate-300'}`}>
@@ -1342,8 +1386,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     {
       title: '∑ Phát Sinh',
       key: 'totalVariableAndDirect',
-      width: 115,
-      fixed: 'right',
+      width: 104,
       align: 'right' as const,
       render: (_: any, record: MatrixRow) => {
         const val = (record.totalVariablePay || 0) + (record.totalDirectPayout || 0);
@@ -1358,11 +1401,11 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       title: 'Thực Lĩnh',
       dataIndex: 'totalSalary',
       key: 'totalSalary',
-      width: 135,
+      width: 120,
       fixed: 'right',
       align: 'right' as const,
       render: (val: number) => (
-        <span className="font-extrabold text-xs text-[#007a73] bg-[#f0fdfa] px-2 py-1 rounded-md border border-[#99f6e4]">
+        <span className="font-extrabold text-xs text-[#007a73] bg-[#f0fdfa] px-2 py-1 rounded-md border border-[#99f6e4] whitespace-nowrap">
           {formatVND(val)}
         </span>
       ),
@@ -1384,7 +1427,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       {
         title: '#',
         key: 'index',
-        width: 44,
+        width: 36,
         fixed: 'left' as const,
         align: 'center' as const,
         render: (_: any, __: any, idx: number) => (
@@ -1395,11 +1438,13 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         title: 'Họ và tên',
         dataIndex: 'name',
         key: 'name',
-        width: 190,
+        width: 168,
         fixed: 'left' as const,
         render: (name: string, record: MatrixRow) => (
-          <div className="cursor-pointer" onClick={() => setPayslipRow(record)}>
-            <div className="font-bold text-slate-800 text-xs hover:text-[#007a73] transition-colors">{name}</div>
+          <div className="cursor-pointer max-w-[152px]" onClick={() => setPayslipRow(record)}>
+            <div className="font-bold text-slate-800 text-xs hover:text-[#007a73] transition-colors truncate" title={name}>
+              {name}
+            </div>
             <div className="text-[10px] text-slate-400 truncate">
               {record.bankNumber ? `${record.bankName} · ${record.bankNumber}` : 'Chưa có STK'}
             </div>
@@ -1413,14 +1458,13 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         title: 'Lương cứng',
         dataIndex: 'fixedSalary',
         key: 'fixedSalary',
-        width: 110,
-        fixed: 'left' as const,
+        width: 96,
         align: 'right' as const,
         render: (val: number, record: MatrixRow) => {
           const editable = canEditTargetRow(record);
           return (
             <div
-              className={`font-bold text-xs ${editable ? 'cursor-pointer hover:underline' : ''} ${val > 0 ? 'text-sky-700' : 'text-slate-300'}`}
+              className={`font-bold text-xs whitespace-nowrap ${editable ? 'cursor-pointer hover:underline' : ''} ${val > 0 ? 'text-sky-700' : 'text-slate-300'}`}
               onClick={() => {
                 if (editable) {
                   setSelectedUserForSalary(record);
@@ -1444,7 +1488,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
     jobsByDate.forEach((group) => {
       cols.push({
         title: (
-          <div className="text-center font-bold text-slate-800 text-[11px] py-0.5">
+          <div className="text-center font-bold text-slate-800 text-[11px] py-0.5 whitespace-nowrap">
             {group.dateLabel}
           </div>
         ),
@@ -1454,7 +1498,8 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               <TooltipTrigger
                 render={
                   <div
-                    className="text-[11px] font-semibold text-slate-700 max-w-[150px] whitespace-normal mx-auto text-center line-clamp-3 leading-tight"
+                    data-job-col-id={`job_${job.id}`}
+                    className="text-[11px] font-semibold text-slate-700 max-w-[100px] whitespace-normal mx-auto text-center line-clamp-2 leading-tight"
                     title={job.title}
                   >
                     {job.title}
@@ -1465,7 +1510,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             </Tooltip>
           ),
           key: `job_${job.id}`,
-          width: 140,
+          width: 108,
           align: 'right' as const,
           render: (_: any, record: MatrixRow) => {
             const assignment = (job.assignments || []).find((a: any) => a.userId === record.userId);
@@ -1526,32 +1571,13 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
       {
         title: 'PHÁT SINH',
         key: 'totalVariableAndDirect',
-        width: 125,
-        fixed: 'right' as const,
+        width: 100,
         align: 'right' as const,
         render: (_: any, record: MatrixRow) => {
           const val = (record.totalVariablePay || 0) + (record.totalDirectPayout || 0);
           return (
-            <span className={`font-bold text-xs ${val > 0 ? 'text-emerald-700' : 'text-slate-300'}`}>
+            <span className={`font-bold text-xs whitespace-nowrap ${val > 0 ? 'text-emerald-700' : 'text-slate-300'}`}>
               {val > 0 ? formatVND(val) : '0'}
-            </span>
-          );
-        },
-      },
-      {
-        title: 'TỔNG',
-        dataIndex: 'totalSalary',
-        key: 'totalSalary',
-        width: 135,
-        fixed: 'right' as const,
-        align: 'right' as const,
-        render: (val: number, record: MatrixRow) => {
-          const displayTotal = isEmployee
-            ? (record.totalVariablePay || 0) + (record.totalDirectPayout || 0)
-            : val;
-          return (
-            <span className="font-extrabold text-xs text-[#005f5a] bg-[#f0fdfa] px-2 py-1 rounded border border-[#99f6e4]">
-              {formatVND(displayTotal)}
             </span>
           );
         },
@@ -1560,8 +1586,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
         title: 'NOTE',
         dataIndex: 'payoutSource',
         key: 'payoutSource',
-        width: 120,
-        fixed: 'right' as const,
+        width: 102,
         align: 'center' as const,
         render: (source: string, record: MatrixRow) => {
           const isTam = (source || '').toLowerCase().includes('tâm');
@@ -1571,7 +1596,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           return (
             <Badge
               variant={badgeVariant}
-              className={`text-[11px] font-semibold ${editable ? 'cursor-pointer hover:opacity-80' : ''}`}
+              className={`text-[11px] font-semibold whitespace-nowrap ${editable ? 'cursor-pointer hover:opacity-80' : ''}`}
               onClick={() => {
                 if (editable) {
                   setSelectedUserForSalary(record);
@@ -1587,6 +1612,24 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
             >
               {source || 'Tâm chuyển'}
             </Badge>
+          );
+        },
+      },
+      {
+        title: 'TỔNG',
+        dataIndex: 'totalSalary',
+        key: 'totalSalary',
+        width: 112,
+        fixed: 'right' as const,
+        align: 'right' as const,
+        render: (val: number, record: MatrixRow) => {
+          const displayTotal = isEmployee
+            ? (record.totalVariablePay || 0) + (record.totalDirectPayout || 0)
+            : val;
+          return (
+            <span className="font-extrabold text-xs text-[#005f5a] bg-[#f0fdfa] px-2 py-1 rounded border border-[#99f6e4] whitespace-nowrap">
+              {formatVND(displayTotal)}
+            </span>
           );
         },
       }
@@ -1908,6 +1951,73 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               </div>
             </div>
 
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 pb-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={filterHasActivityOnly ? 'default' : 'outline'}
+                  onClick={() => setFilterHasActivityOnly((prev) => !prev)}
+                  className="h-8 text-xs font-semibold"
+                >
+                  {filterHasActivityOnly
+                    ? `Đang lọc: Có lương/Job (${activeActivityCount})`
+                    : `Chỉ hiện người có lương/Job (${activeActivityCount}/${eligibleRows.length})`}
+                </Button>
+
+                {allJobsFlat.length > 1 && (
+                  <div className="w-56 sm:w-64">
+                    <SelectField
+                      size="sm"
+                      showSearch
+                      allowClear
+                      value={jumpJobId}
+                      placeholder={`Đi nhanh tới Job (${allJobsFlat.length} Job)...`}
+                      options={allJobsFlat.map((j) => ({
+                        value: j.id,
+                        label: `${j.dateLabel.slice(0, 5)} · ${j.title}`,
+                      }))}
+                      onChange={(val) => {
+                        if (val) {
+                          scrollMatrixToJob(String(val));
+                        } else {
+                          setJumpJobId(undefined);
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {allJobsFlat.length > 1 && (
+                <div className="flex items-center gap-1.5">
+                  <span className="hidden xl:inline text-[11px] text-slate-400 mr-1">
+                    Giữ Shift + cuộn chuột để kéo ngang
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => scrollMatrixBy(-432)}
+                    className="h-8 px-2.5 text-xs font-semibold"
+                    title="Cuộn bảng sang trái"
+                  >
+                    <ChevronLeft className="size-3.5" />
+                    <span>Trái</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => scrollMatrixBy(432)}
+                    className="h-8 px-2.5 text-xs font-semibold"
+                    title="Cuộn bảng sang phải"
+                  >
+                    <span>Phải</span>
+                    <ChevronRight className="size-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div ref={matrixTableWrapRef} className="w-full">
             <DataTable
               bordered
               dataSource={filteredRows}
@@ -1936,7 +2046,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                       </DataTable.Summary.Cell>
                       {!isEmployee && (
                         <DataTable.Summary.Cell index={2} align="right">
-                          <span className="font-bold text-sky-700">{formatVND(totalFixed)}</span>
+                          <span className="font-bold text-sky-700 whitespace-nowrap">{formatVND(totalFixed)}</span>
                         </DataTable.Summary.Cell>
                       )}
                       {allJobsFlat.map((j, idx) => {
@@ -1947,7 +2057,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                             index={(isEmployee ? 2 : 3) + idx}
                             align="right"
                           >
-                            <span className="font-semibold text-emerald-800">
+                            <span className="font-semibold text-emerald-800 whitespace-nowrap">
                               {jobSum > 0 ? formatVND(jobSum) : '—'}
                             </span>
                           </DataTable.Summary.Cell>
@@ -1957,25 +2067,26 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                         index={(isEmployee ? 2 : 3) + allJobsFlat.length}
                         align="right"
                       >
-                        <span className="font-black text-emerald-700">{formatVND(totalPhatSinh)}</span>
+                        <span className="font-black text-emerald-700 whitespace-nowrap">{formatVND(totalPhatSinh)}</span>
                       </DataTable.Summary.Cell>
                       <DataTable.Summary.Cell
                         index={(isEmployee ? 3 : 4) + allJobsFlat.length}
-                        align="right"
-                      >
-                        <span className="font-black text-[#005f5a] text-sm">{formatVND(totalGrand)}</span>
-                      </DataTable.Summary.Cell>
-                      <DataTable.Summary.Cell
-                        index={(isEmployee ? 4 : 5) + allJobsFlat.length}
                         align="center"
                       >
                         —
+                      </DataTable.Summary.Cell>
+                      <DataTable.Summary.Cell
+                        index={(isEmployee ? 4 : 5) + allJobsFlat.length}
+                        align="right"
+                      >
+                        <span className="font-black text-[#005f5a] text-sm whitespace-nowrap">{formatVND(totalGrand)}</span>
                       </DataTable.Summary.Cell>
                     </DataTable.Summary.Row>
                   </DataTable.Summary>
                 );
               }}
             />
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200">

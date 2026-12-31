@@ -723,4 +723,165 @@ describe('jobController', () => {
       expect(res.id).toBe('a-new');
     });
   });
+
+  describe('updateJobLevel', () => {
+    it('updates job level and recalculates daily_pay for active assignments (including +15% personal device)', async () => {
+      vi.mocked(jobRepository.updateJobById).mockResolvedValue({
+        id: 'job-self-1',
+        level: 'LEVEL_1',
+        department: 'TECHNICAL',
+      } as any);
+      vi.mocked(jobRepository.updateAssignmentById).mockResolvedValue({} as any);
+
+      const job: any = {
+        id: 'job-self-1',
+        level: 'OTHER',
+        department: 'TECHNICAL',
+        assignments: [
+          {
+            id: 'a-1',
+            userId: 'u-1',
+            role: 'TECHNICAL',
+            dailyPay: 150000,
+            status: 'APPROVED',
+            isActive: true,
+          },
+          {
+            id: 'a-2',
+            userId: 'u-2',
+            role: 'TECHNICAL',
+            dailyPay: 172500,
+            status: 'PENDING',
+            isActive: true,
+          },
+          {
+            id: 'a-rejected',
+            userId: 'u-3',
+            role: 'TECHNICAL',
+            dailyPay: 150000,
+            status: 'REJECTED',
+            isActive: true,
+          },
+        ],
+        deviceAssignments: [
+          {
+            id: 'da-1',
+            operatorId: 'u-2',
+            ownershipType: 'PERSONAL',
+            isActive: true,
+          },
+        ],
+      };
+
+      const result = await jobController.updateJobLevel(job, 'LEVEL_1');
+
+      expect(jobRepository.updateJobById).toHaveBeenCalledWith('job-self-1', {
+        level: 'LEVEL_1',
+      });
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledTimes(2);
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith('a-1', {
+        daily_pay: 300000,
+      });
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith('a-2', {
+        daily_pay: 345000,
+      });
+      expect(result.updatedAssignmentsCount).toBe(2);
+    });
+
+    it('rejects empty job level', async () => {
+      await expect(
+        jobController.updateJobLevel({ id: 'job-1', level: 'OTHER' } as any, '   ')
+      ).rejects.toThrow(/không được để trống/);
+      expect(jobRepository.updateJobById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('completeJobWithCrew', () => {
+    it('completes all pending active assignments and marks the job COMPLETED', async () => {
+      vi.mocked(jobRepository.updateAssignmentById).mockResolvedValue({
+        status: 'APPROVED',
+      } as any);
+      vi.mocked(jobRepository.updateJobById).mockResolvedValue({
+        id: 'job-bulk-1',
+        status: 'COMPLETED',
+      } as any);
+
+      const job: any = {
+        id: 'job-bulk-1',
+        level: 'LEVEL_1',
+        department: 'TECHNICAL',
+        assignments: [
+          {
+            id: 'a-pending-ready',
+            userId: 'u-1',
+            role: 'TECHNICAL',
+            dailyPay: 0,
+            status: 'PENDING',
+            isActive: true,
+            checkInAt: '2026-12-31T08:00:00Z',
+            checkInProofUrl: 'https://drive.google.com/in',
+            checkOutAt: '2026-12-31T10:00:00Z',
+            checkOutProofUrl: 'https://drive.google.com/out',
+          },
+          {
+            id: 'a-pending-missing-proof',
+            userId: 'u-2',
+            role: 'TECHNICAL',
+            dailyPay: 0,
+            status: 'PENDING',
+            isActive: true,
+          },
+          {
+            id: 'a-already-done',
+            userId: 'u-3',
+            role: 'TECHNICAL',
+            dailyPay: 300000,
+            status: 'APPROVED',
+            completedAt: '2026-12-31T10:05:00Z',
+            isActive: true,
+          },
+          {
+            id: 'a-rejected',
+            userId: 'u-4',
+            role: 'TECHNICAL',
+            dailyPay: 0,
+            status: 'REJECTED',
+            isActive: true,
+          },
+        ],
+        deviceAssignments: [
+          {
+            id: 'da-personal',
+            operatorId: 'u-2',
+            ownershipType: 'PERSONAL',
+            isActive: true,
+          },
+        ],
+      };
+
+      const result = await jobController.completeJobWithCrew(job);
+
+      expect(result.completedCrewCount).toBe(2);
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledTimes(2);
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith(
+        'a-pending-ready',
+        expect.objectContaining({
+          status: 'APPROVED',
+          daily_pay: 300000,
+          is_super_admin_override: false,
+        })
+      );
+      expect(jobRepository.updateAssignmentById).toHaveBeenCalledWith(
+        'a-pending-missing-proof',
+        expect.objectContaining({
+          status: 'APPROVED',
+          daily_pay: 345000,
+          is_super_admin_override: true,
+        })
+      );
+      expect(jobRepository.updateJobById).toHaveBeenCalledWith('job-bulk-1', {
+        status: 'COMPLETED',
+      });
+    });
+  });
 });

@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select-field';
 import { Spinner } from '@/components/ui/spinner';
@@ -89,6 +90,122 @@ function toDateTimeLocalValue(iso?: string | null): string {
   const d = dayjs(iso);
   return d.isValid() ? d.format('YYYY-MM-DDTHH:mm') : '';
 }
+
+const HOUR_24_OPTIONS = Array.from({ length: 24 }, (_, idx) => {
+  const hh = String(idx).padStart(2, '0');
+  return { value: hh, label: `${hh} giờ` };
+});
+
+const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, idx) => {
+  const mm = String(idx).padStart(2, '0');
+  return { value: mm, label: `${mm} phút` };
+});
+
+interface DateTime24hPickerProps {
+  id: string;
+  value: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+  allowClear?: boolean;
+  defaultTime?: string;
+}
+
+const DateTime24hPicker: React.FC<DateTime24hPickerProps> = ({
+  id,
+  value,
+  onChange,
+  disabled = false,
+  allowClear = false,
+  defaultTime,
+}) => {
+  const parsed = value ? dayjs(value) : null;
+  const isValid = Boolean(parsed && parsed.isValid());
+  const dateVal = isValid ? parsed : null;
+  const hourVal = isValid ? parsed!.format('HH') : undefined;
+  const minuteVal = isValid ? parsed!.format('mm') : undefined;
+
+  const resolveFallbackHM = (): [string, string] => {
+    if (defaultTime && /^\d{2}:\d{2}$/.test(defaultTime)) {
+      const [h, m] = defaultTime.split(':');
+      return [h, m];
+    }
+    const now = dayjs();
+    return [now.format('HH'), now.format('mm')];
+  };
+
+  const handleDateChange = (nextDate: dayjs.Dayjs | null) => {
+    if (!nextDate || !nextDate.isValid()) {
+      onChange('');
+      return;
+    }
+    const [defH, defM] = resolveFallbackHM();
+    const hh = hourVal ?? defH;
+    const mm = minuteVal ?? defM;
+    onChange(`${nextDate.format('YYYY-MM-DD')}T${hh}:${mm}`);
+  };
+
+  const handleHourChange = (nextHour: string) => {
+    if (!nextHour) return;
+    const baseDate = dateVal ? dateVal.format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD');
+    const [, defM] = resolveFallbackHM();
+    const mm = minuteVal ?? defM;
+    onChange(`${baseDate}T${nextHour}:${mm}`);
+  };
+
+  const handleMinuteChange = (nextMinute: string) => {
+    if (!nextMinute) return;
+    const baseDate = dateVal ? dateVal.format('YYYY-MM-DD') : dayjs().format('YYYY-MM-DD');
+    const [defH] = resolveFallbackHM();
+    const hh = hourVal ?? defH;
+    onChange(`${baseDate}T${hh}:${nextMinute}`);
+  };
+
+  return (
+    <div className="space-y-1.5">
+      <DatePicker
+        id={id}
+        value={dateVal}
+        onChange={handleDateChange}
+        disabled={disabled}
+        allowClear={allowClear}
+        format="DD/MM/YYYY"
+        placeholder="Chọn ngày (DD/MM/YYYY)"
+        className="h-9 bg-background text-xs tabular-nums"
+      />
+      <div className="flex items-center gap-1.5">
+        <div className="flex-1 min-w-0">
+          <SelectField
+            id={`${id}-hour`}
+            size="sm"
+            value={hourVal}
+            disabled={disabled}
+            placeholder="Giờ (00–23)"
+            options={HOUR_24_OPTIONS}
+            onChange={(val) => {
+              if (val !== undefined) handleHourChange(String(val));
+            }}
+            className="h-8 bg-background text-xs tabular-nums"
+          />
+        </div>
+        <span className="text-xs font-bold text-muted-foreground select-none">:</span>
+        <div className="flex-1 min-w-0">
+          <SelectField
+            id={`${id}-minute`}
+            size="sm"
+            value={minuteVal}
+            disabled={disabled}
+            placeholder="Phút (00–59)"
+            options={MINUTE_OPTIONS}
+            onChange={(val) => {
+              if (val !== undefined) handleMinuteChange(String(val));
+            }}
+            className="h-8 bg-background text-xs tabular-nums"
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const AnnouncementManagementView: React.FC<AnnouncementManagementViewProps> = ({
   currentUser,
@@ -877,16 +994,14 @@ export const AnnouncementManagementView: React.FC<AnnouncementManagementViewProp
                     Gửi ngay
                   </button>
                 </div>
-                <Input
+                <DateTime24hPicker
                   id="ann-publish-at"
-                  type="datetime-local"
                   value={publishAtLocal}
                   disabled={saving}
-                  onChange={(e) => setPublishAtLocal(e.target.value)}
-                  className="h-9 text-xs bg-background"
+                  onChange={setPublishAtLocal}
                 />
                 <FieldDescription className="text-[11px] m-0">
-                  Có thể chọn giờ tương lai để hẹn lịch tự động gửi.
+                  Định dạng 24 giờ (00:00–23:59). Có thể chọn giờ tương lai để hẹn lịch gửi.
                 </FieldDescription>
               </Field>
 
@@ -910,16 +1025,16 @@ export const AnnouncementManagementView: React.FC<AnnouncementManagementViewProp
                     </button>
                   )}
                 </div>
-                <Input
+                <DateTime24hPicker
                   id="ann-expires-at"
-                  type="datetime-local"
                   value={expiresAtLocal}
                   disabled={saving}
-                  onChange={(e) => setExpiresAtLocal(e.target.value)}
-                  className="h-9 text-xs bg-background"
+                  allowClear
+                  defaultTime="23:59"
+                  onChange={setExpiresAtLocal}
                 />
                 <FieldDescription className="text-[11px] m-0">
-                  Hết hạn sẽ ngừng bật popup tự động, vẫn giữ lịch sử ở cái chuông.
+                  Định dạng 24 giờ. Hết hạn sẽ ngừng bật popup tự động, vẫn giữ ở cái chuông.
                 </FieldDescription>
               </Field>
             </div>

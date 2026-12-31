@@ -285,6 +285,93 @@ export const jobController = {
     });
   },
 
+  completeJobWithCrew: async (
+    job: Pick<Job, 'id' | 'level' | 'department' | 'assignments' | 'deviceAssignments'>
+  ): Promise<{ job: Job; completedCrewCount: number }> => {
+    if (!job?.id) {
+      throw new AppError('Thiếu mã Job để xác nhận hoàn thành!', 'INVALID_JOB_ID', 400);
+    }
+
+    const sourceJob =
+      job.assignments !== undefined
+        ? job
+        : (await jobRepository.findJobById(job.id)) || job;
+
+    const pendingAssignments = (sourceJob.assignments || []).filter(
+      (a) =>
+        a.isActive !== false &&
+        a.status !== 'REJECTED' &&
+        !isAssignmentCompleted(a)
+    );
+    const jobDevices = sourceJob.deviceAssignments || [];
+
+    let completedCrewCount = 0;
+    for (const assignment of pendingAssignments) {
+      await jobController.completeAssignment(assignment, jobDevices, {
+        isSuperAdminOverride: true,
+        jobLevel: sourceJob.level,
+        jobDepartment: sourceJob.department,
+      });
+      completedCrewCount += 1;
+    }
+
+    const updatedJob = await jobRepository.updateJobById(job.id, {
+      status: 'COMPLETED',
+    });
+
+    return { job: updatedJob, completedCrewCount };
+  },
+
+  updateJobLevel: async (
+    job: Pick<Job, 'id' | 'level' | 'department' | 'assignments' | 'deviceAssignments'>,
+    newLevel: string
+  ): Promise<{ job: Job; updatedAssignmentsCount: number }> => {
+    const cleanLevel = (newLevel || '').trim().toUpperCase();
+    if (!job?.id) {
+      throw new AppError('Thiếu mã Job để cập nhật cấp độ!', 'INVALID_JOB_ID', 400);
+    }
+    if (!cleanLevel) {
+      throw new AppError('Cấp độ Job không được để trống!', 'INVALID_JOB_LEVEL', 400);
+    }
+
+    const updatedJob = await jobRepository.updateJobById(job.id, {
+      level: cleanLevel,
+    });
+
+    const sourceJob =
+      job.assignments !== undefined
+        ? job
+        : (await jobRepository.findJobById(job.id)) || job;
+
+    const activeAssignments = (sourceJob.assignments || []).filter(
+      (a) => a.isActive !== false && a.status !== 'REJECTED'
+    );
+    const jobDevices = sourceJob.deviceAssignments || [];
+    const targetDepartment = sourceJob.department || updatedJob.department;
+
+    let updatedAssignmentsCount = 0;
+    for (const assignment of activeAssignments) {
+      const baseRate = jobLevelController.getRateForLevelSync(
+        cleanLevel,
+        targetDepartment,
+        assignment.role
+      );
+      if (baseRate <= 0) continue;
+
+      const hasPersonal = checkUserUsesPersonalDevice(assignment.userId, jobDevices);
+      const nextDailyPay = calculateJobPayWithDeviceAllowance(baseRate, hasPersonal);
+
+      if (Number(assignment.dailyPay) !== nextDailyPay) {
+        await jobRepository.updateAssignmentById(assignment.id, {
+          daily_pay: nextDailyPay,
+        });
+        updatedAssignmentsCount += 1;
+      }
+    }
+
+    return { job: updatedJob, updatedAssignmentsCount };
+  },
+
   deleteJob: async (id: string, existingJob?: Partial<Job> | null): Promise<void> => {
     if (existingJob && hasJobCompletedCrew(existingJob)) {
       throw new AppError(
