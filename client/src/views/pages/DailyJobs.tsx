@@ -14,7 +14,7 @@ import { Form } from "@/components/ui/form";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Progress } from "@/components/ui/progress";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Empty,
   EmptyDescription,
@@ -26,6 +26,7 @@ import { getInitials } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -213,6 +214,33 @@ function MemberAvatar({
         {name ? getInitials(name) : <UserIcon className="size-3.5" />}
       </AvatarFallback>
     </Avatar>
+  );
+}
+
+function JobDetailEmpty({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: typeof Users;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Empty className="min-h-48 rounded-none border-0 px-3 py-8 sm:min-h-56">
+      <EmptyHeader className="gap-2">
+        <EmptyMedia
+          variant="icon"
+          className="mb-2 size-12 rounded-2xl border border-teal-100 bg-teal-50 text-teal-700 shadow-sm ring-4 ring-card dark:border-teal-400/20 dark:bg-teal-400/10 dark:text-teal-300"
+        >
+          <Icon className="size-6" strokeWidth={1.7} />
+        </EmptyMedia>
+        <EmptyTitle className="text-base">{title}</EmptyTitle>
+        <EmptyDescription className="text-[13px] text-balance">
+          {children}
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
@@ -2441,15 +2469,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
         okText="Mở lại Job"
         cancelText="Đóng"
       >
-        <button
-          type="button"
+        <Button
+          size="lg"
           onClick={(e) => e.stopPropagation()}
           title="Mở lại trạng thái Đang triển khai"
-          className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold bg-white dark:bg-card text-[#13161c] dark:text-foreground border border-solid border-[#d9d4c8] dark:border-border hover:bg-[#f3f0e9] dark:hover:bg-muted transition-colors cursor-pointer"
+          className="text-[13px]"
         >
-          <RotateCcw className="size-3.5" />
-          <span>{compact ? "Mở lại" : "Mở lại Job"}</span>
-        </button>
+          <RotateCcw />
+          {compact ? "Mở lại" : "Mở lại Job"}
+        </Button>
       </ConfirmDialog>
     );
   };
@@ -2466,13 +2494,15 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               disabled
               onClick={(e) => e.stopPropagation()}
               aria-label="Không thể xóa Job"
-              className="inline-flex items-center justify-center size-9 rounded-xl border border-solid border-[#e5e0d5] dark:border-border bg-[#f6f4ef] dark:bg-muted text-slate-300 cursor-not-allowed"
+              className="inline-flex items-center justify-center size-9 rounded-lg border border-border bg-muted text-muted-foreground/50 cursor-not-allowed"
             >
               <Trash2 className="size-4" />
             </button>
           </TooltipTrigger>
           <TooltipContent>
-            Không thể xóa Job vì đã có nhân sự hoàn thành công việc
+            {record.status === "COMPLETED" || record.status === "APPROVED"
+              ? "Không thể xóa Job đã hoàn thành."
+              : "Không thể xóa Job vì đã có nhân sự hoàn thành công việc."}
           </TooltipContent>
         </Tooltip>
       );
@@ -2491,7 +2521,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
           onClick={(e) => e.stopPropagation()}
           title="Xóa Job"
           aria-label="Xóa Job"
-          className="inline-flex items-center justify-center size-9 rounded-xl border border-solid border-[#e0dbd0] dark:border-border bg-white dark:bg-card text-slate-500 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center size-9 rounded-lg border border-border bg-card text-muted-foreground hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer"
         >
           <Trash2 className="size-4" />
         </button>
@@ -5419,7 +5449,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       >
         <DialogContent
           data-dj-dialog="true"
-          className="sm:max-w-[960px] rounded-[20px] p-0 gap-0 overflow-hidden block border-slate-200/90 dark:border-border shadow-xl"
+          className="flex max-h-[calc(100dvh-2rem)] max-w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden p-0 shadow-xl sm:max-w-[min(56rem,calc(100%-2rem))]"
         >
           {activeDetailJob && (() => {
             const deptMeta = getDeptMeta(activeDetailJob.department);
@@ -5514,238 +5544,202 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
               : isPastJob
                 ? "Đã qua ngày"
                 : "Đang triển khai";
-            const statusDotClass = isJobCompleted
-              ? "bg-emerald-500"
-              : isPastJob
-                ? "bg-slate-400"
-                : "bg-[#007a73]";
+            const canJoin =
+              isEmployee && !isMonthLocked && !isMyJoined && !isFull;
+            const crewClosed = isJobCompleted || isPastJob || isMonthLocked;
+            const tabs = [
+              {
+                key: "crew",
+                label: "Nhân sự",
+                count: `${totalCrew}${maxCrew ? `/${maxCrew}` : ""}`,
+                Icon: Users,
+              },
+              { key: "devices", label: "Thiết bị", count: devList.length, Icon: Video },
+              { key: "deliverables", label: "Sản phẩm", count: delivList.length, Icon: FolderOpen },
+            ] as const;
 
             return (
-              <div className="dj-slate-shell">
-                {/* ==================== ZONE 1: HEADER TRẮNG SÁNG GỌN GÀNG ==================== */}
-                <header className="dj-slate-header">
-                  <div className="dj-slate-top">
-                    <div className="flex items-center gap-2 flex-wrap pr-10 text-[13px] text-slate-500 dark:text-muted-foreground">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-foreground">
-                        {deptMeta.icon}
-                        <span>{deptMeta.fullLabel}</span>
+              <>
+                <Tabs
+                  value={detailJobTab}
+                  onValueChange={(value) => {
+                    if (value === "crew" || value === "devices" || value === "deliverables") {
+                      setDetailJobTab(value);
+                    }
+                  }}
+                  className="min-h-0 gap-0 overflow-y-auto overscroll-contain"
+                >
+                  <DialogHeader className="shrink-0 gap-3 px-4 pt-4 pb-5 sm:px-6 sm:pt-5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pr-9 text-xs font-semibold">
+                      <span className="inline-flex items-center gap-2 text-teal-800 dark:text-teal-300">
+                        <span className="grid size-8 place-items-center rounded-lg bg-teal-50 dark:bg-teal-400/10 [&_svg]:size-4">
+                          {deptMeta.icon}
+                        </span>
+                        {deptMeta.fullLabel}
                       </span>
-                      {!isEmployee && (
-                        <>
-                          <span className="text-slate-300 dark:text-slate-600">
-                            ·
-                          </span>
-                          {renderJobLevelControl(activeDetailJob, "modal")}
-                        </>
-                      )}
-                      <span className="text-slate-300 dark:text-slate-600">
-                        ·
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-foreground">
-                        <span
-                          className={`size-2 rounded-full ${statusDotClass}`}
-                        />
-                        <span>{statusText}</span>
-                      </span>
+                      <Badge
+                        variant={isJobCompleted ? "success" : isPastJob ? "neutral" : "teal"}
+                        className="gap-1.5 rounded-full px-2.5 py-1"
+                      >
+                        {isJobCompleted ? <CheckCircle2 /> : <Clock />}
+                        {statusText}
+                      </Badge>
                       {activeDetailJob.campaign && (
-                        <>
-                          <span className="text-slate-300 dark:text-slate-600">
-                            ·
-                          </span>
-                          <span className="inline-flex items-center gap-1 font-medium text-[#007a73] dark:text-teal-400">
-                            <Flag className="size-3.5" />
-                            <span>{activeDetailJob.campaign.name}</span>
-                          </span>
-                        </>
+                        <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                          <Flag className="size-3.5 shrink-0" />
+                          <span className="truncate">{activeDetailJob.campaign.name}</span>
+                        </span>
+                      )}
+                      {!isEmployee && (
+                        <div className="sm:ml-auto">
+                          {renderJobLevelControl(activeDetailJob, "modal")}
+                        </div>
                       )}
                     </div>
-
-                    <div className="mt-2.5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                      <DialogHeader className="gap-1 min-w-0 flex-1">
-                        <DialogTitle
-                          className="text-[20px] sm:text-[22px] font-bold text-slate-900 dark:text-foreground leading-snug tracking-tight"
-                          style={{ fontFamily: "var(--font-display)" }}
-                        >
-                          {activeDetailJob.title}
-                        </DialogTitle>
-                        {activeDetailJob.description && (
-                          <p className="text-[13.5px] text-slate-500 dark:text-muted-foreground leading-relaxed max-w-2xl">
-                            {activeDetailJob.description}
-                          </p>
-                        )}
-                      </DialogHeader>
-
-                      <div className="dj-slate-schedule">
-                        <div className="text-[14.5px] font-bold text-slate-900 dark:text-foreground tabular-nums leading-snug">
-                          {fullWeekday}, {d.format("DD/MM/YYYY")}
-                          {hasDateRange
-                            ? ` → ${dayjs(activeDetailJob.endDate).format("DD/MM")}`
-                            : ""}
-                        </div>
-                        <div className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 dark:text-muted-foreground mt-0.5 tabular-nums">
-                          <Clock className="size-3.5 text-slate-400" />
-                          <span>{activeDetailJob.shiftTime || "Cả ngày"}</span>
-                        </div>
-                      </div>
+                    <div className="space-y-1">
+                      <DialogTitle
+                        className="text-xl font-bold leading-tight tracking-tight text-foreground [overflow-wrap:anywhere] sm:text-2xl"
+                        style={{ fontFamily: "var(--font-display)" }}
+                      >
+                        {activeDetailJob.title}
+                      </DialogTitle>
+                      {activeDetailJob.description && (
+                        <DialogDescription className="whitespace-pre-line text-[13px] leading-relaxed [overflow-wrap:anywhere]">
+                          {activeDetailJob.description}
+                        </DialogDescription>
+                      )}
                     </div>
-                  </div>
-
-                  {/* Hàng thông tin ngắn: Địa điểm · Drive · Tiến độ */}
-                  <div className="dj-slate-strip">
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] font-medium text-muted-foreground tabular-nums [&_svg]:size-4 [&_svg]:shrink-0">
+                      <span className="inline-flex items-center gap-1.5">
+                        <CalendarDays />
+                        {fullWeekday}, {d.format("DD/MM/YYYY")}
+                        {hasDateRange && ` – ${dayjs(activeDetailJob.endDate).format("DD/MM/YYYY")}`}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock />
+                        {activeDetailJob.shiftTime || "Cả ngày"}
+                      </span>
                       {activeDetailJob.location && (
                         <a
                           href={getGoogleMapsUrl(activeDetailJob.location)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-slate-600 dark:text-muted-foreground hover:text-slate-900 dark:hover:text-foreground hover:underline focus:outline-none focus-visible:underline transition-colors min-w-0"
+                          className="inline-flex min-w-0 items-center gap-1.5 hover:text-primary hover:underline"
                         >
-                          <MapPin className="size-3.5 text-slate-400 shrink-0" />
-                          <span className="truncate max-w-[360px] font-medium">
+                          <MapPin />
+                          <span className="[overflow-wrap:anywhere]">
                             {formatLocationDisplay(activeDetailJob.location)}
                           </span>
                         </a>
                       )}
-
                       {activeDetailJob.driveFolderUrl && (
                         <a
                           href={activeDetailJob.driveFolderUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 font-semibold text-[#007a73] dark:text-teal-400 hover:underline focus:outline-none focus-visible:underline transition-colors shrink-0"
+                          className="inline-flex items-center gap-1.5 font-semibold text-teal-700 hover:underline dark:text-teal-300"
                         >
-                          <FolderOpen className="size-3.5 shrink-0" />
-                          <span>Thư mục Google Drive</span>
-                          <ArrowRight className="size-3.5" />
+                          <FolderOpen />
+                          Google Drive
+                          <ArrowRight />
                         </a>
                       )}
                     </div>
+                    {totalCrew > 0 && (
+                      <div className="flex items-center gap-3 text-xs font-medium text-muted-foreground tabular-nums">
+                        <span>{completedCount}/{totalCrew} nhân sự hoàn thành</span>
+                        <Progress
+                          aria-label="Tiến độ nhân sự"
+                          value={crewPct}
+                          indicatorClassName="bg-[#007a73]"
+                          className="max-w-32 flex-1"
+                        />
+                        <span>{crewPct}%</span>
+                      </div>
+                    )}
+                  </DialogHeader>
 
-                    <div className="flex items-center gap-2.5 text-[13px] tabular-nums shrink-0">
-                      <span className="text-slate-500 dark:text-muted-foreground">
-                        Tiến độ
-                      </span>
-                      <Progress
-                        value={crewPct}
-                        indicatorClassName={
-                          totalCrew === 0 ? "bg-slate-300" : "bg-[#007a73]"
-                        }
-                        className="w-20"
-                      />
-                      <span className="font-bold text-slate-800 dark:text-foreground">
-                        {completedCount}/{totalCrew} ({crewPct}%)
-                      </span>
+                  <div className="dj-detail-nav">
+                    <TabsList variant="line" aria-label="Chi tiết Job" className="w-full gap-1 border-0 p-0 sm:w-auto sm:gap-4">
+                      {tabs.map(({ key, label, count, Icon }) => (
+                        <TabsTrigger
+                          key={key}
+                          value={key}
+                          className="group/job-tab h-11 gap-1 border-0 px-0 text-xs font-semibold after:hidden data-[active]:text-teal-700 sm:h-12 sm:gap-2 sm:px-1 sm:text-[13px] dark:data-[active]:text-teal-300"
+                        >
+                          <Icon className="hidden sm:block" />
+                          {label}
+                          <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] leading-4 tabular-nums group-data-[active]/job-tab:bg-teal-50 dark:group-data-[active]/job-tab:bg-teal-400/15">
+                            {count}
+                          </span>
+                          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 hidden h-0.5 rounded-full bg-current group-data-[active]/job-tab:block" />
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+
+                    <div className="flex items-center gap-2 empty:hidden max-sm:pb-3">
+                      {detailJobTab === "crew" &&
+                        (crewClosed ? (
+                          allAssignments.length > 0 && (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                              <Lock className="size-3.5" />
+                              Đã đóng tham gia
+                            </span>
+                          )
+                        ) : canEditPayrollJobs ? (
+                          <Button
+                            size="lg"
+                            variant="default"
+                            icon={<Plus />}
+                            onClick={() => openAssignModalForJob(activeDetailJob)}
+                            className="h-8 text-[13px]"
+                          >
+                            {maxCrew && isFull
+                              ? "Điều chỉnh Ekip"
+                              : "Phân công Ekip"}
+                          </Button>
+                        ) : canJoin ? (
+                          <Button
+                            size="lg"
+                            variant="default"
+                            icon={<Plus />}
+                            onClick={() => openEmployeeJoinModal(activeDetailJob)}
+                            className="h-8 text-[13px]"
+                          >
+                            Tham gia dự án
+                          </Button>
+                        ) : null)}
+
+                      {detailJobTab === "devices" && canSelectOrAssignDevice && (
+                        <Button
+                          size="lg"
+                          variant="default"
+                          icon={<Video />}
+                          onClick={() => openDeviceModalForJob(activeDetailJob)}
+                          className="h-8 text-[13px]"
+                        >
+                          {isEmployee ? "Mượn thiết bị" : "Gán thiết bị"}
+                        </Button>
+                      )}
+
+                      {detailJobTab === "deliverables" && canSubmitDeliv && (
+                        <Button
+                          size="lg"
+                          variant="default"
+                          icon={<CloudUpload />}
+                          onClick={() =>
+                            openDeliverableModalForJob(activeDetailJob)
+                          }
+                          className="h-8 text-[13px]"
+                        >
+                          Nộp sản phẩm
+                        </Button>
+                      )}
                     </div>
                   </div>
-                </header>
 
-                {/* ==================== ZONE 2: THANH TAB ĐIỀU PHỐI ==================== */}
-                <div className="dj-cs-nav">
-                  <div className="flex items-center overflow-x-auto no-scrollbar">
-                    {(
-                      [
-                        {
-                          key: "crew",
-                          label: "Ekip nhân sự",
-                          count: `${totalCrew}${maxCrew ? `/${maxCrew}` : ""}`,
-                        },
-                        {
-                          key: "devices",
-                          label: "Thiết bị",
-                          count: String(devList.length),
-                        },
-                        {
-                          key: "deliverables",
-                          label: "Sản phẩm",
-                          count: String(delivList.length),
-                        },
-                      ] as const
-                    ).map((t) => (
-                      <button
-                        key={t.key}
-                        type="button"
-                        data-active={detailJobTab === t.key}
-                        onClick={() => setDetailJobTab(t.key)}
-                        className="dj-cs-tab"
-                      >
-                        <span>{t.label}</span>
-                        <span className="dj-cs-tab-count">{t.count}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="py-2 flex items-center gap-2 shrink-0">
-                    {detailJobTab === "crew" &&
-                      (isJobCompleted ? (
-                        <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground text-xs font-semibold">
-                          <Lock className="size-3.5" />
-                          <span>Đã xong Job · Đóng tham gia</span>
-                        </span>
-                      ) : isPastJob ? (
-                        <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-slate-100 dark:bg-muted text-slate-600 dark:text-muted-foreground text-xs font-semibold">
-                          <Lock className="size-3.5" />
-                          <span>Đã qua ngày · Không thể tham gia</span>
-                        </span>
-                      ) : canEditPayrollJobs ? (
-                        <Button
-                          size="sm"
-                          variant="default"
-                          icon={<Plus />}
-                          onClick={() => openAssignModalForJob(activeDetailJob)}
-                          className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white"
-                        >
-                          {maxCrew && isFull
-                            ? "Điều chỉnh Ekip"
-                            : "Phân công Ekip"}
-                        </Button>
-                      ) : isEmployee &&
-                        !isMonthLocked &&
-                        !isMyJoined &&
-                        !isFull ? (
-                        <Button
-                          size="sm"
-                          variant="default"
-                          icon={<Plus />}
-                          onClick={() => openEmployeeJoinModal(activeDetailJob)}
-                          className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white"
-                        >
-                          Tham gia dự án
-                        </Button>
-                      ) : null)}
-
-                    {detailJobTab === "devices" && canSelectOrAssignDevice && (
-                      <Button
-                        size="sm"
-                        variant="default"
-                        icon={<Video />}
-                        onClick={() => openDeviceModalForJob(activeDetailJob)}
-                        className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white"
-                      >
-                        {isEmployee ? "Mượn thiết bị" : "Gán thiết bị"}
-                      </Button>
-                    )}
-
-                    {detailJobTab === "deliverables" && canSubmitDeliv && (
-                      <Button
-                        size="sm"
-                        variant="default"
-                        icon={<CloudUpload />}
-                        onClick={() =>
-                          openDeliverableModalForJob(activeDetailJob)
-                        }
-                        className="h-9 px-4 rounded-xl text-[13px] font-semibold bg-[#007a73] hover:bg-[#005e58] text-white"
-                      >
-                        Nộp sản phẩm
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {/* ==================== ZONE 3: BẢNG CALL SHEET NỀN GIẤY ẤM ==================== */}
-                <div className="dj-cs-stage no-scrollbar">
-                  {/* TAB 01: DANH SÁCH EKIP DẠNG CALL SHEET ROSTER + ĐỒNG HỒ VÀO ─── RA */}
-                  {detailJobTab === "crew" &&
-                    (allAssignments.length > 0 ? (
+                  <TabsContent value="crew" className="dj-detail-panel">
+                    {allAssignments.length > 0 ? (
                       <div className="flex flex-col gap-3">
                         {allAssignments.map((a) => {
                           const isMe = a.userId === currentUser?.id;
@@ -6227,26 +6221,24 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         })}
                       </div>
                     ) : (
-                      <div className="py-12 flex items-center justify-center">
-                        <Empty className="rounded-2xl border-dashed border-[#d9d4c8] bg-white dark:bg-card py-10 max-w-md">
-                          <EmptyHeader>
-                            <EmptyMedia variant="icon">
-                              <Users />
-                            </EmptyMedia>
-                            <EmptyTitle>Chưa có nhân sự tham gia</EmptyTitle>
-                            <EmptyDescription>
-                              {isEmployee
-                                ? "Job này hiện chưa có thành viên. Bạn có thể đăng ký tham gia ngay."
-                                : "Bấm nút Phân công Ekip ở thanh phía trên để thêm thành viên thực hiện Job."}
-                            </EmptyDescription>
-                          </EmptyHeader>
-                        </Empty>
-                      </div>
-                    ))}
+                      <JobDetailEmpty icon={Users} title="Chưa có nhân sự tham gia">
+                        {isJobCompleted
+                          ? "Job đã hoàn thành và không nhận thêm thành viên."
+                          : isPastJob
+                            ? "Đã hết thời gian tham gia Job này."
+                            : isMonthLocked
+                              ? "Tháng đã khóa nên không thể thêm thành viên."
+                              : canEditPayrollJobs
+                                ? "Chọn “Phân công Ekip” để thêm thành viên cho Job này."
+                                : canJoin
+                                  ? "Chọn “Tham gia dự án” để đăng ký."
+                                  : "Danh sách thành viên sẽ hiển thị tại đây."}
+                      </JobDetailEmpty>
+                    )}
+                  </TabsContent>
 
-                  {/* TAB 02: THIẾT BỊ DẠNG PHIẾU XUẤT KHO + ĐỒNG HỒ NHẬN ─── TRẢ */}
-                  {detailJobTab === "devices" &&
-                    (devList.length > 0 ? (
+                  <TabsContent value="devices" className="dj-detail-panel">
+                    {devList.length > 0 ? (
                       <div className="flex flex-col gap-3">
                         {devList.map((da) => {
                           const isMyDevice = da.operatorId === currentUser?.id;
@@ -6562,26 +6554,16 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         })}
                       </div>
                     ) : (
-                      <div className="py-12 flex items-center justify-center">
-                        <Empty className="rounded-2xl border-dashed border-[#d9d4c8] bg-white dark:bg-card py-10 max-w-md">
-                          <EmptyHeader>
-                            <EmptyMedia variant="icon">
-                              <Video />
-                            </EmptyMedia>
-                            <EmptyTitle>Chưa gắn thiết bị</EmptyTitle>
-                            <EmptyDescription>
-                              {isEmployee && !isMyJoined
-                                ? "Tham gia vào Ekip của Job này để tự chọn thiết bị."
-                                : "Chưa có máy móc / thiết bị nào được bàn giao cho Job này."}
-                            </EmptyDescription>
-                          </EmptyHeader>
-                        </Empty>
-                      </div>
-                    ))}
+                      <JobDetailEmpty icon={Video} title="Chưa có thiết bị">
+                        {!crewClosed && canJoin
+                          ? "Tham gia Ekip để có thể chọn thiết bị cho Job này."
+                          : "Chưa có thiết bị nào được bàn giao cho Job này."}
+                      </JobDetailEmpty>
+                    )}
+                  </TabsContent>
 
-                  {/* TAB 03: SẢN PHẨM BÀN GIAO */}
-                  {detailJobTab === "deliverables" &&
-                    (delivList.length > 0 ? (
+                  <TabsContent value="deliverables" className="dj-detail-panel">
+                    {delivList.length > 0 ? (
                       <div className="flex flex-col gap-3">
                         {delivList.map((deliv) => {
                           const meta = getDeliverableStatusMeta(deliv.status);
@@ -6713,57 +6695,28 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
                         })}
                       </div>
                     ) : (
-                      <div className="py-12 flex items-center justify-center">
-                        <Empty className="rounded-2xl border-dashed border-[#d9d4c8] bg-white dark:bg-card py-10 max-w-md">
-                          <EmptyHeader>
-                            <EmptyMedia variant="icon">
-                              <CloudUpload />
-                            </EmptyMedia>
-                            <EmptyTitle>Chưa có sản phẩm bàn giao</EmptyTitle>
-                            <EmptyDescription>
-                              Chưa có sản phẩm hoặc link source Media nào được
-                              nộp cho Job này.
-                            </EmptyDescription>
-                          </EmptyHeader>
-                        </Empty>
-                      </div>
-                    ))}
-                </div>
+                      <JobDetailEmpty icon={CloudUpload} title="Chưa có sản phẩm bàn giao">
+                        {canSubmitDeliv
+                          ? "Chọn “Nộp sản phẩm” để gửi sản phẩm hoặc liên kết đến tệp gốc."
+                          : "Sản phẩm và liên kết đến tệp gốc sẽ hiển thị tại đây."}
+                      </JobDetailEmpty>
+                    )}
+                  </TabsContent>
+                </Tabs>
 
-                {/* ==================== ZONE 4: CHÂN TRANG ĐIỀU PHỐI ==================== */}
-                <footer className="dj-cs-footer">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500 dark:text-muted-foreground tabular-nums">
-                    <span>
-                      <strong className="text-slate-800 dark:text-foreground">
-                        {totalCrew}
-                        {maxCrew ? `/${maxCrew}` : ""}
-                      </strong>{" "}
-                      nhân sự
-                    </span>
-                    <span className="text-slate-300 dark:text-slate-600">·</span>
-                    <span>
-                      <strong className="text-slate-800 dark:text-foreground">
-                        {devList.length}
-                      </strong>{" "}
-                      thiết bị
-                    </span>
-                    <span className="text-slate-300 dark:text-slate-600">·</span>
-                    <span>
-                      <strong className="text-slate-800 dark:text-foreground">
-                        {delivList.length}
-                      </strong>{" "}
-                      ấn phẩm
-                    </span>
-                  </div>
-
-                  {(isLeadOrAdmin || canEditPayrollJobs) && (
-                    <div className="flex items-center gap-2 shrink-0">
-                      {renderDeleteJobButton(activeDetailJob)}
-                      {renderJobStatusToggle(activeDetailJob, false)}
-                    </div>
-                  )}
-                </footer>
-              </div>
+                <DialogFooter className="flex-row items-center gap-2 border-t bg-card px-4 py-3 sm:px-6">
+                  {renderDeleteJobButton(activeDetailJob)}
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="ml-auto max-sm:px-3"
+                    onClick={() => setDetailJobId(null)}
+                  >
+                    Đóng
+                  </Button>
+                  {renderJobStatusToggle(activeDetailJob, isMobile)}
+                </DialogFooter>
+              </>
             );
           })()}
         </DialogContent>
