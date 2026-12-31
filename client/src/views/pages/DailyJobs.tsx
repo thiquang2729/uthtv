@@ -497,7 +497,7 @@ export const DailyJobs: React.FC<DailyJobsProps> = ({
       "Cơ sở 1 - Bình Thạnh (Số 2 Võ Oanh)",
       "Cơ sở 2 - Quận 12 (70 Tô Ký)",
       "Cơ sở 3 - Thủ Đức / Viện IEC",
-      "Phòng Studio / Media Hub UTH-TV",
+      "Trường Đại học GTVT TP.HCM",
       "Phòng Họp / Hội thảo UTH",
       "Online / Làm việc từ xa",
     ];
