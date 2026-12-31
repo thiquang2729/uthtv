@@ -2,11 +2,11 @@ import { imageLink } from '@/utils/r2Images';
 import React, { useState, useMemo, useDeferredValue, useRef } from 'react';
 import { getInitials } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';
+import { ButtonGroup } from '@/components/ui/button-group';
 import { Input } from '@/components/ui/input';
 import { NumberInput } from '@/components/ui/number-input';
 import { SelectField } from '@/components/ui/select-field';
-import { MonthPicker } from '@/components/ui/date-picker';
+import { PeriodNavigator } from '../components/PeriodNavigator';
 import { Form } from '@/components/ui/form';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -104,6 +104,10 @@ const DEPT_META: Record<string, { label: string; short: string; color: string; b
   DESIGN: { label: 'Thiết kế ấn phẩm', short: 'Thiết kế', color: '#1D5FA7', bg: '#EFF6FF' },
   LOGISTICS: { label: 'Hậu cần / Sản xuất', short: 'Hậu cần', color: '#0D9488', bg: '#F0FDFA' },
 };
+
+const payrollDepartmentFilters = Object.entries(DEPT_META).filter(
+  ([code]) => code !== 'MC' && code !== 'DESIGN',
+);
 
 export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   data,
@@ -1652,75 +1656,30 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
   return (
     <div className="mp-container">
       <div className="mp-unified-bar">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-2.5 border-b border-slate-200/80">
-          <div className="flex items-center gap-3 flex-wrap">
-            <ButtonGroup>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => handleStepPeriod(-1)}
-                title="Tháng trước"
-              >
-                <ChevronLeft />
-              </Button>
-              <ButtonGroupText className="bg-background px-1">
-                <MonthPicker
-                  month={data.month}
-                  year={data.year}
-                  onChange={(m, y) => onSelectPeriod(m, y)}
-                  variant="ghost"
-                  size="sm"
-                  className="w-36 font-bold text-slate-800"
-                />
-              </ButtonGroupText>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => handleStepPeriod(1)}
-                title="Tháng sau"
-              >
-                <ChevronRight />
-              </Button>
-            </ButtonGroup>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-base font-extrabold text-slate-900 m-0 leading-none">
-                {isEmployee
-                  ? `Bảng Chấm Công Tháng ${data.month}/${data.year}`
-                  : `Bảng Lương Tháng ${String(data.month).padStart(2, '0')}/${String(data.year).slice(-2)}`}
-              </h2>
-              {isLocked ? (
-                <Badge variant="success" className="font-semibold">
-                  <Lock className="size-3" /> Đã duyệt & Khóa sổ
-                </Badge>
-              ) : (
-                <Badge variant="warning" className="font-semibold">
-                  Chưa duyệt (Đang mở)
-                </Badge>
-              )}
-            </div>
-
-            <div className="flex items-center gap-3 text-xs pl-3 border-l border-slate-300/80 text-slate-600 flex-wrap">
-              {!isEmployee && (
-                <span>
-                  Chính: <strong className="text-sky-700 font-extrabold">{formatVND(summaryFixed)}</strong>
-                </span>
-              )}
-              <span>
-                Phát sinh: <strong className="text-emerald-700 font-extrabold">{formatVND(summaryVariable + summaryDirect)}</strong>
-              </span>
-              <span>
-                Sự kiện: <strong className="text-slate-800 font-extrabold">{allJobsFlat.length} Job</strong>
-              </span>
-            </div>
+        <div className="mp-control-row">
+          <div className="mp-heading">
+            <h2 className="m-0 text-base font-bold text-foreground">Bảng lương</h2>
+            <PeriodNavigator
+              month={data.month}
+              year={data.year}
+              onChange={onSelectPeriod}
+              onStep={handleStepPeriod}
+            />
+            {isLocked ? (
+              <Badge variant="success">
+                <Lock /> Đã duyệt & khóa sổ
+              </Badge>
+            ) : (
+              <Badge variant="warning">Chưa duyệt</Badge>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap no-print">
+          <div className="mp-actions no-print">
             {viewMode === 'matrix' && (
               <Button
-                variant="default"
+                variant="outline"
                 onClick={handlePrintPDF}
-                className="bg-[#007a73] hover:bg-[#005f5a] font-bold text-xs"
+                className="text-xs font-semibold"
               >
                 <Printer data-icon="inline-start" />
                 In / Xuất PDF
@@ -1731,8 +1690,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               <Button
                 variant="outline"
                 onClick={handleExportExcel}
-                className="font-bold text-xs"
-                style={{ color: '#047857', borderColor: '#a7f3d0', background: '#ecfdf5' }}
+                className="text-xs font-semibold"
               >
                 <FileSpreadsheet data-icon="inline-start" />
                 Xuất Excel
@@ -1747,11 +1705,10 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                     formDirectPayout.resetFields();
                     setIsDirectPayoutModalVisible(true);
                   }}
-                  className="font-bold text-xs"
-                  style={{ color: '#b45309', borderColor: '#fde68a', background: '#fffbeb' }}
+                  className="text-xs font-semibold"
                 >
                   <Plus data-icon="inline-start" />
-                  Thêm Thưởng
+                  Thêm thưởng
                 </Button>
 
                 <ConfirmDialog
@@ -1761,9 +1718,9 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
                   okText="Duyệt & Khóa Sổ"
                   cancelText="Hủy"
                 >
-                  <Button variant="default" className="font-bold text-xs bg-emerald-600 hover:bg-emerald-700">
+                  <Button variant="default" className="text-xs font-semibold">
                     <CheckCircle2 data-icon="inline-start" />
-                    Duyệt Bảng Lương
+                    Duyệt bảng lương
                   </Button>
                 </ConfirmDialog>
               </>
@@ -1780,7 +1737,7 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               >
                 <Button variant="outline" danger className="font-bold text-xs">
                   <Unlock data-icon="inline-start" />
-                  Mở Lại (Chuyển Về Chưa Duyệt)
+                  Mở lại bảng lương
                 </Button>
               </ConfirmDialog>
             )}
@@ -1802,107 +1759,36 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5">
-          {!isEmployee ? (
-            <ToggleGroup
-              variant="outline"
-              size="sm"
-              spacing={1}
-              value={[filterDepartment]}
-              onValueChange={(vals) => {
-                if (vals.length > 0) setFilterDepartment(String(vals[0]));
-              }}
-              className="flex-wrap"
-            >
-              {Object.entries(DEPT_META).map(([key, meta]) => {
-                const count =
-                  key === 'ALL'
-                    ? eligibleRows.length
-                    : eligibleRows.filter((r) => userHasDepartment(r.department, key)).length;
-                return (
-                  <ToggleGroupItem
-                    key={key}
-                    value={key}
-                    className="gap-1.5 data-[pressed]:bg-primary data-[pressed]:text-primary-foreground data-[pressed]:border-primary"
-                  >
-                    <span>{meta.short}</span>
-                    <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold">
-                      {count}
-                    </Badge>
-                  </ToggleGroupItem>
-                );
-              })}
-            </ToggleGroup>
-          ) : (
-            <div className="text-xs font-semibold text-slate-700 flex items-center gap-2">
-              <span className="size-2.5 rounded-full bg-emerald-500 inline-block"></span>
-              Bảng chấm công cá nhân của:{' '}
-              <strong className="text-slate-900 font-bold">{currentUser?.name}</strong> ({currentUser?.department})
-            </div>
-          )}
-
-          <div className="mp-toolbar-right">
-            {!isEmployee && (
-              <InputGroup className="w-full sm:w-60 bg-background">
-                <InputGroupAddon align="inline-start">
-                  <Search className="size-3.5 text-muted-foreground" />
-                </InputGroupAddon>
-                <InputGroupInput
-                  placeholder="Tìm tên nhân sự, STK, nguồn chi..."
-                  value={searchText}
-                  onChange={(e) => setSearchText(e.target.value)}
-                  className="text-xs"
-                />
-                {searchText && (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      onClick={() => setSearchText('')}
-                      aria-label="Xóa tìm kiếm"
-                    >
-                      <X />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                )}
-              </InputGroup>
-            )}
-
+        <div className="mp-control-row">
+          <div className="mp-summary text-[13px] text-muted-foreground tabular-nums">
+            <span>
+              Lương chính <strong className="text-foreground">{formatVND(summaryFixed)}</strong>
+            </span>
+            <span>
+              Phát sinh <strong className="text-primary">{formatVND(summaryVariable + summaryDirect)}</strong>
+            </span>
+            <span>
+              Sự kiện <strong className="text-foreground">{allJobsFlat.length} Job</strong>
+            </span>
+          </div>
+          <div className="mp-views">
             <Tabs
               value={viewMode}
-              onValueChange={(val) => setViewMode(val as 'matrix' | 'daily' | 'board' | 'grid')}
+              onValueChange={(val) => setViewMode(val as 'matrix' | 'board' | 'grid')}
             >
-              <TabsList className="flex-wrap h-auto">
-                {isEmployee ? (
-                  <>
-                    <TabsTrigger value="daily" className="text-xs font-semibold">
-                      <Calendar />
-                      <span>Dọc Theo Từng Ngày</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="board" className="text-xs font-semibold">
-                      <LayoutGrid />
-                      <span>Bảng Tổng Hợp</span>
-                    </TabsTrigger>
-                  </>
-                ) : (
-                  <>
-                    <TabsTrigger value="matrix" className="text-xs font-semibold">
-                      <FileText />
-                      <span>Bảng Sự Kiện (PDF)</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="board" className="text-xs font-semibold">
-                      <LayoutGrid />
-                      <span>Bảng Tổng Hợp</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="grid" className="text-xs font-semibold">
-                      <Table2 />
-                      <span>Lưới Theo Ngày</span>
-                    </TabsTrigger>
-                  </>
-                )}
+              <TabsList aria-label="Cách hiển thị bảng lương" className="h-auto">
+                <TabsTrigger value="matrix" className="text-xs font-semibold">
+                  <FileText /> <span>Bảng sự kiện (PDF)</span>
+                </TabsTrigger>
+                <TabsTrigger value="board" className="text-xs font-semibold">
+                  <LayoutGrid /> <span>Bảng tổng hợp</span>
+                </TabsTrigger>
+                <TabsTrigger value="grid" className="text-xs font-semibold">
+                  <Table2 /> <span>Lưới theo ngày</span>
+                </TabsTrigger>
               </TabsList>
             </Tabs>
-
-            {!isEmployee && viewMode === 'grid' && (
+            {viewMode === 'grid' && (
               <ButtonGroup>
                 <Button
                   size="sm"
@@ -1921,6 +1807,62 @@ export const MatrixPayroll: React.FC<MatrixPayrollProps> = ({
               </ButtonGroup>
             )}
           </div>
+        </div>
+
+        <div className="mp-control-row">
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            spacing={1}
+            value={[filterDepartment]}
+            onValueChange={(vals) => {
+              if (vals.length > 0) setFilterDepartment(String(vals[0]));
+            }}
+            aria-label="Lọc theo bộ phận"
+            className="mp-departments flex-wrap"
+          >
+            {payrollDepartmentFilters.map(([key, meta]) => {
+              const count =
+                key === 'ALL'
+                  ? eligibleRows.length
+                  : eligibleRows.filter((r) => userHasDepartment(r.department, key)).length;
+              return (
+                <ToggleGroupItem
+                  key={key}
+                  value={key}
+                  className="gap-1.5 data-[pressed]:bg-primary data-[pressed]:text-primary-foreground data-[pressed]:border-primary"
+                >
+                  <span>{meta.short}</span>
+                  <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold">
+                    {count}
+                  </Badge>
+                </ToggleGroupItem>
+              );
+            })}
+          </ToggleGroup>
+          <InputGroup className="mp-search bg-background">
+            <InputGroupAddon align="inline-start">
+              <Search className="size-3.5 text-muted-foreground" />
+            </InputGroupAddon>
+            <InputGroupInput
+              aria-label="Tìm nhân sự, số tài khoản, nguồn chi"
+              placeholder="Tìm nhân sự, STK, nguồn chi..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              className="text-xs"
+            />
+            {searchText && (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  size="icon-xs"
+                  onClick={() => setSearchText('')}
+                  aria-label="Xóa tìm kiếm"
+                >
+                  <X />
+                </InputGroupButton>
+              </InputGroupAddon>
+            )}
+          </InputGroup>
         </div>
       </div>
 

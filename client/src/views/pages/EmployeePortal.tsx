@@ -7,8 +7,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { getInitials } from '@/lib/utils';
 import { validateEventCheckInTime, validateDeviceCheckOutDate } from '../../utils/checkInValidation';
 import { Button } from '@/components/ui/button';
-import { ButtonGroup } from '@/components/ui/button-group';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PeriodNavigator } from '../components/PeriodNavigator';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
   InputGroup,
@@ -17,7 +17,6 @@ import {
   InputGroupInput,
 } from '@/components/ui/input-group';
 import { SelectField } from '@/components/ui/select-field';
-import { MonthPicker } from '@/components/ui/date-picker';
 import { Form } from '@/components/ui/form';
 import {
   Dialog,
@@ -60,6 +59,8 @@ import {
   Flag,
   Eye,
   EyeOff,
+  RefreshCw,
+  Search,
   X,
 } from 'lucide-react';
 import dayjs from 'dayjs';
@@ -1712,101 +1713,50 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
             </div>
           )}
 
-          {/* 2. Hướng dẫn 3 bước cực ngắn gọn */}
-          <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex flex-wrap items-center justify-between gap-2 text-xs text-foreground">
-            <span className="font-extrabold text-[#005f5a]">
-              3 bước hoàn thành Job:
-            </span>
-            <div className="flex flex-wrap items-center gap-2 font-semibold">
-              <span className="px-2.5 py-0.5 rounded-md bg-card text-foreground border border-teal-200">
-                ① Check-in đến sự kiện
-              </span>
-              <span className="text-muted-foreground">→</span>
-              <span className="px-2.5 py-0.5 rounded-md bg-card text-foreground border border-teal-200">
-                ② Check-in & trả thiết bị (nếu có mượn máy)
-              </span>
-              <span className="text-muted-foreground">→</span>
-              <span className="px-2.5 py-0.5 rounded-md bg-card text-foreground border border-teal-200">
-                ③ Check-out & Ấn Hoàn thành Job
-              </span>
-            </div>
-          </div>
+          <ol className="ep-job-steps" aria-label="Ba bước hoàn thành Job">
+            <li>Check-in tại sự kiện</li>
+            <li>Check-in và trả thiết bị nếu có mượn</li>
+            <li>Check-out và chọn “Hoàn thành Job”</li>
+          </ol>
 
-          {/* 3. Bảng Công Việc Duy Nhất (Gọn gàng, không lặp lại) */}
-          <Card className="gap-0">
-            <CardHeader className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-col gap-0.5">
-                <CardTitle
-                  className="text-base font-bold text-slate-900"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  Công Việc & Lịch Chấm Công Của Tôi
-                </CardTitle>
-                <CardDescription>
-                  Tháng {String(selectedMonth).padStart(2, '0')}/{selectedYear}
-                </CardDescription>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <ButtonGroup>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-2.5 text-xs"
-                    onClick={() => handleStepPeriod(-1)}
-                    title="Tháng trước"
-                  >
-                    Trước
-                  </Button>
-                  <MonthPicker
-                    month={selectedMonth}
-                    year={selectedYear}
-                    onChange={(m, y) => {
-                      setSelectedMonth(m);
-                      setSelectedYear(y);
-                    }}
-                    size="sm"
-                    showIcon={false}
-                    className="h-8 w-[142px] rounded-none border-x-0 font-semibold shadow-none"
-                  />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-2.5 text-xs"
-                    onClick={() => handleStepPeriod(1)}
-                    title="Tháng sau"
-                  >
-                    Sau
-                  </Button>
-                </ButtonGroup>
-
+          <Card className="ep-job-schedule gap-0">
+            <CardHeader className="ep-job-heading">
+              <CardTitle className="text-base font-bold" style={{ fontFamily: 'var(--font-display)' }}>
+                Công việc & lịch chấm công của tôi
+              </CardTitle>
+              <div className="ep-period">
+                <PeriodNavigator
+                  month={selectedMonth}
+                  year={selectedYear}
+                  onStep={handleStepPeriod}
+                  onChange={(month, year) => {
+                    setSelectedMonth(month);
+                    setSelectedYear(year);
+                  }}
+                />
                 <Button
                   variant="outline"
-                  size="sm"
-                  className="h-8 px-3 text-xs"
+                  size="lg"
+                  className="px-3 text-[13px]"
+                  aria-label="Tải lại lịch"
+                  title="Tải lại lịch"
                   onClick={() => loadPersonalData(selectedMonth, selectedYear)}
                   loading={loadingPortal}
+                  icon={<RefreshCw />}
                 >
-                  Tải lại
+                  <span>Tải lại</span>
                 </Button>
-
-                <Input
-                  placeholder="Tìm tên Job, địa điểm..."
-                  value={jobSearch}
-                  onChange={(e) => setJobSearch(e.target.value)}
-                  className="h-8 w-full sm:w-52 text-xs"
-                />
               </div>
             </CardHeader>
 
             <Separator />
 
-            <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 bg-muted/20">
+            <div className="ep-job-filters">
               <Tabs
                 value={jobFilter}
                 onValueChange={(val) => setJobFilter(val as 'ALL' | 'OPEN_PROJECTS' | 'APPROVED')}
               >
-                <TabsList className="flex-wrap h-auto">
+                <TabsList aria-label="Nhóm công việc" className="h-auto">
                   <TabsTrigger value="ALL" className="text-xs font-semibold gap-1.5">
                     <span>Việc của tôi</span>
                     <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold">
@@ -1814,7 +1764,7 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                     </Badge>
                   </TabsTrigger>
                   <TabsTrigger value="OPEN_PROJECTS" className="text-xs font-semibold gap-1.5">
-                    <span>Nhận thêm việc mới</span>
+                    <span>Nhận thêm việc</span>
                     <Badge variant="secondary" className="px-1.5 py-0 text-[10px] font-bold">
                       {openProjects.length}
                     </Badge>
@@ -1828,8 +1778,28 @@ export const EmployeePortal: React.FC<EmployeePortalProps> = ({
                 </TabsList>
               </Tabs>
 
+              <InputGroup className="ep-job-search">
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput
+                  aria-label="Tìm Job theo tên hoặc địa điểm"
+                  placeholder="Tìm tên Job, địa điểm..."
+                  value={jobSearch}
+                  onChange={(e) => setJobSearch(e.target.value)}
+                  className="text-[13px]"
+                />
+                {jobSearch && (
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton size="icon-xs" onClick={() => setJobSearch('')} aria-label="Xóa tìm kiếm">
+                      <X />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
+
               {jobFilter === 'OPEN_PROJECTS' && isLeadOrAdmin && (
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                <div className="flex w-full flex-wrap items-center gap-1.5 py-0.5">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-0.5">
                     Chuyên môn:
                   </span>

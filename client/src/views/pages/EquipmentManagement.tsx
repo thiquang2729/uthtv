@@ -425,13 +425,13 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Mã & Tên Thiết Bị',
       key: 'name',
-      width: 245,
+      width: '24%',
       render: (_: any, record: Device) => (
         <div className="eq-device-cell">
           <Badge variant="outline" className="font-mono font-bold text-[11px]">{record.code}</Badge>
           <div className="min-w-0">
             <div className="eq-device-name truncate">{record.name}</div>
-            <div className="eq-device-specs truncate">
+            <div className="eq-device-specs truncate" title={record.specs || undefined}>
               {record.specs || 'Thiết bị tiêu chuẩn sản xuất UTH-TV'}
             </div>
           </div>
@@ -439,10 +439,10 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       ),
     },
     {
-      title: 'Chủng Loại Thiết Bị',
+      title: 'Chủng loại',
       dataIndex: 'category',
       key: 'category',
-      width: 185,
+      width: '14%',
       render: (cat: string) => (
         <Badge variant="secondary">
           {getCategoryLabel(cat)}
@@ -450,10 +450,10 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       ),
     },
     {
-      title: 'Nguồn Gốc Sở Hữu',
+      title: 'Sở hữu',
       dataIndex: 'ownership',
       key: 'ownership',
-      width: 180,
+      width: '16%',
       render: () => (
         <div>
           <Badge variant="teal">TÀI SẢN MEDIA UTH</Badge>
@@ -462,10 +462,10 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       ),
     },
     {
-      title: 'Trạng Thái & Phụ Trách Hiện Tại',
+      title: 'Trạng thái & phụ trách',
       dataIndex: 'status',
       key: 'status',
-      width: 280,
+      width: '21%',
       render: (status: string, record: Device) => {
         const activeAssign = getActiveBorrowedAssignment(record);
         return (
@@ -498,10 +498,10 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       },
     },
     {
-      title: 'Vị Trí Lưu Kho / Bảo Quản',
+      title: 'Vị trí lưu kho',
       dataIndex: 'notes',
       key: 'notes',
-      width: 210,
+      width: '15%',
       render: (notes: string) => (
         <span className="eq-storage-chip">
           {notes || 'Tủ thiết bị Studio Media'}
@@ -511,7 +511,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Thao Tác',
       key: 'actions',
-      width: 108,
+      width: '10%',
       align: 'center' as const,
       render: (_: any, record: Device) => (
         <div className="inline-flex items-center justify-center gap-1.5">
@@ -557,7 +557,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       title: 'Ngày Bàn Giao',
       dataIndex: 'borrowDate',
       key: 'borrowDate',
-      width: 135,
+      width: '12%',
       render: (date: string, record: any) => (
         <div>
           <div className="font-bold text-slate-800 text-xs">{date?.slice(0, 10)}</div>
@@ -570,7 +570,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Thiết Bị Bàn Giao',
       key: 'device',
-      width: 235,
+      width: '19%',
       render: (_: any, record: any) => (
         <div className="eq-device-cell">
           <Badge variant="outline" className="font-mono font-bold text-[11px]">{record.device?.code || 'TB'}</Badge>
@@ -586,7 +586,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Sự Kiện / Nội Dung Job',
       key: 'job',
-      width: 210,
+      width: '18%',
       render: (_: any, record: any) => (
         <div>
           <div className="text-xs font-bold text-slate-800">
@@ -601,9 +601,9 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       ),
     },
     {
-      title: 'Nhân Sự Phụ Trách (Operator)',
+      title: 'Người phụ trách',
       key: 'operator',
-      width: 200,
+      width: '16%',
       render: (_: any, record: any) => (
         <div className="flex items-center gap-2">
           <div className="size-7 rounded-lg bg-[#f0fdfa] border border-[#99f6e4] text-[#007a73] flex items-center justify-center font-bold text-xs shrink-0">
@@ -623,7 +623,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Tình Trạng Mượn / Trả',
       key: 'status',
-      width: 205,
+      width: '20%',
       render: (_: any, record: any) => (
         <div className="space-y-1">
           <div>
@@ -709,7 +709,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Hoàn Trả',
       key: 'action',
-      width: 145,
+      width: '15%',
       align: 'center' as const,
       render: (_: any, record: any) => {
         if (!canManageAssignment(record)) {
@@ -761,7 +761,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Thiết Bị Bảo Trì',
       key: 'device',
-      width: 210,
+      width: '17%',
       render: (_: any, record: DeviceMaintenanceLog) => {
         const dev = record.device || devices.find((d) => d.id === record.deviceId);
         return (
@@ -778,7 +778,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       },
     },
     {
-      title: 'Mô Tả Sự Cố / Tình Trạng Hỏng',
+      title: 'Mô tả sự cố',
       dataIndex: 'issueDescription',
       key: 'issueDescription',
       render: (desc: string, record: DeviceMaintenanceLog) => (
@@ -793,7 +793,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Người Báo / Phụ Trách',
       key: 'users',
-      width: 190,
+      width: '15%',
       render: (_: any, record: DeviceMaintenanceLog) => {
         const rep = record.reporter || users.find((u) => u.id === record.reportedBy);
         const resp = record.responsibleUser || users.find((u) => u.id === record.responsibleUserId);
@@ -814,7 +814,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Đơn Vị Sửa & Chi Phí',
       key: 'cost',
-      width: 170,
+      width: '15%',
       render: (_: any, record: DeviceMaintenanceLog) => (
         <div className="text-xs">
           <div className="font-bold text-rose-600">
@@ -830,7 +830,7 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
       title: 'Trạng Thái',
       dataIndex: 'status',
       key: 'status',
-      width: 140,
+      width: '12%',
       render: (status: string) => {
         if (status === 'FIXED') {
           return <Badge variant="success"><CheckCircle2 className="size-3" /> Đã khắc phục</Badge>;
@@ -844,10 +844,10 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
     {
       title: 'Thao Tác',
       key: 'action',
-      width: 210,
+      width: '21%',
       align: 'center' as const,
       render: (_: any, record: DeviceMaintenanceLog) => (
-        <div className="inline-flex items-center justify-center gap-1">
+        <div className="inline-flex flex-wrap items-center justify-center gap-1">
           {isLeadOrAdmin && record.status === 'IN_PROGRESS' && (
             <>
               <Button
@@ -970,62 +970,50 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
           onValueChange={(val) => setActiveSubTab(String(val))}
           className="w-full gap-3 sm:gap-4"
         >
-          <TabsList className="grid w-full grid-cols-3 sm:w-fit sm:inline-flex h-auto p-1 bg-slate-100 rounded-xl">
-            <TabsTrigger value="list" className="text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5">
-              <span className="sm:hidden">Kho Media ({mediaDevices.length})</span>
-              <span className="hidden sm:inline">Danh Mục Thiết Bị Media UTH</span>
-            </TabsTrigger>
-            <TabsTrigger value="assignments" className="text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5 gap-1">
-              <span className="sm:hidden">Mượn - Trả</span>
-              <span className="hidden sm:inline">Nhật Ký Mượn - Trả & Phụ Trách</span>
-              {assignments.filter((a) => a.status === 'BORROWED').length > 0 && (
-                <Badge variant="destructive" className="h-4 sm:h-5 min-w-[18px] px-1 text-[10px] font-bold">
-                  {assignments.filter((a) => a.status === 'BORROWED').length}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="maintenance" className="text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5 gap-1">
-              <span className="sm:hidden">Bảo Trì</span>
-              <span className="hidden sm:inline">Nhật Ký Bảo Trì & Sửa Chữa</span>
-              {maintenanceLogs.filter((m) => m.status === 'IN_PROGRESS').length > 0 && (
-                <Badge variant="warning" className="h-4 sm:h-5 min-w-[18px] px-1 text-[10px] font-bold">
-                  {maintenanceLogs.filter((m) => m.status === 'IN_PROGRESS').length}
-                </Badge>
-              )}
-            </TabsTrigger>
-          </TabsList>
+          <div className="eq-toolbar">
+            <TabsList aria-label="Quản lý thiết bị" className="h-auto">
+              <TabsTrigger value="list" className="text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5">
+                <span className="eq-short-label">Kho Media</span>
+                <span className="eq-wide-label">Danh mục thiết bị Media UTH</span>
+              </TabsTrigger>
+              <TabsTrigger value="assignments" className="text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5 gap-1">
+                <span className="eq-short-label">Mượn - Trả</span>
+                <span className="eq-wide-label">Mượn trả & phụ trách</span>
+                {assignments.filter((a) => a.status === 'BORROWED').length > 0 && (
+                  <Badge variant="destructive" className="h-4 sm:h-5 min-w-[18px] px-1 text-[10px] font-bold">
+                    {assignments.filter((a) => a.status === 'BORROWED').length}
+                  </Badge>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="maintenance" className="text-[11px] sm:text-xs font-bold px-2 sm:px-3 py-1.5 gap-1">
+                <span className="eq-short-label">Bảo Trì</span>
+                <span className="eq-wide-label">Bảo trì & sửa chữa</span>
+                {maintenanceLogs.filter((m) => m.status === 'IN_PROGRESS').length > 0 && (
+                  <Badge variant="warning" className="h-4 sm:h-5 min-w-[18px] px-1 text-[10px] font-bold">
+                    {maintenanceLogs.filter((m) => m.status === 'IN_PROGRESS').length}
+                  </Badge>
+                )}
+              </TabsTrigger>
+            </TabsList>
+            {activeSubTab === 'list' && (
+              <div className="eq-category">
+                <SelectField
+                  value={filterCategory}
+                  onChange={setFilterCategory}
+                  className="w-full data-[size=default]:h-9 text-[13px]"
+                  options={[
+                    { value: 'ALL', label: 'Tất cả chủng loại thiết bị' },
+                    ...categoryOptions,
+                  ]}
+                />
+              </div>
+            )}
+          </div>
 
-          {/* ==================== TAB 1: DANH MỤC THIẾT BỊ ==================== */}
           <TabsContent value="list">
             <div className="flex flex-col gap-3">
-              {/* Bộ lọc Mobile: Select chủng loại */}
-              <div className="md:hidden">
-                <SelectField
-                  value={filterCategory}
-                  onChange={setFilterCategory}
-                  className="w-full"
-                  options={[
-                    { value: 'ALL', label: 'Tất cả chủng loại thiết bị' },
-                    ...categoryOptions,
-                  ]}
-                />
-              </div>
-
-              {/* Bộ lọc Desktop: Lọc theo chủng loại thiết bị */}
-              <div className="hidden md:flex flex-row flex-wrap items-center gap-3">
-                <SelectField
-                  value={filterCategory}
-                  onChange={setFilterCategory}
-                  className="w-72"
-                  options={[
-                    { value: 'ALL', label: 'Tất cả chủng loại thiết bị' },
-                    ...categoryOptions,
-                  ]}
-                />
-              </div>
-
-              {/* Danh sách Thẻ Thiết bị cho Mobile (< md) */}
-              <div className="md:hidden">
+              {/* Danh sách Thẻ Thiết bị cho Mobile */}
+              <div className="eq-card-view">
                 {loading ? (
                   <div className="py-12 flex flex-col items-center justify-center gap-2 text-center">
                     <Spinner className="size-6 text-[#007a73]" />
@@ -1142,8 +1130,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 )}
               </div>
 
-              {/* Bảng đầy đủ cho Desktop (>= md) */}
-              <div className="hidden md:block">
+              {/* Bảng đầy đủ cho Desktop */}
+              <div className="eq-table-view">
                 <DataTable
                   dataSource={filteredDevices}
                   columns={deviceColumns}
@@ -1151,7 +1139,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                   loading={loading}
                   pagination={{ pageSize: 8 }}
                   size="middle"
-                  scroll={{ x: 1120 }}
                 />
               </div>
             </div>
@@ -1159,8 +1146,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
 
           {/* ==================== TAB 2: NHẬT KÝ MƯỢN - TRẢ (AGENDA TIMELINE TRÊN MOBILE) ==================== */}
           <TabsContent value="assignments">
-            {/* Giao diện Lịch Agenda Mượn - Trả cho Mobile (< md) */}
-            <div className="md:hidden">
+            {/* Giao diện Lịch Agenda Mượn - Trả cho Mobile */}
+            <div className="eq-card-view">
               {loading ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-2 text-center">
                   <Spinner className="size-6 text-[#007a73]" />
@@ -1408,8 +1395,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
               )}
             </div>
 
-            {/* Bảng đầy đủ cho Desktop (>= md) */}
-            <div className="hidden md:block">
+            {/* Bảng đầy đủ cho Desktop */}
+            <div className="eq-table-view">
               <DataTable
                 dataSource={assignments}
                 columns={assignmentColumns}
@@ -1417,7 +1404,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 loading={loading}
                 pagination={{ pageSize: 8 }}
                 size="middle"
-                scroll={{ x: 1060 }}
               />
             </div>
           </TabsContent>
@@ -1448,8 +1434,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 )}
               </div>
 
-              {/* Thẻ Bảo trì cho Mobile (< md) */}
-              <div className="md:hidden">
+              {/* Thẻ Bảo trì cho Mobile */}
+              <div className="eq-card-view">
                 {loading ? (
                   <div className="py-12 flex flex-col items-center justify-center gap-2 text-center">
                     <Spinner className="size-6 text-[#007a73]" />
@@ -1579,8 +1565,8 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                 )}
               </div>
 
-              {/* Bảng đầy đủ cho Desktop (>= md) */}
-              <div className="hidden md:block">
+              {/* Bảng đầy đủ cho Desktop */}
+              <div className="eq-table-view">
                 <DataTable
                   dataSource={maintenanceLogs}
                   columns={maintenanceColumns}
@@ -1588,7 +1574,6 @@ export const EquipmentManagement: React.FC<EquipmentManagementProps> = ({
                   loading={loading}
                   pagination={{ pageSize: 8 }}
                   size="middle"
-                  scroll={{ x: 900 }}
                 />
               </div>
             </div>

@@ -44,12 +44,103 @@
 }
 
 .equipment-table-card {
+  container: equipment / inline-size;
   background-color: var(--uth-surface);
   border-radius: var(--uth-radius-lg);
   border: 1px solid var(--uth-border);
   box-shadow: var(--uth-shadow-sm);
   padding: 1rem 1.25rem;
   overflow: hidden;
+}
+
+.eq-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.eq-toolbar [data-slot="tabs-list"] {
+  max-width: 100%;
+  padding: 3px;
+}
+
+.eq-category {
+  width: min(100%, 16rem);
+}
+
+.eq-wide-label,
+.eq-table-view {
+  display: none;
+}
+
+@container equipment (min-width: 640px) {
+  .eq-wide-label {
+    display: inline;
+  }
+
+  .eq-short-label {
+    display: none;
+  }
+}
+
+@container equipment (max-width: 939px) {
+  .eq-category {
+    width: 100%;
+  }
+
+  .eq-toolbar [data-slot="tabs-list"] {
+    width: 100%;
+  }
+}
+
+@container equipment (max-width: 639px) {
+  .eq-toolbar [data-slot="tabs-trigger"] {
+    padding-inline: 4px;
+    font-size: 11px;
+    gap: 4px;
+    white-space: normal;
+    height: auto;
+  }
+}
+
+@container equipment (min-width: 960px) {
+  .eq-table-view {
+    display: block;
+  }
+
+  .eq-card-view {
+    display: none;
+  }
+}
+
+.eq-table-view table {
+  table-layout: fixed;
+}
+
+.eq-table-view td,
+.eq-table-view [data-slot="badge"] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.eq-table-view [data-slot="badge"] {
+  max-width: 100%;
+}
+
+.eq-table-view .eq-device-cell {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.eq-table-view .eq-device-cell > div {
+  max-width: 100%;
+}
+
+.eq-table-view .eq-device-name {
+  white-space: normal;
 }
 
 .equipment-table-card thead > tr > th {
@@ -59,14 +150,14 @@
   font-weight: 700 !important;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  white-space: nowrap !important;
-  padding: 12px 14px !important;
+  white-space: normal !important;
+  padding: 10px !important;
   border-bottom: 1px solid var(--uth-border) !important;
 }
 
 .equipment-table-card tbody > tr > td {
   vertical-align: middle !important;
-  padding: 13px 14px !important;
+  padding: 12px 10px !important;
   border-bottom: 1px solid var(--uth-border-subtle) !important;
   background-color: var(--uth-surface) !important;
   transition: background-color 140ms ease;

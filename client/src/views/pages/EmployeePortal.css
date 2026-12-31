@@ -1,5 +1,139 @@
 /* Studio Broadcast Editorial — Employee Portal & Crew Press Pass */
 
+.ep-right-scroll {
+  container: portal / inline-size;
+}
+
+.ep-job-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0;
+  padding: 12px 16px;
+  list-style: none;
+  counter-reset: job-step;
+  background-color: var(--uth-teal-soft);
+  border-radius: var(--uth-radius-lg);
+  color: var(--uth-ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ep-job-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  counter-increment: job-step;
+}
+
+.ep-job-steps li::before {
+  content: counter(job-step);
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 21px;
+  height: 21px;
+  color: white;
+  background: #007a73;
+  border-radius: 50%;
+  font-size: 11px;
+}
+
+@container portal (max-width: 690px) {
+  .ep-job-steps {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.ep-job-schedule {
+  container: schedule / inline-size;
+}
+
+.ep-job-heading,
+.ep-job-filters {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.ep-job-heading [data-slot="card-title"] {
+  text-wrap: balance;
+}
+
+.ep-period {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ep-job-search {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+@container schedule (max-width: 710px) {
+  .ep-job-search,
+  .ep-job-filters [data-slot="tabs"],
+  .ep-job-filters [data-slot="tabs-list"] {
+    width: 100%;
+    max-width: none;
+  }
+
+  .ep-job-filters [data-slot="tabs-trigger"] {
+    height: auto;
+    padding-inline: 4px;
+    white-space: normal;
+    line-height: 1.25;
+  }
+}
+
+@container schedule (max-width: 400px) {
+  .ep-job-heading,
+  .ep-job-filters {
+    padding: 12px;
+  }
+
+  .ep-period {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ep-period [data-slot="button-group"] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ep-period [data-slot="button-group"] > button:nth-child(2) {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 6px;
+  }
+
+  .ep-period > button {
+    padding-inline: 9px;
+  }
+
+  .ep-period > button > span {
+    display: none;
+  }
+
+  .ep-job-filters [data-slot="tabs-trigger"] {
+    flex-direction: column;
+    font-size: 11px;
+  }
+
+  .ep-job-filters [data-slot="tabs-trigger"] > span:first-child {
+    display: grid;
+    min-height: 2.5em;
+    place-items: center;
+  }
+}
+
 .ep-workspace {
   width: 100%;
   min-width: 0;
